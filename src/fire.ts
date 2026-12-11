@@ -12,8 +12,8 @@ interface Tongue { x: number; z: number; w: number; h: number; turb: number }
 
 // Each kind is one or more overlapping tongues; big fires layer several.
 const LAYOUT: Record<FireKind, (r: () => number) => Tongue[]> = {
-  candle: () => [{ x: 0, z: 0, w: 0.032, h: 0.085, turb: 0.25 }],
-  oil: () => [{ x: 0, z: 0, w: 0.036, h: 0.075, turb: 0.35 }],
+  candle: () => [{ x: 0, z: 0, w: 0.042, h: 0.10, turb: 0.25 }],
+  oil: () => [{ x: 0, z: 0, w: 0.046, h: 0.088, turb: 0.35 }],
   torch: (r) => [
     { x: 0, z: 0, w: 0.26, h: 0.55, turb: 1 },
     { x: (r() - 0.5) * 0.06, z: 0.02, w: 0.18, h: 0.42, turb: 1 },
@@ -48,8 +48,11 @@ const flameVert = /* glsl */ `
     vec3 toCam = cameraPosition - iPos;
     vec3 fwd = normalize(vec3(toCam.x, 0.0, toCam.z) + 1e-5);
     vec3 right = vec3(fwd.z, 0.0, -fwd.x);
+    // Tilt the flame plane towards steep views to keep the wick legible.
+    float slope = clamp(toCam.y/max(.01,length(toCam)), -.95, .95);
+    vec3 up=vec3(0.,1.,0.)-fwd*slope*abs(slope)*.55;
     // Lift the quad slightly towards the camera so it does not cut into a wick or torch head.
-    vec3 p = iPos + right * position.x * iSize.x + vec3(0.0, position.y * iSize.y, 0.0) + fwd * iSize.x * 0.15;
+    vec3 p = iPos + right * position.x * iSize.x + up * position.y * iSize.y + fwd * iSize.x * 0.15;
     vUv = vec2(position.x, position.y);
     vSeed = iSeed;
     vTurb = iTurb;
@@ -130,7 +133,9 @@ const flameFrag = /* glsl */ `
     float halo = exp(-length(vec2(uv.x * 2.2, (y - 0.25) * 1.3)) * 7.0) * 0.035 * (0.8 + 0.4 * fl);
     col += vec3(1.0, 0.4, 0.1) * halo;
     // Layered tongues add up, so each big one carries less.
-    col *= mix(1.0, 0.55, big);
+    // Preserve the white wick and luminous amber skirt past tone mapping.
+    col *= mix(3.2, 1.55, big);
+    col += vec3(.82,.125,.009)*body*(1.-y)*.55;
 
     gl_FragColor = vec4(col * vFade * (1.0 - 0.15 * uUnder), 1.0);
   }`;
@@ -167,7 +172,7 @@ const emberFrag = /* glsl */ `
   varying float vFade;
   void main(){
     float d = length(gl_PointCoord - 0.5);
-    float a = smoothstep(0.5, 0.0, d);
+    float a = 1.0-smoothstep(0.0, 0.5, d);
     float cool = vLife;
     vec3 col = mix(vec3(1.0, 0.8, 0.4) * 2.2, vec3(1.0, 0.25, 0.03) * 1.0, smoothstep(0.0, 0.45, cool));
     col = mix(col, vec3(0.4, 0.03, 0.0) * 0.6, smoothstep(0.45, 1.0, cool));
@@ -175,7 +180,8 @@ const emberFrag = /* glsl */ `
     gl_FragColor = vec4(col * a * vFade, 1.0);
   }`;
 
-export function makeFire(sources: FireSource[]): THREE.Object3D {
+let flameMaterial: THREE.ShaderMaterial, emberMaterial: THREE.ShaderMaterial;
+export function makeFire(sources: FireSource[]): THREE.Group {
   const group = new THREE.Group();
   let seed = 9871;
   const r = () => ((seed = (Math.imul(seed, 48271) + 11) >>> 0) / 4294967296);
@@ -183,6 +189,8 @@ export function makeFire(sources: FireSource[]): THREE.Object3D {
   const pos: number[] = [], size: number[] = [], seeds: number[] = [], turb: number[] = [];
   const ePos: number[] = [], eData: number[] = [];
   for (const src of sources) {
+    // Preserve flicker phase when another light enters or leaves the batch.
+    seed = (Math.floor(src.pos.x*1009) ^ Math.floor(src.pos.z*7103) ^ Math.floor(src.pos.y*401))>>>0;
     const sc = src.scale ?? 1;
     for (const tg of LAYOUT[src.kind](r)) {
       pos.push(src.pos.x + tg.x * sc, src.pos.y, src.pos.z + tg.z * sc);
@@ -209,7 +217,7 @@ export function makeFire(sources: FireSource[]): THREE.Object3D {
     g.setAttribute('iSeed', new THREE.InstancedBufferAttribute(new Float32Array(seeds), 1));
     g.setAttribute('iTurb', new THREE.InstancedBufferAttribute(new Float32Array(turb), 1));
     g.instanceCount = seeds.length;
-    const m = new THREE.ShaderMaterial({
+    const m = flameMaterial ??= new THREE.ShaderMaterial({
       uniforms: { uTime: shared.uTime, uUnder: shared.uUnder },
       vertexShader: flameVert,
       fragmentShader: flameFrag,
@@ -218,6 +226,7 @@ export function makeFire(sources: FireSource[]): THREE.Object3D {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
+    m.forceSinglePass = true;
     const mesh = new THREE.Mesh(g, m);
     mesh.frustumCulled = false;
     mesh.renderOrder = 2;
@@ -230,7 +239,7 @@ export function makeFire(sources: FireSource[]): THREE.Object3D {
     g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(ePos), 3));
     g.setAttribute('iData', new THREE.InstancedBufferAttribute(new Float32Array(eData), 4));
     g.instanceCount = eData.length / 4;
-    const m = new THREE.ShaderMaterial({
+    const m = emberMaterial ??= new THREE.ShaderMaterial({
       uniforms: { uTime: shared.uTime },
       vertexShader: emberVert,
       fragmentShader: emberFrag,

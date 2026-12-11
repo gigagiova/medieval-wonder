@@ -138,7 +138,7 @@ function fieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3)
   // Masonry keeps its bulge and lean (macro) but not metre-scale dents: with
   // smooth vertex normals those read as moulded clay, and the scanned relief
   // in the shader does that job crisply. Ground and rock keep their lumps.
-  const macro = 0.2, meso = m === 'ground' || m === 'rock' ? 0.07 : 0.025;
+  const macro = .225, meso = m === 'ground' || m === 'rock' ? .073 : .044;
   let dx = macro * noise(x / 4.7, y / 4.7, z / 4.7) + meso * noise(x / 1.3 + 31, y / 1.3, z / 1.3);
   let dy = macro * 0.6 * noise(x / 4.7 + 17, y / 4.7, z / 4.7) + meso * noise(x / 1.3, y / 1.3 + 19, z / 1.3);
   let dz = macro * noise(x / 4.7, y / 4.7, z / 4.7 + 53) + meso * noise(x / 1.3, y / 1.3, z / 1.3 + 41);
@@ -153,8 +153,8 @@ function fieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3)
   }
   // Walls lean more the higher they go.
   const hy = Math.max(0, y);
-  dx += hy * 0.028 * noise(x / 9 + 5, 0.5, z / 9);
-  dz += hy * 0.028 * noise(x / 9, 0.5, z / 9 + 5);
+  dx += hy * .034 * noise(x / 9 + 5, 0.5, z / 9);
+  dz += hy * .034 * noise(x / 9, 0.5, z / 9 + 5);
   if (m === 'roof') dy -= 0.16 * Math.abs(noise(x / 3, y / 3 + 9, z / 3));
   // Everything near the ground rides the ground's undulation.
   // (Both the street level and the catacomb floor.)

@@ -45,7 +45,9 @@ const KTX2_EXT = '.ktx2.wasm';
  * space of the WebP fallback (the KTX2 file carries its own).
  */
 export async function fillTexture(tex: THREE.Texture, base: string, srgb: boolean): Promise<void> {
-  const k = disabled ? null : await getLoader();
+  // These two constant channels are one texel, below a compressor block.
+  const singlePixel = /charcoal_[mn]$/.test(base);
+  const k = disabled || singlePixel ? null : await getLoader();
   if (k) {
     try {
       const c = await k.loadAsync(base + KTX2_EXT);

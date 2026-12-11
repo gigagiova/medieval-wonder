@@ -583,12 +583,7 @@ export const isReading = () => current !== null;
 let fontPromise: Promise<unknown> | null = null;
 function ensureFonts() {
   if (fontPromise) return fontPromise;
-  const l = document.createElement('link');
-  l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=Uncial+Antiqua&family=Cardo&display=swap';
-  const sheet = new Promise((res) => { l.onload = res; l.onerror = res; setTimeout(res, 6000); });
-  document.head.appendChild(l);
-  fontPromise = sheet
+  fontPromise = Promise.resolve()
     .then(() => Promise.all([document.fonts.load('40px "Uncial Antiqua"', 'In principio'), document.fonts.load('40px "Cardo"', 'ΕΝ ΤΟ ΠΑΝ')]))
     .catch(() => [])
     .then(() => { layoutCache.clear(); initialCache.clear(); });
@@ -647,6 +642,7 @@ function build() {
   // While reading, the keys belong to the book, not to the walker.
   window.addEventListener('keydown', (e) => {
     if (!current) return;
+    if (e.repeat) { e.stopImmediatePropagation(); return; }
     if (e.code === 'ArrowRight' || e.code === 'KeyD') turn(1);
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') turn(-1);
     else if (e.code === 'Escape' || e.code === 'KeyE') closeCodex();
@@ -726,8 +722,10 @@ function turn(d: number) {
 
 export async function openCodex(text: Text, page = 0, seed = 1) {
   if (!ui) build();
-  await ensureFonts();
   current = { text, page, seed };
+  const request = current;
+  await ensureFonts();
+  if (request !== current) return;
   layoutCache.clear(); // fonts may have arrived since a fallback layout
   ui!.root.classList.add('open');
   if (document.pointerLockElement) document.exitPointerLock();

@@ -1,18 +1,21 @@
+import { session } from './session';
+import { verge } from './vegetation/verge';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { N8AOPass } from 'n8ao';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { Glare } from './glare';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { shared, mat, MAT, makeSurfaceMaterial, makeSky, makeMotes, texturesReady } from './materials';
-import { makeFire } from './fire';
+import { makeFire, type FireSource } from './fire';
 import { makeBones } from './bones';
 import { NLAMP } from './shaders';
 import { LightField } from './lightfield';
 import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
+import { riverAt } from './benevento/geo';
 import { SITES } from './benevento/sites';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
 import { Player } from './player';
@@ -42,7 +45,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.18;
 renderer.info.autoReset = false;
 document.body.appendChild(renderer.domElement);
 setKtx2Renderer(renderer);
@@ -55,18 +58,22 @@ scene.add(sky);
 
 // Title card shows progress while the world is built in stages; any failure
 // is written on the card instead of leaving it hanging.
-const enterEl = document.querySelector('#overlay .enter')!;
+const start = document.querySelector<HTMLButtonElement>('#overlay .enter')!;
+const enterEl = start.querySelector('span')!;
+function loadStage(label: string, fraction: number) {
+  enterEl.textContent = label + '… ' + Math.round(100*fraction) + '%';
+  start.style.setProperty('--load', (100*fraction)+'%');
+}
 const progress = async (label: string, frac: number) => {
-  enterEl.textContent = `${label}… ${Math.round(frac * 100)}%`;
+  loadStage(label, frac);
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 };
-addEventListener('error', (e) => { enterEl.textContent = 'Something went wrong: ' + (e.message || e.error); });
-addEventListener('unhandledrejection', (e) => { enterEl.textContent = 'Something went wrong: ' + (e.reason?.message ?? e.reason); });
 await progress('Gathering the furnishings', 0);
 await Promise.all([loadProps(), loadForest()]);
 await progress('Lighting the lamps', 0.01);
 const t0 = performance.now();
 const { collider, cells, lamps, flames, props, townTex, stream } = await buildWorld(scene, progress);
+const updateVerge = verge(scene,townTex,TOWN_TEX.x0,TOWN_TEX.z0);
 shared.uTown.value = townTex;
 shared.uTownBox.value.set(TOWN_TEX.x0, TOWN_TEX.z0, 1 / TOWN_TEX.w, 1 / TOWN_TEX.h);
 shared.uTownH.value.set(TOWN_TEX.hMin, TOWN_TEX.hMax);
@@ -93,7 +100,7 @@ gpuUpload(cells.flatMap((c) => c.meshes as THREE.Mesh[]));
 // The key light: the bright, low part of the overcast in the west (~19°),
 // shadowed by the town through the light field (lightfield.ts) rather than
 // a shadow map, so it costs two texture fetches and no extra pass.
-const moon = new THREE.DirectionalLight(0xd2cec6, 1.6);
+const moon = new THREE.DirectionalLight(0xbcd5ec, 1.6);
 moon.castShadow = false;
 scene.add(moon, moon.target);
 // Image-based lighting from a real overcast sky over a medieval street (Poly
@@ -104,7 +111,7 @@ scene.add(moon, moon.target);
 // Now that the light field occludes the sky, a hemisphere (sky above, dark
 // earth below) carries most of the sky light again: it lights relief from
 // above; the image keeps only a little diffuse and the reflections.
-const hemi = new THREE.HemisphereLight(0xb4bcc6, 0x2a2723, 1.2);
+const hemi = new THREE.HemisphereLight(0xadc7ef, 0x67594f, 1.2);
 scene.add(hemi);
 let envReady = false;
 const envLoaded = (async () => {
@@ -140,6 +147,7 @@ const envLoaded = (async () => {
 })();
 
 // A fixed pool of point lights reassigned every frame to the nearest lamps.
+const fireTint = new THREE.Color(1, .82, .61);
 const pool: THREE.PointLight[] = [];
 for (let i = 0; i < NLAMP; i++) {
   const l = new THREE.PointLight(0xffaa66, 0, 16, 2);
@@ -150,10 +158,31 @@ const lantern = new THREE.PointLight(0xffa860, 0, 14, 2);
 scene.add(lantern);
 let lanternOn = false;
 
-// Fire, split by zone so the whole underground can be switched off at once.
-const fireAbove = makeFire(flames.filter((f) => !f.under));
-const fireUnder = makeFire(flames.filter((f) => f.under));
-scene.add(fireAbove, fireUnder);
+// One visible batch of flames and sparks, regardless of how many chunks
+// intersect the frustum. No materials or buffers per street.
+const hearths = new THREE.Group();
+scene.add(hearths);
+let burning: FireSource[] = [];
+const fireFrustum=new THREE.Frustum(), viewProjection=new THREE.Matrix4();
+const flameBounds=new THREE.Sphere(new THREE.Vector3(),1.25);
+function updateFire(above:boolean, below:boolean){
+  fireFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const visible:FireSource[]=[];
+  const select=(f:FireSource)=>{
+    if(!(f.under ? below : above) || camera.position.distanceToSquared(f.pos)>3600) return;
+    flameBounds.center.copy(f.pos).y+=.58;
+    if(fireFrustum.intersectsSphere(flameBounds)) visible.push(f);
+  };
+  flames.forEach(select);
+  stream.fires.forEach(chunk=>chunk.forEach(select));
+  if(visible.length===burning.length && visible.every((v,i)=>v===burning[i])) return;
+  burning=visible;
+  hearths.traverse(o=>{
+    if(o instanceof THREE.Mesh || o instanceof THREE.Points){o.geometry.dispose();}
+  });
+  hearths.clear();
+  if(visible.length) hearths.add(makeFire(visible));
+}
 
 // Bones: sculpted geometry, one instanced draw per kind and zone.
 // Two levels of detail; instances are re-sorted into near / far / culled
@@ -210,6 +239,7 @@ npcStatus.id = 'npcstatus';
 Object.assign(npcStatus.style, { position: 'fixed', left: '50%', transform: 'translateX(-50%)', top: 'max(64px, calc(env(safe-area-inset-top, 0px) + 58px))',
   font: "italic 13px 'IM Fell English', Georgia, serif", color: '#e6d2a2', textShadow: '0 0 6px #000', pointerEvents: 'none', zIndex: '6',
   maxWidth: '90vw', textAlign: 'center', transition: 'opacity 1.5s' });
+npcStatus.hidden = !params.has('debug');
 document.body.appendChild(npcStatus);
 const say = (t: string, keep = false) => {
   npcStatus.textContent = t; npcStatus.style.opacity = '1';
@@ -257,18 +287,33 @@ const summonTownsfolk = () => setTimeout(async () => {
       return true;
     };
     Object.assign(window, { __standable: standable });
-    spawnTownsfolk(scene, { streets: md.streets, ground, standable, lamps, places: md.landmarks, director: populationDirector(scene, md), showDist: phoneLike ? 45 : 60 });
+    // Reject fully hidden townsfolk before submitting their skinned parts.
+    const sight = new THREE.Ray();
+    const visibleFrom = (eye:THREE.Vector3, feet:THREE.Vector3) => {
+      sight.origin.copy(eye);
+      for (const height of [1.58,.94,.27]) {
+        sight.direction.subVectors(feet,eye);
+        sight.direction.y+=height;
+        const d=sight.direction.length();
+        sight.direction.normalize();
+        if(!bvh.raycastFirst(sight,THREE.DoubleSide,.02,d-.16)) return true;
+      }
+      return false;
+    };
+    spawnTownsfolk(scene, { visibleFrom, streets: md.streets, ground, standable, lamps, places: md.landmarks, director: populationDirector(scene, md), showDist: phoneLike ? 45 : 60 });
     say(`The townsfolk are about (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
     Object.assign(window, { __pop: popDebug, __npcDebug: npcDebug, __player: player });
   } catch (e) {
     const err = e as Error;
     console.warn('townsfolk unavailable', e);
+    npcStatus.hidden = false;
     say('Townsfolk failed: ' + (err?.message ?? String(e)).slice(0, 160), true);
   }
 }, 500);
 
 const player = new Player(collider, SPAWN, camera, renderer.domElement);
 player.yaw = SPAWN_YAW;
+player.pitch = .215;
 // Screenshot hooks: ?shot=…&hold waits for a teleport before counting frames.
 let held = params.has('hold');
 Object.assign(window, {
@@ -287,7 +332,14 @@ function floorBelow(x: number, y: number, z: number, depth: number): number | nu
 // Teleports always land on a floor: the eye goes 1.65 m above the first
 // surface under the target. If there is none within 6 m, look a little higher
 // and around before giving up (and then stay where you are).
-(window as unknown as { __teleport: (t: Teleport) => void }).__teleport = (t) => {
+function startPoint(){
+  const want = params.get('at')?.toLowerCase();
+  if (!want) return;
+  const places = getTeleports();
+  return places.find(q=>q.name.toLowerCase()===want) ?? places.find(q=>q.name.toLowerCase().includes(want));
+}
+Object.assign(window,{__teleport:teleport});
+function teleport(t:Teleport) {
   held = false;
   frames = 0;
   let land: [number, number, number] | null = null;
@@ -297,9 +349,10 @@ function floorBelow(x: number, y: number, z: number, depth: number): number | nu
   }
   if (!land) { console.warn('teleport: no floor under', t.name); return; }
   player.pos.set(...land);
-  player.vel.set(0, 0, 0);
+  player.resetInput();
   player.yaw = t.yaw;
-  player.pitch = 0;
+  player.pitch = t.name === 'Porta Aurea' ? .32 : t.name === 'Ad Caballum' ? .16 : t.name === 'Nux Sacra' ? -.27 : 0;
+  shared.uFogBase.value = fastTerrain(land[0],land[2])-1;
   lastSafe.set(...land);
 };
 // Falls: remember the last place the player stood; if they ever drop below
@@ -312,9 +365,9 @@ function guardFall(dt: number) {
   if (player.pos.y - fastTerrain(player.pos.x, player.pos.z) < -25) { player.pos.copy(lastSafe); player.vel.set(0, 0, 0); }
 }
 Object.assign(window, { __probe: (x: number, y: number, z: number) => floorBelow(x, y, z, 50) });
-initMap();
+
 let audio: Soundscape | null = null;
-player.onStep = (run) => audio?.step(run, player.pos.y < -2);
+player.onStep = (run) => audio?.step(run, shared.uUnder.value > .5);
 
 // Post: AO, bloom, ACES, then our own grade / vignette.
 // The scene itself is drawn by the AO pass into its own (single-sampled) HDR
@@ -335,7 +388,7 @@ Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: 1.2, intensity
 (ao as { autoDetectTransparency: boolean }).autoDetectTransparency = false;
 ao.setQualityMode('Medium');
 composer.addPass(ao);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.7, 0.95);
+const bloom = new Glare();
 // Key light scattered in the mist (shafts), composited together with the
 // NaN guard: one bad pixel (NaN/inf) would be smeared over the whole screen
 // by the bloom, so non-finite or absurd values are cleared in the same pass.
@@ -346,7 +399,7 @@ composer.addPass(new OutputPass());
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uUnder: shared.uUnder,
     // contrast (S-curve mix), saturation, saturation of warm light, vignette
-    uGrade: { value: new THREE.Vector4(0.4, 0.68, 1.0, 1.0) } },
+    uGrade: { value: new THREE.Vector4(0.37, 0.78, 1.16, 0.91) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform float uUnder; uniform vec4 uGrade;
@@ -383,7 +436,7 @@ const grade = new ShaderPass({
       // colour muted except the warm light of fire and lamps.
       float l = lu(col);
       col = mix(col, col*col*(3.0-2.0*col), uGrade.x);
-      vec3 shadowT = mix(vec3(0.9, 0.98, 1.07), vec3(1.05, 0.92, 0.8), uUnder);
+      vec3 shadowT = mix(vec3(0.83, 0.99, 1.085), vec3(1.05, 0.92, 0.8), uUnder);
       col *= mix(vec3(1.0), shadowT, 1.0 - smoothstep(0.0, 0.35, l));
       col *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), smoothstep(0.45, 0.9, l) * 0.6);
       float warm = smoothstep(0.02, 0.15, col.r - col.b);
@@ -414,34 +467,40 @@ await texturesReady;
 await envLoaded;
 await progress('Building the lanes about you', 0.9);
 {
-  const named = params.has('at') ? getTeleports().find((q) => q.name.toLowerCase().includes(params.get('at')!.toLowerCase())) : undefined;
+  const named = startPoint();
   const at = named ? [named.x, 0, named.z] : params.has('shot') ? params.get('shot')!.split(',').map(Number) : [SPAWN.x, 0, SPAWN.z];
   stream.update(new THREE.Vector3(at[0], 0, at[2]));
   const pump = setInterval(() => stream.update(new THREE.Vector3(at[0], 0, at[2])), 100);
-  await stream.ready(at[0], at[2], Math.min(params.has('shot') ? 44 : 36, R_IN - 4), (f) => { enterEl.textContent = `Building the lanes about you… ${Math.round(f * 100)}%`; });
+  await stream.ready(at[0], at[2], Math.min(params.has('shot') ? 44 : 36, R_IN - 4), (f) => { loadStage("Building the lanes",.90+.06*f); });
   clearInterval(pump);
 }
-await progress('Mixing the pigments', 0.94);
+await progress('Lighting the candles', 0.97);
 try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first frame instead */ }
-enterEl.textContent = 'Enter';
+const input = session(player, renderer.domElement, params.has('shot'));
+const atlas = initMap(camera, async (target) => {
+  const veil = input.loading;
+  veil.textContent = target.name;
+  veil.hidden = false;
+  if (document.querySelector('#speech.open')) document.getElementById('talkbtn')?.click();
+  teleport(target);
+  const pos = player.pos.clone();
+  stream.update(pos);
+  const pump = setInterval(()=>stream.update(pos),80);
+  try {
+    await stream.ready(pos.x,pos.z,R_IN-4);
+    stream.update(pos);
+  } finally {
+    clearInterval(pump);
+    veil.hidden = true;
+  }
+});
 summonTownsfolk();
-overlay.addEventListener('click', () => {
-  overlay.classList.add('hidden');
-  renderer.domElement.requestPointerLock?.()?.catch?.(() => {});
+start.addEventListener('click', () => {
   if (!audio) { try { audio = new Soundscape(); } catch { /* no audio */ } }
   audio?.ctx.resume();
 });
-renderer.domElement.addEventListener('click', () => {
-  if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.()?.catch?.(() => {});
-});
-document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && !params.has('shot')) overlay.classList.remove('hidden');
-});
 const lanternBtn = document.getElementById('lanternbtn')!;
 const setLantern = (v: boolean) => { lanternOn = v; lanternBtn.classList.toggle('on', v); lanternBtn.setAttribute('aria-pressed', String(v)); };
-addEventListener('keydown', (e) => {
-  if (e.code === 'KeyF') setLantern(!lanternOn);
-});
 lanternBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
 lanternBtn.addEventListener('click', (e) => { e.stopPropagation(); setLantern(!lanternOn); });
 if (matchMedia('(pointer: coarse)').matches) hintEl.textContent = 'It is dark. Tap the lantern to light it.';
@@ -520,8 +579,8 @@ function cull(isUnder: boolean, camLocal: number) {
   const nearStair = STAIR_ZONES.some((s) => Math.hypot(eye.x - s.x, eye.z - s.z) < s.r);
   const showUnder = isUnder || nearStair || camLocal < -0.5;
   const showAbove = !isUnder || nearStair || camLocal > -3.5;
-  fireAbove.visible = showAbove;
-  fireUnder.visible = showUnder;
+  updateVerge(eye,isUnder);
+  updateFire(showAbove,showUnder);
   if ((rr & 3) === 0) updateBones(showAbove, showUnder);
   const live: Cell[] = [];
   for (const c of cells) {
@@ -598,18 +657,29 @@ function adaptResolution(frameDt: number) {
 }
 
 // Light levels (also tweakable from the console / screenshot tools via __look).
-const look = { key: 3.5, env: 0.12, hemi: 0.8 };
+const look = { key: 1.08, env: 0.108, hemi: 0.56 };
 const clock = new THREE.Clock();
+const lastWaterSample = new THREE.Vector3(Infinity,0,Infinity);
+let water = 0;
+document.addEventListener('visibilitychange',()=>{
+  if (!audio) return;
+  if (document.hidden) audio.ctx.suspend();
+  else audio.ctx.resume().catch(()=>{});
+});
 let fps = 60;
 let frames = 0;
 function frame() {
-  frames++;
   const rawDt = clock.getDelta();
+  if (!params.has('shot') && frames > 1 && input.suspended()) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  frames++;
   const dt = Math.min(rawDt, 0.05);
   const t = fixedTime ?? clock.elapsedTime;
   shared.uTime.value = t;
   grade.uniforms.uTime.value = t;
-  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+  fps += (1 / Math.max(rawDt, 1e-3) - fps) * 0.05;
   renderer.info.reset();
 
   let pt = perfT();
@@ -627,6 +697,7 @@ function frame() {
   const groundHere = fastTerrain(camera.position.x, camera.position.z);
   const camLocal = camY - groundHere;
   const under = THREE.MathUtils.smoothstep(-camLocal, 1.0, 4.0);
+  if(frames === 1) shared.uFogBase.value = groundHere - 1;
   shared.uFogBase.value += (groundHere - 1.0 - shared.uFogBase.value) * Math.min(1, dt * 2);
   shared.uUnder.value = under;
   moon.intensity = look.key * (1 - under);
@@ -639,12 +710,19 @@ function frame() {
 
   // Pick the nearest lamps on the same side of the ground as the camera.
   const isUnder = camLocal < -2.2;
-  const cand: { l: Lamp; d: number }[] = [];
+  const cand: { l: Lamp; d: number; rank: number }[] = [];
+  camera.getWorldDirection(tmpDir);
   for (const l of lamps) {
     if (l.under !== isUnder) continue;
-    cand.push({ l, d: l.pos.distanceToSquared(camera.position) });
+    const d = l.pos.distanceToSquared(camera.position);
+    if (d < 38 * 38) {
+      // Give a lamp seen down the nave a chance over one behind the camera.
+      const facing = tmp.subVectors(l.pos,camera.position).dot(tmpDir)/Math.sqrt(d+.01);
+      const rank = d * (1.34-facing*.84) / (.6+l.intensity);
+      cand.push({l,d,rank});
+    }
   }
-  cand.sort((a, b) => a.d - b.d);
+  cand.sort((a, b) => a.rank - b.rank);
   const maxD = 38;
   for (let i = 0; i < NLAMP; i++) {
     const c = cand[i];
@@ -658,11 +736,11 @@ function frame() {
     tmp.x += Math.sin(t * 9 + c.l.seed) * 0.02;
     tmp.y += Math.sin(t * 11 + c.l.seed * 2) * 0.02;
     light.position.copy(tmp);
-    light.color.copy(c.l.color);
+    light.color.copy(c.l.color).multiply(fireTint);
     light.intensity = I * 18;
     light.distance = 16 * Math.max(0.4, c.l.intensity);
     shared.uLampPos.value[i].copy(tmp);
-    shared.uLampCol.value[i].set(c.l.color.r * I, c.l.color.g * I, c.l.color.b * I);
+    shared.uLampCol.value[i].set(c.l.color.r * I, light.color.g * I, light.color.b * I);
   }
   // The player's own lantern swings slightly with movement.
   const lt = lanternOn ? 1 : 0;
@@ -688,7 +766,19 @@ function frame() {
   cull(isUnder, camLocal);
   perfAdd('cull', pt); pt = perfT();
   updateSecrets(camera);
-  audio?.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z));
+  input.prompts();
+  atlas.update();
+  if(audio){
+    if(lastWaterSample.distanceToSquared(player.pos)>2){
+      lastWaterSample.copy(player.pos);
+      const river=riverAt(player.pos.x,player.pos.z);
+      water=river?1-THREE.MathUtils.smoothstep(river.d-river.w*.5,0,29):0;
+    }
+    let heat=0;
+    for(const {l,d} of cand) if(l.intensity>.46)
+      heat=Math.max(heat,(1-THREE.MathUtils.smoothstep(Math.sqrt(d),1.3,8))*Math.min(1,l.intensity*1.55));
+    audio.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z),water,heat);
+  }
   if (!params.has('shot')) adaptResolution(rawDt);
   perfAdd('misc', pt); pt = perfT();
   gpuBegin();
@@ -714,8 +804,7 @@ const debugHud = params.has('debug');
 if (debugHud) initHud(renderer, scene);
 // ?at=<teleport name>[&yaw=..&pitch=..]: start at a named place (also for screenshots).
 if (params.has('at')) {
-  const want = params.get('at')!.toLowerCase();
-  const t = getTeleports().find((q) => q.name.toLowerCase() === want) ?? getTeleports().find((q) => q.name.toLowerCase().includes(want));
+  const t = startPoint();
   if (t) {
     (window as unknown as { __teleport: (t: Teleport) => void }).__teleport({ ...t, yaw: params.has('yaw') ? Number(params.get('yaw')) : t.yaw });
     if (params.has('pitch')) player.pitch = Number(params.get('pitch'));
@@ -723,6 +812,8 @@ if (params.has('at')) {
   if (params.has('shot')) overlay.classList.add('hidden');
 }
 frame();
+enterEl.textContent = 'Enter the city';
+start.disabled = false;
 (window as unknown as { __ready: boolean }).__ready = true;
 // Screenshot tools: tweak the look and draw single frames after a shot has settled.
 Object.assign(window, {

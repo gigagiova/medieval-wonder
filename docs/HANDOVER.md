@@ -1,3 +1,17 @@
+# Beneventum • 11 December 2026
+
+See the [current overview](../README.md) and [same-view captures](benevento/dusk/README.md).
+Keep the registered footprints in geo.json and layout.ts. The new paper plan in
+src/map.ts caches the penwork and washes on one sheet, then redraws labels and
+hit areas in screen space. src/session.ts owns input priority and pausing.
+src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
+mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
+src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
+dusk lighting, optical diffusion, shared flames and local moving grass.
+The default NPC branch is now Track B. Alternative kits remain available for comparison.
+
+The notes below record earlier builds. Some experiments and defaults have since changed.
+
 # Handover: state of the game (26 October 2026)
 
 This is the state of `main` (fast-forwarded from `claude/medieval-town`) at handover. Read `AGENTS.md` for the rules and the build commands.

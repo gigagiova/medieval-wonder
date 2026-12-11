@@ -127,9 +127,13 @@ export function polykandelon(b: Builder, x: number, y: number, z: number, top: n
   b.lamp('poly', v(x, y + 0.1, z));
 }
 
-export function candle(b: Builder, x: number, y: number, z: number, h = 0.35, under = false) {
+export function candle(b: Builder, x: number, y: number, z: number, h = 0.35, under = false, lit = true) {
   b.geo('bronze', new THREE.CylinderGeometry(0.06, 0.09, 0.05, 10), x, y + 0.025, z, 0, false);
   b.geo('bronze', new THREE.CylinderGeometry(0.015, 0.02, h * 0.6, 6), x, y + 0.05 + h * 0.3, z, 0, false);
   b.geo('bone', new THREE.CylinderGeometry(0.022, 0.025, h * 0.4, 8), x, y + 0.05 + h * 0.6 + h * 0.2, z, 0, false);
-  b.lamp('candle', v(x, y + 0.05 + h, z), under);
+  const bowl = new THREE.LatheGeometry([[.012,0],[.045,.01],[.056,.024],[.055,.03],[.03,.022],[.012,.022]].map(([x,y])=>new THREE.Vector2(x,y)),10);
+  b.geo('bronze',bowl,x,y+.035+h*.6,z,0,false);
+  b.geo('charcoal',new THREE.CylinderGeometry(.003,.005,.019,5),x,y+.054+h,z,0,false);
+  const wick=v(x, y+.061+h,z);
+  if(lit) b.lamp('candle',wick,under); else b.flame('candle',wick);
 }

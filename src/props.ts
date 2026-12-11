@@ -24,14 +24,14 @@ export const PROP_IDS = [
   'root_cluster_02', 'pine_roots', 'bark_debris_01', 'dry_branches_medium_01', 'nettle_plant', 'fern_02',
   'grass_medium_02', 'shrub_02', 'weed_plant_02',
   // Sketchfab, CC BY 4.0 (see public/models/props/CREDITS.md)
-  'medieval_cart',
+  'medieval_cart', 'food_apple_01',
 ] as const;
 export type PropId = (typeof PROP_IDS)[number];
 export const ALL_PROP_IDS: readonly PropId[] = PROP_IDS;
 
 /** How far each kind stays visible (m): small things vanish into the fog early. */
 const RANGE: Partial<Record<PropId, number>> = {
-  rock_moss_set_01: 70, rock_moss_set_02: 70,
+  food_apple_01: 9, rock_moss_set_01: 70, rock_moss_set_02: 70,
   tree_stump_01: 90, tree_stump_02: 90, dead_tree_trunk: 100, dead_tree_trunk_02: 100,
   root_cluster_01: 70, root_cluster_02: 70, pine_roots: 70,
   nettle_plant: 32, fern_02: 32, grass_medium_02: 28, shrub_02: 36, weed_plant_02: 28,

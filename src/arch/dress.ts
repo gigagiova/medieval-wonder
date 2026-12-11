@@ -56,7 +56,7 @@ export function planFront(fr: FrontLine, street: number, h: number, seed: number
   const items: FrontItem[] = [];
   // Woodpiles, a stone bench, jars by the door, now and then a handcart, on lanes that have room.
   if (street >= 1.8) {
-    const n = Math.floor(R(0.6, 3.4));
+    const n = Math.floor(R(1.2, 3.8));
     const taken: [number, number][] = [];
     if (stair) {
       const su = [stair.foot, stair.end].map((p) => p.clone().sub(fr.a).dot(e));

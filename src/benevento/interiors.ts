@@ -3,7 +3,9 @@ import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
 import { arcadeGeo, archRings } from '../shapes';
 import { prismWalls } from '../town';
-import { Acc } from '../arch/kit';
+import { household } from './furnishings';
+import { openLeaves } from '../arch/patina';
+import { Acc, Frame } from '../arch/kit';
 import { tiledGable } from '../arch/roof';
 import { lucerna, candle } from '../lights';
 import type { LotData } from './fabric';
@@ -86,6 +88,8 @@ export function buildInterior(b: Builder, l: LotData) {
     archRings(b, 'block', x, -0.3, z, ry, T, f.dw, 1.75, 0.34, 0.24);
     box('block', f.dw + 0.4, 0.12, T + 0.25, f.door, -0.1, T / 2);
   }
+  const front = Frame.facade(f.a.x, f.a.y, f.e.x, f.e.y, -f.inn.x, -f.inn.y);
+  openLeaves(b,front,L,f.door,f.dw,l.seed);
   // Side and back walls, rendered thick (both faces).
   box(wm, T, l.h + 0.3, D - T, T / 2, -0.3, (D + T) / 2);
   box(wm, T, l.h + 0.3, D - T, L - T / 2, -0.3, (D + T) / 2);
@@ -130,19 +134,15 @@ export function buildInterior(b: Builder, l: LotData) {
   }
   box('ember', 0.55, 0.06, 0.55, hu, 0.0, hw);
   { const [x, z] = at(f, hu, hw); b.lamp('torch', new THREE.Vector3(x, 0.15, z), false, 'brazier', 0.55); }
-  // Smoke has blackened the plaster above it.
-  box('iron', 1.3, 1.6, 0.02, hu, 1.6, D - T - 0.04);
+  household(b,f,l.seed,kind);
 
   // Table with the readable thing, bench, shelf, chest, pallet bed.
   const ru = L - T - 0.55, rw = D * 0.55;
   box('wood', 0.9, 0.06, 1.5, ru, 0.82, rw);
   for (const [du, dw] of [[-0.35, -0.6], [0.35, -0.6], [-0.35, 0.6], [0.35, 0.6]]) box('wood', 0.08, 0.82, 0.08, ru + du, 0, rw + dw);
-  box('wood', 0.3, 0.45, 1.4, ru - 0.75, 0, rw);
+
   { const [x, z] = at(f, ru, rw - 0.45); lucerna(b, x, 0.88, z, ry); }
   box('wood', 0.3, 0.05, Math.min(2.2, D - 2 * T - 0.4), T + 0.18, 1.6, D / 2);
-  for (let i = 0; i < 4; i++) box('clay', 0.18, R(0.2, 0.32), 0.18, T + 0.18, 1.65, D / 2 - 0.8 + i * 0.5);
-  box('wood', 0.9, 0.55, 0.5, L / 2, 0, D - T - 0.3);
-  box('iron', 0.94, 0.04, 0.54, L / 2, 0.42, D - T - 0.3);
   if (kind === 'domus' || kind === 'hospitium' || kind === 'scola' || kind === 'medicus') box('cloth', 1.0, 0.18, 1.9, T + 0.6, 0, T + 1.3);
 
   // By trade.
@@ -161,7 +161,6 @@ export function buildInterior(b: Builder, l: LotData) {
       const [x, z] = at(f, L * 0.4, mid);
       b.geo('brick', new THREE.SphereGeometry(1.0, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), x, 0, z, 0, false);
       b.lamp('brazier', new THREE.Vector3(x, 0.3, z), false, 'brazier', 0.5);
-      for (let i = 0; i < 8; i++) box('clay', R(0.2, 0.32), R(0.25, 0.45), R(0.2, 0.32), L * 0.7 + R(-0.4, 0.4), 0, T + 0.5 + i * 0.35);
       box('wood', 0.45, 0.7, 0.45, L * 0.6, 0, mid + 0.7);
       break;
     }
@@ -200,7 +199,6 @@ export function buildInterior(b: Builder, l: LotData) {
     case 'medicus': {
       for (const y of [0.9, 1.4, 1.9]) {
         box('wood', 0.3, 0.04, D - 2 * T - 0.6, L - T - 0.18, y, mid);
-        for (let i = 0; i < 6; i++) box(rand() < 0.5 ? 'clay' : 'horn', 0.12, R(0.12, 0.22), 0.12, L - T - 0.18, y + 0.04, T + 0.6 + i * ((D - 2 * T - 1.2) / 5));
       }
       for (let i = 0; i < 5; i++) box('cloth', 0.08, 0.5, 0.08, L * 0.5 + R(-0.8, 0.8), H1 - 0.75, mid + R(-0.8, 0.8));
       break;

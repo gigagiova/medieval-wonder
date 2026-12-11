@@ -108,21 +108,32 @@ export function loadNpcAssets(): Promise<void> {
   loading ??= (async () => {
     const loader = new GLTFLoader();
     const get = (u: string) => loadGltf(u, loader);
-    const ids = Object.keys(BODIES) as BodyId[];
-    const [ual, ...bodies] = await Promise.all([get(DIR + 'ual.json'), ...ids.map((id) => get(DIR + id + '.json'))]);
+    // Only request legacy scans for outfits the current pack cannot provide.
+    const [ual, walk] = await Promise.all([get(DIR+'ual.json'), NPC_V2 ? get(DIR+'walk-cmu.json') : null]);
+    const t0 = performance.now();
+    kits = {} as Record<BodyId, KitData>;
+    if (NPC_C) {
+      await loadC(get, ual, walk!);
+      for (const [id,k] of kitsC) (kits as Record<string, KitData>)[id] = k as unknown as KitData;
+    } else if (NPC_V2) {
+      await loadV2(get, ual, walk!);
+      for (const [id,k] of kitsV2) (kits as Record<string, KitData>)[id] = k as unknown as KitData;
+    }
+    const ids = NPC_C || !NPC_V2 ? Object.keys(BODIES) as BodyId[] :
+      [...new Set(Object.entries(OUTFITS).flatMap(([name,d])=>
+        bodiesV2(UNCLOAKED[name] ?? name, d.sex).length ? [] : d.bodies))];
+    const bodies = await Promise.all(ids.map(id=>get(DIR+id+'.json')));
     // (Lighter copies of the town's scanned props: see tools/npc-props.ts.)
     const scan = (id: string, top = false) => get(DIR + id + '_lo.json').then((g) => Props.prepScan(g.scene, top)).catch(() => null);
     const [basket, bucket, jar] = await Promise.all([scan('wicker_basket_02', true), scan('wooden_bucket_01', true), scan('planter_pot_clay')]);
     scans = { basket, bucket, jar };
     // Older faces (see faceSwap).
-    await Promise.all(Object.keys(FACES).map((id) => get(DIR + id + '.json').then((g) => {
+    if (ids.length) await Promise.all(Object.keys(FACES).map((id) => get(DIR + id + '.json').then((g) => {
       const m = g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh;
       const map = (m.material as THREE.MeshStandardMaterial).map!;
       map.colorSpace = THREE.SRGBColorSpace;
       faces.set(id, { geo: m.geometry, map });
     }).catch((e) => console.warn('face', id, e))));
-    const t0 = performance.now();
-    kits = {} as Record<BodyId, KitData>;
     ids.forEach((id, i) => {
       const t = bodies[i].scene, { sex, height } = BODIES[id];
       prepScanBody(t);
@@ -143,14 +154,6 @@ export function loadNpcAssets(): Promise<void> {
       t.traverse((o) => { if (canon(o.name) === 'HeadTop_End') top = o.getWorldPosition(new THREE.Vector3()).y; });
       kits![id] = { id, sex, template: t, motion: retarget(t, ual), m, scale: height / (top || 1.8) };
     });
-    if (NPC_C) {
-      // Track C: already-clothed single-surface bodies (src/npcc), instead of the v2 kit.
-      await loadC(get, ual, await get(DIR + 'walk-cmu.json'));
-      for (const [id, k] of kitsC) (kits as Record<string, KitData>)[id] = k as unknown as KitData;
-    } else if (NPC_V2) {
-      await loadV2(get, ual, await get(DIR + 'walk-cmu.json'));
-      for (const [id, k] of kitsV2) (kits as Record<string, KitData>)[id] = k as unknown as KitData;
-    }
     npcDebug.buildMs.retarget = performance.now() - t0;
     (npcDebug as unknown as { heads: unknown }).heads = Object.fromEntries(Object.entries(kits).map(([k, v]) => [k, { ...v.m.head, c: v.m.head.c.toArray(), hb: v.m.bone('Head').toArray(), top: v.m.bone('HeadTop_End').toArray(), neck: v.m.bone('Neck').toArray(), hips: v.m.bone('Hips').toArray() }]));
     weave = makeWeave();
@@ -891,6 +894,9 @@ export class Person {
     this.yawRate = THREE.MathUtils.damp(this.yawRate, Math.abs(dy) / Math.max(dt, 1e-4), 8, dt);
     // Setting off from standing: from the step where one foot is planted
     // under the body and the other passes it.
+    // Each gesture starts at the beginning of its clip. Let it resolve
+    // to a listening pose while the player reads.
+    for(const n of ['talk','bless'] as const) if(this.w[n]===0 && this.want[n]>.1) this.acts[n].reset().play();
     if (this.w.walk === 0 && this.want.walk > 0) this.acts.walk.time = this.walkStart;
     // Gestures cross-fade over a quarter second; starting and stopping, the
     // walk follows the speed more tightly. Weights are normalised: a total under 1 would let the
@@ -1285,6 +1291,7 @@ export interface TownOpts {
   streets: { pts: THREE.Vector2[]; w: number; main?: boolean }[];
   ground: (x: number, z: number) => number;
   /** Whether a person may stand here (nothing solid at the feet: a well's rim, a bench, a brazier). Default: anywhere. */
+  visibleFrom?: (eye: THREE.Vector3, feet: THREE.Vector3) => boolean;
   standable?: (x: number, z: number) => boolean;
   lamps: Lamp[];
   /** Named places (getMapData().landmarks): Porta, Atrium, Palatium… */
@@ -1639,6 +1646,13 @@ class Town {
       if (!okAt(ok, qx, qz)) consider(_ob.set(qx, 0, qz), 2.2, 1.6);
     }
     let vx = gx + sx, vz = gz + sz;
+    // Anticipate a corner with the shoulders before committing the feet.
+    // The old velocity interpolation could carry a walker backwards through
+    // a turn, with the walk cycle still at full speed.
+    const heading = Math.atan2(vx,vz);
+    const bend = Math.cos(heading-p.yaw);
+    want *= THREE.MathUtils.smoothstep(bend,-.35,.81);
+    p.yaw=turn(p.yaw,heading,dt*6.4,dt*2.85);
     const vl = Math.hypot(vx, vz) || 1;
     vx = (vx / vl) * want; vz = (vz / vl) * want;
     a.vel.x += (vx - a.vel.x) * Math.min(1, dt * 3);
@@ -1654,7 +1668,7 @@ class Town {
     // The steps follow how far the body actually went: held back by the
     // street's edge or by someone in the way, it walks no faster than it moves.
     p.speed += (Math.min(Math.hypot(a.vel.x, a.vel.y), Math.hypot(p.pos.x - x0, p.pos.z - z0) / Math.max(dt, 1e-4)) - p.speed) * Math.min(1, dt * 12);
-    if (p.speed > 0.15) p.yaw = turn(p.yaw, Math.atan2(a.vel.x, a.vel.y), dt * 4, dt * 2.5);
+
     a.nextPause -= dt;
     if (a.nextPause < 0) { a.mode = 'pause'; a.timer = 3 + p.rnd() * 6; a.nextPause = 15 + p.rnd() * 30; p.look.timer = 0; }
   }
@@ -1662,7 +1676,12 @@ class Town {
   private wants(a: Agent) {
     const p = a.p, W = p.want;
     for (const n of ANIMS) W[n] = 0;
-    if (a.mode === 'talk') W[p.lines[(p.line + p.lines.length - 1) % p.lines.length].bless ? 'bless' : 'talk'] = 1;
+    if (a.mode === 'talk') {
+      const gesture = p.lines[(p.line + p.lines.length - 1) % p.lines.length].bless ? 'bless' : 'talk';
+      const duration = p.acts[gesture].getClip().duration;
+      W[gesture] = 1-THREE.MathUtils.smoothstep(a.talkCycle, duration*.64, duration);
+      W.idle = 1-W[gesture];
+    }
     else if (a.mode === 'chat' || (a.mode === 'post' && a.chatCool === -1)) {
       // In a group, people take turns to speak.
       const k = Math.sin(a.talkCycle * 0.45) + Math.sin(a.talkCycle * 0.27 + 1);
@@ -1727,8 +1746,7 @@ class Town {
         break;
       }
     }
-    // --- the player talking to someone
-    this.interact(camera, player);
+
     const t1 = performance.now();
     // --- level of detail: hidden far away and off-screen; cloth only on the nearest few.
     const sim: Agent[] = [];
@@ -1736,10 +1754,12 @@ class Town {
       const p = a.p;
       sphere.center.copy(p.pos).y += 0.9;
       sphere.radius = 1.4;
-      const show = p.dist < (this.o.showDist ?? 60) && frustum.intersectsSphere(sphere);
+      const show = p.dist < (this.o.showDist ?? 60) && frustum.intersectsSphere(sphere)
+        && (!this.o.visibleFrom || this.o.visibleFrom(cam,p.pos));
       p.setVisible(show);
       if (show && p.dist < npcDebug.simDist) sim.push(a);
     }
+    this.interact(camera, player);
     sim.sort((x, y) => x.p.dist - y.p.dist);
     const simSet = new Set(sim.slice(0, npcDebug.maxSim));
     for (const a of this.agents) {
@@ -1747,7 +1767,8 @@ class Town {
       this.wants(a);
       const near = simSet.has(a);
       const every = !p.visible ? 8 : near || p.dist < 18 ? 1 : p.dist < 35 ? 2 : 3;
-      const lookAt = p.dist < 7 || a.mode === 'talk' ? player : a.partner ? a.partner.p.pos : null;
+      const attentive = p.dist < 2.6 || (p.dist < 6 && Math.sin(a.talkCycle*1.13)>.36);
+      const lookAt = a.mode==='talk' ? player : a.partner?.p.pos ?? (attentive ? player : null);
       const moved = p.animate(dt, every, lookAt, this.o.ground);
       if (!p.visible) continue;
       p.cloth.setSimulating(near);
@@ -1765,23 +1786,27 @@ class Town {
   // ------------------------------------------------------------------ talking
 
   private interact(camera: THREE.Camera, player: THREE.Vector3) {
-    const fwd = camera.getWorldDirection(_v2).setY(0).normalize();
+    const fwd = camera.getWorldDirection(_v2);
     let best: Agent | null = null, bd = 2.8;
     for (const a of this.agents) {
-      const d = Math.hypot(a.p.pos.x - player.x, a.p.pos.z - player.z);
-      if (d > bd || Math.abs(a.p.pos.y - (player.y - 1.6)) > 1.5) continue;
-      const dot = ((a.p.pos.x - player.x) * fwd.x + (a.p.pos.z - player.z) * fwd.z) / Math.max(d, 1e-3);
-      if (dot < (d < 1.2 ? 0.2 : 0.6)) continue;
-      best = a; bd = d;
+      if (!a.p.visible) continue;
+      const towards = _v.copy(a.p.pos).sub(player);
+      towards.y += 1.46;
+      const d = towards.length();
+      if (d > 2.8 || d < .1) continue;
+      const alignment = towards.dot(fwd)/d;
+      if (alignment < (d<1.25 ? .46 : .79)) continue;
+      const score = .65*d + (1-alignment)*3.8;
+      if (score<bd) { best=a; bd=score; }
     }
     this.candidate = best;
     if (this.talking) {
       const d = Math.hypot(this.talking.p.pos.x - player.x, this.talking.p.pos.z - player.z);
-      if (d > 4.5) this.endTalk();
+      if (d > 4.5 || !this.talking.p.visible) this.endTalk();
     }
     const readVisible = document.getElementById('readbtn')?.hidden === false;
-    const show = !isReading() && !readVisible && (!!this.talking || !!best);
-    this.ui.show(show, this.talking ? 'Vale' : 'Loquere', this.talking ? '' : best ? best.p.name : '');
+    const show = !isReading() && (!!this.talking || (!readVisible && !!best));
+    this.ui.show(show, this.talking ? 'Goodbye' : 'Talk', this.talking ? '' : best ? best.p.name : '');
   }
 
   activate() {
@@ -1790,10 +1815,11 @@ class Town {
     if (!a) return;
     this.talking = a;
     a.resume = a.mode === 'talk' ? a.resume : a.mode === 'chat' || a.mode === 'pause' ? 'walk' : a.mode;
-    a.mode = 'talk';
+    a.mode = 'talk'; a.talkCycle=0;
     if (a.partner) { a.partner.mode = 'walk'; a.partner.partner = null; a.partner = null; }
     const p = a.p;
     const line = p.lines[p.line % p.lines.length];
+    p.acts[line.bless ? 'bless' : 'talk'].time = 0;
     p.line++;
     this.ui.say(`${p.name} · ${p.title}`, line);
   }
@@ -1850,7 +1876,7 @@ function makeUI() {
   btn.id = 'talkbtn';
   btn.type = 'button';
   btn.hidden = true;
-  btn.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 8.5c0-1.7 1.3-3 3-3h14c1.7 0 3 1.3 3 3v9c0 1.7-1.3 3-3 3h-8l-6 5v-5H9c-1.7 0-3-1.3-3-3z"/><path d="M11 11.5h10M11 15h7"/></svg><span>Loquere</span><small></small>`;
+  btn.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 8.5c0-1.7 1.3-3 3-3h14c1.7 0 3 1.3 3 3v9c0 1.7-1.3 3-3 3h-8l-6 5v-5H9c-1.7 0-3-1.3-3-3z"/><path d="M11 11.5h10M11 15h7"/></svg><span>Talk</span><small></small>`;
   const label = btn.querySelector('span')!, small = btn.querySelector('small')!;
   const panel = document.createElement('div');
   panel.id = 'speech';
@@ -1865,7 +1891,7 @@ function makeUI() {
       btn.hidden = !v;
       label.textContent = text;
       small.textContent = who;
-      btn.setAttribute('aria-label', text === 'Vale' ? 'Say farewell' : `Speak with ${who}`);
+      btn.setAttribute('aria-label', text === 'Goodbye' ? 'Say farewell' : `Speak with ${who}`);
     },
     say(who: string, l: Line) {
       panel.querySelector('.who')!.textContent = who;
@@ -1879,13 +1905,6 @@ function makeUI() {
   btn.addEventListener('click', go);
   panel.addEventListener('click', go);
   for (const el of [btn, panel]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
-  addEventListener('keydown', (e) => {
-    if (isReading() || document.getElementById('readbtn')?.hidden === false) return;
-    if (e.code === 'KeyE' || (e.code === 'Escape' && panel.classList.contains('open'))) {
-      if (e.code === 'Escape' && !panel.classList.contains('open')) return;
-      ui.onActivate();
-    }
-  });
   return ui;
 }
 

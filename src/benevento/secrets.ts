@@ -45,7 +45,7 @@ function ui() {
   document.head.appendChild(style);
   btn = document.createElement('button');
   btn.id = 'lorebtn'; btn.type = 'button'; btn.hidden = true;
-  btn.innerHTML = '<span>Lege</span><small></small>';
+  btn.innerHTML = '<span>Read</span><small></small>';
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (target) show(target); });
   document.body.appendChild(btn);
@@ -55,9 +55,14 @@ function ui() {
   card.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === card || (e.target as HTMLElement).tagName === 'BUTTON') hide(); });
   document.body.appendChild(card);
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && open) hide();
-    else if (e.code === 'KeyE' && !open && target) show(target);
-  });
+    if (!e.repeat && open && (e.code === 'Escape' || e.code === 'KeyE')) { hide(); e.stopImmediatePropagation(); }
+  }, true);
+}
+
+export function reread(id:string) {
+  if (!found.has(id) || !LORE[id]) return;
+  if (!card) ui();
+  show(LORE[id]);
 }
 
 function show(l: Lore) {
@@ -66,13 +71,14 @@ function show(l: Lore) {
   if (!found.has(l.id)) { found.add(l.id); save(); }
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const t = VIPER_TRAIL.indexOf(l.id);
-  const trail = t >= 0 ? `<p class="trail">The golden viper: ${VIPER_TRAIL.filter((id) => found.has(id)).length} of ${VIPER_TRAIL.length} found.</p>` : '';
+  const trail = t >= 0 ? `<p class="trail">The golden viper · ${VIPER_TRAIL.every(id=>found.has(id)) ? 'Trail complete. All five accounts are in your journal.' : VIPER_TRAIL.filter(id=>found.has(id)).length + ' of 5 found'}</p>` : '';
   card.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(l.title)}"><button aria-label="Close">×</button>
     <h2>${esc(l.title)}</h2>
     <p lang="${l.language ?? (l.greek ? 'el' : 'la')}" dir="${l.language === 'he' ? 'rtl' : 'ltr'}" class="latin ${l.kind === 'inscription' || l.kind === 'graffito' ? 'ins' : ''}">${esc(l.latin)}</p>
     <p class="eng">${esc(l.english)}</p>
     ${trail}</div>`;
   card.classList.add('open');
+  card.querySelector('button')?.focus();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function hide() { open = false; card?.classList.remove('open'); }

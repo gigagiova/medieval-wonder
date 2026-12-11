@@ -1,3 +1,4 @@
+import { sanctuary } from './benevento/furnishings';
 import { buildSanModesto, MODESTO_LOT, modestoDatum } from './benevento/san-modesto';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -51,9 +52,9 @@ let stream: FabricStream;
 /** Rotation that turns local +z into world direction (dx, dz). */
 const rotZTo = (dx: number, dz: number) => Math.atan2(dx, dz);
 
-const AUREA_DIR: [number, number] = [0.88, -0.48]; // Via Traiana through the arch
+const AUREA_DIR: [number, number] = [0.8, -0.6]; // Via Traiana through the arch
 export const SPAWN = (() => {
-  const s = SITES.arcusTraiani, x = s.x + AUREA_DIR[0] * 16, z = s.z + AUREA_DIR[1] * 16;
+  const s = SITES.arcusTraiani, x = s.x + AUREA_DIR[0] * 22, z = s.z + AUREA_DIR[1] * 22;
   return new THREE.Vector3(x, worldTerrain(x, z) + 1.8, z);
 })();
 export const SPAWN_YAW = Math.atan2(AUREA_DIR[0], AUREA_DIR[1]);
@@ -149,17 +150,17 @@ export function getTeleports(): Teleport[] {
   }
   at('Turris Catenae', S.turrisCatenae, -10, 0, 0, 0);
   {
-    // In the meadow on the town bank upstream, 40 m off: the whole bridge, cutwaters, five arches, the Sabato under the last two.
-    const [x, z] = PONS.at(6, 42), [lx, lz] = PONS.at(PONS.arch(2), 0);
+    // In the meadow on the town bank upstream, 29 m off: the whole bridge, cutwaters, five arches, the Sabato under the last two.
+    const [x, z] = PONS.at(19, 29), [lx, lz] = PONS.at(PONS.arch(2), 0);
     out.push(tp('Pons Leprosus', x, z, lx, lz));
   }
   at('Sanctus Petrus', S.sanctusPetrus, -15.5, -31, -17, -45);
   at('Sanctus Hilarius', S.sanctusHilarius, -13, 0, 0, 0);
   at('Iseum', S.iseum, -6, -8, -15.5, -26);
-  at('Ad Caballum', S.caballus, -11, 9, 5, 0);
+  at('Ad Caballum', S.caballus, -6.6, 3.45, 4, 2.9);
   at('Coemeterium Langobardorum', S.necropolis, 0, 11, 0, 0);
-  at('Nux Sacra', S.nux, 0, 9, 0, 0);
-  at('Molendinum', S.molendinum, 0.8, -7, 0.8, 0);
+  at('Nux Sacra', S.nux, 0, 3.25, 0, 0);
+  at('Molendinum', S.molendinum, 8, -9, 4, 0);
   at('Hortus Curtis', S.hortusSophiae, 0, 8, 0, 0);
   at('Sancta Sophia', S.hortusSophiae, 5.5, 15, 9.5, 8.5);
   at('Castellum Aquae', S.castellumAquae, -3, 21, -12, 0);
@@ -187,14 +188,17 @@ export function getTeleports(): Teleport[] {
     }
     out.push(tp(g.name, g.at[0] + dx * 9, g.at[1] + dz * 9, g.at[0], g.at[1]));
   }
-  for (const [id, name] of [['synagoga', 'Synagoga'], ['sanctusPetrusForum', 'Sanctus Petrus ad Forum'], ['sanctusModestus', 'Sanctus Modestus']] as const) {
-    const synagogue = lay?.lots.find((l) => l.explore?.id === id);
-    if (!synagogue?.front) continue;
+  out.push(tp('Pons Sancti Onuphrii', -71, -319, -94, -404));
+  for (const lot of lay?.lots ?? []) {
+    if (!lot.front || !lot.explore) continue;
+    const id = lot.explore.id;
+    const name = LORE[explorableLore(id)]?.place ?? id;
+    if (out.some(t=>t.name===name)) continue;
     const a = interiorAnchors({
-      c: synagogue.c.map((p) => [p.x, p.y] as P2),
-      front: { a: [synagogue.front.a.x, synagogue.front.a.y], b: [synagogue.front.b.x, synagogue.front.b.y], out: [synagogue.front.out.x, synagogue.front.out.y] },
-      h: synagogue.h, street: synagogue.street ?? 2,
-      seed: 1000 + synagogue.id * 7919, explore: synagogue.explore,
+      c: lot.c.map((p) => [p.x, p.y] as P2),
+      front: { a: [lot.front.a.x, lot.front.a.y], b: [lot.front.b.x, lot.front.b.y], out: [lot.front.out.x, lot.front.out.y] },
+      h: lot.h, street: lot.street ?? 2,
+      seed: 1000 + lot.id * 7919, explore: lot.explore,
     });
     out.push(tp(name, a.outside[0], a.outside[1], a.door[0], a.door[1]));
   }
@@ -280,8 +284,15 @@ function church(b: Builder) {
   for (const [dx, dz, r] of cib) column(b, alx + dx, -0.3, alz + dz, 3.4, r, 0);
   b.box('marble', 2.8, 0.42, 2.6, alx, 3.1, alz, 0.04);
   pyramidRoof(b, 3.0, 1.0, alx, 3.52, alz);
-  candle(b, alx - 0.4, 0.7, alz, 0.42);
-  candle(b, alx + 0.35, 0.7, alz + 0.1, 0.36);
+  sanctuary(b,cx,z0,alx,alz);
+  // A small votive stand at the chancel, clear of the central aisle.
+  const stand = cx - 2.35;
+  b.box('marble', .88, .91, .6, stand, -.15, z0+7.2);
+  b.box('slab', 1, .08, .7, stand, .76, z0+7.2);
+  for(const [dx,dz,height] of [[-.28,0,.27],[.12,-.12,.36],[.3,.06,.25],[-.08,.15,.17]])
+    candle(b,stand+dx,.84,z0+7.2+dz,height,false,dx===.12);
+  candle(b, alx - 0.4, 0.764, alz, 0.42);
+  candle(b, alx + 0.54, 0.764, alz - 0.1, 0.36);
   polykandelon(b, cx - 0.2, 4.3, z0 + 9, H, 9);
   polykandelon(b, cx + 0.3, 4.0, z0 + 17.5, H, 8);
   lucerna(b, ax1 - 0.6, 1.0, cz + 4, Math.PI / 2);
@@ -558,7 +569,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('By the old horse', 0.675, S.caballus, () => M.adCaballum(b));
   await at('Among the Lombard graves', 0.69, S.necropolis, () => M.necropolis(b));
   await at('By the old walnut', 0.7, S.nux, () => M.nux(b));
-  await at('At the mill', 0.71, S.molendinum, () => M.molendinum(b));
+  await at('At the mill', 0.71, S.molendinum, (g) => M.molendinum(b,g));
   await at("In the dukes' orchard", 0.72, S.hortusSophiae, () => M.cisterna(b));
   await at('At the water-castle', 0.73, S.castellumAquae, () => M.castellumAquae(b));
   await progress('Over the rivers', 0.74);
@@ -720,7 +731,11 @@ function townTexture(L: Layout): THREE.DataTexture {
     const x = T.x0 + i + 0.5, z = T.z0 + j + 0.5, o = (j * T.w + i) * 4;
     data[o + 3] = Math.round(THREE.MathUtils.clamp((fastTerrain(x, z) - T.hMin) / (T.hMax - T.hMin), 0, 1) * 255);
     const k = r.idx(x, z);
-    if (k < 0) continue;
+    if (k < 0 || r.grid[k] === 4) {
+      data[o+2] = 193;
+      continue;
+    }
+    if (r.grid[k]===STREET && !r.trod[k]) data[o+2] = 148;
     data[o] = r.main[k];
     // (yards walled off the street keep its trodden earth)
     data[o + 1] = r.grid[k] === STREET ? (r.trod[k] ? 255 : 40) : r.trod[k] ? 200 : 0;
@@ -737,7 +752,7 @@ function townTexture(L: Layout): THREE.DataTexture {
       if (!inPoly(px, pz, p.pts)) continue;
       // not on the trodden ways through the open ground
       const k = r.idx(px, pz);
-      if (k >= 0 && r.trod[k]) continue;
+      if (k >= 0 && (r.trod[k] || r.grid[k]===HOUSE || r.grid[k]===RESERVED)) continue;
       const i = Math.floor(px - T.x0), j = Math.floor(pz - T.z0);
       if (i < 0 || j < 0 || i >= T.w || j >= T.h) continue;
       data[(j * T.w + i) * 4 + 2] = v;
@@ -757,12 +772,30 @@ function townTexture(L: Layout): THREE.DataTexture {
           const i = Math.floor(px + dx - T.x0), j = Math.floor(pz + dz - T.z0);
           if (i < 0 || j < 0 || i >= T.w || j >= T.h) continue;
           const o = (j * T.w + i) * 4;
-          data[o + 1] = 255;
+          data[o + 1] = 255; data[o + 2] = 0;
           if (paved && rand01(i * 0.37 + j * 1.13) < 0.55) data[o] = 200;
         }
       }
     }
   }
+  // Open ground on the traced plan also includes dedicated landmark
+  // footprints. Suppress turf under their floors, including outside the walls.
+  const clear = (site: SiteDef, u:number, v:number, w:number, h:number) => {
+    for(let x=u-w/2;x<=u+w/2;x+=.5) for(let z=v-h/2;z<=v+h/2;z+=.5) {
+      const [px,pz]=sw(site,x,z);
+      const i=Math.floor(px-T.x0), j=Math.floor(pz-T.z0);
+      if(i>=0 && j>=0 && i<T.w && j<T.h) data[(j*T.w+i)*4+2]=0;
+    }
+  };
+  for(const church of [SITES.episcopium,SITES.sanctusPetrus]) clear(church,-15,-47,32,42);
+  clear(SITES.forum,0,0,26,24);
+  clear(SITES.curtis,40,-23,40,44);
+  clear(SITES.arcusTraiani,0,0,14,18);
+  clear(SITES.caballus,4,2,24,10);
+  clear(SITES.sanctusHilarius,0,0,20,11);
+  clear(SITES.molendinum,0,0,10,10);
+  clear(SITES.sanctusModestus,0,0,14,14);
+  clear(SITES.thermae,-25,26,38,38);
   const tex = new THREE.DataTexture(data, T.w, T.h, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;

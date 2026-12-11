@@ -5,6 +5,7 @@ import { Acc, Frame, R, chance, box, voussoirs, planks, addBent, withStream } fr
 import { tiledLeanTo } from './roof';
 import { torch, bracketLantern } from '../lights';
 import { rng, DETAIL } from '../builder';
+import { thresholds } from './patina';
 import { dressWall, washing, jar, type StairPlan } from './dress';
 
 // A street front, built the way these walls were: a thick wall of rubble or
@@ -386,7 +387,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   if (s.lamp && ops.includes(door)) {
     const p = f.p(door.u1 + 0.45 < L ? door.u1 + 0.4 : door.u0 - 0.4, 0, 0.02);
     const ry = Math.atan2(s.out.x, s.out.y);
-    if (chance(0.6)) bracketLantern(b, p.x, 2.2, p.z, ry);
+    if (chance(0.84)) bracketLantern(b, p.x, 2.2, p.z, ry);
     else torch(b, p.x, 2.4, p.z, ry);
   }
   // ---- decoration on its own stream, full detail only: lacing courses,
@@ -394,6 +395,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   if (!DETAIL.mid && s.seed !== undefined) {
     const seed = s.seed;
     withStream(seed * 3 + 1, () => {
+      thresholds(acc,f,L,seed,[door.u0,door.u1]);
       dressWall(acc, { f, L, lower: s.lower, upper: s.upper, lowTop, h: s.h, upFace, oneMass, holes: [...ops, ...up, ...(st ? [{ u0: st.s0, u1: st.s1, v0: 0, v1: st.hL + 1 }] : [])] }, seed);
       const r = rng(seed * 5 + 2);
       const wins = up.filter((o) => o !== stairDoor && o.v1 - o.v0 < 1.4);

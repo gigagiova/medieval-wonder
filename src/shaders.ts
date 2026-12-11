@@ -3,7 +3,7 @@
 // runs through, and the surface library: photo-scanned PBR sets sampled with
 // biplanar mapping and anti-tiling, plus a few small procedural materials.
 
-export const NLAMP = 10;
+export const NLAMP = 7;
 
 export const noiseGLSL = /* glsl */ `
 float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
@@ -63,7 +63,7 @@ vec2 worldLight(vec3 p, vec3 n){
   vec4 a = texture2D(uLF, uv + nh * 1.2 * side);
   // Soft edge, wider with height above the street (a penumbra from a roof
   // line several metres away), plus a slope bias.
-  float sun = smoothstep(a.r - 0.3, a.r + 1.4, p.y + 0.25 + 0.3 * side);
+  float sun = smoothstep(a.r - 0.3, a.r + 1.4, p.y + 0.48 + 0.3 * side);
   // Under a roof, a vault or an arch (the town just beside the point is
   // well above it): the sky only gets in sideways, through doors and windows.
   float cover = smoothstep(1.2, 3.5, a.g - p.y);
@@ -74,7 +74,7 @@ vec2 worldLight(vec3 p, vec3 n){
   float sky = dot(v, vec3(0.25, 0.35, 0.4));
   // An exposed surface can never go black: a wall on an open street still
   // sees the sky above the houses opposite and the light they bounce.
-  sky = max(sky, 0.3) * (1.0 - 0.8 * cover);
+  sky = max(sky, 0.36) * (1.0 - 0.71 * cover);
   return mix(vec2(1.0), vec2(sun, sky), inside);
 }
 
@@ -99,7 +99,9 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   float n = texture2D(uNoise, mp.xz * 0.0042 + drift).r * 0.6
           + texture2D(uNoise, mp.zx * 0.0115 - drift * 1.7 + mp.y * 0.004).g * 0.4;
   n = smoothstep(0.2, 0.8, n);
-  float od = haze * L + odG * mix(0.35, 1.65, n);
+  float od = haze * L + odG * mix(0.45, 1.55, n);
+  // Hide the final LOD cut in distant mist, including on upward slopes.
+  od += 4.6 * smoothstep(68.,116.,L);
   float fogAmt = 1.0 - exp(-od);
   // Colour of the mist: lit by the overcast from above, brighter towards the
   // bright west (forward scattering), cooler and darker away from it and
@@ -107,7 +109,7 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   float md = dot(rd, uMoonDir);
   // (the key light's own glow in the mist is added by the shaft pass, where it reaches)
   float fwd = 0.85 + 0.15 * pow(max(md, 0.0), 4.0);
-  vec3 fogC = uFogCol * fwd * mix(vec3(0.93, 0.97, 1.05), vec3(1.04, 1.01, 0.97), max(md, 0.0));
+  vec3 fogC = uFogCol * fwd * mix(vec3(0.93, 0.97, 1.05), vec3(1.39, 1.05, 0.81), pow(max(md, 0.0), 3.));
   fogC *= 0.86 + 0.14 * smoothstep(-0.25, 0.3, rd.y);
   // The mist in a nave or a deep lane is not lit by the open sky: dim it by
   // what the sky can reach a few metres along the ray (one fetch).
@@ -134,7 +136,7 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
     float a = (atan((L - t0)/h) - atan(-t0/h)) / h;
     scat += uLampCol[i] * a * exp(-dens*0.8*clamp(t0, 0.0, L));
   }
-  scat *= mix(0.012, 0.02, uUnder) * mix(0.7, 1.3, n);
+  scat *= mix(0.012, 0.016, uUnder) * mix(0.7, 1.3, n);
   return mix(col, fogC, fogAmt) + scat;
 }
 `;
@@ -175,6 +177,7 @@ uniform sampler2D tA2; uniform sampler2D tN2; uniform sampler2D tM2;
 #endif
 #if MAT == 1
 uniform sampler2D tA2; uniform sampler2D tN2; uniform sampler2D tM2;
+uniform sampler2D tGrass; uniform sampler2D tGrassN;
 uniform sampler2D tA3; uniform sampler2D tN3; uniform sampler2D tM3;
 #endif
 
@@ -229,31 +232,50 @@ Smp biplanar(vec3 p, vec3 n){
   vec3 an = abs(n);
   // major axis
   ivec3 ma = (an.x > an.y && an.x > an.z) ? ivec3(0,1,2) : (an.y > an.z) ? ivec3(1,2,0) : ivec3(2,0,1);
-  // minor axis
-  ivec3 mi = (an.x < an.y && an.x < an.z) ? ivec3(0,1,2) : (an.y < an.z) ? ivec3(1,2,0) : ivec3(2,0,1);
-  ivec3 me = ivec3(3) - mi - ma;
+  // Compare the two axes left after choosing the major one. Even on
+  // exactly diagonal normals this produces two distinct, valid indices.
+  int minor = an[ma.y] < an[ma.z] ? ma.y : ma.z;
+  int middle = 3 - ma.x - minor;
   // Projection coordinates: (u, v) chosen so that v is world-up on walls.
   vec2 uvX = vec2(p.z, p.y), uvY = vec2(p.x, p.z), uvZ = vec2(p.x, p.y);
   vec2 u1 = ma.x == 0 ? uvX : ma.x == 1 ? uvY : uvZ;
-  vec2 u2 = me.x == 0 ? uvX : me.x == 1 ? uvY : uvZ;
-  vec2 w = vec2(an[ma.x], an[me.x]);
-  w = clamp((w - 0.5773) / (1.0 - 0.5773), 0.0, 1.0);
-  w = pow(w, vec2(4.0));
-  w /= (w.x + w.y + 1e-4);
-  Smp s1 = sampleSet(tA, tN, tM, u1 / TILE);
+  vec2 u2 = middle == 0 ? uvX : middle == 1 ? uvY : uvZ;
+  vec2 w = vec2(an[ma.x], an[middle]);
+  // Keep weights normalised even at the corners of a bevel. Offset each
+  // physical projection consistently when it switches rank across an edge.
+  w *= w; w *= w; w *= w;
+  w /= max(1e-6,w.x+w.y);
+  // Relief on the dominant plane only. Hold the tile choice and texture
+  // gradients constant as the offset moves across the scan. Offset limiting
+  // avoids a swimming silhouette at a grazing angle and across bevels.
+  NT primary = ntSetup(u1 / TILE);
+  float blend = smoothstep(.30,.70,primary.f);
+  #if MAT == 0 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 19
+    vec3 eye = cameraPosition-p;
+    float nearWall = (1.-smoothstep(3.,8.,length(eye)))*smoothstep(.66,.98,w.x);
+    if(nearWall>.01) {
+      vec3 tangent=normalize(eye);
+      tangent-=n*dot(tangent,n);
+      vec2 viewUV=ma.x==0?tangent.zy:(ma.x==1?tangent.xz:tangent.xy);
+      float height=ntGet(tM,primary,blend).b;
+      primary.uv += viewUV*(height-.5)*(.045/TILE)*nearWall;
+    }
+  #endif
+  Smp s1 = sampleSetNT(tA,tN,tM,primary,blend);
   Smp s2 = s1;
   // Flat, axis-aligned faces (most walls, floors) need only one projection.
-  if (w.y > 0.02) s2 = sampleSet(tA, tN, tM, u2 / TILE + 0.37);
+  if (w.y > 0.02) s2 = sampleSet(tA, tN, tM, u2 / TILE);
   else w = vec2(1.0, 0.0);
   // World directions of +u and +v for each projection.
   vec3 U1 = ma.x == 0 ? vec3(0,0,1) : ma.x == 1 ? vec3(1,0,0) : vec3(1,0,0);
   vec3 V1 = ma.x == 0 ? vec3(0,1,0) : ma.x == 1 ? vec3(0,0,1) : vec3(0,1,0);
-  vec3 U2 = me.x == 0 ? vec3(0,0,1) : me.x == 1 ? vec3(1,0,0) : vec3(1,0,0);
-  vec3 V2 = me.x == 0 ? vec3(0,1,0) : me.x == 1 ? vec3(0,0,1) : vec3(0,1,0);
+  vec3 U2 = middle == 0 ? vec3(0,0,1) : middle == 1 ? vec3(1,0,0) : vec3(1,0,0);
+  vec3 V2 = middle == 0 ? vec3(0,1,0) : middle == 1 ? vec3(0,0,1) : vec3(0,1,0);
   Smp o;
   o.a = s1.a*w.x + s2.a*w.y;
   o.m = s1.m*w.x + s2.m*w.y;
   o.n = (s1.n.x*U1 + s1.n.y*V1)*w.x + (s2.n.x*U2 + s2.n.y*V2)*w.y;
+  o.n -= n * dot(n,o.n);
   return o;
 }
 #endif
@@ -264,7 +286,14 @@ void weather(inout Surf s, vec3 p, vec3 n, float mossAmt){
   vec4 nz = texture2D(uNoise, p.xz*0.021 + p.y*0.013);
   vec4 nz2 = texture2D(uNoise, vec2(p.x + p.z, p.y)*0.07);
   // Tone and roughness drift at several scales: no two metres of wall alike.
-  s.alb *= 0.8 + 0.4*nz.r;
+  float stain = smoothstep(.28,.73,nz.r*.67+nz2.b*.33);
+  s.alb *= mix(vec3(.65,.69,.75),vec3(1.17,1.09,.94),stain);
+  #if MAT == 13
+    // Surviving lime mortar, eroded first on protruding crowns.
+    float lime = smoothstep(.52,.69,nz.r*.64+nz2.g*.36+.22*(.5-s.h));
+    s.alb=mix(s.alb,vec3(.38,.325,.247)*(.68+.52*nz2.a),lime*.62);
+    s.nrm=normalize(mix(s.nrm,n,lime*.44));
+  #endif
   s.alb *= mix(vec3(1.0), vec3(1.06, 1.0, 0.9), nz.g);
   // Stone by stone: the crowns (high in the height map) each take their own
   // tone, the joints stay dark. (~3 cycles per metre.)
@@ -282,9 +311,9 @@ void weather(inout Surf s, vec3 p, vec3 n, float mossAmt){
   s.alb *= mix(1.0, 0.6, damp);
   s.alb = mix(s.alb, s.alb*vec3(0.82, 0.92, 0.72), damp*0.5);
   s.rough = mix(s.rough, 0.45, damp*0.6);
-  s.wet = max(s.wet, damp * smoothstep(0.55, 0.2, s.h) * 0.5);
+  s.wet = max(s.wet, damp * (1.-smoothstep(.2,.55,s.h)) * 0.5);
   // Grime: soot and dust in every joint, more of it low on the wall.
-  float grime = smoothstep(0.45, 0.1, s.h) * (0.5 + 0.5 * (1.0 - smoothstep(0.0, 3.0, y)));
+  float grime = (1.-smoothstep(.1,.45,s.h)) * (0.5 + 0.5 * (1.0 - smoothstep(0.0, 3.0, y)));
   s.alb *= 1.0 - 0.35 * grime;
   // Rain streaks: vertical darkening on walls, strongest in the joints.
   float streak = smoothstep(0.55, 0.9, texture2D(uNoise, vec2((p.x + p.z)*0.45, p.y*0.035)).b) * (1.0 - abs(n.y));
@@ -299,7 +328,7 @@ vec3 tintTex(vec3 c, vec3 tint, float k){ return c * mix(vec3(1.0), tint, k); }
 
 // The small untextured materials (iron, horn, embers, shutters...): one function,
 // so that a single draw can carry all of them (MAT 20, the id per vertex).
-#if MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 20 || MAT == 23 || MAT == 24
+#if MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 20 || MAT == 23 || MAT == 24 || MAT == 25
 void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   if (id == 6) {
     float g = vnoise(p*40.);
@@ -310,7 +339,7 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     // Closed shutters: firelight leaks through the cracks between boards.
     vec2 uv = abs(n.x) > abs(n.z) ? p.zy : p.xy;
     float bd = floor(uv.x/0.12); float fx = fract(uv.x/0.12);
-    float crack = (1.-smoothstep(0.0,0.08,fx)) + (1.-smoothstep(1.0,0.92,fx));
+    float crack = (1.-smoothstep(0.0,0.08,fx)) + (1.-(1.-smoothstep(.92,1.,fx)));
     crack *= 0.6 + 0.4*vnoise(vec3(uv*vec2(3.,9.), bd));
     float seed = hash13(floor(p*0.5));
     float fl = 0.7 + 0.3*vnoise(vec3(uTime*2.2+seed*40., seed, 0.));
@@ -318,7 +347,14 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     s.emi = mix(vec3(1.0,0.35,0.08), vec3(1.0,0.55,0.2), seed) * crack * fl * 3.0;
     s.rough = 0.9;
   } else if (id == 11) {
-    s.alb = vec3(0.05,0.035,0.025)*(0.75+0.4*vnoise(p*vec3(25.,6.,25.))); s.rough = 1.0;
+    // Heavy undyed linen or faded madder, with a narrow woven border.
+    vec2 uv=vec2(p.x+p.z,p.y);
+    float yarn=texture2D(uNoise,uv*vec2(2.,4.)).b;
+    float dye=texture2D(uNoise,p.xz*.012).r;
+    float stripe=1.-smoothstep(.008,.021,abs(fract((uv.x+.03*yarn)*1.75)-.5));
+    vec3 cloth=mix(vec3(.35,.225,.116),vec3(.255,.059,.024),smoothstep(.36,.62,dye));
+    s.alb=mix(cloth,vec3(.53,.43,.28),stripe*.55)*(.58+.72*yarn);
+    s.rough=.98;
   } else if (id == 15) {
     // The recessed fuel bed supplies subdued heat beneath the charcoal.
     // No cell/vein pattern; fuel geometry or a separate surface supplies detail.
@@ -338,6 +374,10 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   } else if (id == 18) {
     s.alb = mix(vec3(0.09,0.06,0.03), vec3(0.06,0.09,0.07), smoothstep(0.4,0.7,vnoise(p*12.)));
     s.rough = 0.7;
+  } else if (id == 25) {
+    float wear = vnoise(p*39.);
+    s.alb = mix(vec3(.42,.195,.049),vec3(.92,.564,.146),wear);
+    s.rough = .31+.21*wear;
   } else if (id == 23) {
     // Foliage seen at a few metres in the dusk: leaf-sized mottling between a dark winter
     // green and dry brown, darker in the depths of a clump (no texture, no gloss).
@@ -371,6 +411,10 @@ Surf surface(vec3 p, vec3 n){
     s.alb = mix(vec3(0.52, 0.49, 0.44), s.alb, 0.35);
     s.ao = mix(1.0, s.ao, 0.30);
     s.h = mix(0.62, s.h, 0.25);
+    vec2 wash = vec2(dot(p.xz,vec2(.79,.68)),p.y);
+    vec3 runoff=texture2D(uNoise,wash*vec2(.15,.021)).rgb;
+    float patina=smoothstep(.41,.77,runoff.r*.69+runoff.g*.31);
+    s.alb*=mix(vec3(1.),vec3(.51,.45,.4),patina);
   #endif
   #if MAT == 2
   {
@@ -410,9 +454,10 @@ Surf surface(vec3 p, vec3 n){
   #endif
 #elif MAT == 4
   // Roof: one projection aligned with the slope, tiles running down it.
-  vec3 A = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4, 0.0, 0.0));
-  vec3 B = normalize(cross(n, A));
-  Smp t = sampleSet(tA, tN, tM, vec2(dot(p, A), dot(p, B)) / TILE);
+  // Stable in world space: interpolated normals multiplied by large
+  // world coordinates previously stretched tiles into long dark streaks.
+  vec3 A = vec3(1,0,0), B = vec3(0,0,1);
+  Smp t = sampleSet(tA, tN, tM, p.xz / TILE);
   s.alb = t.a * ALB_K;
   s.ao = t.m.r;
   s.rough = POROUS(t.m.g * ROUGH_K);
@@ -425,14 +470,15 @@ Surf surface(vec3 p, vec3 n){
   vec4 tw = townAt(p.xz);
   float under = underAt(p);
   vec4 nz = texture2D(uNoise, p.xz*0.03);
-  float street = smoothstep(0.25, 0.75, tw.g) * (1.0 - under);
+  float street = smoothstep(0.18, 0.8, tw.g+(nz.b-.5)*.27) * (1.0 - under);
   float bas = street * smoothstep(0.3, 0.6, tw.r) * smoothstep(0.35, 0.55, nz.r);
   float cob = street - bas;
   float mud = 1.0 - street;
   // A touch of parallax offset for the stones close by (single step: no layers).
   vec3 vd = normalize(cameraPosition - p);
   float near = 1.0 - smoothstep(4.0, 9.0, length(cameraPosition - p));
-  vec2 uv = p.xz;
+  // Differential settlement bows the borders of paving patches.
+  vec2 uv = p.xz + .126*(nz.rb-.5)+.039*(texture2D(uNoise,p.xz*.13).xy-.5);
   vec3 a = vec3(0.0), nn = vec3(0.0), m = vec3(0.0);
   float wsum = 0.0;
   if (cob > 0.01) {
@@ -462,13 +508,13 @@ Surf surface(vec3 p, vec3 n){
     a += c.a*w; nn += c.n*w; m += c.m*w; wsum += w;
   }
   a /= wsum; nn /= wsum; m /= wsum;
-  s.alb = a * 0.85;
+  s.alb = a * mix(.86,1.18,nz.b);
   s.ao = m.r;
   s.h = m.b;
   s.rough = POROUS(m.g);
   s.nrm = normalize(n + vec3(nn.x, 0.0, nn.y) * 1.4);
   // Earth, dung and water lie in the gaps between the stones.
-  float gap = smoothstep(0.42, 0.12, m.b);
+  float gap = (1.-smoothstep(.12,.42,m.b));
   s.alb *= 1.0 - 0.4 * gap;
   s.rough = mix(s.rough, 0.8, gap * 0.5);
   // Standing water: in the gutters and the low spots of the mud. Dull, not mirrors.
@@ -481,19 +527,29 @@ Surf surface(vec3 p, vec3 n){
   if (sward > 0.01) {
     vec4 nz2 = texture2D(uNoise, p.xz * 0.21);
     float tuft = smoothstep(0.3, 0.75, nz2.r * 0.7 + nz.r * 0.6 - 0.15 + sward * 0.35);
-    vec3 turf = mix(vec3(0.06, 0.08, 0.035), vec3(0.1, 0.115, 0.055), nz2.g) * (0.8 + 0.4 * nz.b);
+    vec2 guv=p.xz*.32+nz.xy*.083;
+    vec3 turf = texture2D(tGrass,guv).rgb * vec3(.69,.78,.61) * (.66+.6*nz.b);
+    vec2 tufts = texture2D(tGrassN,guv).xy*2.-1.;
     s.alb = mix(s.alb, turf, sward * tuft);
     s.rough = mix(s.rough, 1.0, sward * tuft);
-    s.nrm = normalize(mix(s.nrm, n, sward * tuft * 0.6));
+    s.nrm = normalize(mix(s.nrm, n+vec3(tufts.x,0.,tufts.y), sward * tuft));
   }
-  float pud = smoothstep(0.62, 0.7, nz.g + (0.35 - m.b) * 0.5) * (1.0 - 0.8 * sward);
-  float wet = clamp(tw.b * street + pud * (street * 0.8 + mud) + gap * street * 0.5, 0.0, 1.0) * (1.0 - under);
-  s.alb *= 1.0 - 0.45*wet;
+  float pud = smoothstep(.54,.71,nz.g + (.4 - m.b)*.53+.05*(nz.a-.5)) * (1.0 - 0.8 * sward);
+  float wet = clamp(pud * (street * 0.8 + mud) + gap * street * 0.5, 0.0, 1.0) * (1.0 - under);
+  s.alb *= 1.0 - .52*wet;
+  // Broken reflections of the sky in shallow water. Occlusion of the
+  // hemisphere prevents blue sky highlights underneath covered galleries.
+  if (wet>.15) {
+    vec3 r=reflect(-vd,normalize(mix(s.nrm,n,wet*.72)));
+    float fresnel=.025+.69*pow(1.-max(0.,vd.y),5.);
+    float sky=worldLight(p,n).y;
+    s.emi += vec3(.10,.147,.197)*wet*wet*fresnel*sky*sky*(.65+.35*r.y);
+  }
   s.rough = mix(s.rough, 0.22, wet);
   s.nrm = normalize(mix(s.nrm, n, smoothstep(0.5, 1.0, wet) * 0.8));
   s.wet = wet;
   s.alb *= 0.88 + 0.24*nz.b;
-#elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24
+#elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24 || MAT == 25
   smallSurf(MAT, p, n, s);
 #elif MAT == 20
   smallSurf(int(vMat + 0.5), p, n, s);

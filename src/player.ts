@@ -14,6 +14,7 @@ export class Player {
   yaw = 0;
   pitch = 0;
   onGround = false;
+  enabled = true;
   keys = new Set<string>();
   bob = 0;
   stepPhase = 0;
@@ -29,16 +30,25 @@ export class Player {
   constructor(collider: THREE.Mesh, spawn: THREE.Vector3, private camera: THREE.PerspectiveCamera, dom: HTMLElement) {
     this.bvh = (collider.geometry as unknown as { boundsTree?: MeshBVH }).boundsTree ?? new MeshBVH(collider.geometry);
     this.pos = spawn.clone();
-    addEventListener('keydown', (e) => this.keys.add(e.code));
+    addEventListener('keydown', (e) => { if (this.enabled && !e.repeat) this.keys.add(e.code); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => this.resetInput());
     this.joy = new Joystick(dom);
     document.addEventListener('mousemove', (e) => {
+      if (!this.enabled) return;
       if (document.pointerLockElement === dom) this.look(e.movementX, e.movementY);
       // Drag-to-look fallback where pointer lock is unavailable; not while steering the stick.
       else if ((e.buttons & 1) && !this.joy.active && e.target === dom) this.look(e.movementX, e.movementY);
     });
     dom.style.touchAction = 'none';
+  }
+
+  resetInput() {
+    this.keys.clear();
+    this.joy.reset();
+    this.vel.set(0, 0, 0);
+    this.bob = 0;
+    this.pad = new Pad();
   }
 
   private look(dx: number, dy: number) {
@@ -49,7 +59,7 @@ export class Player {
   update(dt: number) {
     const k = this.keys;
     const pad = this.pad;
-    pad.poll();
+    if (this.enabled) pad.poll();
     // Look: touch drag (scaled up for small screens) and the right stick.
     const tl = this.joy.takeLook();
     if (tl.x || tl.y) this.look(tl.x * 1.6, tl.y * 1.6);
@@ -84,7 +94,7 @@ export class Player {
       if (prev > 0 && Math.sin(this.stepPhase) <= 0 || prev < 0 && Math.sin(this.stepPhase) >= 0) this.onStep?.(run);
     }
     this.bob += (Math.min(hs, 6) / 6 - this.bob) * Math.min(1, dt * 6);
-    if (this.pos.y < -40) { this.pos.set(0, 2, 112); this.vel.set(0, 0, 0); }
+
 
     this.camera.position.copy(this.pos);
     this.camera.position.y += Math.abs(Math.sin(this.stepPhase)) * 0.06 * this.bob - 0.03 * this.bob;

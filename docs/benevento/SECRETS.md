@@ -1,8 +1,10 @@
 # Beneventum, AD 700: secrets, explorables and easter eggs
 
 Spoilers. Positions are world metres (x east, z south of 41.1305 N, 14.7745 E). In game, walk near a
-readable and press **E** (or the *Lege* button) to read its original text and English translation. What you have found
+readable and press **E** (or the *Read* button) to read its original text and English translation. What you have found
 is kept in the browser (`localStorage: beneventum-found-v1`) and shown in red on the map.
+Open the map’s **Journal** to reread discoveries or select the first missing viper clue.
+Travel brings you to the site. Find the object there to add its words to the journal.
 `getMapData()` exposes the same lists (`explorables`, `readables`, `districts`, `landmarks`).
 
 Source/status metadata is retained in code and these development notes, not shown

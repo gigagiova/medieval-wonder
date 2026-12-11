@@ -34,7 +34,7 @@ const _a = v3(), _b = v3(), _n = v3(), _c = v3();
 
 /** Edge wear per material (metres): dressed stone more, brick a little, timber none. */
 /** Corner jitter per material (metres, capped at 9% of the block's smallest edge). */
-const IRREG: Partial<Record<MatName, number>> = { block: 0.03, stone: 0.03, bigstone: 0.045, rubble: 0.045, marble: 0.02, slab: 0.025, brick: 0.012, plaster: 0.03, roof: 0.01 };
+const IRREG: Partial<Record<MatName, number>> = { block: 0.03, stone: 0.03, bigstone: 0.045, rubble: 0.045, marble: 0.02, slab: 0.025, brick: 0.012, plaster: 0.03, roof: 0.014 };
 const BEVEL: Partial<Record<MatName, number>> = { block: 0.035, stone: 0.035, bigstone: 0.045, marble: 0.03, rubble: 0.04, slab: 0.025, brick: 0.02, plaster: 0.04 };
 
 /** Numeric key for a position on a 4 mm lattice (±250 m around the origin set by keyOrigin). */

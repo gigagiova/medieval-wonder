@@ -1,10 +1,11 @@
+import { marketStall, twinVaults, millWheel } from './craft';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
 import { arcadeGeo, archRings, ruin, column, fallenDrum, pyramidRoof, quoinBox, gable, ringGeo, wellHead } from '../shapes';
 import { Acc } from '../arch/kit';
 import { tiledGable } from '../arch/roof';
-import { torch, brazier, lucerna, candle, hornLantern } from '../lights';
+import { torch, brazier, lucerna, candle, hornLantern, bracketLantern } from '../lights';
 import { fastTerrain, toWorldXZ, toLocalXZ, SITE } from '../displace';
 import { markReadable } from './readables';
 import { placeProp } from '../props';
@@ -163,17 +164,7 @@ export function sanctusHilarius(b: Builder) {
     b.box('brick', 1.0, 5.0, 0.7, L / 2 + Math.cos(a) * 2.2, -0.3, Math.sin(a) * 2.2, -a + Math.PI / 2);
   }
   b.geo('roof', new THREE.ConeGeometry(2.9, 1.4, 14, 1, false, 0, Math.PI), L / 2, 5.4, 0, Math.PI / 2, false);
-  // Two bays with strong transverse arches; domes on pendentives inside, tiburia outside.
-  for (const [cx, th] of [[-3.6, 3.0], [3.6, 3.8]] as const) {
-    const g = new THREE.SphereGeometry(3.1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    b.geo('plaster', inward(g), cx, H - 0.6, 0, 0, false);
-    b.box(m, 7.1, th, 7.1, cx, H - 0.3, 0, 0);
-    pyramidRoof(b, 7.6, 1.9, cx, H - 0.3 + th, 0);
-    for (const s of [-1, 1]) b.box('iron', 0.35, 0.9, 0.3, cx, H + th * 0.4, s * 3.56, 0, false);
-  }
-  b.box(m, 0.9, 1.2, W - 2 * T, 0, H - 0.6, 0, 0, false);
-  b.box(m, 0.9, H - 0.6, 0.7, 0, -0.3, -W / 2 + T + 0.35);
-  b.box(m, 0.9, H - 0.6, 0.7, 0, -0.3, W / 2 - T - 0.35);
+  twinVaults(b,0,0,L,W,H,T);
   // Altar block, candles, a lamp at the door; graves round the church.
   b.box('marble', 1.4, 1.0, 0.8, L / 2 - 1.1, -0.2, 0);
   candle(b, L / 2 - 1.1, 0.8, -0.3, 0.4); candle(b, L / 2 - 1.1, 0.8, 0.3, 0.35);
@@ -321,51 +312,96 @@ export function necropolis(b: Builder) {
 /** The stump of the sacred walnut, cut down at Barbatus' word (c. 663): sprouting still. */
 export function nux(b: Builder) {
   seed(663);
-  b.geo('wood', new THREE.CylinderGeometry(1.3, 1.7, 1.1, 16, 2), 0, 0.25, 0);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + R(-0.2, 0.2);
-    b.geo('wood', new THREE.CylinderGeometry(0.12, 0.35, 2.6, 6).rotateZ(Math.PI / 2 - 0.25), Math.cos(a) * 1.8, 0.1, Math.sin(a) * 1.8, -a, false);
+  // Scanned torn bark and roots. The broad base has a separate, low
+  // collision cylinder so broken twigs cannot catch the player's feet.
+  if(placeProp(null,'tree_stump_01',0,-.13,0,.69,2.35)){
+    b.collideShape(new THREE.CylinderGeometry(.75,1.2,1.19,14).translate(0,.37,0),'wood');
+  }else b.geo('wood',new THREE.CylinderGeometry(.77,1.24,1.22,16),0,.38,0);
+  for(let i=0;i<9;i++){
+    const a=i*2.399,r=R(.77,1.35),x=Math.sin(a)*r,z=Math.cos(a)*r;
+    placeProp(null,i%2?'pine_roots':'dry_branches_medium_01',x,-.06,z,a+1.4,R(.95,1.65));
+    if(i%3===0)placeProp(null,'fern_02',x,0,z,a,1.46);
   }
-  for (let i = 0; i < 11; i++) {
-    const a = R(0, 6.28), r = R(0.4, 1.1), h = R(0.8, 2.4);
-    b.geo('wood', new THREE.CylinderGeometry(0.015, 0.04, h, 5), Math.cos(a) * r, 0.75 + h / 2, Math.sin(a) * r, 0, false, R(-0.3, 0.3), R(-0.3, 0.3));
+  const twig=(start:THREE.Vector3,end:THREE.Vector3,radius:number)=>{
+    const d=end.clone().sub(start), mid=start.clone().lerp(end,.5);
+    const g=new THREE.CylinderGeometry(radius*.54,radius,d.length()+.025,6);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0,1,0),d.normalize()));
+    b.geo('wood',g,mid.x,mid.y,mid.z,0,false,0,0,true);
+  };
+  for(let j=0;j<7;j++){
+    const a=R(.8,5.5),x=Math.sin(a),z=Math.cos(a);
+    let q=V3(.57*x,.11,.57*z);
+    for(let h=0;h<5;h++){
+      const p=q;
+      q=p.clone().add(V3(x*.135+R(-.12,.12),R(.2,.43),z*.13+R(-.12,.12)));
+      twig(p,q,.05-.008*h);
+      const tip=q.clone().add(V3(R(-.35,.35),R(.12,.42),R(-.34,.34)));
+      twig(q,tip,.012);
+      for(let k=0;k<6;k++){
+        const t=q.clone().lerp(tip,(k+1)/6);
+        b.geo('leaf',new THREE.SphereGeometry(.069,5,3).scale(1,.092,.45),t.x,t.y,t.z,a+k*1.7,false,.16,.49,true);
+      }
+    }
   }
+  // A votive light on a stone in front of the cut trunk.
+  b.box('block',.61,.68,.48,.53,-.12,1.25,.18,false);
+  candle(b,.55,.55,1.26,.32);
+  candle(b,.39,.55,1.31,.18);
   // A ring of stones, old ash, a stake with a rotting goatskin.
   for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; b.box('stone', R(0.5, 0.8), R(0.35, 0.6), R(0.4, 0.6), Math.cos(a) * 5.2, -0.15, Math.sin(a) * 5.2, a); }
   b.box('ember', 1.0, 0.04, 1.0, 3.0, -0.02, -1.5, 0.3, false);
   b.box('wood', 0.1, 2.6, 0.1, -2.6, -0.4, 2.2, 0, true, 0.1, 0);
   b.box('cloth', 0.7, 0.9, 0.04, -2.6, 1.2, 2.25, 0.4, false, 0, 0.15);
-  candle(b, 0.4, 0.8, 0.3, 0.2);
+
   markReadable('nux', 0.0, 1.0, 1.4);
 }
 
 // ---------------------------------------------------------------- the mill
 /** A water mill on a leat off the Sabato: undershot wheel, two millstones inside. Door to local -z. */
-export function molendinum(b: Builder) {
+export function molendinum(b: Builder, group?: THREE.Group) {
   seed(721);
   const W = 7, D = 5.4, H = 4.2, T = 0.6;
   b.box('rubble', W, H, T, 0, -0.4, D / 2 - T / 2);
   b.box('rubble', T, H, D, -W / 2 + T / 2, -0.4, 0);
   b.box('rubble', T, H, D, W / 2 - T / 2, -0.4, 0);
-  b.geo('rubble', arcadeGeo(W, H, T, 1, 1.1, 1.6), 0.8, -0.4, -D / 2 + T / 2, 0);
+  b.geo('rubble', arcadeGeo(W, H, T, 1, 1.1, 2.35), 0, -0.4, -D / 2 + T / 2, 0);
   gable(b, W + 0.4, D + 0.4, 1.6, 0, H - 0.4, 0, 0, 'rubble', 0.45);
   // Millstones on a timber stage, hopper above, sacks.
   b.geo('stone', new THREE.CylinderGeometry(0.75, 0.75, 0.25, 20), -1, 0.7, 0.5, 0, true);
   b.geo('stone', new THREE.CylinderGeometry(0.75, 0.75, 0.22, 20), -1, 0.95, 0.5, 0, false);
   b.box('wood', 2.2, 0.55, 2.0, -1, -0.1, 0.5);
   b.geo('wood', new THREE.ConeGeometry(0.5, 0.7, 4, 1, true).rotateX(Math.PI), -1, 1.75, 0.5, 0.78, false);
-  for (let i = 0; i < 5; i++) b.box('cloth', 0.5, 0.6, 0.4, 2.2, -0.05, -1.6 + i * 0.55, R(-0.3, 0.3));
-  b.lamp('torch', V3(1.5, 0.5, 1.5), false, 'brazier', 0.45);
+  // Sacks bulge at the base and gather into an irregular tied mouth.
+  const sack = new THREE.LatheGeometry([[0,0],[.18,.01],[.24,.09],[.26,.28],[.21,.5],
+    [.075,.63],[.07,.68],[.13,.74],[.065,.72],[0,.67]].map(([r,h])=>new THREE.Vector2(r,h)),11);
+  for (let i=0;i<7;i++) {
+    const outside = i>=5;
+    const x = outside ? 2.28+(i-5)*.55 : 2.2+R(-.09,.09);
+    const z = outside ? -3.1+R(-.08,.08) : -1.6+i*.57;
+    b.geo('cloth',sack.clone().scale(R(.91,1),R(.83,1.07),1),x,-.04,z,R(-.3,.3),true,R(-.1,.15),R(-.1,.12));
+  }
+  bracketLantern(b,2.45,2.14,-D/2,Math.PI);
+  bracketLantern(b,0,2.17,D/2-T,Math.PI);
+  // Weathered oak tie, projecting rafter ends and a patched stone plinth.
+  b.box('wood',W+.13,.19,.21,0,3.65,-D/2-.04,0,false);
+  for (let i=0;i<8;i++) {
+    const z=-2.51+i*.71;
+    b.box('wood',.59,.15,.15,W/2+.12,3.56,z,0,false,0,-.13);
+    b.box('stone',.2,R(.29,.55),.68,W/2,-.09,z,R(-.045,.045),false);
+  }
+  if(group) {
+    placeProp(null,'wicker_basket_02',1.48,0,-3.43,.45,.91);
+    placeProp(null,'wooden_bucket_01',4.7,0,-1.32,.32,.96);
+  }
   // The leat and the wheel outside the east wall.
   b.box('rubble', 1.0, 1.4, 9, W / 2 + 1.6, -1.4, 0);
   b.box('rubble', 1.0, 1.4, 9, W / 2 + 3.8, -1.4, 0);
-  const wheel = new THREE.TorusGeometry(1.7, 0.12, 6, 24);
-  b.geo('wood', wheel, W / 2 + 2.7, 0.6, 0, Math.PI / 2, false);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    b.box('wood', 0.5, 0.06, 0.35, W / 2 + 2.7, 0.6 + Math.sin(a) * 1.7 - 0.03, Math.cos(a) * 1.7, 0, false, 0, a);
+  if(group) millWheel(group);
+  for(const sign of [-1,1]) {
+    b.box('wood',.24,1.94,.27,6.2+sign*.89,-.15,0);
+    b.box('wood',.41,.18,.53,6.2+sign*.89,1.54,0);
   }
-  b.box('wood', 2.2, 0.15, 0.15, W / 2 + 1.6, 0.6, 0, 0, false);
+  b.geo('wood', new THREE.CylinderGeometry(.13,.13,4.5,10),5.1,1.77,0,0,false,0,Math.PI/2);
   markReadable('molendinum', 2.2, 0.9, -0.6);
 }
 
@@ -376,11 +412,9 @@ export function forumMarket(b: Builder) {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + R(-0.2, 0.2), r = R(8, 13);
     const x = Math.cos(a) * r, z = Math.sin(a) * r, ry = -a + Math.PI / 2;
-    b.box('wood', 2.2, 0.08, 0.9, x, 0.82, z, ry, false);
-    for (const s of [-1, 1]) b.box('wood', 0.08, 0.82, 0.8, x + Math.cos(ry) * s * 0.95, 0, z - Math.sin(ry) * s * 0.95, ry, false);
-    for (const s of [-1, 1]) b.box('wood', 0.07, 2.2, 0.07, x + Math.cos(ry) * s * 1.1, 0, z - Math.sin(ry) * s * 1.1, ry, false);
-    b.box('cloth', 2.5, 0.03, 1.5, x + Math.sin(ry) * 0.3, 2.15, z + Math.cos(ry) * 0.3, ry, false, -0.25);
-    for (let k = 0; k < 3; k++) b.box(rand() < 0.5 ? 'clay' : 'wood', R(0.15, 0.3), R(0.12, 0.3), R(0.15, 0.3), x + R(-0.8, 0.8), 0.86, z + R(-0.3, 0.3), R(0, 3), false);
+    marketStall(b,x,z,ry,i);
+    // Preserve the surveyed arrangement when changing the table dressing.
+    for(let k=0;k<21;k++) rand();
   }
   brazier(b, 0, 0);
   b.box('marble', 1.0, 1.3, 1.0, 4.5, -0.2, -3.5, 0.3);
@@ -449,10 +483,25 @@ export function cisterna(b: Builder) {
   const ring = (k: number) => [9 + Math.cos((k / 6) * Math.PI * 2) * 3.4, 9 + Math.sin((k / 6) * Math.PI * 2) * 3.4];
   for (let k = 0; k < 6; k++) {
     const [x, z] = ring(k), m: MatName = k % 2 ? 'marble' : 'stone';
-    if (k === 1 || k === 4) column(b, x, -0.1, z, R(3.2, 3.8), 0.3, 0, m);
+    if (k === 1 || k === 4) column(b, x, -0.1, z, 3.48, 0.3, 0, m);
     else fallenDrum(b, x + R(-0.5, 0.5), z + R(-0.5, 0.5), 0.3, R(2.6, 3.6), (k / 6) * Math.PI * 2 + Math.PI / 2 + R(-0.3, 0.3));
   }
-  { const [x1, z1] = ring(1), [x4, z4] = ring(4); b.box('wood', 0.16, 0.16, Math.hypot(x4 - x1, z4 - z1), (x1 + x4) / 2, 3.35, (z1 + z4) / 2, Math.atan2(x4 - x1, z4 - z1), false); }
+  // A trained vine clings to the crosspiece between the reused shafts.
+  const vine = new THREE.CatmullRomCurve3(Array.from({length:30},(_,i)=>{
+    const t=i/29, d=3.4-6.8*t;
+    return V3(9+.5*d+.087*Math.sin(40*t),3.46+.12*Math.sin(t*28),9+.866*d+.12*Math.cos(t*40));
+  }));
+  b.box('wood',.18,.17,7.36,9,3.34,9,Math.PI/6,false);
+  b.geo('wood',new THREE.TubeGeometry(vine,40,.046,5),0,0,0,0,false,0,0,true);
+  for(let i=0;i<28;i++){
+    const a=vine.getPoint(i/28), c=a.clone().add(V3(R(-.38,.38),R(-.84,-.22),R(-.25,.25)));
+    const shoot=new THREE.QuadraticBezierCurve3(a,a.clone().add(V3(.3,.19,-.14)),c);
+    b.geo('wood',new THREE.TubeGeometry(shoot,6,.012,3),0,0,0,0,false,0,0,true);
+    for(let j=0;j<6;j++) {
+      const p=shoot.getPoint(R(.1,.98));
+      b.geo('leaf',new THREE.CircleGeometry(R(.062,.14),5),p.x,p.y,p.z,R(0,6),false,R(-1,1),R(-1,1),true);
+    }
+  }
   markReadable('sophia', 9, 1.0, 9 - 3.4 + 0.9);
 }
 
@@ -633,19 +682,7 @@ export function adCaballum(b: Builder) {
     b.box('brick', 0.95, 4.4, 0.65, cx + L / 2 + Math.cos(a) * 2.0, -0.3, cz + Math.sin(a) * 2.0, -a + Math.PI / 2);
   }
   b.geo('roof', new THREE.ConeGeometry(2.7, 1.3, 14, 1, false, 0, Math.PI), cx + L / 2, 4.75, cz, Math.PI / 2, false);
-  // Two bays, domes inside, square drums (tiburia) with pyramid roofs outside, the east one higher.
-  for (const [dx, th] of [[-2.9, 2.6], [2.9, 3.3]] as const) {
-    const g = new THREE.SphereGeometry(2.7, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    b.geo('plaster', inward(g), cx + dx, H - 0.6, cz, 0, false);
-    b.box(rub, 6.0, th, 6.0, cx + dx, H - 0.3, cz, 0);
-    pyramidRoof(b, 6.5, 1.7, cx + dx, H - 0.3 + th, cz);
-    // A slit window in each free side of the drum.
-    for (const s of [-1, 1]) b.box('iron', 0.3, 0.8, 0.25, cx + dx, H + th * 0.35, cz + s * 3.0, 0, false);
-  }
-  // The transverse arch between the bays, on pilasters.
-  b.box(rub, 0.8, 1.1, W - 2 * T, cx, H - 0.6, cz, 0, false);
-  b.box(rub, 0.8, H - 0.6, 0.6, cx, -0.3, cz - W / 2 + T + 0.3);
-  b.box(rub, 0.8, H - 0.6, 0.6, cx, -0.3, cz + W / 2 - T - 0.3);
+  twinVaults(b,cx,cz,L,W,H,T);
   // Altar of a Roman altar stone, candles; a lamp at the door.
   b.box('marble', 1.2, 0.95, 0.75, cx + L / 2 - 1.0, -0.2, cz);
   candle(b, cx + L / 2 - 1.0, 0.75, cz - 0.28, 0.38); candle(b, cx + L / 2 - 1.0, 0.75, cz + 0.25, 0.33);

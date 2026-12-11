@@ -143,7 +143,7 @@ export function buildHouse(b: Builder, lot: Lot) {
   let jetty = 0;
   if (front) {
     const width = lot.street ?? 2;
-    jetty = facade(b, acc, { a: front.a, b: front.b, out: front.out, base, h1, h: Math.max(h, h1 + 0.01), lower, upper, street: width, lamp: rand() < 0.2, stair: fp?.stair, seed });
+    jetty = facade(b, acc, { a: front.a, b: front.b, out: front.out, base, h1, h: Math.max(h, h1 + 0.01), lower, upper, street: width, lamp: rand() < 0.28, stair: fp?.stair, seed });
     withStream(seed * 11 + 4, () => buildFront(acc, front, fp!, lower === 'brick' ? 'brick' : 'block', seed));
     if (jetty > 0) c = c.map((p, i) => (i < 2 ? p.clone().addScaledVector(front.out, jetty) : p));
   } else {
@@ -177,7 +177,7 @@ export function buildHouse(b: Builder, lot: Lot) {
   // old roofs sag more along the ridge.
   const shU = rand(), sagU = rand();
   const shingle = shU < (front ? 0.06 : h < 6 ? 0.3 : 0.12);
-  const opts = { pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: sagU < 0.3 ? sagU * 0.5 : 0, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
+  const opts = { pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .038 + sagU * .124, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
   if (rand() < 0.16) {
     const ryL = ryOf(e) + (rand() < 0.5 ? 0 : Math.PI), run = lenV + 0.6, hHigh = h + lenV * 0.28, hLow = h - 0.15;
     tiledLeanTo(acc, lenU + 0.5, run, hHigh, hLow, centre.x, centre.y, ryL, opts.pitch);

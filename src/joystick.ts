@@ -2,7 +2,7 @@
 // the screen. Pointer Events, so the same code serves touch and mouse, and
 // several fingers at once (one moving, one looking).
 
-const RADIUS = 52; // px the knob may travel from the centre
+const RADIUS = 40; // px the knob may travel from the centre
 const DEADZONE = 0.12;
 const RUN_AT = 0.9;
 
@@ -74,6 +74,15 @@ export class Joystick {
     const endLook = (e: PointerEvent) => { if (e.pointerId === this.lookId) this.lookId = null; };
     canvas.addEventListener('pointerup', endLook);
     canvas.addEventListener('pointercancel', endLook);
+    canvas.addEventListener('lostpointercapture', endLook);
+  }
+
+  reset() {
+    this.active = this.run = false;
+    this.x = this.y = this.lookX = this.lookY = 0;
+    this.stickId = this.lookId = null;
+    this.base.classList.remove('held');
+    this.knob.style.transform = 'translate(-50%, -50%)';
   }
 
   private moveStick(e: PointerEvent) {

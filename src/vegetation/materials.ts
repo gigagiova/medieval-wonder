@@ -208,6 +208,8 @@ export function impostorMaterial(p: TreePack): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
   m.envMapIntensity = 0;
   m.customProgramCacheKey = () => 'veg-impostor';
+  m.transparent = true; m.depthWrite = false; m.forceSinglePass = true;
+  m.side = THREE.FrontSide;
   const imp = p.imp!;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, vegUniforms, { tImp: { value: p.tex.imp }, tImpN: { value: p.tex.impN }, uGrid: { value: new THREE.Vector2(imp.cols, imp.rows) } });
@@ -239,23 +241,17 @@ export function impostorMaterial(p: TreePack): THREE.MeshStandardMaterial {
         ${atmosGLSL}
         uniform sampler2D tImp; uniform sampler2D tImpN; uniform vec2 uGrid; uniform float uFade;
         varying vec3 vWPosV; varying float vDist; varying vec2 vIUv; varying vec4 vFrame; varying vec3 vRight; varying vec3 vFwd; varying vec2 vTintI; varying vec2 vBand;
-        float bayer4(vec2 p){
-          ivec2 q = ivec2(mod(p, 4.0));
-          int i = q.x + q.y * 4;
-          int m[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
-          return (float(m[i]) + 0.5) / 16.0;
-        }
         vec2 cell(float col, float row, vec2 uv){ return (vec2(col, row) + clamp(uv, 0.002, 0.998)) / uGrid; }`)
       .replace('#include <map_fragment>', `
-        float th = bayer4(gl_FragCoord.xy);
-        // (the switch from the last mesh LOD is outright; only the far edge melts into the fog)
-        if (th < clamp((vDist - (vBand.y - uFade * 3.0)) / (uFade * 3.0), 0.0, 1.0)) discard;
         // the baked view nearest the direction of the camera
         float col = vFrame.x;
         vec2 iuv = cell(col, vFrame.w, vIUv);
         vec4 ia = texture(tImp, iuv);
-        // coverage as a screen-door: sparse, half-bare crowns stay see-through in the fog
-        if (ia.a < 0.25 + 0.5 * th) discard;
+        // Keep continuous crown coverage. The fog already fades the
+        // far view, so avoid screen-fixed stippling across the silhouettes.
+        float coverage = smoothstep(.16,.74,ia.a) * (1.0-smoothstep(vBand.y-14.,vBand.y,vDist));
+        if(coverage<.025) discard;
+        diffuseColor.a=coverage;
         vec3 hc = ia.rgb;
         float hh = vTintI.y;
         hc = (hh < 0.5 ? mix(hc * vec3(0.92, 0.98, 1.04), hc, hh * 2.0) : mix(hc, hc * vec3(1.08, 1.0, 0.86), hh * 2.0 - 1.0)) * vTintI.x;

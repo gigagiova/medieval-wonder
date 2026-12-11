@@ -854,3 +854,13 @@ sources and certainty per group are in `tools/npc3/wardrobe.json` and
 How the belts are fitted is an engineering choice, not evidence: the belt
 draws the tunic in by a physical solve that keeps every panel's dimensions
 (the cloth gathers); the gown's bodice is already fitted at the waist.
+
+## Notes on the December reconstruction
+
+**Attested.** Trajan’s arch, the Roman remains and the church of Sant’Ilario have physical evidence. The double domes at Sant’Ilario follow its surviving plan. Its date straddles the target year. See the monument entries above, Bertelli Buquicchio and Rotili in §1. The location marked Sancta Sophia still shows the orchard in this reconstruction. The foundation associated with Arechis II lies decades in the future.
+
+**Inferred.** The two successive vaulted bays at San Pietro ad Caballum take Sant’Ilario as an analogue. Reused stone, incremental masonry repairs and small shutters illustrate plausible building practice. These details vary within the registered blocks and leave streets and open areas in place.
+
+**Hypothesis and storytelling.** The locations of particular households and trades, arrangement of stalls, vessels and food, working mill mechanism, doors, fire baskets, fabrics and liturgical furnishings form a conjectural scene. The model does not date a surviving watermill to AD 700. The stump, roots and votives by the Sabato illustrate the later *Vita Barbati* tradition. The trail joins this legend to invented witnesses and older material. Its five stops have no claim to constitute a historical itinerary.
+
+**Graphic conventions.** The title illustration and seal are imaginative. The folded, ink-washed sheet, compass, Latin labels, scale, coloured pins and journal serve navigation. They are modern graphic choices inspired by old paper maps. The hatching follows the game terrain. The Sabato stroke continues to the page edge past the surveyed line. This decorative extension affects only the sheet.

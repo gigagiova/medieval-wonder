@@ -26,3 +26,8 @@ The original photo-scanned texture sets below are from [Poly Haven](https://poly
 `charcoal_a` is an original generated charcoal-bed image, created with OpenAI image generation for this game. It is **not a photograph or a measured material scan**. The game uses a 512² albedo, a neutral 1×1 normal and a 1×1 fully rough packed map, with KTX2 and WebP fallback. No Voronoi grain or crack pattern is used. Ember glow and animated flames are rendered separately from the image.
 
 The source prompt/provenance is in `charcoal-sources.json`. Package a source PNG with `node tools/bake-charcoal.mjs SOURCE_PNG`; set `CHARCOAL_ENCODER_MODULE` to an externally installed `ktx2-encoder/dist/node/index.js` for KTX2 encoding. The previously trialled wood-grain/chunk approach is not used in this material.
+
+The grass and trodden soil in `sward_a` and `sward_n` come from
+[Grass Path 2](https://polyhaven.com/a/grass_path_2) by Poly Haven,
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/). The colour and
+normal maps were reduced to 768 px and encoded as WebP and KTX2.

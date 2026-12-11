@@ -3,6 +3,9 @@
 export class Soundscape {
   ctx = new AudioContext();
   private master = this.ctx.createGain();
+  private river = this.ctx.createGain();
+  private hearth = this.ctx.createGain();
+  private snap = 0;
   private wind = this.ctx.createGain();
   private chant = this.ctx.createGain();
   private wet = this.ctx.createGain();
@@ -44,6 +47,16 @@ export class Soundscape {
     this.wind.gain.value = 0.35;
     src.start();
 
+    // The rush of water and a low fire bed share the noise buffer. Offset
+    // their loops, separate their spectra and swell with physical proximity.
+    for (const [gain,hz,offset] of [[this.river,1250,1.31],[this.hearth,218,.57]] as const) {
+      const layer=c.createBufferSource(), band=c.createBiquadFilter();
+      layer.buffer=this.noise;
+      layer.loop=true;
+      band.type='bandpass'; band.frequency.value=hz; band.Q.value=.55;
+      layer.connect(band); band.connect(gain); gain.gain.value=0;
+      gain.connect(this.dry); layer.start(0,offset);
+    }
     // Chant: an open fifth with slow vowel-like formant sweeps.
     const form = c.createBiquadFilter();
     form.type = 'bandpass'; form.frequency.value = 700; form.Q.value = 3;
@@ -88,7 +101,21 @@ export class Soundscape {
     s.start(t, Math.random() * 3, 0.15);
   }
 
-  update(dt: number, under: number, distChurch: number) {
+  update(dt: number, under: number, distChurch: number, river:number, heat:number) {
+    const c=this.ctx,t=c.currentTime;
+    this.river.gain.setTargetAtTime(.34*river*(1-under),t,.48);
+    this.hearth.gain.setTargetAtTime(.21*heat,t,.18);
+    if(heat>.06 && t>this.snap) {
+      // A rapid initial fracture followed by a short, dull tail.
+      const spark=c.createBufferSource(), g=c.createGain(), filter=c.createBiquadFilter();
+      filter.type='highpass'; filter.frequency.value=780+Math.random()*2700;
+      spark.buffer=this.noise; spark.playbackRate.value=.8+Math.random()*.7;
+      g.gain.setValueAtTime(.44*heat,t);
+      g.gain.exponentialRampToValueAtTime(.001,t+.024+.09*Math.random());
+      spark.connect(filter);filter.connect(g);g.connect(this.dry);
+      spark.start(t,Math.random()*3,.13);
+      this.snap=t+.03+Math.random()**2*.71;
+    }
     const k = Math.min(1, dt * 2);
     this.wind.gain.value += ((1 - under) * 0.35 + under * 0.05 - this.wind.gain.value) * k;
     const chant = 0.012 + 0.05 * Math.max(0, 1 - distChurch / 45);

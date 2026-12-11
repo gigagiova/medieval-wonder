@@ -4,6 +4,7 @@ import { Builder, rng, DETAIL, type Lamp } from '../builder';
 import { MAT, SMALL, type MatName } from '../materials';
 import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
+import { curtainRepairs } from '../arch/patina';
 import { reseedKit } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
 import { reseedShapes, ruin, arcadeGeo, archRings, quoinBox, pyramidRoof, wellHead, fallenDrum } from '../shapes';
@@ -210,6 +211,7 @@ function curtain(b: Builder, w: WallPiece) {
     const t = rand() - 0.5, y = 1 + rand() * 4;
     b.box('marble', 0.8 + rand() * 0.9, 0.5 + rand() * 0.4, 0.5, mx + (bx - ax) * t * 0.8 + ox * (T / 2 + 0.05), y, mz + (bz - az) * t * 0.8 + oz * (T / 2 + 0.05), ry, false);
   }
+  curtainRepairs(b,w.a,w.b,w.h,w.seed);
   // Brick patching and a darker, newer course along the top.
   if (rand() < 0.4) b.box('brick', L * (0.3 + rand() * 0.4), 1.2, 0.4, mx + ox * (T / 2 + 0.02), w.h * 0.55, mz + oz * (T / 2 + 0.02), ry, false);
 }

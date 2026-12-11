@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import { getMapData, type Teleport } from './world';
-import { discovered } from './benevento/secrets';
+import { VIPER_TRAIL, LORE } from './benevento/lore';
+import './atlas.css';
+import { worldTerrain } from './displace';
+import { discovered, reread } from './benevento/secrets';
 
 // A hand-drawn map of the town and its surroundings, in the manner of a
 // monastic scribe: aged parchment, sepia ink with a trembling hand,
-// watercolour washes over the houses. Drawn once to a canvas; a second
-// canvas on top carries the pulsing marker of where you stand.
+// watercolour washes over the houses. Drawn once to a canvas; a separate
+// camera transform drives the live labels, pick targets and bearings.
 
 type MapData = ReturnType<typeof getMapData>;
 
 // Region shown: north (-z) up, +x right, metres.
-const CX = -70, CZ = -60, HALF = 820;
+const CX = -290, CZ = -205, HALF = 1140;
 
 const INK = '#3b2a1a', INK_SOFT = 'rgba(59,42,26,0.55)', RED = '#8e2216';
 
@@ -25,137 +28,6 @@ function seeded(seed: number) {
   };
 }
 
-let ov: HTMLElement, cv: HTMLCanvasElement, me: HTMLCanvasElement, btn: HTMLElement;
-let drawnFor = 0; // css size the base map was drawn at
-let open = false;
-let raf = 0;
-let data: MapData | null = null;
-
-export function initMap(): void {
-  ov = document.getElementById('mapov')!;
-  cv = document.getElementById('mapcv') as HTMLCanvasElement;
-  me = document.getElementById('mapme') as HTMLCanvasElement;
-  btn = document.getElementById('mapbtn')!;
-  btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
-  btn.addEventListener('pointerdown', (e) => e.stopPropagation());
-  ov.querySelector('.close')!.addEventListener('click', (e) => { e.stopPropagation(); setOpen(false); });
-  // Tap or click outside the sheet closes.
-  ov.addEventListener('click', (e) => { if (e.target === ov) setOpen(false); });
-  addEventListener('keydown', (e) => {
-    if (e.code === 'KeyM' && !e.repeat) toggle();
-    else if (e.code === 'Escape' && open) setOpen(false);
-  });
-  addEventListener('resize', () => { if (open) layout(); });
-  if (matchMedia('(pointer: coarse)').matches) ov.querySelector('.hint')!.textContent = 'Tap a gilded mark to travel there · tap outside to close';
-  else ov.querySelector('.hint')!.textContent = 'Click a gilded mark to travel there · M or Esc to close';
-  // Travel: a tap on (or near) a gilded mark sends you there.
-  const sheet = cv.parentElement!;
-  sheet.addEventListener('pointermove', (e) => { hover = pickMark(e); sheet.style.cursor = hover ? 'pointer' : ''; });
-  sheet.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const t = pickMark(e);
-    if (!t) return;
-    const tp = (window as unknown as { __teleport?: (t: Teleport) => void }).__teleport;
-    if (tp) { tp(t); setOpen(false); }
-  });
-}
-
-let hover: Teleport | null = null;
-function markXY(t: Teleport, S: number): [number, number] {
-  const k = S / (HALF * 2);
-  return [(t.x - (CX - HALF)) * k, (t.z - (CZ - HALF)) * k];
-}
-function pickMark(e: MouseEvent): Teleport | null {
-  if (!data) return null;
-  const r = me.getBoundingClientRect();
-  const px = ((e.clientX - r.left) / r.width) * me.width, py = ((e.clientY - r.top) / r.height) * me.height;
-  let best: Teleport | null = null, bd = (me.width * 0.035) ** 2;
-  for (const t of data.teleports) {
-    const [x, y] = markXY(t, me.width);
-    const d = (x - px) ** 2 + (y - py) ** 2;
-    if (d < bd) { bd = d; best = t; }
-  }
-  return best;
-}
-
-/** Gilded travel marks: a little gold roundel with a cross, and the place name. */
-function drawMarks(ctx: CanvasRenderingContext2D, S: number, t: number) {
-  if (!data) return;
-  const r = S * 0.008;
-  for (const m of data.teleports) {
-    const [x, y] = markXY(m, S);
-    const h = hover === m;
-    const glint = 0.5 + 0.5 * Math.sin(t * 2 + x * 0.05);
-    ctx.save();
-    ctx.translate(x, y);
-    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * (h ? 1.5 : 1.15));
-    g.addColorStop(0, '#fff3c4');
-    g.addColorStop(0.45, '#d9a93e');
-    g.addColorStop(1, '#7a5418');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = Math.max(1, S * 0.0016);
-    ctx.beginPath();
-    ctx.arc(0, 0, r * (h ? 1.45 : 1.1), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(80,40,10,${0.7 + glint * 0.3})`;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.55, 0); ctx.lineTo(r * 0.55, 0);
-    ctx.moveTo(0, -r * 0.55); ctx.lineTo(0, r * 0.55);
-    ctx.stroke();
-    if (h) {
-      ctx.font = `italic ${Math.max(11, S * 0.017)}px 'IM Fell English', Georgia, serif`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(236,222,190,0.85)';
-      ctx.strokeText(m.name, 0, -r * 1.9);
-      ctx.fillStyle = h ? RED : INK;
-      ctx.fillText(m.name, 0, -r * 1.9);
-    }
-    ctx.restore();
-  }
-}
-
-function toggle() { setOpen(!open); }
-
-function setOpen(v: boolean) {
-  if (v === open) return;
-  open = v;
-  ov.classList.toggle('open', v);
-  btn.setAttribute('aria-expanded', String(v));
-  if (v) {
-    if (document.pointerLockElement) document.exitPointerLock();
-    layout();
-    const tick = () => { drawMarker(); if (open) raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-  } else cancelAnimationFrame(raf);
-}
-
-/** Size the sheet to the viewport and (re)draw the base map if needed. */
-function layout() {
-  const size = Math.floor(Math.min(innerWidth * 0.94, innerHeight * 0.86, 1100));
-  const sheet = cv.parentElement!;
-  sheet.style.width = sheet.style.height = size + 'px';
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  for (const c of [cv, me]) {
-    c.style.width = c.style.height = size + 'px';
-  }
-  me.width = me.height = Math.round(size * dpr);
-  if (drawnFor !== size) {
-    drawnFor = size;
-    cv.width = cv.height = Math.round(size * dpr);
-    data ??= getMapData();
-    const ctx = cv.getContext('2d')!;
-    // Fonts first, so the cartouche never falls back.
-    Promise.all([
-      document.fonts?.load("40px 'UnifrakturMaguntia'"),
-      document.fonts?.load("italic 20px 'IM Fell English'"),
-      document.fonts?.load("20px 'IM Fell English'"),
-    ]).catch(() => {}).finally(() => drawBase(ctx, cv.width, data!));
-  }
-}
-
 // ------------------------------------------------------------------ drawing
 
 function drawBase(ctx: CanvasRenderingContext2D, S: number, d: MapData) {
@@ -164,75 +36,32 @@ function drawBase(ctx: CanvasRenderingContext2D, S: number, d: MapData) {
   const P = (x: number, z: number): [number, number] => [(x - (CX - HALF)) * k, (z - (CZ - HALF)) * k];
   ctx.clearRect(0, 0, S, S);
   ctx.save();
-  const edge = tornEdge(S, rnd);
+  const edge = tornEdge(ctx, S, rnd);
   ctx.save();
-  edge();
-  ctx.clip();
   parchment(ctx, S, rnd);
+
+  hachures(ctx, d, P, k);
   fields(ctx, d, P, k, rnd);
   rivers(ctx, d, P, k, rnd);
   roads(ctx, d, P, k, rnd);
   plots(ctx, d, P, k);
-  houses(ctx, d, P, k);
+
   for (let i = 0; i < d.trees.length; i += 2) tree(ctx, ...P(d.trees[i].x, d.trees[i].y), Math.max(k, 0.6) * 2.2, rnd);
-  wall(ctx, d, P, k, rnd);
+
+  inkwork(ctx,d,P,k,rnd);
+  wall(ctx,d,P,k,rnd);
   glyphs(ctx, d, P, k, rnd);
+  creases(ctx,S,rnd);
   fog(ctx, S, rnd);
   ctx.restore();
   burn(ctx, S, edge);
-  compass(ctx, S * 0.12, S * 0.86, S * 0.065);
-  cartouche(ctx, S * 0.045, S * 0.04, S);
-  scaleBar(ctx, S * 0.6, S * 0.93, k, S);
-  ctx.restore();
-}
+  // Cut the sheet once. Replaying this outline as a clip on every stroke
+  // forces software rasterizers to resolve thousands of complex masks.
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = '#000';
+  edge();
+  ctx.fill();
 
-/** Watercolour washes over the houses (the town raster, at 2 m), ink round the blocks. */
-function houses(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number) {
-  const r = d.raster, STEP = 4; // raster cells per map cell (2 m)
-  const n = Math.floor(r.nx / STEP), m = Math.floor(r.nz / STEP);
-  const f = new Float32Array(n * m), st = new Float32Array(n * m);
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    let h = 0, s = 0;
-    for (let b = 0; b < STEP; b++) for (let a = 0; a < STEP; a++) {
-      const v = r.grid[(j * STEP + b) * r.nx + i * STEP + a];
-      if (v === d.codes.house) h++; else if (v === d.codes.street) s++;
-    }
-    f[j * n + i] = h / (STEP * STEP); st[j * n + i] = s / (STEP * STEP);
-  }
-  const wc = document.createElement('canvas');
-  wc.width = n; wc.height = m;
-  const wctx = wc.getContext('2d')!;
-  const img = wctx.createImageData(n, m);
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const q = j * n + i, o = q * 4, v = f[q];
-    const x = r.x0 + (i + 0.5) * STEP * r.res, z = r.z0 + (j + 0.5) * STEP * r.res;
-    const t = 0.5 + 0.5 * Math.sin(x * 0.02 + Math.sin(z * 0.015) * 2) * Math.cos(z * 0.018 - x * 0.006);
-    if (v > 0.3) {
-      img.data[o] = 200 - 25 * t; img.data[o + 1] = 135 + 25 * t; img.data[o + 2] = 95 + 10 * t; img.data[o + 3] = Math.min(190, v * 260);
-    } else if (st[q] > 0.4) {
-      img.data[o] = 240; img.data[o + 1] = 228; img.data[o + 2] = 198; img.data[o + 3] = 110;
-    }
-  }
-  wctx.putImageData(img, 0, 0);
-  const [x0, y0] = P(r.x0, r.z0);
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.drawImage(wc, x0, y0, n * STEP * r.res * k, m * STEP * r.res * k);
-  ctx.restore();
-  // Each house on its traced footprint, in a fine ink line over the wash.
-  ctx.save();
-  ctx.strokeStyle = 'rgba(59,42,26,0.5)';
-  ctx.fillStyle = 'rgba(176,112,72,0.22)';
-  ctx.lineWidth = Math.max(0.35, k * 0.18);
-  ctx.lineJoin = 'round';
-  for (const c of d.houses) {
-    ctx.beginPath();
-    c.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
   ctx.restore();
 }
 
@@ -250,6 +79,34 @@ function plots(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numb
     ctx.strokeStyle = 'rgba(70,60,40,0.3)';
     ctx.lineWidth = Math.max(0.5, k * 0.25);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Short bundles of fine pen strokes follow the fall of the land outside town. */
+function hachures(ctx: CanvasRenderingContext2D, d: MapData, P: (x:number,z:number)=>[number,number], k:number) {
+  const random = seeded(514);
+  ctx.save();
+  ctx.lineWidth = .86;
+  for (let i=0; i<5400; i++) {
+    const x=CX+(random()*2-1)*HALF, z=CZ+(random()*2-1)*HALF;
+    if (insidePoly(x,z,d.wall)) continue;
+    const dx=worldTerrain(x+18,z)-worldTerrain(x-18,z);
+    const dz=worldTerrain(x,z+18)-worldTerrain(x,z-18);
+    const slope=Math.min(1,Math.hypot(dx,dz)/6);
+    if (slope<.22) continue;
+    ctx.save();
+    ctx.translate(...P(x,z));
+    ctx.rotate(Math.atan2(dz,dx));
+    ctx.strokeStyle='rgba(76,49,22,'+(.11+.2*slope)+')';
+    ctx.beginPath();
+    for (let j=-3;j<=3;j++) {
+      const y=j*3.3, len=k*(6+19*slope)*(1-.06*Math.abs(j))*(.62+random()*.38);
+      ctx.moveTo(-len*.5,y+random());
+      ctx.quadraticCurveTo(0,y+random()*2,len*.5,y*1.12);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -281,19 +138,36 @@ function rivers(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const r of d.rivers) {
-    const pts = r.pts.map(([x, z]) => P(x, z));
+    // Take the upstream stroke out through the paper edge at the survey limit.
+    // Keep the confluence untouched. This extension is ink on the sheet only.
+    const points = r.pts.slice();
+    if (r.name === 'Sabbatus') {
+      const [x,z] = points[0];
+      points.unshift([x-72,CZ+HALF+10],[x-54,z+89],[x-18,z+38]);
+    }
+    const pts = points.map(([x, z]) => P(x, z));
     ctx.strokeStyle = 'rgba(110,130,125,0.45)';
     ctx.lineWidth = r.w * k * 1.2;
     wobblyPath(ctx, pts, rnd, 0.5); ctx.stroke();
     ctx.strokeStyle = INK_SOFT;
     ctx.lineWidth = Math.max(0.6, k * 0.6);
     for (const s of [-1, 1]) {
-      const side = r.pts.map(([x, z], i) => {
-        const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)];
+      const side = points.map(([x, z], i) => {
+        const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
         const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
         return P(x - (dz / l) * s * r.w * 0.6, z + (dx / l) * s * r.w * 0.6);
       });
       wobblyPath(ctx, side, rnd, 0.6); ctx.stroke();
+      ctx.save();
+      ctx.strokeStyle = '#382e1a47';
+      ctx.lineWidth = .85;
+      for (const f of [.28,.63,.87,1.17]) {
+        const wash = side.map(([x,y],i):[number,number]=>[x*f+pts[i][0]*(1-f),y*f+pts[i][1]*(1-f)]);
+        ctx.setLineDash([14+9*f, 4, 3, 6, 32, 9]);
+        wobblyPath(ctx, wash, rnd, .74);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     const mid = r.pts[Math.floor(r.pts.length * 0.35)], nx = r.pts[Math.floor(r.pts.length * 0.35) + 3];
     const [lx, ly] = P(mid[0], mid[1]);
@@ -357,7 +231,6 @@ function wall(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numbe
     if (t.kind !== 0) ctx.arc(x, y, w * 0.9, 0, Math.PI * 2);
     else ctx.rect(x - w * 0.8, y - w * 0.8, w * 1.6, w * 1.6);
     ctx.fill(); ctx.stroke();
-    if (t.name) label(ctx, t.name, x - w * 2, y - w * 2.4, Math.max(9, k * 14), 0, true, 'right');
   }
   for (const g of d.gates) {
     const [x, y] = P(g.at[0], g.at[1]);
@@ -368,9 +241,52 @@ function wall(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numbe
     ctx.moveTo(x - w * 0.7, y + w * 0.6); ctx.lineTo(x - w * 0.7, y - w * 0.1);
     ctx.arc(x, y - w * 0.1, w * 0.7, Math.PI, 0); ctx.lineTo(x + w * 0.7, y + w * 0.6);
     ctx.stroke();
-    label(ctx, g.name, x, y + w * 2.4, Math.max(9, k * 14), 0, true, 'center');
   }
   ctx.restore();
+}
+
+// Overprinted ochres and oxblood. A slight displacement of the wash
+// leaves a fine line of unpainted paper inside the pen outline.
+function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[number,number],k:number,rnd:()=>number){
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.strokeStyle='#4d301bbb';ctx.lineWidth=.64*k;
+  for(const polygon of d.houses){
+    const points=polygon.map(([x,z])=>P(x,z));
+    const [u,v]=points[0];
+    const tone=Math.sin(u*.031)+Math.sin(v*.039)+rnd()*.84;
+    ctx.fillStyle=tone>1?'#9945218f':tone<0?'#86543460':'#b879337d';
+    wobblyPath(ctx,points,rnd,1.42,true);ctx.fill();
+    wobblyPath(ctx,points,rnd,.48,true);ctx.stroke();
+  }
+  // Fine pen hatching in the larger fields, clipped to their boundaries.
+  ctx.lineWidth=.48;ctx.strokeStyle='#56391c8c';
+  for(const plot of d.plots){
+    if(!['vinea','pomarium','orto','hortulus'].includes(plot.kind))continue;
+    const pts=plot.pts.map(([x,z])=>P(x,z));
+    const xx=pts.map(p=>p[0]),yy=pts.map(p=>p[1]);
+    const l=Math.min(...xx),r=Math.max(...xx),t=Math.min(...yy),b=Math.max(...yy);
+    ctx.save();wobblyPath(ctx,pts,rnd,.15,true);ctx.clip();
+    for(let x=l-(b-t);x<r;x+=3+rnd()){
+      ctx.beginPath();ctx.moveTo(x,t);ctx.lineTo(x+(b-t)*.6+rnd(),b);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function creases(c:CanvasRenderingContext2D,S:number,rnd:()=>number){
+  for(const horizontal of [false,true]){
+    c.save();
+    if(horizontal){c.translate(S,0);c.rotate(Math.PI/2)}
+    for(let i=1;i<5;i++){
+      const x=S*i/5;
+      const g=c.createLinearGradient(x-25,0,x+12,0);
+      for(const [v,col] of [[0,'#492a1300'],[.56,'#492a130c'],[.655,'#5335202a'],[.675,'#fff7d86b'],[.8,'#fff7d81c'],[1,'#fff7d800']] as const)g.addColorStop(v,col);
+      c.fillStyle=g;c.fillRect(x-25,0,38,S);
+      for(let j=0;j<680;j++){c.fillStyle=rnd()<.6?'#fff4cc80':'#56361744';c.fillRect(x+(rnd()-.5)*3,rnd()*S,rnd(),rnd()*6)}
+    }
+    c.restore();
+  }
 }
 
 /** Landmark glyphs and names; discovered writings get a red dot. */
@@ -408,7 +324,6 @@ function glyphs(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
     if (!l) return;
     const [x, y] = P(l.x, l.z);
     draw(x, y);
-    label(ctx, text, x + dx * s, y + dy * s, sz, 0, false, 'center');
   };
   mark('Curtis Ducis', tower, 'Curtis Ducis');
   mark('Episcopium', church, 'S. Maria · Episcopium');
@@ -429,41 +344,19 @@ function glyphs(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
   mark('Nux Sacra', (x, y) => tree(ctx, x, y + s, s * 0.6, rnd), 'Nux');
   mark('Molendinum', (x, y) => { ctx.beginPath(); ctx.arc(x, y, s * 0.8, 0, Math.PI * 2); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * s * 0.8, y + Math.sin(a) * s * 0.8); } ctx.stroke(); });
   mark('Pons Leprosus', () => {}, 'Pons Leprosus');
-  // Quarters, large and faint.
-  ctx.globalAlpha = 0.5;
-  for (const q of d.districts) {
-    if (!['curtis', 'platea', 'insulaeOccidentales', 'hortiSeptentrionales', 'ripaSabbati'].includes(q.id)) continue;
-    const [x, y] = P(q.center[0], q.center[1]);
-    label(ctx, q.name, x, y + s * 4, sz * 1.15, -0.06, true, 'center');
-  }
-  ctx.globalAlpha = 1;
-  // Houses one can enter: a little door; found writings: a red dot.
-  const found = discovered();
-  for (const e of d.explorables) {
-    const [x, y] = P(e.x, e.z);
-    ctx.fillStyle = found.has(e.id) ? RED : 'rgba(59,42,26,0.6)';
-    ctx.beginPath(); ctx.arc(x, y, Math.max(1.8, s * 0.32), 0, Math.PI * 2); ctx.fill();
-  }
-  for (const r of d.readables) {
-    if (!found.has(r.id)) continue;
-    const [x, y] = P(r.x, r.z);
-    ctx.fillStyle = RED;
-    ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, s * 0.25), 0, Math.PI * 2); ctx.fill();
-  }
   ctx.restore();
 }
 
 /** An irregular, slightly torn rectangle; returns a function that traces it. */
-function tornEdge(S: number, rnd: () => number) {
+function tornEdge(c: CanvasRenderingContext2D, S: number, rnd: () => number) {
   const pts: [number, number][] = [];
-  const m = S * 0.018, n = 60;
-  const jag = () => (rnd() - 0.5) * S * 0.012 + (rnd() < 0.06 ? -rnd() * S * 0.018 : 0);
+  const m = S * 0.018, n = 520;
+  const jag = () => (rnd() - 0.5) * S * 0.003 + (rnd() < 0.026 ? -rnd() * S * 0.005 : 0);
   for (let i = 0; i < n; i++) pts.push([m + (i / n) * (S - 2 * m), m + jag()]);
   for (let i = 0; i < n; i++) pts.push([S - m - jag(), m + (i / n) * (S - 2 * m)]);
   for (let i = 0; i < n; i++) pts.push([S - m - (i / n) * (S - 2 * m), S - m - jag()]);
   for (let i = 0; i < n; i++) pts.push([m + jag(), S - m - (i / n) * (S - 2 * m)]);
   return () => {
-    const c = cv.getContext('2d')!;
     c.beginPath();
     pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
     c.closePath();
@@ -555,34 +448,10 @@ function tree(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, rn
   ctx.restore();
 }
 
-function tomb(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, rnd: () => number) {
-  const s = k * 1.3;
-  ctx.save();
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = 'rgba(235,225,200,0.9)';
-  ctx.lineWidth = Math.max(0.7, k * 0.16);
-  if (rnd() < 0.5) {
-    ctx.beginPath();
-    ctx.moveTo(x, y - s * 1.8); ctx.lineTo(x, y + s * 0.4);
-    ctx.moveTo(x - s * 0.7, y - s * 1.1); ctx.lineTo(x + s * 0.7, y - s * 1.1);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(x - s * 0.6, y + s * 0.4);
-    ctx.lineTo(x - s * 0.6, y - s * 1.0);
-    ctx.arc(x, y - s * 1.0, s * 0.6, Math.PI, 0);
-    ctx.lineTo(x + s * 0.6, y + s * 0.4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, rot = 0, italic = false, align: CanvasTextAlign = 'left') {
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(rot);
+  ctx.rotate(Math.cos(rot)<0 ? rot+Math.PI : rot);
   ctx.font = `${italic ? 'italic ' : ''}${Math.max(9, size)}px 'IM Fell English', Georgia, serif`;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
@@ -618,8 +487,6 @@ function fog(ctx: CanvasRenderingContext2D, S: number, rnd: () => number) {
 
 function burn(ctx: CanvasRenderingContext2D, S: number, edge: () => void) {
   ctx.save();
-  edge();
-  ctx.clip();
   // Darkened, scorched rim inside the torn edge.
   for (let i = 0; i < 6; i++) {
     edge();
@@ -679,118 +546,268 @@ function compass(ctx: CanvasRenderingContext2D, x: number, y: number, r: number)
   ctx.restore();
 }
 
-function cartouche(ctx: CanvasRenderingContext2D, x: number, y: number, S: number) {
-  const w = S * 0.32, h = S * 0.1;
-  ctx.save();
-  ctx.translate(x, y);
-  // Scroll body with curled ends.
-  ctx.fillStyle = '#f0e2bf';
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = Math.max(1, S * 0.0018);
-  ctx.beginPath();
-  ctx.moveTo(h * 0.25, 0);
-  ctx.quadraticCurveTo(w / 2, h * 0.12, w - h * 0.25, 0);
-  ctx.lineTo(w - h * 0.25, h);
-  ctx.quadraticCurveTo(w / 2, h * 1.12, h * 0.25, h);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  for (const ex of [h * 0.25, w - h * 0.25]) {
-    ctx.beginPath();
-    ctx.ellipse(ex, h / 2, h * 0.16, h * 0.52, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#d9c391';
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(ex, h / 2, h * 0.07, h * 0.3, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.fillStyle = INK;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `${h * 0.48}px 'UnifrakturMaguntia', serif`;
-  ctx.fillText('Beneventum', w / 2, h * 0.42);
-  ctx.font = `italic ${h * 0.19}px 'IM Fell English', Georgia, serif`;
-  ctx.fillStyle = RED;
-  ctx.fillText('Anno Domini DCC', w / 2, h * 0.8);
-  ctx.restore();
-}
 
-function scaleBar(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, S: number) {
-  // Roman paces (passus, ~1.48 m).
-  const passus = 1.48, n = 4, per = 50;
-  const seg = per * passus * k;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = Math.max(0.8, S * 0.0013);
-  for (let i = 0; i < n; i++) {
-    ctx.fillStyle = i % 2 ? '#ead8ad' : INK;
-    ctx.fillRect(i * seg, 0, seg, S * 0.006);
-    ctx.strokeRect(i * seg, 0, seg, S * 0.006);
-  }
-  ctx.font = `italic ${Math.max(9, S * 0.016)}px 'IM Fell English', Georgia, serif`;
-  ctx.fillStyle = INK;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  ctx.fillText(`passus ${n * per}`, 0, S * 0.012);
-  ctx.restore();
-}
+const places: Record<string,string> = {
+  'Porta Aurea':'Trajan’s arch · Look up at the dedication',
+  'Curtis Ducis':'Ducal court · Pass through the timber doors',
+  Episcopium:'The bishop’s precinct and its dry fountain',
+  'Sancta Maria':'Cathedral · A chalice on the altar',
+  Bibliotheca:'Manuscripts and a curious book press',
+  Forum:'Market stalls among Roman columns',
+  Theatrum:'The surviving seats of the Roman theatre',
+  Thermae:'The old baths',
+  Amphitheatrum:'The ruined arena',
+  'Porticus Romanae':'Roman galleries beyond the walls',
+  'Nux Sacra':'The legendary walnut · Examine the stump',
+  'Ad Caballum':'The old horse and a double-domed church',
+  'Hortus Curtis':'The duke’s orchard',
+  'Sancta Sophia':'Orchard on the site of the future church',
+  Cisterna:'Beneath the orchard · Search the plaster',
+  Iseum:'Find the serpent on a stone of Isis',
+  'Castellum Aquae':'The Roman water reservoir',
+  'Coemeterium Langobardorum':'Lombard burial ground',
+  Molendinum:'Watermill on the Sabato',
+  'Sanctus Hilarius':'A chapel outside the gate',
+  'Sanctus Petrus':'Women’s monastery outside the walls',
+  'Sanctus Modestus':'Chapel in the Triggio',
+  'Sanctus Petrus ad Forum':'Church by the old forum',
+  'Ad Sepulcra':'Stairs down to the Triggio graves',
+  'Ad Sepulcra Sancti Petri':'Steps down to the burials',
+  'Pons Leprosus':'The Via Appia across the Sabato',
+  'Pons Sancti Onuphrii':'Crossing of the Calore',
+  'Pons Maior (Ponte Fratto)':'The great bridge beyond the city',
+  'Domus Audoini':'An old soldier’s home · Search by the bed',
+  'Domus Graeca':'The household icon', 'Domus Fabri':'The joiner’s house',
+  'Domus Sculdahis':'The local officer’s house', 'Domus Viduae':'The widow’s house',
+  'Domus Notarii':'The notary’s house', Fabrica:'Blacksmith’s forge', Horreum:'Granary',
+  'Cella Vinaria':'Wine cellar', Pistrinum:'Bakery', Oratorium:'A private oratory',
+  Synagoga:'The Jewish prayer house', Aurifices:'Goldsmiths', Hospitium:'Travellers’ inn',
+  Textrinum:'Weaving room', Medicus:'The physician’s house', Figulina:'Pottery workshop',
+};
+const describe = (name:string) => places[name] ?? (/^Sepulcra/.test(name) ? 'Underground burial chamber' :
+  /^(Torre|Turris)/.test(name) ? 'Tower of the city wall' : 'Gate through the city wall');
+const trailStops = ['Nux Sacra','Domus Audoini','Iseum','Cisterna','Sancta Maria'];
+const clamp = THREE.MathUtils.clamp;
 
-// ------------------------------------------------------------------ marker
-
-const dir = new THREE.Vector3();
-function drawMarker() {
-  const ctx = me.getContext('2d')!;
-  const S = me.width;
-  ctx.clearRect(0, 0, S, S);
-  drawMarks(ctx, S, performance.now() / 1000);
-  const cam = (window as unknown as { __camera?: THREE.Camera }).__camera;
-  if (!cam) return;
-  const k = S / (HALF * 2);
-  let x = (cam.position.x - (CX - HALF)) * k, y = (cam.position.z - (CZ - HALF)) * k;
-  const m = S * 0.04;
-  const off = x < m || y < m || x > S - m || y > S - m;
-  x = Math.min(S - m, Math.max(m, x));
-  y = Math.min(S - m, Math.max(m, y));
-  cam.getWorldDirection(dir);
-  const ang = Math.atan2(dir.z, dir.x);
-  const t = performance.now() / 1000;
-  const pulse = 0.5 + 0.5 * Math.sin(t * 3.2);
-  const r = S * 0.012;
-  ctx.save();
-  ctx.translate(x, y);
-  // Pulsing ink-red halo.
-  ctx.strokeStyle = `rgba(142,34,22,${0.55 - pulse * 0.4})`;
-  ctx.lineWidth = Math.max(1, S * 0.002);
-  ctx.beginPath();
-  ctx.arc(0, 0, r * (1.6 + pulse * 1.4), 0, Math.PI * 2);
-  ctx.stroke();
-  // A little quill-tipped arrowhead along the view direction.
-  ctx.rotate(ang);
-  ctx.fillStyle = RED;
-  ctx.strokeStyle = '#2a120a';
-  ctx.lineWidth = Math.max(0.8, S * 0.0012);
-  ctx.beginPath();
-  ctx.moveTo(r * 2.0, 0);
-  ctx.quadraticCurveTo(r * 0.2, -r * 0.35, -r * 1.1, -r * 1.0);
-  ctx.quadraticCurveTo(-r * 0.55, 0, -r * 1.1, r * 1.0);
-  ctx.quadraticCurveTo(r * 0.2, r * 0.35, r * 2.0, 0);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-r * 0.6, 0);
-  ctx.lineTo(r * 1.4, 0);
-  ctx.strokeStyle = 'rgba(255,230,200,0.6)';
-  ctx.stroke();
-  ctx.restore();
-  if (!off) {
-    ctx.font = `italic ${Math.max(10, S * 0.017)}px 'IM Fell English', Georgia, serif`;
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(236,222,190,0.8)';
-    ctx.strokeText('hic es', x, y + r * 3.8);
-    ctx.fillStyle = RED;
-    ctx.fillText('hic es', x, y + r * 3.8);
+export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
+  const root=document.getElementById('mapov')!;
+  const trigger=document.getElementById('mapbtn')!;
+  root.hidden=true;
+  root.innerHTML=`<header><img src="./seal.svg" alt="" width="33"><strong>Beneventum</strong>
+    <button data-tab="0">Places</button><button data-tab="1">Journal</button>
+    <button class="close" aria-label="Close map">×</button></header>
+    <section class="sheet">
+      <canvas id="mapcv"></canvas>
+      <div class="maptools"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>
+      <button aria-label="Find me" title="Find me">◎</button></div>
+      <div class="scale"></div>
+    </section>
+    <aside>
+      <div class="entries"></div>
+      <footer><h3></h3><p></p><div><button class="bearing">Guide me</button><button class="visit gilded">Travel</button></div></footer>
+    </aside>`;
+  const get = <T extends HTMLElement = HTMLElement>(s:string)=>root.querySelector<T>(s)!;
+  const canvas=get<HTMLCanvasElement>('canvas'),context=canvas.getContext('2d')!;
+  const list=get('.entries'), guide=get('.bearing');
+  const base=document.createElement('canvas');
+  const beacon=document.createElement('button');
+  beacon.id='waypoint'; beacon.hidden=true;
+  beacon.innerHTML='<i>↑</i><span></span> ×';
+  beacon.title='Clear bearing';
+  document.body.appendChild(beacon);
+  let d:MapData, selected:Teleport, goal:Teleport|undefined, journal=false;
+  let x=0,z=0,k=1,w=0,h=0;
+  const dir=new THREE.Vector3(), pos=camera.position;
+  const dist=(t:Teleport)=>Math.hypot(pos.x-t.x,pos.z-t.z);
+  const screen=(t:{x:number;z:number})=>[w/2+(t.x-x)*k,h/2+(t.z-z)*k];
+  const markers:{x:number;y:number;t:Teleport}[]=[];
+  const targets:{x:number;y:number;width:number;t:Teleport}[]=[];
+  function paint() {
+    if(root.hidden) return;
+    const c=context;
+    x=clamp(x,CX-HALF+65,CX+HALF-65); z=clamp(z,CZ-HALF+65,CZ+HALF-65);
+    c.clearRect(0,0,w,h);
+    const margin=Math.min(HALF-70, Math.max(0,w/(2*k)-85));
+    const edge=Math.min(HALF-70,Math.max(0,h/(2*k)-85));
+    x=clamp(x,CX-HALF+margin,CX+HALF-margin);z=clamp(z,CZ-HALF+edge,CZ+HALF-edge);
+    c.drawImage(base,...screen({x:CX-HALF,z:CZ-HALF}) as [number,number],2*HALF*k,2*HALF*k);
+    markers.length=0;targets.length=0;
+    const boxes:number[][]=[];
+    const labels:[string,number,number,boolean][]=[];
+    c.font='16px "IM Fell English", Georgia';
+    c.textAlign='center'; c.lineJoin='round';
+    const circle=(a:number,b:number,r:number,col:string,stroke:string)=>{
+      c.fillStyle=col;c.strokeStyle=stroke;c.lineWidth=1.6;
+      c.beginPath();c.arc(a,b,r,0,Math.PI*2);c.fill();c.stroke();
+    };
+    for (const t of [selected,...d.teleports]) {
+      const [a,b]=screen(t), hot=t===selected;
+      if (a<0||a>w||b<0||b>h||(!hot && a<(w<600?88:124) && b<(w<600?88:124))||markers.some(m=>Math.hypot(a-m.x,b-m.y)<13)) continue;
+      markers.push({x:a,y:b,t});
+      if(hot)circle(a,b,7,RED,'#ffefc8');
+      else {
+        c.save();c.translate(a,b);c.rotate(.785);
+        c.fillStyle=INK;c.strokeStyle='#f3e6bf';c.lineWidth=1;
+        c.fillRect(-3,-3,6,6);c.strokeRect(-3,-3,6,6);c.restore();
+      }
+      if(hot) circle(a,b,12,'transparent',RED);
+      if(!hot && labels.length>=(w<640?7:14))continue;
+      const sw=c.measureText(t.name).width/2+6;
+      const u=clamp(a,sw+4,w-sw-4);
+      for (const v of [b-18,b+28]) {
+        if (v<18 || v>h-8 || (u+sw>w-60 && v<184) || boxes.some(([p,q,r])=>Math.abs(u-p)<r+sw && Math.abs(v-q)<29)) continue;
+        targets.push({x:u,y:v-5,width:sw,t});boxes.push([u,v,sw]); labels.push([t.name,u,v,hot]); break;
+      }
+    }
+    for(const r of d.readables) if(discovered().has(r.id)){
+      const [a,b]=screen(r);circle(a,b,3.4,RED,'#fff2d0');
+    }
+    for(const [label,u,v,hot] of labels) {
+      c.strokeStyle='#ebd9b1db'; c.lineWidth=3.5;c.strokeText(label,u,v);
+      c.fillStyle=hot?RED:'#302214';c.fillText(label,u,v);
+    }
+    const [a,b]=screen(pos);
+    camera.getWorldDirection(dir);
+    c.save(); c.translate(a,b);c.rotate(Math.atan2(dir.x,-dir.z));
+    c.beginPath(); c.moveTo(0,-14);c.lineTo(9,10);c.lineTo(0,6);c.lineTo(-9,10);c.closePath();
+    c.lineWidth=2;c.strokeStyle='#fff2d9';c.fillStyle='#17667a';c.fill();c.stroke();c.restore();
+    const rose=w<600?28:42;
+    c.save();c.globalAlpha=.86;
+    compass(c,rose*1.7,rose*1.72,rose);c.restore();
+    const unit=[10,20,50,100,200,500].find(v=>v*k>=44)??500;
+    const scale=get('.scale'); scale.textContent=unit+' m';scale.style.width=unit*k+'px';
+    const bottom=screen({x:CX,z:CZ+HALF-54})[1];
+    const left=screen({x:CX-HALF+54,z:CZ})[0];
+    scale.classList.toggle('off-sheet', bottom<h-12 || left>12);
   }
+  function resize() {
+    if(root.hidden) return;
+    const ratio=Math.min(2,devicePixelRatio);
+    w=canvas.clientWidth;h=canvas.clientHeight;
+    canvas.width=w*ratio;canvas.height=h*ratio;
+    context.setTransform(ratio,0,0,ratio,0,0);
+    paint();
+  }
+  function pick(t:Teleport,center=true){
+    selected=t;
+    get('h3').textContent=t.name+' · '+Math.round(dist(t))+' m';
+    get('footer p').textContent=describe(t.name);
+    guide.textContent=goal===t?'Clear bearing':'Guide me';
+    list.querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b.dataset.name===t.name));
+    if(center){ x=t.x;z=t.z; }
+    paint();
+  }
+  function entries(){
+    list.replaceChildren();
+    root.querySelectorAll('header [data-tab]').forEach((b,i)=>b.setAttribute('aria-pressed',String(Number(journal)===i)));
+    function row(title:string,sub:string,action:()=>void){
+      const b=document.createElement('button'), detail=document.createElement('small');
+      b.textContent=title;b.dataset.name=title;detail.textContent=sub;b.append(detail);b.onclick=action;
+      list.append(b);return b;
+    }
+    if(journal){
+      const ids=[...discovered()].filter(id=>LORE[id]);
+      const pending=VIPER_TRAIL.findIndex(id=>!ids.includes(id));
+      const count=VIPER_TRAIL.filter(id=>ids.includes(id)).length;
+      const next=d.teleports.find(t=>t.name===trailStops[pending]);
+      const trail=row('The golden viper · '+count+'/5',next?'Next clue · '+next.name:'Trail complete · The gold became a chalice',()=>{if(next)pick(next)});
+      trail.disabled=!next;
+      if(!ids.length) list.insertAdjacentHTML('beforeend','<p>Read an inscription or examine a relic to keep its words here.</p>');
+      for(const id of ids.reverse()) row(LORE[id].title,'Read again',()=>{close();reread(id)});
+    } else {
+      for(const t of [...d.teleports].sort((a,b)=>dist(a)-dist(b))){
+        const b=row(t.name,describe(t.name),()=>pick(t));
+        b.classList.toggle('chosen',t===selected);
+      }
+    }
+    list.scrollTop=0;
+  }
+  function open(){
+    if(document.pointerLockElement) document.exitPointerLock();
+    if(!d) {
+      d=getMapData();
+      base.width=base.height=2048;
+      // The immutable paper contains many tiny paths. Rasterize it on the CPU
+      // and leave the GPU to composite the cached sheet and render the town.
+      drawBase(base.getContext('2d',{willReadFrequently:true})!,base.width,d);
+    }
+    trigger.setAttribute('aria-expanded','true');
+    selected=goal??d.teleports.reduce((a,b)=>dist(a)<dist(b)?a:b);
+    root.hidden=false;
+    x=goal?.x??pos.x;z=goal?.z??pos.z;
+    k=Math.max(.51,canvas.clientWidth/1400);
+    if(!goal && Math.abs(pos.x)<750 && Math.abs(pos.z)<400){
+      x=canvas.clientWidth<600?pos.x*.48:0;z=-105;
+    }
+    journal=false;entries();resize();pick(selected,false);
+    root.tabIndex=-1;root.focus({preventScroll:true});
+  }
+  function close(){
+    trigger.setAttribute('aria-expanded','false');root.hidden=true;
+  }
+  trigger.onclick=open;
+  get('.close').onclick=close;
+  root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b,i)=>b.onclick=()=>{journal=!!i;entries()});
+  get('.visit').onclick=()=>{close();goal=undefined;beacon.hidden=true;travel(selected)};
+  guide.onclick=()=>{goal=goal===selected?undefined:selected;close();update()};
+  beacon.onclick=()=>{goal=undefined;beacon.hidden=true};
+  addEventListener('resize',resize);
+  addEventListener('keydown',e=>{
+    if(root.hidden||e.repeat) return;
+    if(e.code==='Escape'||e.code==='KeyM'){close();e.preventDefault();e.stopImmediatePropagation()}
+    if(e.code==='Tab'){
+      const nodes=Array.from(root.querySelectorAll<HTMLElement>('button:enabled'));
+      const from=nodes.indexOf(document.activeElement as HTMLElement);
+      nodes[(from+(e.shiftKey?-1:1)+nodes.length)%nodes.length]?.focus();e.preventDefault();
+    }
+  },true);
+  function zoom(f:number,u=w/2,v=h/2){
+    const n=clamp(k*f,.22,5);
+    x+=(u-w/2)*(1/k-1/n);z+=(v-h/2)*(1/k-1/n);k=n;paint();
+  }
+  const tools=root.querySelectorAll<HTMLButtonElement>('.maptools button');
+  tools[0].onclick=()=>zoom(1.5); tools[1].onclick=()=>zoom(1/1.5);
+  tools[2].onclick=()=>{x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
+  const point=(e:MouseEvent)=>{const r=canvas.getBoundingClientRect();return new THREE.Vector2(e.clientX-r.left,e.clientY-r.top)};
+  canvas.onwheel=e=>{e.preventDefault();const a=point(e);zoom(Math.exp(-e.deltaY*.0015),a.x,a.y)};
+  const pointers=new Map<number,THREE.Vector2>();
+  let anchor=new THREE.Vector2(),dragged=false;
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);anchor=point(e);pointers.set(e.pointerId,anchor);dragged=pointers.size>1;
+  };
+  canvas.onpointermove=e=>{
+    const a=pointers.get(e.pointerId); if(!a)return;
+    const b=point(e);pointers.set(e.pointerId,b);
+    if(b.distanceTo(anchor)>5)dragged=true;
+    const other=Array.from(pointers.values()).find(p=>p!==b);
+    if(other)zoom(b.distanceTo(other)/Math.max(1,a.distanceTo(other)),other.x,other.y);
+    else if(dragged){x-=(b.x-a.x)/k;z-=(b.y-a.y)/(k);paint()}
+  };
+  canvas.onpointerup=e=>{
+    if(!dragged && pointers.has(e.pointerId)){
+      const a=point(e);let nearest=24, choice:Teleport|undefined;
+      for(const m of markers){
+        const delta=Math.hypot(m.x-a.x,m.y-a.y);
+        if(delta<nearest){nearest=delta;choice=m.t}
+      }
+      if(!choice) {
+        const hit=targets.find(m=>Math.abs(a.x-m.x)<=m.width && Math.abs(a.y-m.y)<13);
+        choice=hit?.t;
+      }
+      if(choice)pick(choice);
+    }
+    pointers.delete(e.pointerId);
+  };
+  canvas.onlostpointercapture=canvas.onpointercancel=e=>{pointers.delete(e.pointerId)};
+  function update(){
+    if(!goal){beacon.hidden=true;return}
+    const distance=Math.round(dist(goal));
+    if(distance<=4){goal=undefined;beacon.hidden=true;return}
+    beacon.hidden=false;camera.getWorldDirection(dir);
+    const angle=Math.atan2(goal.x-pos.x,pos.z-goal.z)-Math.atan2(dir.x,-dir.z);
+    beacon.querySelector('i')!.style.transform='rotate('+angle+'rad)';
+    const text=goal.name+' · '+distance+' m';
+    if(beacon.querySelector('span')!.textContent!==text) beacon.querySelector('span')!.textContent=text;
+  }
+  return {update};
 }

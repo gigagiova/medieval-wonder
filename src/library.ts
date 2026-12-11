@@ -250,13 +250,10 @@ function readButton() {
   b.type = 'button';
   b.hidden = true;
   b.setAttribute('aria-label', 'Read the book');
-  b.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M16 9c-3-2-7-2.5-11-2v17c4-.5 8 0 11 2 3-2 7-2.5 11-2V7c-4-.5-8 0-11 2z"/><path d="M16 9v17"/></svg><span>Lege</span><small></small>`;
+  b.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M16 9c-3-2-7-2.5-11-2v17c4-.5 8 0 11 2 3-2 7-2.5 11-2V7c-4-.5-8 0-11 2z"/><path d="M16 9v17"/></svg><span>Read</span><small></small>`;
   b.addEventListener('click', (e) => { e.stopPropagation(); activate(); });
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
   document.body.appendChild(b);
-  addEventListener('keydown', (e) => {
-    if (e.code === 'KeyE' && !isReading()) activate();
-  });
   return b;
 }
 
@@ -299,11 +296,11 @@ export function updateLibrary(camera: THREE.Camera) {
   btn.hidden = !target && !door;
   const label = btn.querySelector('span')!, small = btn.querySelector('small')!;
   if (door) {
-    label.textContent = secret.target === 0 ? 'Inspice' : 'Claude';
+    label.textContent = secret.target === 0 ? 'Examine' : 'Close';
     small.textContent = secret.target === 0 ? 'this press sits oddly' : 'the hidden door';
     btn.setAttribute('aria-label', secret.target === 0 ? 'Examine the press' : 'Close the hidden door');
   } else if (target) {
-    label.textContent = 'Lege';
+    label.textContent = 'Read';
     small.textContent = target.text.rubric.replace(/^Incipit (liber )?/, '').split(' ').slice(0, 4).join(' ');
     btn.setAttribute('aria-label', 'Read the book');
   }

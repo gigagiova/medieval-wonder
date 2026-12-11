@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MatName } from '../materials';
-import { makeFire } from '../fire';
+import type { FireSource } from '../fire';
 import type { Cell, Lamp } from '../builder';
 import { field, fastTerrain } from '../displace';
 import { BOUNDS } from './geo';
@@ -26,15 +26,16 @@ export const R_IN = 40, R_OUT = 56;
 /** Middle detail is built within R_MID and forgotten beyond R_MID_OUT. */
 export const R_MID = 80, R_MID_OUT = 96;
 const SUPER = 4; // chunks per super-chunk side
-interface ChunkState { it: ChunkItems; status: 'lod' | 'queued' | 'building' | 'ready'; cell?: Cell; lamps: Lamp[]; fire?: THREE.Object3D; lod?: { walls: number[]; roofs: number[] };
+interface ChunkState { it: ChunkItems; status: 'fallback' | 'lod' | 'queued' | 'building' | 'ready'; cell?: Cell; lamps: Lamp[]; fire?: FireSource[]; lod?: { walls: number[]; roofs: number[] };
   /** Middle detail (kept on the GPU while within R_MID_OUT); shown when in this.cells. */
-  midCell?: Cell; midShown?: boolean; midStatus: 'none' | 'queued' | 'building' | 'ready' }
+  midCell?: Cell; midShown?: boolean; midStatus: 'fallback' | 'none' | 'queued' | 'building' | 'ready' }
 interface Super { key: number; si: number; sj: number; members: number[]; dirty: boolean; cell?: Cell; holes: Hole[] }
 
 export class FabricStream {
   chunks = new Map<number, ChunkState>();
   supers = new Map<number, Super>();
-  private workers: { w: Worker; busy: number | null }[] = [];
+  readonly fires = new Set<FireSource[]>();
+  private workers: { w: Worker; busy: number | null; mid: boolean }[] = [];
   private queue: number[] = [];
   private midQueue: number[] = [];
   /** Middle chunks that came back from the workers, uploaded one per frame. */
@@ -57,9 +58,22 @@ export class FabricStream {
     const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
     for (let i = 0; i < n; i++) {
       const w = new Worker(new URL('./fabric.worker.ts', import.meta.url), { type: 'module' });
-      const slot = { w, busy: null as number | null };
-      w.onmessage = (e: MessageEvent<ChunkResult & { mid?: boolean }>) => { slot.busy = null; if (e.data.mid) this.midArrived.push(e.data); else this.arrive(e.data); this.pump(); };
-      w.onerror = (e) => { console.warn('fabric worker error', e.message); slot.busy = null; };
+      const slot = { w, busy: null as number | null, mid:false };
+      w.onmessage = (e: MessageEvent<ChunkResult & { mid?: boolean; failed?: boolean }>) => {
+        slot.busy = null;
+        if (e.data.failed) this.fallback(e.data.key, !!e.data.mid);
+        else if (e.data.mid) this.midArrived.push(e.data);
+        else this.arrive(e.data);
+        this.pump();
+      };
+      w.onerror = (e) => {
+        e.preventDefault();
+        console.warn('fabric worker unavailable',e.message);
+        if(slot.busy!==null) this.fallback(slot.busy,slot.mid);
+        w.terminate();
+        this.workers=this.workers.filter(s=>s!==slot);
+        this.pump();
+      };
       this.workers.push(slot);
     }
     for (const s of this.supers.values()) this.rebuildSuper(s);
@@ -83,7 +97,7 @@ export class FabricStream {
   private checkWaiters() {
     this.waiters = this.waiters.filter((w) => {
       const list = this.near(w.x, w.z, w.r);
-      const done = list.filter((c) => c.status === 'ready').length;
+      const done = list.filter((c) => c.status === 'ready'||c.status==='fallback').length;
       w.prog?.(list.length ? done / list.length : 1);
       if (done === list.length) { w.res(); return false; }
       return true;
@@ -141,7 +155,18 @@ export class FabricStream {
     for (const s of this.supers.values()) if (s.dirty && budget-- > 0) this.rebuildSuper(s);
   }
 
+  // Never replace a visible stand-in with a failed, empty bake.
+  private fallback(key:number, mid:boolean) {
+    const c=this.chunks.get(key)!;
+    if(mid) c.midStatus='fallback';
+    else c.status='fallback';
+    this.checkWaiters();
+  }
   private pump() {
+    if(!this.workers.length){
+      for(const key of this.queue.splice(0)) this.fallback(key,false);
+      for(const key of this.midQueue.splice(0)) this.fallback(key,true);
+    }
     for (const slot of this.workers) {
       if (slot.busy !== null) continue;
       // Full detail first; middle detail only with a worker to spare.
@@ -149,7 +174,7 @@ export class FabricStream {
       if (k !== undefined) {
         const c = this.chunks.get(k)!;
         c.status = 'building';
-        slot.busy = k;
+        slot.busy = k; slot.mid=false;
         slot.w.postMessage({ items: c.it });
         continue;
       }
@@ -157,7 +182,7 @@ export class FabricStream {
       if (m === undefined) break;
       const c = this.chunks.get(m)!;
       c.midStatus = 'building';
-      slot.busy = m;
+      slot.busy = m; slot.mid=true;
       slot.w.postMessage({ items: c.it, mid: true });
     }
     this.stats.building = this.workers.filter((w) => w.busy !== null).length;
@@ -177,8 +202,8 @@ export class FabricStream {
     c.lamps = r.lamps.map((l, i) => ({ pos: new THREE.Vector3(...l.p), color: new THREE.Color(l.c[0], l.c[1], l.c[2]), intensity: l.i, under: l.under, seed: (r.key % 97) + i * 7.3 }));
     this.lamps.push(...c.lamps);
     if (r.flames.length) {
-      c.fire = makeFire(r.flames.map((f) => ({ pos: new THREE.Vector3(...f.p), kind: f.kind as 'torch', scale: f.scale, under: f.under })));
-      this.scene.add(c.fire);
+      c.fire = r.flames.map((f) => ({ pos: new THREE.Vector3(...f.p), kind: f.kind as FireSource['kind'], scale: f.scale, under: f.under }));
+      this.fires.add(c.fire);
     }
     c.status = 'ready';
     this.stats.ready++;
@@ -230,8 +255,7 @@ export class FabricStream {
     for (const l of c.lamps) { const i = this.lamps.indexOf(l); if (i >= 0) this.lamps.splice(i, 1); }
     c.lamps = [];
     if (c.fire) {
-      this.scene.remove(c.fire);
-      c.fire.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); if (m.material) (m.material as THREE.Material).dispose(); });
+      this.fires.delete(c.fire);
       c.fire = undefined;
     }
     c.status = 'lod';

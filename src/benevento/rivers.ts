@@ -1,3 +1,4 @@
+import { eveningSky } from '../atmosphere';
 import * as THREE from 'three';
 import { shared } from '../materials';
 import { noiseGLSL, atmosGLSL } from '../shaders';
@@ -18,7 +19,7 @@ function riverMaterial() {
       .replace('#include <common>', '#include <common>\nattribute vec2 flow;\nvarying vec3 vWorldPos;\nvarying vec2 vFlow;\nvarying float vEdge;\nattribute float edge;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvFlow = flow;\nvEdge = edge;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\nvarying vec2 vFlow;\nvarying float vEdge;\n${noiseGLSL}\n${atmosGLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\nvarying vec2 vFlow;\nvarying float vEdge;\n${noiseGLSL}\n${atmosGLSL}\n${eveningSky}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         // Slow, silty water: two drifting octaves of the shared noise texture
         // (two fetches, no per-pixel noise maths), flattened towards the banks.
@@ -41,8 +42,7 @@ function riverMaterial() {
           vec3 vdir = normalize(cameraPosition - vWorldPos);
           float fr = 0.02 + 0.98 * pow(1.0 - max(dot(vdir, rNw), 0.0), 5.0);
           vec3 rr = reflect(-vdir, rNw);
-          vec3 sky = mix(vec3(0.19, 0.195, 0.205), vec3(0.06, 0.065, 0.075), smoothstep(-0.02, 0.55, rr.y));
-          sky += vec3(0.9, 0.92, 0.95) * 0.12 * pow(max(dot(rr, uMoonDir), 0.0), 6.0);
+          vec3 sky = evening(rr) * worldLight(vWorldPos, rNw).y;
           gl_FragColor.rgb = mix(gl_FragColor.rgb, sky, fr * 0.85 * rDeep);
         }
         gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWorldPos);`);

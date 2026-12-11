@@ -27,7 +27,8 @@ self.onmessage = (e: MessageEvent<{ items: ChunkItems; mid?: boolean }>) => {
     res = { key: it.key, baked, lamps: mid ? [] : lamps, flames: mid ? [] : flames, ms: performance.now() - t0 };
   } catch (err) {
     console.error('chunk failed', it.key, err);
-    res = { key: it.key, baked: [], lamps: [], flames: [], ms: performance.now() - t0 };
+    self.postMessage({ key: it.key, mid, failed: true });
+    return;
   }
   const transfer: Transferable[] = [];
   for (const x of res.baked) { transfer.push(x.pos.buffer, x.nor.buffer, x.start.buffer, x.count.buffer, x.box.buffer); if (x.ids) transfer.push(x.ids.buffer); }

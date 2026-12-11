@@ -1,3 +1,4 @@
+import { eveningSky } from './atmosphere';
 import * as THREE from 'three';
 import { NLAMP, noiseGLSL, atmosGLSL, surfaceGLSL } from './shaders';
 import { fillTexture } from './ktx2';
@@ -37,6 +38,7 @@ export function textureSet(slot: string): TexSet {
   }
   return s;
 }
+const grass = { a: load('textures/sward_a.webp', true), n: load('textures/sward_n.webp', false) };
 const noiseTex = load('textures/noise.png', false);
 noiseTex.anisotropy = 1;
 
@@ -44,7 +46,7 @@ export const shared = {
   uTime: { value: 0 },
   uLampPos: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3(0, -999, 0)) },
   uLampCol: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3()) },
-  uFogCol: { value: new THREE.Color(0.105, 0.11, 0.118) },
+  uFogCol: { value: new THREE.Color(0.065, 0.098, 0.147) },
   uUnder: { value: 0 },
   // The key light: the bright part of the overcast in the west, low (~19°).
   uMoonDir: { value: new THREE.Vector3(-0.86, 0.33, 0.36).normalize() },
@@ -56,9 +58,7 @@ export const shared = {
   // Light field (see lightfield.ts): baked sun shadow height + mean town heights.
   uLF: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
   uLFBox: { value: new THREE.Vector4(0, 0, 1, 0) },
-  uFogK: { value: new THREE.Vector4(0.007, 0.038, 0.12, 60) },
-  uSkyGlow: { value: 0.45 },
-  uSkyK: { value: new THREE.Vector4(0.75, 0.55, 1.25, 0.11) },
+  uFogK: { value: new THREE.Vector4(0.010, 0.016, 0.105, 50) },
 };
 
 
@@ -76,11 +76,11 @@ export const MAT = {
   /** Untextured foliage: winter greens in the beds, tussocks of grass, the last leaves on the vines (a noise between dark green and dry brown). */
   leaf: 23,
   /** Untextured straw: haystacks (weathered grey-brown stalks). */
-  straw: 24,
+  straw: 24, gilt: 25,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
-export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true };
+export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true };
 
 /**
  * Per material: which texture set, metres per repeat, and gains. ALB scales
@@ -90,7 +90,7 @@ export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, w
 interface MatCfg { set: string; tile: number; alb?: number; rough?: number; nrm?: number; moss?: number; tint?: [number, number, number] }
 const CFG: Partial<Record<number, MatCfg>> = {
   0: { set: 'ashlar', tile: 2.0, alb: 0.9, moss: 0.7 },
-  1: { set: 'cobble', tile: 2.3 },
+  1: { set: 'cobble', tile: 3.15 },
   2: { set: 'plaster', tile: 2.3, alb: 0.8, moss: 0.4 },
   3: { set: 'wood', tile: 2.0, alb: 0.9, moss: 0.3 },
   4: { set: 'coppi', tile: 1.5, alb: 0.9, moss: 0.0 },
@@ -98,7 +98,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   9: { set: 'bigstone', tile: 3.0, alb: 0.85, moss: 0.8 },
   10: { set: 'basoli', tile: 1.8, alb: 0.95, moss: 0.2 },
   12: { set: 'brick', tile: 2.5, alb: 0.95, moss: 0.5 },
-  13: { set: 'rubble', tile: 2.12, alb: 0.95, moss: 0.6 },
+  13: { set: 'rubble', tile: 2.7, alb: 1.0, moss: 0.6 },
   14: { set: 'marble', tile: 1.8, alb: 0.75, moss: 0.5 },
   // One dressed stone: quoins, voussoirs, sills. Greyed towards local limestone.
   19: { set: 'block', tile: 1.4, alb: 0.95, moss: 0.5, tint: [0.98, 0.98, 1.04] },
@@ -132,7 +132,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     }
     if (id === MAT.ground) {
       const b2 = textureSet('basoli'), b3 = textureSet('mud');
-      Object.assign(uniforms, { tA2: { value: b2.a }, tN2: { value: b2.n }, tM2: { value: b2.m }, tA3: { value: b3.a }, tN3: { value: b3.n }, tM3: { value: b3.m } });
+      Object.assign(uniforms, { tA2: { value: b2.a }, tN2: { value: b2.n }, tM2: { value: b2.m }, tGrass: { value: grass.a }, tGrassN: { value: grass.n }, tA3: { value: b3.a }, tN3: { value: b3.n }, tM3: { value: b3.m } });
     }
   }
   (m as unknown as { defines: Record<string, string | number> }).defines = defines;
@@ -177,6 +177,9 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
          float sAO = clamp(S.ao * mix(0.5, 1.0, smoothstep(0.05, 0.5, S.h)), 0.0, 1.0);
          totalEmissiveRadiance += S.emi;`,
       )
+      .replace('#include <metalnessmap_fragment>',misc
+        ? 'float metalnessFactor = vMat > 24.5 ? .78 : 0.;'
+        : '#include <metalnessmap_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = S.rough;')
       .replace(
         '#include <normal_fragment_maps>',
@@ -224,39 +227,14 @@ export function makeSky(): THREE.Mesh {
       void main(){ vec4 w = modelMatrix*vec4(position,1.); vWPos = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragmentShader: /* glsl */ `
       varying vec3 vWPos;
-      uniform float uSkyGlow;
-      uniform vec4 uSkyK; // cloud belly darkening, gap brightening, horizon brightness, edge softness
       #define SKY_DOME
       ${noiseGLSL}
       ${atmosGLSL}
+      ${eveningSky}
       void main(){
-        vec3 rd = normalize(vWPos - cameraPosition);
-        float y = rd.y;
-        // A low, heavy overcast at dusk. The light is going in the west: there
-        // the lid of cloud is thinner and glows grey-white behind it; overhead
-        // and in the east it is a dark slate. Cloud masses drift slowly and
-        // read by their darker, denser bellies; thin parts let the glow through.
-        float md = max(dot(rd, uMoonDir), 0.0);
-        vec3 hor = vec3(0.19, 0.195, 0.205), zen = vec3(0.055, 0.06, 0.07);
-        vec3 col = mix(hor * uSkyK.z, zen, smoothstep(-0.02, 0.55, y));
-        vec3 glowC = vec3(0.92, 0.93, 0.95);
-        float glow = uSkyGlow * (0.28 * pow(md, 3.0) + 0.55 * pow(md, 14.0) + 0.6 * pow(md, 60.0));
-        // Cloud deck: a plane ~1.5 km up, warped so the masses billow.
-        vec2 cuv = rd.xz / (max(y, 0.0) + 0.07);
-        float t = uTime;
-        vec2 w = texture2D(uNoise, cuv * 0.035 + vec2(t * 0.0004, t * 0.0002)).rg - 0.5;
-        float c1 = texture2D(uNoise, cuv * 0.07 + w * 0.5 + vec2(t * 0.0009, 0.0)).r;
-        float c2 = texture2D(uNoise, cuv * 0.19 - w * 0.3 + vec2(t * 0.0016, t * 0.0005)).g;
-        float c3 = texture2D(uNoise, cuv * 0.53 + w * 0.2 + vec2(t * 0.0025, 0.0)).b;
-        float d = c1 * 0.55 + c2 * 0.3 + c3 * 0.15;
-        float thick = smoothstep(0.51 - uSkyK.w, 0.51 + uSkyK.w, d);
-        float far = smoothstep(0.0, 0.22, y); // the deck flattens into haze at the horizon
-        // Dense bellies darken; between them the thinner deck is paler.
-        col *= (1.0 - thick * uSkyK.x * far) * (1.0 + (1.0 - thick) * uSkyK.y * far);
-        col += glowC * glow * mix(1.0, 0.18, thick * far);
-        // Bright rims where thin cloud edges face the glow.
-        float rim = clamp(1.0 - abs(d - 0.42) * 7.0, 0.0, 1.0);
-        col += glowC * rim * 0.22 * pow(md, 5.0) * far;
+        vec3 rd=normalize(vWPos-cameraPosition);
+        float y=rd.y;
+        vec3 col=evening(rd);
         gl_FragColor = vec4(applyAtmos(col, cameraPosition + rd*uFogK.w*mix(1.0, 0.4, smoothstep(0.0, 0.5, y))), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -269,7 +247,7 @@ export function makeSky(): THREE.Mesh {
 }
 
 // Slow drifting motes around the camera, lit only by the fog colour and lamps.
-export function makeMotes(count = 2500): THREE.Points {
+export function makeMotes(count = 580): THREE.Points {
   const g = new THREE.BufferGeometry();
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count * 3; i++) pos[i] = Math.random();
@@ -296,13 +274,13 @@ export function makeMotes(count = 2500): THREE.Points {
         vA = smoothstep(12.,3.,length(mv.xyz));
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uLampPos[10]; uniform vec3 uLampCol[10];
+      uniform vec3 uLampPos[${NLAMP}]; uniform vec3 uLampCol[${NLAMP}];
       varying float vA; varying vec3 vW;
       void main(){
         float d = length(gl_PointCoord-0.5);
         float a = smoothstep(0.5,0.0,d)*vA;
         vec3 l = vec3(0.05,0.06,0.08);
-        for(int i=0;i<10;i++){ vec3 dd = uLampPos[i]-vW; l += uLampCol[i]*1.5/(1.0+dot(dd,dd)); }
+        for(int i=0;i<${NLAMP};i++){ vec3 dd = uLampPos[i]-vW; l += uLampCol[i]*1.5/(1.0+dot(dd,dd)); }
         gl_FragColor = vec4(l*a*0.4, 1.0);
       }`,
   });

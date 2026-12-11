@@ -1,0 +1,5 @@
+Beneventum
+The dusk title illustration (dusk.webp) was created for this game with OpenAI
+image generation. It is a dramatic interpretation of the town. The in-game
+plan is drawn separately from game coordinates. The small cross seal is an
+original graphic. The typeface licences are included in this directory.

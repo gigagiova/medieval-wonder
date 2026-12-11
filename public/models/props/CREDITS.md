@@ -45,3 +45,7 @@ Fetched and packed by `tools/fetch-props.ts`.
   https://sketchfab.com/3d-models/medieval-wooden-cart-c4ee19920e9b45aaa6ebe37839b1ad2a,
   licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Simplified to ~2.4k
   triangles, textures re-encoded as 1024 px webp (packed like the Poly Haven props).
+
+- [Food Apple 01](https://polyhaven.com/a/food_apple_01) from Poly Haven,
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The market uses a
+  reduced mesh with embedded vertex data and external 256 px WebP textures.

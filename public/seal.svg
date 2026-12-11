@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" fill="none" stroke="#e7bf79">
+<circle r="47"/><circle r="43" stroke-dasharray="1 4.405" stroke-width="2.8" stroke-linecap="round"/><circle r="39"/>
+<path id="arm" d="M-5 -6 Q-4 -20 -12 -33 Q0 -30 12 -33 Q4 -20 5 -6 L0 -10Z" fill="#e7bf79"/>
+<use href="#arm" transform="rotate(90)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(270)"/>
+<path d="M-17-17L17 17M17 -17L-17 17"/><circle r="7" fill="#251917"/><path fill="#e7bf79" d="M0-5L4 0L0 5L-4 0Z"/>
+<g id="gem"><path d="M16 16L24 18L26 26L18 24Z"/><circle fill="#e7bf79" cx="21" cy="21" r="1.4"/></g>
+<use href="#gem" transform="rotate(90)"/><use href="#gem" transform="rotate(180)"/><use href="#gem" transform="rotate(270)"/>
+</svg>
