@@ -27,7 +27,7 @@ const ornament = /* glsl */ `
   float cavity=mix(1.,folded.b,hasBake);
   // Muted earth pigments. Preserve the scanned yarn's local value.
   float value=dot(diffuseColor.rgb,vec3(.29,.59,.12));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(value)*vec3(1.08,.99,.91),.18);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(value)*vec3(1.08,.99,.91),.06);
   float zone=vTailor.w;
   // Dull the dye where the skirt picks up dust at ground level.
   if(abs(zone-1.)<.1 || abs(zone-6.)<.1){
@@ -35,9 +35,9 @@ const ornament = /* glsl */ `
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.074,.048),.38*dust);
   }
   float sector=atan(vTailor.x,vTailor.y)*.159154943;
-  float repeats=zone<1.5?60.:zone<2.5?15.:zone<3.5?58.:28.;
+  float repeats=zone<1.5?60.:zone<2.5?15.:zone<3.5?46.:28.;
   vec2 uv=vec2(sector*repeats,vTailor.z);
-  float band=uCut.y>2.5?.56:uCut.y>1.5?.4:.23;
+  float band=uCut.y>2.5?.81:uCut.y>1.5?.59:.31;
   if(zone>6.5)band=.71;
   if(abs(zone-5.)<.1)band=1.;
   uv.y/=band;
@@ -46,7 +46,7 @@ const ornament = /* glsl */ `
   float aa=max(.007,blur.y*.48);
   float visible=1.-smoothstep(.18,.64,max(blur.x,blur.y));
   vec3 cloth=diffuseColor.rgb;
-  vec3 thread=mix(cloth,uThread,.42);
+  vec3 thread=mix(cloth,uThread,.74);
   if(zone>.5 && uv.y<1.5){
     float seam=abs(uv.y-.5);
     float edge=rule(seam-.357,.038,aa);
@@ -55,10 +55,10 @@ const ornament = /* glsl */ `
       diffuseColor.rgb+=thread*edge*dash*visible*.36;
     } else {
       float braid=rule(abs(fract(uv.x)-.5)*.8+seam-.25,.052,max(aa,blur.x*.44));
-      float detail=edge*(.44+.56*dash)+(uCut.y>1.5?braid*.78:0.);
+      float detail=edge*(.44+.56*dash)+(uCut.y>1.5?braid*.98:0.);
       vec3 facing=mix(cloth*.73,uGround,.19);
       vec3 yarn=mix(facing,thread,clamp(detail*visible,0.,1.));
-      diffuseColor.rgb=mix(cloth,yarn,rule(seam,.5,aa)*(uCut.y>1.5?.91:.58));
+      diffuseColor.rgb=mix(cloth,yarn,rule(seam,.5,aa)*(uCut.y>1.5?.98:.72));
     }
   }
   if(abs(zone-1.)<.1 && vFab.z>.05) {

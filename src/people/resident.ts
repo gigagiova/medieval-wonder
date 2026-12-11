@@ -1,3 +1,5 @@
+import { Swing } from './performance';
+import { paint } from './paint';
 import * as T from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Rig, Movement, neutral, vec, sideName, sides } from './rig';
@@ -81,11 +83,14 @@ export class Resident {
   private readonly head: T.BufferGeometry;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
+  private readonly swing?: [Swing, Swing];
+  private carryTime = 0;
   private readonly held = new T.Group();
   private readonly hands: T.Mesh[] = [];
   private readonly jar: T.Object3D | null = null;
   private readonly grip = vec(0.025, -0.08, -0.004);
   private readonly ownMaterials: T.Material[] = [];
+  private expression: { value: number };
   private lid: { value: number };
   private updateDetail: (distance: number) => void;
   private blinkTime: number;
@@ -126,6 +131,7 @@ export class Resident {
     this.group.add(this.body);
     const vertical = !!(gear.staff || gear.spear);
     const carry = !!(gear.bucket || gear.basket || gear.lantern);
+    if (carry) this.swing = [new Swing(), new Swing()];
     this.motion = new Movement(
       rig,
       rnd(),
@@ -136,9 +142,9 @@ export class Resident {
     const c = persona.colors;
     const hood = !!outfit.spec.hood && !female && !gear.cap && !gear.helmet;
     const hs = persona.headScale ?? 1;
-    const wool = monk ? 0x43332a : pick(rnd, [0x6e5540, 0x785443, 0x435967, 0x713c2e, 0x62563d]);
+    const wool = monk ? 0x402e27 : pick(rnd, [0x785234, 0x803c39, 0x2b5965, 0x80322b, 0x565a3a]);
     const tint = c?.tunic ?? wool;
-    const outer = c?.over ?? (monk ? 0x392e27 : pick(rnd, [0x5a4939, 0x804736, 0x3b4146]));
+    const outer = c?.over ?? (monk ? 0x282027 : pick(rnd, [0x58412d, 0x79322e, 0x263746]));
     const sash = c?.belt ?? (monk ? 0xb3996e : 0x402719);
     const finish =
       monk || persona.belt === 'cord' || persona.headScale
@@ -190,13 +196,13 @@ export class Resident {
       .setRGB(1.04 - 0.09 * tan, 1 - 0.105 * tan + 0.035 * (skin?.olive ?? 0), 0.985 - 0.15 * tan)
       .multiplyScalar(skin?.light ?? 1);
     const source = meshes.get(portrait)!;
-    const { material: mat, lid } = portraitMaterial(
-      source.material,
-      portrait,
-      persona.grey ?? 0,
-      !!(gear.cap || gear.helmet || hood || female),
-    );
+    const {
+      material: mat,
+      lid,
+      expression,
+    } = portraitMaterial(source.material, portrait, persona.grey ?? 0, !!(gear.cap || gear.helmet || hood || female), seed);
     this.lid = lid;
+    this.expression = expression;
     this.blinkTime = 1.2 + 4 * seed;
     mat.normalScale.set(0.74, 0.74);
     mat.color.copy(tone);
@@ -251,6 +257,10 @@ export class Resident {
       new T.MeshStandardMaterial({ map: hand.material.map, color: tone.clone().multiplyScalar(0.84), roughness: 0.88 }),
       { skin: true },
     );
+    paint(mesh.material, 'wool');
+    paint(mat, 'face');
+    paint(palm, 'skin');
+    paint(neckMat, 'skin');
     this.ownMaterials.push(mat, neckMat, palm);
     for (const s of sides) {
       const m = new T.Mesh(hand.geometry, palm);
@@ -353,13 +363,16 @@ export class Resident {
       ground,
     );
     this.drape.tick(this.elapsed, this.pos, this.yaw, this.scale, this.simulate && this.dist < 9, this.justShown);
+    this.carryTime = this.justShown ? 0.15 : this.elapsed;
     this.justShown = false;
     this.blinkTime -= this.elapsed;
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;
+    this.expression.value = this.motion.brow;
     this.lid.value = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
     this.elapsed = 0;
     this.face.morphTargetInfluences![0] = this.motion.mouth;
+    for (const [i, hand] of this.hands.entries()) hand.morphTargetInfluences![0] = this.motion.fingers[i];
     return true;
   }
   carry(_dt: number) {
@@ -377,7 +390,15 @@ export class Resident {
     hand.updateWorldMatrix(true, false);
     this.held.position.copy(this.grip).applyMatrix4(hand.matrixWorld);
     this.group.worldToLocal(this.held.position);
-    this.held.rotation.x = 0.062 * this.motion.weights.walk * Math.sin(this.motion.phase * 2 * Math.PI);
+    if (this.swing) {
+      const length = this.lamp ? 0.2 : 0.31;
+      const t = this.carryTime;
+      this.held.rotation.set(
+        -this.swing[0].step(this.held.position.z, t, length),
+        0.12 * hand.rotation.y,
+        this.swing[1].step(this.held.position.x, t, length),
+      );
+    }
     if (this.lamp) {
       this.held.updateWorldMatrix(true, false);
       this.lamp.pos.set(0, -0.198, 0).applyMatrix4(this.held.matrixWorld);

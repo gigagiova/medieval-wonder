@@ -1893,6 +1893,13 @@ function makeUI() {
   #speech .en { margin: 0; font-size: 15px; line-height: 1.35; opacity: 0.78; }
   body.touch #speech { bottom: max(196px, calc(env(safe-area-inset-bottom, 0px) + 188px)); }
   @media (max-width: 480px) { #speech .la { font-size: 17px; } #speech .en { font-size: 14px; } }
+  /* Keep a portrait speaker's face and hands clear of the dialogue. */
+  @media (orientation: portrait) and (min-height: 521px) {
+    body.touch #speech {
+      top: calc(var(--top, 18px) + 56px); bottom: auto;
+      max-height: 29vh; max-height: 29dvh; overflow-y: auto; touch-action: pan-y;
+    }
+  }
   /* Short screens (landscape phones, small windows): up top, out of the speaker's way. */
   @media (max-height: 520px) { #speech, body.touch #speech { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); width: min(520px, calc(100vw - 180px)); padding: 9px 14px 10px; }
     #speech .who { font-size: 15px; margin-bottom: 3px; } #speech .la { font-size: 15px; margin-bottom: 4px; } #speech .en { font-size: 13px; } }`;
@@ -1922,6 +1929,7 @@ function makeUI() {
       panel.querySelector('.who')!.textContent = who;
       panel.querySelector('.la')!.textContent = `“${l.la}”`;
       panel.querySelector('.en')!.textContent = l.en;
+      panel.scrollTop = 0;
       panel.classList.add('open');
     },
     close() { panel.classList.remove('open'); },

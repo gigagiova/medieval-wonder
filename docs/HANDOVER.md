@@ -9,7 +9,9 @@ mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
 The game now uses the resident rig in src/people. See the
-[garment and portrait study](benevento/baked/README.md) for current captures.
+[movement and lighting study](benevento/acting/README.md) for current captures.
+Rebuild the walk with `node tools/people/motion.mjs`. The [acting notes](REALISM.md#acting-and-light)
+describe the captured curves, procedural gestures and material treatment.
 Rebuild the garment shapes and their companion texture together with
 `python tools/people/drapery.py`. The [bake notes](REALISM.md#baked-drapery)
 describe the dependencies and the interface to the live solver.

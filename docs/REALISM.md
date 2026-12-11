@@ -137,3 +137,23 @@ At conversation distance `subdivide.ts` evaluates the midpoint of each cubic bou
 ## Painted clothing
 
 The [previous study](benevento/garments/README.md) used a brush texture and a spring at each ankle. Those effects have been removed. The current shader in `src/people/pigment.ts` keeps narrower embroidery and running stitches on the pattern. Scanned fibre maps, textile sheen and the scene lights supply the surface detail and highlights.
+
+## Acting and light
+
+### Captured stride
+
+Run `node tools/people/motion.mjs` to regenerate `src/people/gait.json`. This uses the repository's [CMU Graphics Lab walk, 07_01](../public/models/npc/CMU-WALK-CREDITS.md). The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The tool measures the shoulder line, pelvis and arm vectors in a travelling frame. It starts the loop at the right contact, removes mean posture and smooths the two halves with a partial mirrored blend. The game reads 32 samples of 16 channels using periodic cubic interpolation. One phase drives both the captured torso and the procedural foot targets. The leg solver retains ground contact on uneven streets. Capture units and the original skeleton stay out of the game bundle.
+
+### Performance
+
+The speaking motions are authored. A shift of weight and shoulder lift precede the open palm. The wrist and fingers settle later. The resident's seed chooses timing, stance and lead hand. The free hand can turn in, open out, or join a two-handed shrug. A raised elbow lifts the mantle's guide and the cloth simulation works from that moving shape. The jaw, brow and head share the pauses in the gesture. There is no audio alignment.
+
+Baskets, buckets and lanterns pivot about the grip. The small-angle pendulum takes changes in local grip velocity as impulses on two axes. See Daniel Holden's [derivation of the underdamped spring](https://theorangeduck.com/page/spring-roll-call). The swing is bounded to allow for the body beside the load. This approximation omits item collisions and the acceleration of the entire character.
+
+### Painted planes
+
+The face shader changes the brow, cheek, nose and jaw in the scan's local coordinates. Eye masks keep their original locations. The lighting treatment groups indirect light by surface orientation. A cool half-tone and a thin lit contour separate a dark cowl from its surroundings. The existing light field governs available light, and lamp colour is preserved. The brush marks use filtered noise in the original shape's coordinates. For the principle of surface-attached marks at multiple viewing scales see Praun et al., [Real-Time Hatching](https://www.cs.princeton.edu/gfx/pubs/Praun_2001_RH/index.php). Here the marks modulate a continuous light response. No extra texture, outline pass or full-screen filter is required.
+
+[Same-view comparisons and measurements](benevento/acting/README.md)

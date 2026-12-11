@@ -45,6 +45,17 @@ audit = """
             if(baked < 0.4*w.count) throw Error('Missing garment bake on '+p.name);
         });
     }
+    // Sample the performance in body space. Camera, world translation
+    // and actor height must not contribute to limb excursion.
+    const motion={};
+    const track=(key,value)=>{
+        if(!Number.isFinite(value))throw Error(key+' is not finite');
+        const m=motion[key]??={low:value,high:value};
+        m.low=Math.min(m.low,value);
+        m.high=Math.max(m.high,value);
+    };
+    let gripError=0, chestDepth=Infinity;
+    const localChest=new THREE.Matrix4();
     for(const action of ['walk','idle','talk','bless','kneel','idle','walk']) {
         __setAnim(action);
         previous.clear();
@@ -54,6 +65,39 @@ audit = """
             for (const p of people) {
                 for (const b of p.rig.joints) {
                     if (!b.matrixWorld.elements.every(Number.isFinite)) throw Error(p.name+' '+b.name+' '+action);
+                }
+                if(f>26 && (action==='walk'||action==='talk'||action==='idle')){
+                    const {LeftForeArm,LeftHand,RightHand,Spine2}=p.rig.bones;
+                    const key=p.name+'/'+action+'/';
+                    track(key+'elbow',LeftForeArm.rotation.x);
+                    track(key+'chest',Spine2.rotation.y);
+                    track(key+'curl',p.hands[1].morphTargetInfluences[0]);
+                    if(p.swing) {
+                        track(key+'swing',p.held.rotation.x);
+                        track(key+'loaded',p.rig.bones.RightArm.rotation.x);
+                        marker.copy(p.grip).applyMatrix4(RightHand.matrixWorld);
+                        gripError=Math.max(gripError,marker.distanceTo(p.held.getWorldPosition(new THREE.Vector3())));
+                    }
+                    if(action==='talk') {
+                        // Regression guard for a hand disappearing under the
+                        // cowl. Sample the deformed fingers in chest space.
+                        localChest.copy(Spine2.matrixWorld).invert();
+                        for(const hand of p.hands) {
+                            for(let j=0;j<hand.geometry.attributes.position.count;j+=6) {
+                                hand.getVertexPosition(j,marker);
+                                marker.applyMatrix4(hand.matrixWorld).applyMatrix4(localChest);
+                                if(Math.abs(marker.x)<.14 && marker.y>.02 && marker.y<.31) {
+                                    chestDepth=Math.min(chestDepth,marker.z);
+                                }
+                            }
+                        }
+                        track(key+'jaw',p.face.morphTargetInfluences[0]);
+                        for(const [i,wrist] of [LeftHand,RightHand].entries()){
+                            marker.setFromMatrixPosition(wrist.matrixWorld);
+                            p.group.worldToLocal(marker);
+                            track(key+'hand'+i,marker.y);
+                        }
+                    }
                 }
                 const {sheets, pose} = p.drape;
                 const feet=pose.shoes.map(shoe=>pose.world[shoe.joint].clone().invert());
@@ -122,6 +166,20 @@ audit = """
             }
         }
     }
+    const span=(p,channel)=>{
+        const {low,high}=motion[p.name+'/'+channel];
+        return high-low;
+    };
+    const minimum=channel=>Math.min(...people.filter(p=>p.name+'/'+channel in motion).map(p=>span(p,channel)));
+    const movement={
+        elbow:minimum('walk/elbow'), chest:minimum('walk/chest'),
+        hand:Math.min(...people.map(p=>Math.max(span(p,'talk/hand0'),span(p,'talk/hand1')))),
+        curl:minimum('walk/curl'), loaded:minimum('walk/loaded'),
+        swing:minimum('walk/swing'), jaw:minimum('talk/jaw'), gripError, chestDepth,
+    };
+    if(!Object.values(movement).every(Number.isFinite)||movement.elbow<.22 ||movement.chest<.12||
+       movement.hand<.11||movement.curl<.025||movement.loaded<.064||movement.swing<.04||
+       movement.jaw<.54||gripError>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
     const cloth={maxIdleStep,maxOffset,maxStrain,hits,pinned,shoeContacts,toeSamples,minToeClearance};
     if(!hits || !pinned || !shoeContacts || !toeSamples || minToeClearance<0 || !(maxIdleStep<.0015 && maxOffset>.03 && maxOffset<.19 && maxStrain<.12))
         throw Error(JSON.stringify(cloth));
@@ -166,7 +224,7 @@ audit = """
         if(held(hz).some((v,i)=>!(Math.abs(v-reference[i])<1e-6))) throw Error('Step mismatch at '+hz);
     }
     if(farTriangles>=nearTriangles || restored!==nearTriangles) throw Error('Detail switch failed');
-    return {residents:people.length,frames,samples,lowest,worstSlide,cloth,nearTriangles,farTriangles};
+    return {residents:people.length,frames,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
 }
 """
 

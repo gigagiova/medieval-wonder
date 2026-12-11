@@ -163,8 +163,8 @@ export function tailor(rig: Rig, o: Pattern) {
     const side = sin(a),
       front = cos(a),
       bias = sin(2 * a + seed * 5) * 0.021;
-    if (o.mantle) return 1.135 + 0.084 * front - 0.071 * side + 0.021 * cos(a * 2 + 0.8) + bias - 0.041 * seed;
-    return 1.317 - 0.151 * Math.max(0, cos(a - 0.14)) ** 4 - 0.017 * side + 0.045 * front + bias * 0.43;
+    if (o.mantle) return 1.135 + 0.084 * front - 0.106 * side + 0.021 * cos(a * 2 + 0.8) + bias - 0.041 * seed;
+    return 1.299 - 0.19 * Math.max(0, cos(a - 0.29)) ** 6 - 0.036 * side + 0.045 * front + bias * 0.43;
   };
   const hips = { Hips: 1 };
   // Hem, knee, seat, belted waist, bloused chest, shoulder and neck form
@@ -578,16 +578,16 @@ export function tailor(rig: Rig, o: Pattern) {
       const u = 1 - ease((t - 0.08) / 0.56);
       const toPin = 2 - 2 * cos(a - pinAngle) + 3 * (t - falls[pinRow]) ** 2;
       const fold = i === 0 ? -0.006 : 0;
-      const spread = (rig.shoulder + 0.012) * shoulder + 0.009 * ease((1.31 - y) / 0.15);
+      const spread = (rig.shoulder + 0.031) * shoulder + 0.009 * ease((1.31 - y) / 0.15);
       const width = 0.076 + spread + fold;
-      const depth = 0.081 + 0.096 * front + fold + 0.011 * sin(PI * t) * ca;
-      const side = sideName(sa) + 'Arm';
+      const depth = 0.081 + 0.106 * front + fold + 0.011 * sin(PI * t) * ca;
+      const side = sideName(sa) + 'Mantle';
       const shadow = o.brooch ? 1 - 0.75 * Math.exp(-toPin * 72) : 1;
       return [
         sa * width + bake.x * 0.84,
         y + bake.y * 0.7 - 0.017 * u * ca,
         depth * ca - 0.003 + bake.z * 0.84,
-        blend('Spine2', side, 0.81 * abs(sa) ** 5 * shoulder),
+        blend('Spine2', side, 0.97 * abs(sa) ** (ca > 0 ? 1.52 : 3) * shoulder),
         (i === 0 ? 0.2 : i === 1 ? 0.6 : 1) * shadow,
         bake,
       ];
@@ -649,35 +649,41 @@ export function tailor(rig: Rig, o: Pattern) {
     const drop = 21;
     const arc = (i: number, u: number): Point => {
       const t = Math.min(i / drop, 1);
-      const w = ease((t - 0.25) / 0.73);
       const y = hem + (1.613 - hem) * t;
-      const shoulder = ease((1.518 - y) / 0.154);
+      const w = ease((y - 1.436) / 0.16);
+      const shoulder = ease((1.536 - y) / (veil ? 0.146 : 0.154));
       const gather = ease((1.542 - y) / 0.12);
       const [high, rx, rz, gap] =
         i >= drop
           ? crown[i - drop]
           : [
               y,
-              0.115 + 0.031 * (1 - t) + shoulder * (veil ? 0.104 : 0.055),
-              0.131 + 0.034 * (1 - t) + shoulder * (veil ? 0.052 : -0.035),
+              0.115 + 0.031 * (1 - t) + shoulder * (veil ? (o.mantle ? 0.173 : 0.141) : 0.055),
+              0.131 + 0.034 * (1 - t) + shoulder * (veil ? 0.078 : -0.035),
               0.93 - gather * (veil ? 0.76 : 0.57),
             ];
       const angle = gap + u * (TAU - 2 * gap);
       const fold = sample('veil', angle, t, phase);
-      const seat = 1 - ease((y - 1.43) / 0.093);
+      const seat = 1 - ease((y - 1.43) / 0.074);
       const headScale = 1 + (h - 1) * w;
       const edge = Math.min(u, 1 - u);
       const rolled = 0.003 * (1 - ease(edge * 60)) * ease(gap * 3);
       const side = sin(angle);
-      const arm = sideName(side) + 'Arm';
-      const armWeight = 0.62 * seat * abs(side) ** 5;
+      const arm = sideName(side) + 'Mantle';
+      // Bias the crown towards the nape and pull one corner over
+      // the brow. Keep the veil flat where the jar rests.
+      const peak = veil ? 0 : ease((high - 1.647) / 0.099);
+      const brow = ease((high - 1.6) / 0.082) * ease((1.733 - high) / 0.026) * ease((cos(angle) - 0.1) / 0.73);
+      const armWeight = 0.93 * seat * abs(side) ** 2;
       return [
-        (rx * headScale + rolled) * side + fold.x * 1.29,
+        (rx * headScale + rolled) * side + fold.x * 1.29 + peak * (seed - 0.61) * 0.037,
         1.54 +
           (high - 1.54) * headScale +
           fold.y * 0.61 +
-          (1 - t) ** 2 * (veil ? 0.039 * side + 0.018 * side * side : -0.022 * side * side),
-        (rz * headScale + rolled) * cos(angle) + 0.014 * w + fold.z * 1.29,
+          0.035 * peak -
+          0.014 * brow * (0.6 + side) +
+          (1 - t) ** 2 * (veil ? 0.047 * side + 0.009 * side * side : -0.022 * side * side),
+        (rz * headScale + rolled) * cos(angle) + 0.014 * w + fold.z * 1.29 - peak * 0.066 + 0.024 * brow,
         { Spine2: (1 - w) * (1 - armWeight), Head: w, [arm]: (1 - w) * armWeight },
         (0.97 - 0.32 * (1 - ease(edge * 61)) - 0.11 * (1 - t)) * (i === 0 ? 0.51 : 1),
         fold,

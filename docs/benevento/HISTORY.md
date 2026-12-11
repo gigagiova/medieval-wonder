@@ -884,3 +884,8 @@ draws the tunic in by a physical solve that keeps every panel's dimensions
 ## Baked garments and portrait lighting
 
 The clothing evidence and limits in [People](PEOPLE.md) also apply to this version. The particular folds, the way the head covering joins at the nape and the tension at the cuff are **artistic hypotheses**. The simulation illustrates a possible drape of cloth on a moving body. It does not establish the cut, weave or material properties of a surviving Beneventan garment. The modern portrait scans and adjustments to the light on them are also interpretive.
+
+
+### Movement and painted portraits
+
+The recorded stride is a modern performance from [the CMU Graphics Lab](../../public/models/npc/CMU-WALK-CREDITS.md). The gestures, facial expressions, silhouettes and lighting are artistic choices for the game. They provide no evidence for the gait, appearance or mannerisms of specific people in AD 700. The clothing and social roles retain the evidence levels in [the population notes](PEOPLE.md).
