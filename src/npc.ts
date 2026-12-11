@@ -1792,6 +1792,7 @@ class Town {
       const lookAt = a.mode === 'talk' ? player : partner
         ? _v3.copy(partner.pos).addScaledVector(UP, 1.59 * partner.scale)
         : attentive ? player : null;
+      if (p instanceof Resident) p.simulate = near;
       const moved = p.animate(dt, every, lookAt, this.o.ground);
       if (!p.visible) continue;
       if (p instanceof Resident) { if (moved) p.carry(dt); continue; }

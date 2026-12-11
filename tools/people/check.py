@@ -14,7 +14,7 @@ args = parser.parse_args()
 audit = """
 () => {
     const {people, step, THREE} = __api;
-    let maxRestError = 0, worstSlide = 0, lowest = Infinity, samples = 0, frames = 0;
+    let maxIdleStep=0, maxOffset=0, maxStrain=0, pinned=0, hits=0, shoeContacts=0, toeSamples=0, minToeClearance=Infinity, worstSlide = 0, lowest = Infinity, samples = 0, frames = 0;
     const marker = new THREE.Vector3(), previous = new Map();
     for (const p of people) {
         p.body.traverse(m => {
@@ -45,12 +45,54 @@ audit = """
                 for (const b of p.rig.joints) {
                     if (!b.matrixWorld.elements.every(Number.isFinite)) throw Error(p.name+' '+b.name+' '+action);
                 }
-                if(action==='idle' && f===149) {
-                    // The standing feet straddle the origin by 42 mm fore and aft.
-                    // Both directions should have settled after kneeling or walking.
-                    for (const [side,sign] of [['Left',1],['Right',-1]]) {
-                        const hem=p.rig.bones[side+'Hem'].position.z;
-                        maxRestError=Math.max(maxRestError,Math.abs(hem-sign*.042*.78));
+                const {sheets, pose} = p.drape;
+                const feet=pose.shoes.map(shoe=>pose.world[shoe.joint].clone().invert());
+                if(!sheets.length) throw Error('Inactive cloth on '+p.name);
+                for(const sheet of sheets) {
+                    const {x, target, last, reach, links} = sheet;
+                    for(let i=0; i<x.length; i++) {
+                        const offset=x[i].distanceTo(target[i]);
+                        if (!Number.isFinite(offset) || x[i].y<.0209) throw Error('Bad particle on '+p.name);
+                        if(!reach[i]) {
+                            if(offset>1e-6) throw Error('Loose pin on '+p.name);
+                            pinned++;
+                        }
+                        if(action==='idle' && f>138) maxIdleStep=Math.max(maxIdleStep,x[i].distanceTo(last[i]));
+                        maxOffset=Math.max(maxOffset,offset);
+                        if(action==='walk' && reach[i]) {
+                            if(!sheet.panel.shoulder && x[i].y<.36) {
+                                for(const [j,shoe] of pose.shoes.entries()) {
+                                    const height=shoe.height(x[i]);
+                                    if(height>0 && Math.abs(height-x[i].y)<1e-5) shoeContacts++;
+                                    // Check against the actual front of the boot in foot
+                                    // coordinates. The solver surface includes padding.
+                                    marker.copy(x[i]).applyMatrix4(feet[j]);
+                                    if(marker.z>.09 && marker.z<.179 && Math.abs(marker.x)<.036) {
+                                        const upper=marker.z<.11?.091:marker.z<.153?.081:.069;
+                                        minToeClearance=Math.min(minToeClearance,marker.y+.082-upper);
+                                        toeSamples++;
+                                    }
+                                }
+                            }
+                            const capsules=sheet.panel.shoulder ? pose.arms : pose.legs;
+                            for(const cap of capsules) {
+                                marker.subVectors(x[i],cap.a);
+                                marker.addScaledVector(cap.axis,-Math.max(0,Math.min(1,marker.dot(cap.axis)*cap.inv)));
+                                const gap=marker.length()-cap.radius;
+                                if(gap<-.003) throw Error('Body penetration on '+p.name+' '+gap);
+                                if(gap<.00001) hits++;
+                            }
+                        }
+                    }
+                    // Test the actual fabric edges, excluding shear and two-hop bend constraints.
+                    if(f%6===0) {
+                        let strain=0, count=0;
+                        for(let k=0;k<links.length;k+=5) {
+                            if(links[k+3]>.04) continue;
+                            strain+=Math.abs(x[links[k]].distanceTo(x[links[k+1]])/sheet.effective[k/5]-1);
+                            count++;
+                        }
+                        maxStrain=Math.max(maxStrain,strain/count);
                     }
                 }
                 if(action!=='walk' || f<60) continue;
@@ -70,7 +112,9 @@ audit = """
             }
         }
     }
-    if(!(maxRestError<.001)) throw Error('Hem failed to settle: '+maxRestError);
+    const cloth={maxIdleStep,maxOffset,maxStrain,hits,pinned,shoeContacts,toeSamples,minToeClearance};
+    if(!hits || !pinned || !shoeContacts || !toeSamples || minToeClearance<0 || !(maxIdleStep<.0015 && maxOffset>.03 && maxOffset<.19 && maxStrain<.12))
+        throw Error(JSON.stringify(cloth));
     if(!samples || lowest<-.005 || worstSlide>.002) throw Error(JSON.stringify({samples,lowest,worstSlide}));
     const detail = distance => {
         for (const person of people) person.dist=distance;
@@ -78,9 +122,34 @@ audit = """
         __api.render();
         return __api.renderer.info.render.triangles;
     };
-    const nearTriangles=detail(1), farTriangles=detail(12), restored=detail(1);
+    const nearTriangles=detail(1), farTriangles=detail(12);
+    for(let i=0;i<15;i++) step(1/60);
+    for(const p of people) {
+        if(p.drape.active || p.drape.buffer.array.some(v=>v!==0)) throw Error('Stale distant offset');
+    }
+    const restored=detail(1);
+    for(const p of people) p.pos.z+=32;
+    step(1/60);
+    for(const p of people) p.pos.z-=32;
+    step(.25);
+    for(const p of people) {
+        if(!p.drape.active || !p.drape.buffer.array.every(Number.isFinite)) throw Error('Bad reset');
+    }
+    // A held pose should produce identical results for the same elapsed
+    // physics time, independent of the display refresh rate.
+    const p=people[0], solver=p.drape;
+    const held=hz=>{
+        const tick=(dt,reset)=>solver.tick(dt,p.pos,p.yaw,p.scale,true,reset);
+        tick(1/60,true);
+        for(let j=0;j<hz;j++) tick(1/hz,false);
+        return solver.buffer.array.slice();
+    };
+    const reference=held(60);
+    for(const hz of [30,120]) {
+        if(held(hz).some((v,i)=>!(Math.abs(v-reference[i])<1e-6))) throw Error('Step mismatch at '+hz);
+    }
     if(farTriangles>=nearTriangles || restored!==nearTriangles) throw Error('Detail switch failed');
-    return {residents:people.length,frames,samples,lowest,worstSlide,maxRestError,nearTriangles,farTriangles};
+    return {residents:people.length,frames,samples,lowest,worstSlide,cloth,nearTriangles,farTriangles};
 }
 """
 

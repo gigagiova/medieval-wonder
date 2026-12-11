@@ -98,8 +98,6 @@ export class Movement {
   yawRate = 0;
   private heights = [0, 0];
   private stride = 0;
-  private hem = [0, 0];
-  private hemSpeed = [0, 0];
   private hipsInv = new T.Quaternion();
   private footInv = new T.Quaternion();
   constructor(
@@ -107,6 +105,7 @@ export class Movement {
     seed: number,
     private reach: 'none' | 'up' | 'down' | 'lamp',
     private balanced: boolean,
+    private ankleLength: boolean,
   ) {
     this.phase = seed;
     this.time = seed * 23;
@@ -219,31 +218,27 @@ export class Movement {
       const hip = -Math.atan2(z, y) - Math.acos(clamp((len * len + 0.422 ** 2 - 0.414 ** 2) / (2 * len * 0.422), -1, 1));
       const knee = PI - Math.acos(clamp((0.422 ** 2 + 0.414 ** 2 - len * len) / (2 * 0.422 * 0.414), -1, 1));
       const bend = mix(hip, -0.48, kneel);
-      const fold = mix(knee, 2.32, kneel);
+      const fold = mix(knee, 2.23, kneel);
       up.rotation.set(bend, 0, lean, 'ZXY');
       shin.rotation.x = fold;
       this.footInv.copy(up.quaternion).multiply(shin.quaternion).invert();
       up.quaternion.premultiply(this.hipsInv);
       shoe.rotation.set(mix(f.roll, 1.47, kneel), s * 0.074, 0);
       shoe.quaternion.premultiply(this.footInv);
-      // Independent skirt rails follow the knee and ankle with a little hem lag.
+      // A conservative skin envelope for the motion limits and distant LOD.
+      // Leave room for both legs inside one garment. The free edge is
+      // advanced by contact with the shins in the nearby simulation.
       const mid = b[side + 'Pleat'],
         end = b[side + 'Hem'];
-      mid.position.z = -sin(bend) * 0.406;
-      mid.position.y = mix(-0.438, -0.31, kneel);
-      // Exact critically damped response to the current ankle target.
-      // A bounded lag keeps the cloth moving through heel strike and stopping.
-      const target = z * 0.78 - 0.019 * walk;
-      const rate = 24,
-        decay = exp(-rate * dt),
-        delta = this.hem[i] - target;
-      const v = this.hemSpeed[i] + rate * delta;
-      this.hem[i] = target + clamp((delta + v * dt) * decay, -0.056, 0.056);
-      this.hemSpeed[i] = (this.hemSpeed[i] - rate * v * dt) * decay;
-      end.position.z = mix(this.hem[i], -0.235, kneel);
-      end.position.x = s * 0.091 + walk * 0.012 * sin(phi - 1.83) + 0.007 * sin(t * 2.3 + s);
-      end.rotation.set(0.033 * walk * sin(phi + PI * i), 0.045 * walk * sin(phi - 0.72), 0);
-      end.position.y = mix(-0.793 + walk * f.lift * 0.042, -0.447, kneel);
+      mid.position.z = mix(-sin(bend) * 0.236, this.ankleLength ? 0.017 : 0.113, kneel);
+      mid.position.y = mix(-0.438 + 0.126 * (1 - cos(bend)), this.ankleLength ? -0.244 : -0.354, kneel);
+      // In a kneel the front falls over the knees while the back
+      // pools behind the feet. Keep the two edges apart.
+      end.position.z = mix(z * 0.52, -0.014, kneel) - 0.055 * sin(PI * kneel);
+      mid.scale.z = 1 + (this.ankleLength ? 0.66 : 0.08) * kneel;
+      end.scale.z = 1 + 0.53 * kneel + 0.37 * sin(PI * kneel);
+      end.scale.x = 1 + 0.18 * kneel;
+      end.position.y = mix(-0.791 + walk * f.lift * 0.017, -0.397, kneel);
       const arm = b[side + 'Arm'],
         elbow = b[side + 'ForeArm'],
         hand = b[side + 'Hand'];

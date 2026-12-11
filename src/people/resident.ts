@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Rig, Movement, neutral, vec, sideName, sides } from './rig';
+import type { Drape } from './drape';
 import { tailor } from './tailor';
 import { LINES, NAMES, TITLE, type Line } from '../npc/lines';
 import type { Look, Role, Gear, OutfitDef } from '../npc';
@@ -60,6 +61,8 @@ export class Resident {
   readonly look = { yaw: 0, target: 0, timer: 0 };
   readonly walkSpeed = 1.15;
   readonly motion: Movement;
+  readonly drape: Drape;
+  simulate = true;
   readonly face: T.Mesh;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
@@ -108,7 +111,13 @@ export class Resident {
     this.group.add(this.body);
     const vertical = !!(gear.staff || gear.spear);
     const carry = !!(gear.bucket || gear.basket || gear.lantern);
-    this.motion = new Movement(rig, rnd(), vertical ? 'up' : gear.lantern ? 'lamp' : carry ? 'down' : 'none', !!gear.jar);
+    this.motion = new Movement(
+      rig,
+      rnd(),
+      vertical ? 'up' : gear.lantern ? 'lamp' : carry ? 'down' : 'none',
+      !!gear.jar,
+      long,
+    );
     const c = persona.colors;
     const hood = !!outfit.spec.hood && !female && !gear.cap && !gear.helmet;
     const hs = persona.headScale ?? 1;
@@ -136,7 +145,7 @@ export class Resident {
           : finish === 'work'
             ? 0x9d8766
             : 0x756147;
-    const { mesh, belt, updateDetail, fastening } = tailor(rig, {
+    const { mesh, belt, updateDetail, fastening, drape } = tailor(rig, {
       female,
       monk,
       long,
@@ -157,6 +166,7 @@ export class Resident {
       headScale: hs,
     });
     this.updateDetail = updateDetail;
+    this.drape = drape;
     this.ownMaterials.push(mesh.material);
 
     const skin = persona.skin,
@@ -300,7 +310,7 @@ export class Resident {
     this.group.position.copy(this.pos);
     this.group.rotation.y = this.yaw;
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
-    this.justShown = false;
+
     this.updateDetail(this.dist);
     const geometry = meshes.get(this.dist > 7 ? 'hand_far' : 'hand')!.geometry;
     for (const hand of this.hands) hand.geometry = geometry;
@@ -315,6 +325,8 @@ export class Resident {
       eye,
       ground,
     );
+    this.drape.tick(this.elapsed, this.pos, this.yaw, this.scale, this.simulate && this.dist < 9, this.justShown);
+    this.justShown = false;
     this.blinkTime -= this.elapsed;
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;

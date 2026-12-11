@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { tempera } from './pigment';
 import { skinMaterial } from '../npc/scan';
 
 // Inner portrait coordinates (mm). The eyes in each scan have different
@@ -78,6 +77,5 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
       );
   };
   m.customProgramCacheKey = () => key + '-portrait';
-  tempera(m);
   return { material: m, lid };
 }

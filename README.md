@@ -36,7 +36,7 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Townsfolk
 
-See [the garment studies](docs/benevento/garments/README.md) for the current silhouettes, colours and cloth motion. The [resident gallery](docs/benevento/residents/README.md) compares the previous and current rigs at identical camera positions. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+Nearby tunics, robes and mantles respond to movement and contact with the wearer. See the [cloth simulation study](docs/benevento/drape/README.md) for comparisons with the [painted garments](docs/benevento/garments/README.md). The [resident gallery](docs/benevento/residents/README.md) records the earlier rig work. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
 ## Checks
 

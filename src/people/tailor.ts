@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { tempera } from './pigment';
+import { Drape, type Panel } from './drape';
+import { woven } from './pigment';
 import { fabric, type FabricKind } from '../npc/fabric';
 import { Rig, sideName, sides, clamp } from './rig';
 
@@ -15,6 +16,10 @@ const TAU = 2 * PI;
 // Continuous strips that share vertices along the circumference, with
 // independent normals at woven borders. Coordinates in the standing bind pose.
 class Cloth {
+  panels: Panel[] = [];
+  get next() {
+    return this.p.length / 3;
+  }
   private tailorMarks: number[] = [];
   private p: number[] = [];
   private c: number[] = [];
@@ -92,7 +97,7 @@ class Cloth {
       coarse = next;
       g.setDrawRange(coarse ? boundary : 0, coarse ? count : boundary);
     };
-    return { mesh, updateDetail };
+    return { mesh, updateDetail, drape: new Drape(this.rig, g, this.panels) };
   }
 }
 
@@ -140,7 +145,7 @@ export function tailor(rig: Rig, o: Pattern) {
     const lane = sin(10 * w + seed * 17 + v * 0.48);
     return 0.41 * lane - 0.43 * (1 - Math.abs(lane)) + 0.36 * sin(7 * w - 0.68 * v) + 0.26 * sin(17 * a + v + seed);
   };
-  const draped = o.mantle || o.hood || o.veil;
+  const draped = o.mantle || o.hood;
   const slope = (seed - 0.5) * 0.045;
   const clothShadow = (a: number, y: number) => {
     if (!draped) return 1;
@@ -154,9 +159,8 @@ export function tailor(rig: Rig, o: Pattern) {
     const side = sin(a),
       front = cos(a),
       bias = sin(2 * a + seed * 5) * 0.021;
-    if (o.mantle) return 1.125 + 0.109 * front - 0.119 * side + 0.048 * cos(a * 2 + 0.8) + bias - 0.052 * seed;
-    if (o.hood) return 1.31 - 0.135 * Math.max(0, cos(a - 0.14)) ** 5 - 0.053 * side + 0.034 * front + bias;
-    return 1.317 - 0.077 * Math.max(0, cos(a + 0.46)) ** 3 + 0.075 * side + 0.029 * front + bias;
+    if (o.mantle) return 1.135 + 0.084 * front - 0.071 * side + 0.021 * cos(a * 2 + 0.8) + bias - 0.041 * seed;
+    return 1.317 - 0.151 * Math.max(0, cos(a - 0.14)) ** 4 - 0.017 * side + 0.045 * front + bias * 0.43;
   };
   const hips = { Hips: 1 },
     chest = { Spine2: 1 };
@@ -221,18 +225,18 @@ export function tailor(rig: Rig, o: Pattern) {
       const [y, rx, rz, f] = torso[i - rows.length];
       const pull = y + 0.035 * sin(2 * a + seed * 7) + 0.056 * sa + 0.017 * sin(5 * a + 0.4);
       const gather = sin(84 * pull + 1.44 * sin(a * 3 + y * 11)) * ease((1.35 - y) / 0.17) * ease((y - 1.045) / 0.074);
-      const r = ripple(a + 0.09 * sin(y * 8), y * 4) * f + gather * 0.009;
+      const r = ripple(a + 0.09 * sin(y * 8), y * 4) * f * 0.79 + gather * 0.004;
       const rolls = 0.023 * sin(2 * a + y * 3 + seed * 8) - 0.019 * cos(a - 0.5) + slope * sa;
       const opening = 0.017 * ease((ca - 0.62) / 0.38);
       const fall = ease((y - 1.373) / 0.082);
-      const pleat = rolls * ease((y - 1.036) / 0.067) * ease((1.35 - y) / 0.22);
+      const pleat = rolls * 0.66 * ease((y - 1.036) / 0.067) * ease((1.35 - y) / 0.22);
       const front = female ? 0.009 * ease((y - 1.1) / 0.12) * ease((1.4 - y) / 0.1) : 0;
       return [
         (rx + r) * sa,
         y + pleat - (0.011 * ca + opening) * fall,
         (rz + r) * ca + front,
         blend('Hips', 'Spine2', ease((y - 1.035) / 0.18)),
-        clamp(0.98 + r * 22 + 0.14 * gather - 0.24 * fall - 0.43 * abs(sa) ** 6, 0.26, 1.44) *
+        clamp(0.98 + r * 14 + 0.061 * gather - 0.24 * fall - 0.43 * abs(sa) ** 6, 0.26, 1.44) *
           clothShadow(a, y) *
           (0.53 + 0.47 * ease((y - 1.04) / 0.042)),
       ];
@@ -246,7 +250,7 @@ export function tailor(rig: Rig, o: Pattern) {
     const rz = waistZ + 0.02 * t + v * (long ? 0.089 : 0.066) + f + edge;
     const l = ease(0.5 + sa * (long ? 0.79 : 1.42)),
       q = ease((0.958 - y) / 0.464),
-      h = ease((0.489 - y) / 0.367);
+      h = clamp((0.49 - y) / 0.365, 0, 1);
     const weights = {
       Hips: 1 - q,
       LeftPleat: q * l * (1 - h),
@@ -259,8 +263,8 @@ export function tailor(rig: Rig, o: Pattern) {
       y + v * (0.015 * sin(3 * a + seed * 4) + 0.005 * sin(7 * a + 1) + slope * sa + 0.013 * ca),
       rz * ca - 0.012 * v,
       weights,
-      (0.97 + 0.45 * p) *
-        (i < 2 ? 0.29 : i < 3 ? 0.52 : 1) *
+      (0.97 + 0.32 * p) *
+        (i < 2 ? 0.34 : i < 3 ? 0.63 : 1) *
         (1 - 0.16 * v - 0.32 * ease((y - 0.933) / 0.067)) *
         (o.apron !== undefined && y > 0.56 ? 1 - 0.38 * ease((ca - 0.56) / 0.16) : 1),
     ];
@@ -275,11 +279,20 @@ export function tailor(rig: Rig, o: Pattern) {
     (i) => (i < rows.length ? (rows[i][0] - hem) / 0.053 : 20),
   );
 
+  const skirt: Panel = {
+    start: 0,
+    columns: 52,
+    heights: rows.map((r) => r[0]),
+    samples: [2, ...rows.map((_, i) => i).filter((i) => i >= (long ? 7 : 6))],
+    shoulder: false,
+  };
+  g.panels.push(skirt);
   // Cut the apron on the very same grid and copy the skirt influences.
   // Matching diagonals keep the two surfaces nested even during a long step.
   if (o.apron !== undefined) {
     const first = rows.findIndex(([y]) => y > 0.586),
       apron = dye(o.apron);
+    skirt.apron = { start: g.next, first, width: 15 };
     g.ring(
       15,
       rows.length - first,
@@ -342,7 +355,7 @@ export function tailor(rig: Rig, o: Pattern) {
             th = -0.46 + end * v * 0.165;
           const y = 1.032 - v * (end > 0 ? 0.182 : 0.238);
           const radius = 0.006 + 0.007 * ease((i - 11) / 3) + 0.003 * ease((2 - i) / 2);
-          const d = R(th) + 0.024 + 0.064 * ease(v * 1.1) + 0.009 * sin(v * 7);
+          const d = R(th) + 0.017 + 0.037 * ease(v * 1.1) + 0.009 * sin(v * 7);
           return [
             sin(th) * d + radius * sin(a),
             y,
@@ -360,7 +373,7 @@ export function tailor(rig: Rig, o: Pattern) {
       arm = side + 'Arm',
       elbow = side + 'ForeArm';
     const X = rig.shoulder * s;
-    const cuff = monk ? 0.081 : 0.046;
+    const cuff = monk ? 0.064 : 0.047;
     const sleeve = [
       [0.859, 0.017],
       [0.827, cuff - 0.008],
@@ -376,15 +389,15 @@ export function tailor(rig: Rig, o: Pattern) {
       [0.957, 0.061],
       [0.976, 0.062],
       [0.996, 0.067],
-      [1.022, 0.07],
+      [1.022, 0.065],
       [1.033, 0.065],
-      [1.05, 0.072],
+      [1.05, 0.068],
       [1.074, 0.068],
       [1.095, 0.07],
-      [1.118, 0.074],
+      [1.118, 0.07],
       [1.144, 0.072],
-      [1.16, 0.068],
-      [1.173, 0.067],
+      [1.16, 0.071],
+      [1.173, 0.069],
       [1.188, 0.073],
       [1.21, 0.069],
       [1.235, 0.073],
@@ -392,8 +405,8 @@ export function tailor(rig: Rig, o: Pattern) {
       [1.288, 0.073],
       [1.307, 0.077],
       [1.332, 0.078],
-      [1.353, 0.076],
-      [1.389, 0.066],
+      [1.353, 0.072],
+      [1.389, 0.062],
       [1.403, 0.054],
       [1.416, 0.037],
       [1.426, 0.003],
@@ -407,8 +420,10 @@ export function tailor(rig: Rig, o: Pattern) {
         const grain = 0.28 * sin(6 * a + y * 12 + seed * 4) + 0.16 * sin(11 * a + seed);
         const crease = sin(y * 93 + a * 2 * s + seed * 30 + 2.05 * sin(a * 2 + y * 17));
         const crumple = pressure * (0.67 * crease + 0.33 * cos(y * 121 + s * a)) * (0.55 + 0.61 * ease((1.28 - y) / 0.18));
-        const f = grain * 0.009 + crumple * 0.0058;
-        const fold = pressure * (0.012 * sin(2 * a + s * y * 8) + 0.009 * cos(a * 3 + y * 16));
+        const underarm = ease((y - 1.21) / 0.13) * ease((1.394 - y) / 0.066);
+        const elbowFold = ease((y - 0.944) / 0.12) * ease((1.195 - y) / 0.115);
+        const f = grain * 0.007 + crumple * (0.002 + 0.003 * elbowFold) - 0.006 * pressure - 0.004 * underarm;
+        const fold = 0.66 * pressure * (0.012 * sin(2 * a + s * y * 8) + 0.009 * cos(a * 3 + y * 16));
         const shadow = clothShadow((s * PI) / 2, y) * (0.9 + 0.1 * s * sin(a));
         const shoulder = ease((y - 1.313) / 0.12);
         const top = ease((y - 1.035) / 0.115);
@@ -418,7 +433,7 @@ export function tailor(rig: Rig, o: Pattern) {
           y + fold,
           cos(a) * (r + f),
           { [elbow]: 1 - top, [arm]: top - w, Spine2: w },
-          i < 2 ? 0.24 : clamp(0.93 + f * 24 + 0.17 * crumple + 0.21 * s * sin(a), 0.31, 1.35) * shadow,
+          i < 2 ? 0.24 : clamp(0.93 + f * 13 + 0.068 * crumple + 0.21 * s * sin(a), 0.31, 1.35) * shadow,
         ];
       },
       () => tunic,
@@ -546,7 +561,7 @@ export function tailor(rig: Rig, o: Pattern) {
   if (draped) {
     // Length along each meridian varies. Keep a full shoulder before
     // falling almost vertically down the arm, then turn the hem inward.
-    const outer = o.veil && !o.mantle ? dye(o.head) : over;
+    const outer = over;
     const falls = [
       1.008, 1, 0.984, 0.96, 0.92, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5, 0.44, 0.38, 0.32, 0.26, 0.21, 0.17, 0.12, 0.08,
       0.05, 0.02, 0,
@@ -567,25 +582,25 @@ export function tailor(rig: Rig, o: Pattern) {
       const sag = 0.021 * sin(3 * a + seed * 5 + 1.7 * t) + 0.024 * sa * ca + 0.008 * sin(5 * a - 2 * t);
       const tension = sin(51 * (y - sag) + 0.78 * sin(2 * a - 3 * t)) * 0.63 + 0.48 * sin(91 * (y - 0.56 * sag) - sa * 7);
       const flutes = ripple(a + 0.13 * (1 - t), t);
-      const bunch = front * (0.42 * flutes + 0.74 * tension) + 0.25 * flutes;
+      const bunch = front * (0.64 * flutes + 0.28 * tension) + 0.25 * flutes;
       const u = 1 - ease((t - 0.08) / 0.56);
       const roll = sin(24 * t + sa * 2.65 + seed) * u;
-      const pull = 0.016 * ca * ca * roll + 0.012 * ca * sa * u;
+      const pull = 0.006 * ca * ca * roll + 0.007 * ca * sa * u;
       const toPin = 2 - 2 * cos(a - pinAngle) + 3 * (t - falls[pinRow]) ** 2;
       const tuck = o.brooch ? 0.008 * Math.exp(-toPin * 14) * sin(52 * t + sa * 3) : 0;
       const fold = 0.015 * bunch - (i === 0 ? 0.006 : 0) + pull + tuck;
-      const spread = 0.21 * shoulder + 0.012 * ease((1.31 - y) / 0.15);
+      const spread = (rig.shoulder + 0.006) * shoulder + 0.009 * ease((1.31 - y) / 0.15);
       const width = 0.077 + spread + fold;
-      const depth = 0.086 + 0.104 * front + fold + 0.02 * sin(PI * t) * ca;
+      const depth = 0.086 + 0.081 * front + fold + 0.011 * sin(PI * t) * ca;
       const side = sideName(sa) + 'Arm';
       const gather = (0.012 * sa + 0.006 * sin(6 * a + t * 3)) * sin(t * PI);
-      const light = clamp(0.91 + 0.39 * bunch - 0.14 * t + 0.27 * roll, 0.27, 1.44);
+      const light = clamp(0.96 + 0.24 * bunch - 0.09 * t + 0.11 * roll, 0.27, 1.44);
       const shadow = o.brooch ? 1 - 0.75 * Math.exp(-toPin * 72) : 1;
       return [
         sa * width,
         y + gather - 0.017 * u * ca,
         depth * ca - 0.006,
-        blend('Spine2', side, 0.68 * abs(sa) ** 5 * shoulder),
+        blend('Spine2', side, 0.81 * abs(sa) ** 5 * shoulder),
         (i === 0 ? 0.2 : i === 1 ? 0.6 : 1) * light * shadow,
       ];
     };
@@ -593,6 +608,13 @@ export function tailor(rig: Rig, o: Pattern) {
       const [x, y, z] = drape(pinRow, pinAngle);
       fastening = new T.Vector3(x - 0.002, y + 0.003, z + 0.007);
     }
+    g.panels.push({
+      start: g.next,
+      columns: 52,
+      heights: falls,
+      samples: [1, 5, 7, 9, 11, 13, 15, 17, 19, 22],
+      shoulder: true,
+    });
     g.ring(
       52,
       falls.length,
@@ -643,15 +665,16 @@ export function tailor(rig: Rig, o: Pattern) {
         const y =
           0.073 +
           Math.sqrt(Math.max(0, 1 - (z / 0.138) ** 2)) * cos(th) * r * 1.18 -
-          0.27 * fall +
+          (o.veil ? 0.27 : 0.212) * fall +
           0.025 * fall * sin(z * 30 + seed) +
           Math.sign(u) * fall * 0.019;
-        const w = 1 - 0.63 * fall;
+        const shoulder = ease((fall - 0.52) / 0.46) * (o.veil ? 1 : 0);
+        const w = 1 - 0.74 * fall;
         return [
-          sin(th) * radius * h,
-          1.54 + y * h,
-          0.018 + (z - 0.016 * fall) * h,
-          blend('Neck', 'Head', w),
+          sin(th) * (radius - 0.048 * shoulder) * h,
+          1.54 + (y - 0.031 * shoulder) * h,
+          0.018 + (z - 0.016 * fall + shoulder * (z + 0.046) * 0.57) * h,
+          blend('Spine2', 'Head', w),
           0.92 + folds * 23 - 0.21 * fall,
         ];
       },
@@ -679,7 +702,7 @@ export function tailor(rig: Rig, o: Pattern) {
       false,
     );
   }
-  const { mesh, updateDetail } = g.finish(o.kind);
-  tempera(mesh.material, { seed, over: o.over, trim: o.trim, finish: o.finish });
-  return { mesh, updateDetail, fastening, belt: { y: 1.022, cx: 0, cz: 0, r: (a: number) => R(a) + 0.012 } };
+  const { mesh, updateDetail, drape } = g.finish(o.kind);
+  woven(mesh.material, { seed, over: o.over, trim: o.trim, finish: o.finish });
+  return { mesh, updateDetail, drape, fastening, belt: { y: 1.022, cx: 0, cz: 0, r: (a: number) => R(a) + 0.012 } };
 }

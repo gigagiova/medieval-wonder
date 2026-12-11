@@ -1,5 +1,7 @@
 # Garments of Beneventum
 
+This page records the painted study in 3b5d3c0. See [the newer cloth simulation study](../drape/README.md) for the current build.
+
 The earlier frame from 4a21ed5 is on the left, the painted version on the right. Wide shots place the earlier frame above the new one. The camera and roles match in each pair. The studio shots use identical pose times, while street animation timing varies slightly with loading.
 
 ![At the gate by firelight](gate.webp)
