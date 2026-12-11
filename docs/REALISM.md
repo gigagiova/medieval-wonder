@@ -108,6 +108,23 @@ The default rig in `src/people` supersedes the earlier garment experiments above
 - **Faces.** Portraits keep their own texture coordinates, surface normals and original eyes. A local shader animates the lids at measured eye positions on each scan. The jaw has a small speech morph. These movements are procedural and do not track phonemes.
 - **Cloth.** Each resident wears one skinned outfit. The same cutting grid and triangle diagonals drive the apron and skirt. Loose panels now use the simulation described below.
 
+## Baked drapery
+
+The costume study uses broad pools of shadow, restrained dyes, coarse wool in low light and a lighter, thinner veil framing the face. The [matched poses and street views](benevento/baked/README.md) compare this with the preceding live simulation.
+
+### Rebuilding the shapes
+
+Run `python tools/people/drapery.py` from the repository root on Linux with NumPy, SciPy, Pillow with WebP support and a C++17 compiler named `c++`. The script compiles the local solver into a temporary directory. Commit the two outputs together. Ordinary builds and the browser need neither the compiler nor Python.
+
+1. The script constructs five periodic cloth panels on dress forms for the body, hem, sleeves, mantle and head covering. Extra length at the elbow, excess width under the belt and tension along the bias vary by panel. A fixed seed gives small imperfections to an initially symmetric cut.
+2. `settle.cpp` uses damped Verlet integration, distance projections along the warp, weft and diagonals, a discrete curvature penalty, pins and one-sided constraints against the dress form. The method draws on Müller et al., [Position Based Dynamics](https://matthias-research.github.io/pages/publications/posBasedDyn.pdf), and Macklin et al., [Small Steps in Physics Simulation](https://matthias-research.github.io/pages/publications/smallsteps.pdf). Each panel settles for 620 steps of 1/615 s. These parameters are tuned for appearance. They are not measurements of historical fabric.
+3. The larger displacements are filtered and quantised at half-millimetre resolution in `src/people/cuts.json`. The two components of the remaining normal in the tangent frame and a local occlusion estimate share the 256 × 512 lossless `public/models/people/folds.webp` atlas. The occlusion estimate samples the horizon in eight directions on the dense cloth, adapted from [Image-Space Horizon-Based Ambient Occlusion](https://developer.download.nvidia.com/presentations/2008/SIGGRAPH/HBAO_SIG08b.pdf). The texture contains no baked lamp direction. The lighting can change as a resident walks through the town.
+4. `pattern.ts` samples the displacement and atlas with the same rotation and handedness. `tailor.ts` fits these shapes to each wearer, including the apron and the turned hem. `pigment.ts` reconstructs a tangent frame from derivatives in the animated pose. See Christian Schüler, [Normal mapping without precomputed tangents](https://www.thetenthplanet.de/archives/1180). The live solver sees a smoother envelope at the skirt. Its offsets are added after skinning. Distance meshes retain the turned edges and use fewer interior rows.
+
+### Portraits
+
+At conversation distance `subdivide.ts` evaluates the midpoint of each cubic boundary from [Curved PN Triangles](https://alex.vlachos.com/graphics/CurvedPNTriangles.pdf), using one shared tangent plane per position across UV seams. It keeps the scans' texture coordinates, beard masks and speech morphs. The five results are cached on demand. The original mesh takes over beyond 3.6 m, with refinement restored inside 3.1 m. `portrait.ts` softens the effect of photographed shadows on the eyes, darkens the forehead beneath a head covering and grades sky bounce separately from local lights.
+
 ## Simulated garments
 
 [XPBD, Macklin, Müller and Chentanez (2016)](https://matthias-research.github.io/pages/publications/XPBD.pdf) gives the distance constraint update in `src/people/drape.ts`. We accumulate a multiplier for each edge during a step and scale compliance by the inverse square of the fixed time step. [NVIDIA’s PhysX cloth guide](https://docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/Cloth.html) describes local-space inertia, motion limits and collision capsules. This is a small TypeScript implementation with no physics runtime download.

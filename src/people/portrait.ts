@@ -10,7 +10,7 @@ const landmarks: Record<string, [number, number, number, number, number]> = {
   claudia: [-29, 66, 29, 67, 0xad755f],
   sophia: [-27, 73, 28, 73, 0xc28d72],
 };
-export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey: number) {
+export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey: number, covered: boolean) {
   const m = skinMaterial(base);
   const [x, y, r, h, tint] = landmarks[id];
   const lid = { value: 0 };
@@ -22,6 +22,7 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
       uEyelid: lid,
       uLidColour: { value: new T.Color(tint) },
       uEyeXY: { value: new T.Vector4(x, y, r, h) },
+      uCovered: { value: covered ? 1 : 0 },
       uGrey: { value: grey },
     });
     shader.vertexShader = shader.vertexShader
@@ -44,7 +45,7 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
         '#include <common>',
         `
       #include <common>
-      uniform float uEyelid, uGrey;
+      uniform float uEyelid, uGrey,uCovered;
       uniform vec3 uLidColour;
       uniform vec4 uEyeXY;
       varying vec3 vPortrait;
@@ -58,10 +59,13 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
         float edge=p.x*p.x/256.;
         // Rest the upper lid slightly over the iris. This also softens
         // highlights captured in the photographic eyes.
-        float lash=mix(4.15,-3.8,uEyelid)+edge*mix(-4.4,3.,uEyelid);
+        float lash=mix(3.05,-3.8,uEyelid)+edge*mix(-3.1,3.,uEyelid);
         float socket=1.-smoothstep(.38,1.,edge+p.y*p.y/68.);
-        diffuseColor.rgb*=1.-.21*socket;
-        float fill=smoothstep(lash-1.6,lash+0.5,p.y)*(1.-smoothstep(0.70,1.45,edge+p.y*p.y/85.));
+        // Lift the photographic iris out of the scan's baked shadow.
+        float openEye=socket*(1.-smoothstep(lash-1.,lash+.8,p.y));
+        diffuseColor.rgb+=vec3(.018,.014,.011)*openEye;
+        diffuseColor.rgb*=1.-.32*socket*smoothstep(-1.5,2.9,p.y);
+        float fill=smoothstep(lash-1.3,lash+0.8,p.y)*(1.-smoothstep(0.70,1.45,edge+p.y*p.y/85.));
         vec3 skin=uLidColour*diffuse*(0.87+0.016*p.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,skin,fill);
         diffuseColor.rgb*=1.-(.26+.36*uEyelid)*(1.-smoothstep(.1,1.4,abs(p.y-lash)))*(1.-smoothstep(.5,1.,edge));
@@ -74,6 +78,26 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
       diffuseColor.rgb=mix(diffuseColor.rgb,.089+1.75*diffuseColor.rgb,ash);
       float skCav;
     `,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+          float lum=dot(diffuseColor.rgb,vec3(.29,.59,.12));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(lum)*vec3(1.18,.96,.82),.24);
+          // Soft contact under a hood or cap. Never black out the eyes.
+          float brow=uCovered*smoothstep(59.,133.,vPortrait.y);
+          diffuseColor.rgb*=1.-.52*brow;
+          skCav=mix(.43,1.,skCav);
+        `,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+          // Tint only the diffuse sky bounce. Local lamps keep their colour.
+          vec3 skyN=inverseTransformDirection(normal,viewMatrix);
+          float sky=smoothstep(-.61,.82,skyN.y);
+          reflectedLight.indirectDiffuse*=mix(vec3(.62,.69,.81),vec3(1.16,1.12,1.08),sky);
+        `,
       );
   };
   m.customProgramCacheKey = () => key + '-portrait';

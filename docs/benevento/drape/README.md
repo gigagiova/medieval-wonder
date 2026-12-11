@@ -1,5 +1,7 @@
 # How the clothing moves
 
+This page records the first live solver in b735ef5. See the [newer study](../baked/README.md) for the addition of baked garment shapes.
+
 The earlier build (3b5d3c0) appears above the new build in wide shots and to its left in portrait shots. Camera, cast, pose and timing match in the studio. Street views share the same starting positions and cameras. Streaming can change the frame at which a resident moves.
 
 ![A stride with the previous ankle controls and the simulated cloth](walk.webp)

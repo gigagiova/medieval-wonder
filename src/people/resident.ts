@@ -5,6 +5,7 @@ import type { Drape } from './drape';
 import { tailor } from './tailor';
 import { LINES, NAMES, TITLE, type Line } from '../npc/lines';
 import type { Look, Role, Gear, OutfitDef } from '../npc';
+import { refinePortrait } from './subdivide';
 import { portraitMaterial } from './portrait';
 import { withAtmos } from '../npc/rig';
 import { makeStaff } from '../npc/population-props';
@@ -24,7 +25,20 @@ export async function loadResidents(get: Load) {
       const mesh = scene.getObjectByProperty('isMesh', true) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
       if (!mesh) throw Error('Missing portrait ' + id);
       const g = mesh.geometry;
-      if (g.attributes._beard) g.setAttribute('beard', g.attributes._beard);
+      if (g.attributes._beard) {
+        g.setAttribute('beard', g.attributes._beard);
+        // Tuck the open boundary of the scan inside the neck cylinder.
+        // Preserve the chin in front of the throat and the jaw above it.
+        const a = g.attributes.position;
+        for (let i = 0; i < a.count; i++) {
+          const x = a.getX(i),
+            y = a.getY(i),
+            z = a.getZ(i);
+          const taper = T.MathUtils.smoothstep(-y, 0.026, 0.046) * (1 - T.MathUtils.smoothstep(z, 0.041, 0.076));
+          const scale = T.MathUtils.lerp(1, 0.036 / Math.max(0.036, Math.hypot(x, z + 0.018)), taper);
+          a.setXYZ(i, x * scale, y, (z + 0.018) * scale - 0.018);
+        }
+      }
       sharedGeometry.add(g);
       meshes.set(id, mesh);
     }),
@@ -64,6 +78,7 @@ export class Resident {
   readonly drape: Drape;
   simulate = true;
   readonly face: T.Mesh;
+  private readonly head: T.BufferGeometry;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
   private readonly held = new T.Group();
@@ -175,21 +190,27 @@ export class Resident {
       .setRGB(1.04 - 0.09 * tan, 1 - 0.105 * tan + 0.035 * (skin?.olive ?? 0), 0.985 - 0.15 * tan)
       .multiplyScalar(skin?.light ?? 1);
     const source = meshes.get(portrait)!;
-    const { material: mat, lid } = portraitMaterial(source.material, portrait, persona.grey ?? 0);
+    const { material: mat, lid } = portraitMaterial(
+      source.material,
+      portrait,
+      persona.grey ?? 0,
+      !!(gear.cap || gear.helmet || hood || female),
+    );
     this.lid = lid;
     this.blinkTime = 1.2 + 4 * seed;
-    mat.normalScale.set(0.57, 0.57);
+    mat.normalScale.set(0.74, 0.74);
     mat.color.copy(tone);
     const beard = new T.Color(persona.hair ?? 0x30251e).lerp(new T.Color(0x867767), persona.grey ?? 0);
     mat.userData.uBeard = {
       value: new T.Vector4(
-        female || monk || persona.headScale || portrait === 'manuel' ? 0 : (persona.beard ?? 0.41) * 0.76,
+        female || monk || persona.headScale || portrait === 'manuel' ? 0 : (persona.beard ?? 0.46) * 0.96,
         beard.r,
         beard.g,
         beard.b,
       ),
     };
-    this.face = new T.Mesh(source.geometry, mat);
+    this.head = source.geometry;
+    this.face = new T.Mesh(this.head, mat);
     this.face.scale.set(hs * (0.973 + 0.056 * seed), hs, hs);
     this.face.position.y = -0.007;
     if (persona.headScale) {
@@ -207,7 +228,7 @@ export class Resident {
       { skin: true },
     );
     // Taper the neck under the mandible and darken the recess above the collar.
-    const neckGeometry = new T.CylinderGeometry(0.052, 0.066, 0.167, 20, 9, true);
+    const neckGeometry = new T.CylinderGeometry(0.055, 0.069, 0.174, 20, 9, true);
     const throat = neckGeometry.attributes.position;
     const neckColor = [];
     for (let k = 0; k < throat.count; k++) {
@@ -216,7 +237,8 @@ export class Resident {
       const tendon = Math.cos(5 * angle + 13 * y);
       const width = 1 - 0.094 * Math.cos(y * 36) + 0.022 * tendon;
       throat.setXYZ(k, throat.getX(k) * width, y, throat.getZ(k) * width + 0.012 * y);
-      const occlusion = 0.48 + 0.15 * Math.cos(y * 66) + tendon * 0.047;
+      const front = Math.max(0, Math.cos(angle));
+      const occlusion = (0.36 + 0.24 * front - 0.2 * T.MathUtils.smoothstep(y, 0.01, 0.072)) * (0.96 + tendon * 0.073);
       neckColor.push(occlusion, occlusion * 0.91, occlusion * 0.88);
     }
     neckGeometry.setAttribute('color', new T.Float32BufferAttribute(neckColor, 3));
@@ -312,6 +334,11 @@ export class Resident {
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
 
     this.updateDetail(this.dist);
+    const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
+    if (this.face.geometry !== face) {
+      sharedGeometry.add(face);
+      this.face.geometry = face;
+    }
     const geometry = meshes.get(this.dist > 7 ? 'hand_far' : 'hand')!.geometry;
     for (const hand of this.hands) hand.geometry = geometry;
     this.motion.tick(

@@ -20,9 +20,18 @@ audit = """
         p.body.traverse(m => {
             if (!m.isSkinnedMesh) return;
             const {skinIndex:j, skinWeight:w} = m.geometry.attributes;
-            const pattern=m.geometry.attributes.tailor;
+            const {tailor:pattern, foldUV, position} = m.geometry.attributes;
+            if(!foldUV || foldUV.count!==w.count || !position.array.every(Number.isFinite)) {
+                throw Error('Broken baked geometry on '+p.name);
+            }
+            let baked=0;
             if(!pattern || pattern.count!==w.count) throw Error('Missing pattern coordinates');
             for (let v=0; v<w.count; ++v) {
+                const row=foldUV.getZ(v);
+                if(!(row>=0 && row<1 && Math.abs(Math.hypot(foldUV.getX(v),foldUV.getY(v))-1)<1e-5)) {
+                    throw Error('Invalid fold atlas coordinate');
+                }
+                if(row>0) baked++;
                 const radius=Math.hypot(pattern.getX(v),pattern.getY(v));
                 if(!(Math.abs(radius-1)<1e-5) || !Number.isFinite(pattern.getZ(v))) throw Error('Bad seam');
                 let sum = 0;
@@ -33,6 +42,7 @@ audit = """
                 }
                 if(!(Math.abs(sum-1)<1e-5)) throw Error('Invalid weight total '+sum);
             }
+            if(baked < 0.4*w.count) throw Error('Missing garment bake on '+p.name);
         });
     }
     for(const action of ['walk','idle','talk','bless','kneel','idle','walk']) {
@@ -119,6 +129,13 @@ audit = """
     const detail = distance => {
         for (const person of people) person.dist=distance;
         step(1/60);
+        for(const p of people) {
+            const g=p.face.geometry;
+            const count=g.attributes.position.count;
+            if(g.morphAttributes.position[0].count!==count || g.attributes.beard.count!==count ||
+               !g.attributes.position.array.every(Number.isFinite) ||
+               g.index.count!==p.head.index.count*(distance<3?4:1)) throw Error('Portrait detail failed');
+        }
         __api.render();
         return __api.renderer.info.render.triangles;
     };

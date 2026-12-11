@@ -1,8 +1,11 @@
 import * as T from 'three';
+import { folds } from './pattern';
 
 // Keep yarn detail on the original cutting pattern. The scan supplies the
 // fibres, and the scene lights determine the value of both fabric and trim.
 const border = /* glsl */ `
+  uniform sampler2D uFolds;
+  varying vec3 vFold;
   uniform vec3 uThread;
   uniform vec3 uGround;
   uniform vec2 uCut;
@@ -12,7 +15,25 @@ const border = /* glsl */ `
   }
 `;
 const ornament = /* glsl */ `
+  // Differentiate the periodic coordinates before atan to avoid a
+  // false coarse mip and a tangent flip along the stitched seam.
+  vec2 tangentU=vec2(vFold.y,-vFold.x)*.159154943;
+  vec2 dx=vec2(dot(dFdx(vFold.xy),tangentU),dFdx(vFold.z));
+  vec2 dy=vec2(dot(dFdy(vFold.xy),tangentU),dFdy(vFold.z));
+  vec2 pattern=vec2(atan(vFold.x,vFold.y)*.159154943+.5/256.,vFold.z);
+  vec3 folded=textureGrad(uFolds,pattern,dx,dy).rgb;
+  float hasBake=step(.0001,vFold.z);
+  vec2 slope=(folded.xy-128./255.)*2.04*hasBake;
+  float cavity=mix(1.,folded.b,hasBake);
+  // Muted earth pigments. Preserve the scanned yarn's local value.
+  float value=dot(diffuseColor.rgb,vec3(.29,.59,.12));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(value)*vec3(1.08,.99,.91),.18);
   float zone=vTailor.w;
+  // Dull the dye where the skirt picks up dust at ground level.
+  if(abs(zone-1.)<.1 || abs(zone-6.)<.1){
+    float dust=(1.-smoothstep(.14,.39,vFab.y))*smoothstep(.17,.78,texture2D(uNoise,vFab.xz*3.+vFab.y*4.).b);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.074,.048),.38*dust);
+  }
   float sector=atan(vTailor.x,vTailor.y)*.159154943;
   float repeats=zone<1.5?60.:zone<2.5?15.:zone<3.5?58.:28.;
   vec2 uv=vec2(sector*repeats,vTailor.z);
@@ -41,8 +62,13 @@ const ornament = /* glsl */ `
     }
   }
   if(abs(zone-1.)<.1 && vFab.z>.05) {
-    float slit=rule(vFab.x,.0018,px)*smoothstep(1.32,1.34,vFab.y);
-    diffuseColor.rgb*=1.-.67*slit;
+    float y=smoothstep(1.30,1.315,vFab.y);
+    float opening=mix(.0009,.005,smoothstep(1.32,1.46,vFab.y));
+    float slit=rule(vFab.x,opening,px);
+    float facing=rule(vFab.x,opening+.007,px);
+    float threadLine=rule(abs(vFab.x)-opening-.004,.00085,px)*smoothstep(-.4,.3,sin(780.*vFab.y));
+    vec3 seam=mix(cloth,cloth*.64+thread*threadLine*.66,facing);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(seam,.21*cloth,slit),y);
     if(uCut.y>.5 && uCut.y<1.5) {
       vec2 patchPos=vFab.xy-vec2(uCut.x>.5?-.107:.102,.702+uCut.x*.092);
       patchPos.x+=patchPos.y*(uCut.x-.27)*.52;
@@ -60,20 +86,41 @@ export function woven(m: T.MeshStandardMaterial, cloth: { seed: number; trim: nu
     key = m.customProgramCacheKey();
   m.onBeforeCompile = (shader, renderer) => {
     draw.call(m, shader, renderer);
+    shader.uniforms.uFolds = { value: folds };
     shader.uniforms.uCut = { value: new T.Vector2(cloth.seed, ['plain', 'work', 'braid', 'court'].indexOf(cloth.finish)) };
     shader.uniforms.uThread = { value: new T.Color(cloth.trim).multiplyScalar(0.61) };
     shader.uniforms.uGround = { value: new T.Color(cloth.over).multiplyScalar(0.53) };
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 tailor; varying vec4 vTailor; attribute vec3 drape, drapeNormal;',
+        '#include <common>\nattribute vec3 foldUV; varying vec3 vFold; attribute vec4 tailor; varying vec4 vTailor; attribute vec3 drape, drapeNormal;',
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTailor=tailor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTailor=tailor; vFold=foldUV;')
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed+=drape;')
       .replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nobjectNormal+=drapeNormal;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + border)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + ornament);
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + ornament)
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          vec3 r1=cross(dFdy(-vViewPosition),normal);
+          vec3 r2=cross(normal,dFdx(-vViewPosition));
+          vec3 tangent=r1*dx.x+r2*dy.x;
+          vec3 warp=r1*dx.y+r2*dy.y;
+          normal=normalize(normal+faceDirection*(slope.x*tangent/max(length(tangent),1.e-10)
+                                    +slope.y*warp/max(length(warp),1.e-10)));
+        }`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse*=mix(vec3(.96,1.,1.08),vec3(1.),cavity)*mix(.52,1.,cavity);
+        reflectedLight.directDiffuse*=.84+.16*cavity;
+        reflectedLight.indirectSpecular*=cavity;
+      `,
+      );
   };
   m.customProgramCacheKey = () => key + '-draped-wool';
 }

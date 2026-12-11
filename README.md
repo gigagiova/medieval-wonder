@@ -36,7 +36,7 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Townsfolk
 
-Nearby tunics, robes and mantles respond to movement and contact with the wearer. See the [cloth simulation study](docs/benevento/drape/README.md) for comparisons with the [painted garments](docs/benevento/garments/README.md). The [resident gallery](docs/benevento/residents/README.md) records the earlier rig work. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
 ## Checks
 

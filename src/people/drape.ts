@@ -9,6 +9,7 @@ export interface Panel {
   heights: number[];
   samples: number[];
   shoulder: boolean;
+  guide?: (row: number, column: number) => [number, number, number];
   apron?: { start: number; first: number; width: number };
 }
 
@@ -65,7 +66,7 @@ class Shoe {
     this.forward.subVectors(this.toe, this.ankle);
     this.inv = 1 / Math.max(1e-8, this.forward.x ** 2 + this.forward.z ** 2);
   }
-  height(p: T.Vector3) {
+  height(p: T.Vector3, project = false) {
     const d = diff.subVectors(p, this.ankle),
       f = this.forward;
     const t = clamp((d.x * f.x + d.z * f.z) * this.inv, 0, 1);
@@ -74,7 +75,21 @@ class Shoe {
     // between particles and the thickness of the turned hem.
     if (r2 >= 0.0121) return 0;
     const edge = 1 - T.MathUtils.smoothstep(r2, 0.002, 0.0121);
-    return (this.ankle.y + f.y * t + 0.059) * edge;
+    const top = this.ankle.y + f.y * t + 0.059;
+    const height = top * edge;
+    if (project && p.y < height) {
+      // Resolve along the gradient at the side of the boot. A vertical
+      // correction alone makes the hem bounce between the shoe and calf.
+      const u = clamp((r2 - 0.002) / 0.0101, 0, 1);
+      const slope = (12 * u * (1 - u) * top) / 0.0101;
+      const nx = (d.x - t * f.x) * slope,
+        nz = (d.z - t * f.z) * slope;
+      const distance = (height - p.y) / (1 + nx * nx + nz * nz);
+      p.x += distance * nx;
+      p.y += distance;
+      p.z += distance * nz;
+    }
+    return height;
   }
 }
 
@@ -155,6 +170,9 @@ class Sheet {
       const v = start + columns * row + 2 * (i % w);
       this.vertices.push(v);
       const rest = this.rest[i].fromBufferAttribute(geometry.attributes.position, v);
+      // Coarse constraints span the average envelope. Fine baked folds
+      // sit on top, so a valley cannot catch on the edge of a shoe.
+      if (panel.guide) rest.set(...panel.guide(row, 2 * (i % w)));
       const loose = shoulder ? clamp((1.365 - rest.y) / 0.32, 0, 1) : clamp((0.959 - rest.y) / 0.82, 0, 1);
       this.mobility[i] = Math.min(1, loose * 8);
       this.reach[i] = shoulder ? loose * 0.061 : loose * (0.172 - 0.059 * loose);
@@ -287,7 +305,10 @@ class Sheet {
         const r = reach[i] * (1 - 0.68 * folded);
         if (diff.lengthSq() > r * r) p.copy(anchor).add(diff.setLength(r));
         if (!cape && p.y < 0.36 && folded < 1) {
-          for (const shoe of pose.shoes) p.y = Math.max(p.y, shoe.height(p) * (1 - folded));
+          for (const shoe of pose.shoes) {
+            if (folded === 0) shoe.height(p, true);
+            else p.y = Math.max(p.y, shoe.height(p) * (1 - folded));
+          }
         }
         for (const cap of contacts) cap.repel(p);
         p.y = Math.max(0.021, p.y);

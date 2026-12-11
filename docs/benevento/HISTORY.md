@@ -880,3 +880,7 @@ draws the tunic in by a physical solve that keeps every panel's dimensions
 **Inferred.** Varying the amount of decorative work and the condition of a garment by occupation and resources is a way to suggest differences within the population.
 
 **Artistic interpretation.** The lozenges, chevrons, running stitches, visible repairs, cut of the shoulder wraps, brooch locations and exact colours in this version are design choices. The painted finish has no claim to reproduce a particular textile or fresco from Benevento.
+
+## Baked garments and portrait lighting
+
+The clothing evidence and limits in [People](PEOPLE.md) also apply to this version. The particular folds, the way the head covering joins at the nape and the tension at the cuff are **artistic hypotheses**. The simulation illustrates a possible drape of cloth on a moving body. It does not establish the cut, weave or material properties of a surviving Beneventan garment. The modern portrait scans and adjustments to the light on them are also interpretive.
