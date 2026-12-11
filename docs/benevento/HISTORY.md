@@ -864,3 +864,11 @@ draws the tunic in by a physical solve that keeps every panel's dimensions
 **Hypothesis and storytelling.** The locations of particular households and trades, arrangement of stalls, vessels and food, working mill mechanism, doors, fire baskets, fabrics and liturgical furnishings form a conjectural scene. The model does not date a surviving watermill to AD 700. The stump, roots and votives by the Sabato illustrate the later *Vita Barbati* tradition. The trail joins this legend to invented witnesses and older material. Its five stops have no claim to constitute a historical itinerary.
 
 **Graphic conventions.** The title illustration and seal are imaginative. The folded, ink-washed sheet, compass, Latin labels, scale, coloured pins and journal serve navigation. They are modern graphic choices inspired by old paper maps. The hatching follows the game terrain. The Sabato stroke continues to the page edge past the surveyed line. This decorative extension affects only the sheet.
+
+## Clothing in the resident rebuild
+
+**Attested in a wider context.** Paul the Deacon, *Historia Langobardorum* IV.22, describes Lombard clothing from the older paintings at Monza. The discussion and comparative evidence in [People](PEOPLE.md) distinguish period sources from later evidence.
+
+**Inferred for Benevento around 700.** Wool and linen tunics, belts, leg bindings, covered heads and occupational differences in dress follow those references. The game retains the district populations and occupations listed in People.
+
+**Hypothesis.** Individual faces, the precise cuts of mantles, apron lengths, colours, trim, gestures and walking styles are artistic choices. The modern scans supply anatomy. They do not document the appearance of any named historical person.

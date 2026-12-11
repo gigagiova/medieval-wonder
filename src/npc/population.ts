@@ -324,11 +324,15 @@ const G: Record<GroupId, GroupDef> = {
 };
 export const GROUPS = G;
 
+const aprons: Partial<Record<Extra, number>> = {
+  apronLeather: 0x3a2618, apronBrown: 0x4a3020, apronClay: 0x7a5e48, apronLinen: 0xbab2a0, apronDye: 0x34405a,
+};
 function equipExtras(list: Extra[], h: EquipHooks) {
   for (const e of list) {
     if (e.startsWith('apron')) {
-      const c = { apronLeather: [0x3a2618, true], apronBrown: [0x4a3020, true], apronClay: [0x7a5e48, false], apronLinen: [0xbab2a0, false], apronDye: [0x34405a, false] }[e as 'apronLeather']!;
-      h.on('Hips', makeApron(h.belt, c[0] as number, c[1] as boolean, c[1] ? 0.42 : 0.38), new THREE.Matrix4());
+      if ('rig' in h.person) continue; // The tailored apron moves with the skirt.
+      const leather = e === 'apronLeather' || e === 'apronBrown';
+      h.on('Hips', makeApron(h.belt, aprons[e]!, leather, leather ? 0.42 : 0.38), new THREE.Matrix4());
     } else if (e === 'fibula' || e === 'fibulaThroat') {
       const f = makeFibula(h.m, e === 'fibula' ? 'right' : 'throat');
       h.on('Spine2', f.obj, f.place);
@@ -348,7 +352,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   const ready = g.outfits.flatMap(([id], i) => outfitBodies(UNCLOAKED[id] ?? id).map((b, bi) => ({ i, bi, ok: outfitTailored(`${UNCLOAKED[id] ?? id}:${b}`) }))).filter((q) => q.ok);
   if (o.outfit === undefined && ready.length && r() < 0.85) { const q = ready[Math.floor(r() * ready.length)]; pickI = q.i; body = q.bi; }
   const [outfitId0, role] = g.outfits[pickI];
-  // (Cloaks left off for now, src/npc.ts UNCLOAKED; so is the brooch that pinned one.)
+  // (In the older comparison kit, src/npc.ts UNCLOAKED; so is the brooch that pinned one.)
   const outfitId = UNCLOAKED[outfitId0] ?? outfitId0;
   const name = o.name ?? pick(r, g.names);
   const extras = (g.extras?.(r, outfitId) ?? []).filter((e) => e !== 'fibula' || outfitId === outfitId0);
@@ -357,6 +361,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
     name: g.prefix ? `${g.prefix} ${name}` : name, title: g.title, lines: o.lines ?? PEOPLE_LINES[id],
     skin: { tan: span(r, [g.skin[0], g.skin[1]]), olive: span(r, [g.skin[2], g.skin[3]]) },
     colors: g.dress(r),
+    apron: extras.map(e => aprons[e]).find(c => c !== undefined),
     hair: g.hair ? pick(r, g.hair) : undefined,
     grey: g.grey ? span(r, g.grey) : undefined,
     beard: g.beard ? (g.beard[1] > 0 && r() < 0.85 ? span(r, g.beard) : g.beard[0]) : undefined,

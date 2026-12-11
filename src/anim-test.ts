@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { loadNpcAssets, makePerson, spawnTownsfolk, updateTownsfolk, npcDebug, type Person, type Role } from './npc';
+import { type LegacyPerson, loadNpcAssets, makePerson, spawnTownsfolk, updateTownsfolk, npcDebug, type Person, type Role } from './npc';
 import { canon, CLIP_SRC, type ClipName, type Motion } from './npc/rig';
 import { loadGltf } from './gltf';
 import { shared } from './materials';
@@ -100,7 +100,7 @@ function subject(name: string, bare: boolean): Subject {
     group.scale.setScalar(person.scale);
     scene.add(group);
     root.traverse((o) => { o.frustumCulled = false; });
-  } else person.cloth.setSimulating(false);
+  } else if ('cloth' in person) person.cloth.setSimulating(false);
   const bones = new Map<string, THREE.Bone>();
   root.traverse((o) => { if ((o as THREE.Bone).isBone) bones.set(canon(o.name), o as THREE.Bone); });
   let st: ReturnType<typeof sticks> | undefined;
@@ -328,7 +328,7 @@ if (view === 'street') {
   camera.lookAt(cv[3], cv[4], cv[5]);
   camera.updateMatrixWorld();
   const player = { pos: new THREE.Vector3(30, 1.6, 30) };
-  const people = npcDebug.people;
+  const people = npcDebug.people as LegacyPerson[];
   const sls = people.map((p) => { p.group.updateMatrixWorld(true); return null as ReturnType<typeof soles> | null; });
   const T = Number(params.get('t') ?? 20), dt = 1 / 60, N = Math.round(T / dt);
   type Rec = { bad: unknown[]; penAt?: unknown; stances: number[]; pen: number; float: number; pops: { v: number; bone: string; t: number; ws: string }[]; vmax: number };

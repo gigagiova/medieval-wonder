@@ -34,8 +34,13 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 [Rendering notes](docs/REALISM.md) • [Comparison captures and draw counts](docs/benevento/dusk/README.md) • [Development notes](docs/HANDOVER.md)
 
+## Townsfolk
+
+The [resident gallery](docs/benevento/residents/README.md) compares the previous and current rigs at identical camera positions. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+
 ## Checks
 
+- With the development server running, use `python tools/people/check.py` to check character animation in Chromium. It uses Python Playwright.
 - Run `npx tsc --noEmit -p .` and `npx vite build`.
 - Use `?debug` to inspect the renderer, `?at=Curtis` to start at a landmark, or `?shot=x,y,z,yaw,pitch` for fixed views.
 - Run `npx tsx tools/check-travel-points.ts`, `npx tsx tools/check-plan-access.ts` and `npx tsx tools/check-aurea-curtain.ts` to check the plan.
@@ -43,7 +48,7 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Credits
 
-[Textures](public/textures/CREDITS.md) • [Props](public/models/props/CREDITS.md) • [Fonts, artwork and licences](public/licenses/)
+[Portraits and hands](public/models/people/CREDITS.md) • [Textures](public/textures/CREDITS.md) • [Props](public/models/props/CREDITS.md) • [Fonts, artwork and licences](public/licenses/)
 
 Terrain data: TINITALY 1.1, INGV (Tarquini et al., 2023),
 [doi:10.13127/tinitaly/1.1](https://doi.org/10.13127/tinitaly/1.1), CC BY 4.0.

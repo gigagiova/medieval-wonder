@@ -7,7 +7,7 @@ import * as THREE from 'three';
 // at all went to the GPU: standing in a lane, the houses behind the lane's
 // walls and everything beside the narrow phone view were drawn with the rest.
 // So each merged mesh's triangles are sorted by a small square of the cell
-// (a cluster, 8-9 m, about a house), and the draw is fed by an index buffer
+// (a cluster, about 5 m), and the draw is fed by an index buffer
 // that lists only the clusters in view: in the frustum, not wholly fogged,
 // not behind the houses of the occlusion buffer. The call count does not
 // change; an index is rewritten only when the set of clusters in view
@@ -15,8 +15,15 @@ import * as THREE from 'three';
 // the town's chunks share one per material (benevento/pool.ts).
 
 /** Clusters per side of a cell. */
-export const CL = 4;
+export const CL = 7;
 export const NCL = CL * CL;
+// All 49 bits fit exactly in a JS number. Bitwise operators only see the
+// low 32, so shift the high part into range first. -1 selects a whole page.
+export function clusterShown(mask: number, c: number) {
+  if (mask === -1) return true;
+  return c < 32 ? (mask >>> c) & 1 : ((mask / 4294967296) >>> (c - 32)) & 1;
+}
+const bits = Array.from({ length: NCL }, (_, i) => 2 ** i);
 
 export interface Sorted { pos: Float32Array; nor: Int8Array | Float32Array; ids?: Uint8Array; start: Uint32Array; count: Uint32Array; box: Float32Array }
 
@@ -77,7 +84,7 @@ export interface Clusters {
 }
 
 export function newClusters(): Clusters {
-  return { boxes: new Array(NCL).fill(null), parts: [], mask: (1 << NCL) - 1 };
+  return { boxes: new Array(NCL).fill(null), parts: [], mask: 2 ** NCL - 1 };
 }
 
 /**
@@ -117,7 +124,7 @@ export function setClusterMask(cl: Clusters, mask: number) {
     const a = p.index.array as Uint16Array | Uint32Array;
     let n = 0;
     for (let c = 0; c < NCL; c++) {
-      if (!((mask >> c) & 1)) continue;
+      if (!clusterShown(mask, c)) continue;
       const s = p.start[c], e = s + p.count[c];
       for (let i = s; i < e; i++) a[n++] = i;
     }
@@ -145,7 +152,7 @@ export function clusterFrustum(camera: THREE.Camera) {
  * Which clusters to draw: in the frustum (boxes grown by `margin`, so turning
  * slowly does not rewrite the index every frame) and not hidden by `hide`.
  */
-export function clusterMask(cl: Clusters, hide: ((b: THREE.Box3) => boolean) | null, margin = 1.5) {
+export function clusterMask(cl: Clusters, hide: ((b: THREE.Box3) => boolean) | null, margin = 0.32) {
   let mask = 0;
   for (let c = 0; c < NCL; c++) {
     const b = cl.boxes[c];
@@ -153,7 +160,7 @@ export function clusterMask(cl: Clusters, hide: ((b: THREE.Box3) => boolean) | n
     _b.copy(b).expandByScalar(margin);
     if (!_f.intersectsBox(_b)) continue;
     if (hide && hide(b)) continue;
-    mask |= 1 << c;
+    mask += bits[c];
   }
   return mask;
 }

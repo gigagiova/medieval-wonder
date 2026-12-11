@@ -77,8 +77,10 @@ if (view === 'lineup') {
       // &bind=1: the bind pose, as the clothes were tailored (positioned, unanimated).
       if (params.has('bind')) { p.group.position.copy(p.pos); p.group.rotation.y = p.yaw; } else p.animate(dt, 1, null);
       p.group.updateMatrixWorld(true);
-      p.cloth.setSimulating(params.get('sim') !== '0');
-      p.cloth.update(dt, p.pos);
+      if ('cloth' in p) {
+        p.cloth.setSimulating(params.get('sim') !== '0');
+        p.cloth.update(dt, p.pos);
+      }
       p.carry(dt);
     }
   };

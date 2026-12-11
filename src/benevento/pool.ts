@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mat, type MatName } from '../materials';
-import { NCL } from '../clusters';
+import { clusterShown, NCL } from '../clusters';
 import type { Baked } from './fabric';
 
 // One draw per material for the whole streamed town.
@@ -178,7 +178,7 @@ class Page {
       const mask = all ? (all(s) ? -1 : 0) : e.shown ? e.mask : 0;
       if (!mask) continue;
       for (let c = 0; c < NCL; c++) {
-        if (!((mask >> c) & 1)) continue;
+        if (!clusterShown(mask, c)) continue;
         const a = s.off + s.start[c], b = a + s.count[c];
         for (let i = a; i < b; i++) arr[n++] = i;
       }

@@ -1,3 +1,4 @@
+import { Resident, facesFor, loadResidents } from './people/resident';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadGltf } from './gltf';
@@ -21,7 +22,10 @@ import { makePush } from './npc2/push';
 import { makeBlink } from './npc/expression';
 import { NPC_C, loadC, kitsC, bodiesC, outfitC, noCloth, type OutfitC } from './npcc/kit';
 
-/** Townsfolk v2 (src/npc2): MakeHuman bodies in modelled garments, the default; `?npc=v1` for the older bodies. */
+// Old branches remain explicit references for the animation and garment audits.
+const residents = typeof location !== 'undefined' && !location.pathname.endsWith('anim-test.html') &&
+  !['b', 'v1', 'v2', 'c'].includes(new URLSearchParams(location.search).get('npc') ?? '');
+/** Townsfolk v2 (src/npc2): MakeHuman bodies in modelled garments, legacy comparison; `?npc=v1` for the older bodies. */
 export const NPC_V2 = typeof location !== 'undefined' && new URLSearchParams(location.search).get('npc') !== 'v1';
 
 // Townsfolk: monks, peasant men and women, and Lombard soldiers (arimanni)
@@ -69,12 +73,13 @@ const OUTFITS: Record<OutfitId, OutfitDef> = {
 export function registerOutfit(id: string, def: OutfitDef) { (OUTFITS as Record<string, OutfitDef>)[id] = def; }
 export const outfitBodies = (id: string): string[] => {
   const d = (OUTFITS as Record<string, OutfitDef>)[id];
+  if (residents && d) return facesFor(d.sex);
   if (NPC_C && bodiesC(id).length) return bodiesC(id);
   const v2 = NPC_V2 && d ? bodiesV2(id, d.sex) : [];
   return v2.length ? v2 : d?.bodies ?? [];
 };
 /** Whether an `outfit:body` pairing is already tailored (dressing someone in it then costs nothing extra). */
-export const outfitTailored = (key: string) => outfits.has(key) || (NPC_V2 && kitsV2.has(key.split(':')[1])) || (NPC_C && kitsC.has(key.split(':')[1]));
+export const outfitTailored = (key: string) => residents || outfits.has(key) || (NPC_V2 && kitsV2.has(key.split(':')[1])) || (NPC_C && kitsC.has(key.split(':')[1]));
 const ROLE_OUTFITS: Record<Role, OutfitId[]> = { monk: ['monk', 'monkBare'], peasant: ['peasantHood', 'peasantCloak'], woman: ['woman', 'womanShawl'], soldier: ['soldier', 'soldierCloak'] };
 
 // Natural dyes on wool and linen, muted and a little faded.
@@ -108,6 +113,7 @@ export function loadNpcAssets(): Promise<void> {
   loading ??= (async () => {
     const loader = new GLTFLoader();
     const get = (u: string) => loadGltf(u, loader);
+    if (residents) return loadResidents(get);
     // Only request legacy scans for outfits the current pack cannot provide.
     const [ual, walk] = await Promise.all([get(DIR+'ual.json'), NPC_V2 ? get(DIR+'walk-cmu.json') : null]);
     const t0 = performance.now();
@@ -247,6 +253,7 @@ export interface Look {
   name?: string; title?: string; lines?: Line[];
   /** Skin: 0-1 along the existing tan and olive axes, and a lightness factor. */
   skin?: { tan: number; olive: number; light?: number };
+  apron?: number;
   hair?: number; grey?: number; beard?: number;
   /** Clothes: tunic, overgarment, headcloth, belt colours and the fabric kinds of the first three. */
   colors?: { tunic: number; over: number; head: number; belt?: number; beltKind?: FabricKind; kinds?: [FabricKind, FabricKind, FabricKind] };
@@ -275,7 +282,10 @@ const _h1 = new THREE.Vector3(), _h2 = new THREE.Vector3(), _h3 = new THREE.Vect
 let rngSeed = 1;
 const mulberry = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-export class Person {
+export type Person = LegacyPerson | Resident;
+export class LegacyPerson {
+  gestureDuration(gesture: 'talk' | 'bless') { return this.acts[gesture].getClip().duration; }
+  startGesture(gesture: 'talk' | 'bless') { this.acts[gesture].time = 0; }
   group = new THREE.Group();
   body: THREE.Object3D;
   mixer: THREE.AnimationMixer;
@@ -460,7 +470,7 @@ export class Person {
   private lift = 0;
   private legs: { chain: THREE.Bone[]; toe: THREE.Bone; hA: number; hT: number }[] = [];
   /** A lantern held out before him by its bail, the right arm bent at the elbow, whatever the clip does with it. */
-  private grip: ReturnType<Person['makeGrip']> | null = null;
+  private grip: ReturnType<LegacyPerson['makeGrip']> | null = null;
   private makeGrip() {
     const b = (n: string) => this.bones.get(n)!;
     const w = (n: string) => b(n).getWorldPosition(new THREE.Vector3());
@@ -1028,7 +1038,7 @@ export class Person {
    */
   private plant(dt: number, ground?: (x: number, z: number) => number) {
     const g = ground ?? (() => this.pos.y), s = this.scale;
-    const clear = (L: Person['legs'][number]) => {
+    const clear = (L: LegacyPerson['legs'][number]) => {
       const a = L.chain[2].getWorldPosition(_v), t = L.toe.getWorldPosition(_v2);
       return Math.min(a.y - g(a.x, a.z) - L.hA * s, t.y - g(t.x, t.z) - L.hT * s);
     };
@@ -1182,13 +1192,19 @@ interface Casting { role: Role; key: string; id: OutfitId; rnd: () => number; ge
  * without it (the same tunic, belt, hose and boots, or robe and belt) until
  * a cloak can be made that stays clean. docs/npc/WARDROBE.md.
  */
-export const UNCLOAKED: Record<string, string> = NPC_V2 && !NPC_C ? { soldierCloak: 'soldier', peasantCloak: 'soldier', robeCloak: 'robe' } : {};
+export const UNCLOAKED: Record<string, string> = !residents && NPC_V2 && !NPC_C ? { soldierCloak: 'soldier', peasantCloak: 'soldier', robeCloak: 'robe' } : {};
 
 function cast(role: Role, o: { outfit?: number; body?: number; seed?: number; gear?: Gear; face?: boolean; outfitId?: string; look?: Look } = {}): Casting {
   const rnd = mulberry(o.seed ?? rngSeed++ * 7919);
   const ids = ROLE_OUTFITS[role];
   const id0 = (o.outfitId as OutfitId | undefined) ?? ids[(o.outfit ?? Math.floor(rnd() * ids.length)) % ids.length];
   const id = (UNCLOAKED[id0] ?? id0) as OutfitId;
+  if (residents) {
+    const choices = facesFor(OUTFITS[id].sex);
+    const index = o.body ?? Math.floor(rnd() * choices.length);
+    const portrait = o.face && OUTFITS[id].sex === 'man' ? 'manuel' : choices[index % choices.length];
+    return { role, id, key: portrait, rnd, gear: o.gear, look: o.look };
+  }
   const cb = NPC_C ? bodiesC(id, o.look?.title) : [];
   if (cb.length) return { role, id, key: `${id}:${cb[(o.body ?? Math.floor(rnd() * cb.length)) % cb.length]}`, rnd, gear: {}, look: o.look };
   const v2b = NPC_V2 ? bodiesV2(id, OUTFITS[id].sex) : [];
@@ -1206,7 +1222,7 @@ export function makePerson(scene: THREE.Scene, role: Role, o: { outfit?: number;
 
 function dress(scene: THREE.Scene, c: Casting) {
   const { role, id, rnd } = c;
-  const outfit = outfitFor(c.key);
+
   let gear = c.gear;
   if (!gear) {
     const x = rnd();
@@ -1215,7 +1231,8 @@ function dress(scene: THREE.Scene, c: Casting) {
       : role === 'woman' ? { jar: x < 0.3, basket: x >= 0.3 && x < 0.65 }
       : { cap: id === 'peasantCloak', sticks: id === 'peasantHood' && x < 0.4, bucket: x >= 0.4 && x < 0.65, basket: x >= 0.65 && x < 0.8 };
   }
-  const p = new Person(scene, outfit, role, rnd, gear, c.look);
+  const p = residents ? new Resident(scene, role, OUTFITS[id], rnd, gear, c.look ?? {}, c.key)
+    : new LegacyPerson(scene, outfitFor(c.key), role, rnd, gear, c.look);
   npcDebug.people.push(p);
   return p;
 }
@@ -1331,7 +1348,7 @@ let town: Town | null = null;
 
 /** People the town and puts them to work. Needs loadNpcAssets() first. */
 export function spawnTownsfolk(scene: THREE.Scene, opts: TownOpts) {
-  if (!kits) throw new Error('loadNpcAssets() first');
+  if (!residents && !kits) throw new Error('loadNpcAssets() first');
   town?.dispose();
   town = new Town(scene, opts);
 }
@@ -1497,7 +1514,7 @@ class Town {
         let bd = Infinity;
         this.pending.forEach((q, i) => { const d = q.pos.distanceToSquared(cam); if (d < bd) { bd = d; bi = i; } });
       }
-      const q = this.pending[bi], ready = outfits.has(q.c.key);
+      const q = this.pending[bi], ready = outfitTailored(q.c.key);
       if (!ready && k > 0) return;
       this.pending.splice(bi, 1);
       const p = (q.a.p = dress(this.scene, q.c));
@@ -1580,6 +1597,8 @@ class Town {
   dispose() {
     this.o.director?.dispose?.();
     for (const a of this.agents) {
+      const i = npcDebug.people.indexOf(a.p);
+      if (i >= 0) npcDebug.people.splice(i, 1);
       a.p.dispose();
       if (a.p.lamp) { const i = this.o.lamps.indexOf(a.p.lamp); if (i >= 0) this.o.lamps.splice(i, 1); }
     }
@@ -1678,7 +1697,7 @@ class Town {
     for (const n of ANIMS) W[n] = 0;
     if (a.mode === 'talk') {
       const gesture = p.lines[(p.line + p.lines.length - 1) % p.lines.length].bless ? 'bless' : 'talk';
-      const duration = p.acts[gesture].getClip().duration;
+      const duration = p instanceof Resident ? p.gestureLength : p.gestureDuration(gesture);
       W[gesture] = 1-THREE.MathUtils.smoothstep(a.talkCycle, duration*.64, duration);
       W.idle = 1-W[gesture];
     }
@@ -1768,9 +1787,13 @@ class Town {
       const near = simSet.has(a);
       const every = !p.visible ? 8 : near || p.dist < 18 ? 1 : p.dist < 35 ? 2 : 3;
       const attentive = p.dist < 2.6 || (p.dist < 6 && Math.sin(a.talkCycle*1.13)>.36);
-      const lookAt = a.mode==='talk' ? player : a.partner?.p.pos ?? (attentive ? player : null);
+      const partner = a.partner?.p;
+      const lookAt = a.mode === 'talk' ? player : partner
+        ? _v3.copy(partner.pos).addScaledVector(UP, 1.59 * partner.scale)
+        : attentive ? player : null;
       const moved = p.animate(dt, every, lookAt, this.o.ground);
       if (!p.visible) continue;
+      if (p instanceof Resident) { if (moved) p.carry(dt); continue; }
       p.cloth.setSimulating(near);
       if (moved || near) {
         if (near) { p.group.updateMatrixWorld(true); p.cloth.update(dt, p.pos); }
@@ -1819,7 +1842,7 @@ class Town {
     if (a.partner) { a.partner.mode = 'walk'; a.partner.partner = null; a.partner = null; }
     const p = a.p;
     const line = p.lines[p.line % p.lines.length];
-    p.acts[line.bless ? 'bless' : 'talk'].time = 0;
+    p.startGesture(line.bless ? 'bless' : 'talk');
     p.line++;
     this.ui.say(`${p.name} · ${p.title}`, line);
   }

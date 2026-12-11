@@ -8,7 +8,12 @@ src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
 mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
-The default NPC branch is now Track B. Alternative kits remain available for comparison.
+The game now uses the resident rig in src/people. The town director, named
+groups and conversations remain in src/npc.ts and src/npc/population.ts.
+[Resident checks and same-view captures](benevento/residents/README.md) cover
+the default and the earlier Track B kit, still available with ?npc=b.
+The anim-test page targets the legacy clip importer. Use npc-test and
+population-test to inspect the residents.
 
 The notes below record earlier builds. Some experiments and defaults have since changed.
 

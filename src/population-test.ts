@@ -59,8 +59,10 @@ const step = (dt: number) => {
     p.yaw = cam === 'side' ? Math.PI / 2 : cam === 'back' ? Math.PI : 0;
     p.animate(dt, 1, null);
     p.group.updateMatrixWorld(true);
-    p.cloth.setSimulating(true);
-    p.cloth.update(dt, p.pos);
+    if ('cloth' in p) {
+      p.cloth.setSimulating(true);
+      p.cloth.update(dt, p.pos);
+    }
     p.carry(dt);
   }
 };
