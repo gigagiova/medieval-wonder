@@ -14,13 +14,17 @@ args = parser.parse_args()
 audit = """
 () => {
     const {people, step, THREE} = __api;
-    let worstSlide = 0, lowest = Infinity, samples = 0, frames = 0;
+    let maxRestError = 0, worstSlide = 0, lowest = Infinity, samples = 0, frames = 0;
     const marker = new THREE.Vector3(), previous = new Map();
     for (const p of people) {
         p.body.traverse(m => {
             if (!m.isSkinnedMesh) return;
             const {skinIndex:j, skinWeight:w} = m.geometry.attributes;
+            const pattern=m.geometry.attributes.tailor;
+            if(!pattern || pattern.count!==w.count) throw Error('Missing pattern coordinates');
             for (let v=0; v<w.count; ++v) {
+                const radius=Math.hypot(pattern.getX(v),pattern.getY(v));
+                if(!(Math.abs(radius-1)<1e-5) || !Number.isFinite(pattern.getZ(v))) throw Error('Bad seam');
                 let sum = 0;
                 for(let i=0; i<4; i++) {
                     const weight=w.getComponent(v,i);
@@ -41,6 +45,14 @@ audit = """
                 for (const b of p.rig.joints) {
                     if (!b.matrixWorld.elements.every(Number.isFinite)) throw Error(p.name+' '+b.name+' '+action);
                 }
+                if(action==='idle' && f===149) {
+                    // The standing feet straddle the origin by 42 mm fore and aft.
+                    // Both directions should have settled after kneeling or walking.
+                    for (const [side,sign] of [['Left',1],['Right',-1]]) {
+                        const hem=p.rig.bones[side+'Hem'].position.z;
+                        maxRestError=Math.max(maxRestError,Math.abs(hem-sign*.042*.78));
+                    }
+                }
                 if(action!=='walk' || f<60) continue;
                 for(const [i,side] of ['Right','Left'].entries()) {
                     const foot = p.rig.bones[side+'Foot'];
@@ -58,6 +70,7 @@ audit = """
             }
         }
     }
+    if(!(maxRestError<.001)) throw Error('Hem failed to settle: '+maxRestError);
     if(!samples || lowest<-.005 || worstSlide>.002) throw Error(JSON.stringify({samples,lowest,worstSlide}));
     const detail = distance => {
         for (const person of people) person.dist=distance;
@@ -67,7 +80,7 @@ audit = """
     };
     const nearTriangles=detail(1), farTriangles=detail(12), restored=detail(1);
     if(farTriangles>=nearTriangles || restored!==nearTriangles) throw Error('Detail switch failed');
-    return {residents:people.length,frames,samples,lowest,worstSlide,nearTriangles,farTriangles};
+    return {residents:people.length,frames,samples,lowest,worstSlide,maxRestError,nearTriangles,farTriangles};
 }
 """
 

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { tempera } from './pigment';
 import { skinMaterial } from '../npc/scan';
 
 // Inner portrait coordinates (mm). The eyes in each scan have different
@@ -53,15 +54,22 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
       .replace(
         'float skCav;',
         `
-      if(uEyelid>0.001 && vPortrait.z>39.) {
+      if(vPortrait.z>39.) {
         vec2 p=vPortrait.xy-(vPortrait.x<0.?uEyeXY.xy:uEyeXY.zw);
         float edge=p.x*p.x/256.;
-        float lash=mix(8.,-3.8,uEyelid)+edge*mix(-6.,3.,uEyelid);
+        // Rest the upper lid slightly over the iris. This also softens
+        // highlights captured in the photographic eyes.
+        float lash=mix(4.15,-3.8,uEyelid)+edge*mix(-4.4,3.,uEyelid);
+        float socket=1.-smoothstep(.38,1.,edge+p.y*p.y/68.);
+        diffuseColor.rgb*=1.-.21*socket;
         float fill=smoothstep(lash-1.6,lash+0.5,p.y)*(1.-smoothstep(0.70,1.45,edge+p.y*p.y/85.));
         vec3 skin=uLidColour*diffuse*(0.87+0.016*p.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,skin,fill);
-        diffuseColor.rgb*=1.-0.6*uEyelid*(1.-smoothstep(.1,1.4,abs(p.y-lash)))*(1.-smoothstep(.5,1.,edge));
+        diffuseColor.rgb*=1.-(.26+.36*uEyelid)*(1.-smoothstep(.1,1.4,abs(p.y-lash)))*(1.-smoothstep(.5,1.,edge));
       }
+      // The jaw casts a warm occlusion gradient over the scan's cut edge.
+      float throat = (1.-smoothstep(-54.,-12.,vPortrait.y))*(1.-smoothstep(52.,81.,vPortrait.z));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.119,.046,.029)*diffuse,throat);
       float hair=smoothstep(104.,132.,vPortrait.y)+smoothstep(46.,78.,abs(vPortrait.x))*smoothstep(34.,94.,vPortrait.y);
       float ash=clamp(hair,0.,1.)*uGrey*(1.-smoothstep(.055,.15,diffuseColor.g));
       diffuseColor.rgb=mix(diffuseColor.rgb,.089+1.75*diffuseColor.rgb,ash);
@@ -70,5 +78,6 @@ export function portraitMaterial(base: T.MeshStandardMaterial, id: string, grey:
       );
   };
   m.customProgramCacheKey = () => key + '-portrait';
+  tempera(m);
   return { material: m, lid };
 }

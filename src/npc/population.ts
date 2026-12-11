@@ -335,6 +335,7 @@ function equipExtras(list: Extra[], h: EquipHooks) {
       h.on('Hips', makeApron(h.belt, aprons[e]!, leather, leather ? 0.42 : 0.38), new THREE.Matrix4());
     } else if (e === 'fibula' || e === 'fibulaThroat') {
       const f = makeFibula(h.m, e === 'fibula' ? 'right' : 'throat');
+      if (h.fastening) f.place.setPosition(h.fastening);
       h.on('Spine2', f.obj, f.place);
     } else if (e === 'scrip') h.on('Hips', makeScrip(h.belt), new THREE.Matrix4());
     else if (e === 'beltSet') h.on('Hips', Props.makeBeltFittings(h.belt, h.rnd() * 10), new THREE.Matrix4());
@@ -361,6 +362,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
     name: g.prefix ? `${g.prefix} ${name}` : name, title: g.title, lines: o.lines ?? PEOPLE_LINES[id],
     skin: { tan: span(r, [g.skin[0], g.skin[1]]), olive: span(r, [g.skin[2], g.skin[3]]) },
     colors: g.dress(r),
+    brooch: extras.includes('fibula') ? 'right' : extras.includes('fibulaThroat') ? 'throat' : undefined,
     apron: extras.map(e => aprons[e]).find(c => c !== undefined),
     hair: g.hair ? pick(r, g.hair) : undefined,
     grey: g.grey ? span(r, g.grey) : undefined,

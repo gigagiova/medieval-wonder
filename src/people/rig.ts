@@ -98,6 +98,8 @@ export class Movement {
   yawRate = 0;
   private heights = [0, 0];
   private stride = 0;
+  private hem = [0, 0];
+  private hemSpeed = [0, 0];
   private hipsInv = new T.Quaternion();
   private footInv = new T.Quaternion();
   constructor(
@@ -229,7 +231,18 @@ export class Movement {
         end = b[side + 'Hem'];
       mid.position.z = -sin(bend) * 0.406;
       mid.position.y = mix(-0.438, -0.31, kneel);
-      end.position.z = mix(z * 0.9 + 0.041 * walk * sin(phi + PI * i), -0.235, kneel);
+      // Exact critically damped response to the current ankle target.
+      // A bounded lag keeps the cloth moving through heel strike and stopping.
+      const target = z * 0.78 - 0.019 * walk;
+      const rate = 24,
+        decay = exp(-rate * dt),
+        delta = this.hem[i] - target;
+      const v = this.hemSpeed[i] + rate * delta;
+      this.hem[i] = target + clamp((delta + v * dt) * decay, -0.056, 0.056);
+      this.hemSpeed[i] = (this.hemSpeed[i] - rate * v * dt) * decay;
+      end.position.z = mix(this.hem[i], -0.235, kneel);
+      end.position.x = s * 0.091 + walk * 0.012 * sin(phi - 1.83) + 0.007 * sin(t * 2.3 + s);
+      end.rotation.set(0.033 * walk * sin(phi + PI * i), 0.045 * walk * sin(phi - 0.72), 0);
       end.position.y = mix(-0.793 + walk * f.lift * 0.042, -0.447, kneel);
       const arm = b[side + 'Arm'],
         elbow = b[side + 'ForeArm'],

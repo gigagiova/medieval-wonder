@@ -116,7 +116,27 @@ export class Resident {
     const tint = c?.tunic ?? wool;
     const outer = c?.over ?? (monk ? 0x392e27 : pick(rnd, [0x5a4939, 0x804736, 0x3b4146]));
     const sash = c?.belt ?? (monk ? 0xb3996e : 0x402719);
-    const { mesh, belt, updateDetail } = tailor(rig, {
+    const finish =
+      monk || persona.belt === 'cord' || persona.headScale
+        ? 'plain'
+        : persona.apron || role === 'peasant'
+          ? 'work'
+          : gear.arms || (c?.kinds?.[0] === 'twill' && persona.belt === 'leather')
+            ? 'court'
+            : 'braid';
+    const thread =
+      finish === 'court'
+        ? seed < 0.48
+          ? 0xc29354
+          : 0xcfa366
+        : finish === 'braid'
+          ? seed < 0.48
+            ? 0x974e38
+            : 0xb8a587
+          : finish === 'work'
+            ? 0x9d8766
+            : 0x756147;
+    const { mesh, belt, updateDetail, fastening } = tailor(rig, {
       female,
       monk,
       long,
@@ -128,7 +148,9 @@ export class Resident {
       over: outer,
       head: c?.head ?? (female ? 0xb4a281 : outer),
       belt: sash,
-      trim: monk ? 0x655245 : 0xac8751,
+      trim: thread,
+      finish,
+      brooch: persona.brooch,
       beltStyle: persona.belt ?? (monk ? 'cord' : female ? 'sash' : 'leather'),
       apron: persona.apron,
       kind: c?.kinds?.[0] ?? (monk ? 'tabby' : 'twill'),
@@ -167,10 +189,29 @@ export class Resident {
     }
     bones.Head.add(this.face);
     const neckMat = withAtmos(
-      new T.MeshStandardMaterial({ color: new T.Color(female ? 0xab705a : 0x94604d).multiply(tone), roughness: 0.97 }),
+      new T.MeshStandardMaterial({
+        color: new T.Color(female ? 0xbc785e : 0xaa6650).multiply(tone),
+        vertexColors: true,
+        roughness: 0.97,
+      }),
       { skin: true },
     );
-    const neck = new T.Mesh(new T.CylinderGeometry(0.057, 0.063, 0.167, 18), neckMat);
+    // Taper the neck under the mandible and darken the recess above the collar.
+    const neckGeometry = new T.CylinderGeometry(0.052, 0.066, 0.167, 20, 9, true);
+    const throat = neckGeometry.attributes.position;
+    const neckColor = [];
+    for (let k = 0; k < throat.count; k++) {
+      const y = throat.getY(k),
+        angle = Math.atan2(throat.getX(k), throat.getZ(k));
+      const tendon = Math.cos(5 * angle + 13 * y);
+      const width = 1 - 0.094 * Math.cos(y * 36) + 0.022 * tendon;
+      throat.setXYZ(k, throat.getX(k) * width, y, throat.getZ(k) * width + 0.012 * y);
+      const occlusion = 0.48 + 0.15 * Math.cos(y * 66) + tendon * 0.047;
+      neckColor.push(occlusion, occlusion * 0.91, occlusion * 0.88);
+    }
+    neckGeometry.setAttribute('color', new T.Float32BufferAttribute(neckColor, 3));
+    neckGeometry.computeVertexNormals();
+    const neck = new T.Mesh(neckGeometry, neckMat);
     neck.position.set(0, 0.052, 0);
     bones.Neck.add(neck);
     const hand = meshes.get('hand')!;
@@ -216,7 +257,7 @@ export class Resident {
         Props.placeAt(vec(0, 1.22, -0.22), new T.Quaternion().setFromEuler(new T.Euler(0.11, Math.PI, 0.04))),
       );
     if (gear.arms && !persona.equip) on('Hips', Props.makeBeltFittings(belt, seed * 10), new T.Matrix4());
-    persona.equip?.({ person: this, m: measure, belt, rnd, on });
+    persona.equip?.({ person: this, m: measure, belt, fastening, rnd, on });
     if (gear.jar && goods.jar) {
       this.jar = Props.makeHeadJar(goods.jar);
       this.jar.position.y = 0.204 * hs;

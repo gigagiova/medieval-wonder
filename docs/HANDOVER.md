@@ -8,7 +8,10 @@ src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
 mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
-The game now uses the resident rig in src/people. The town director, named
+The game now uses the resident rig in src/people. See the
+[garment studies](benevento/garments/README.md) for current captures.
+The tailor builds panel coordinates for the pigment shader. Monitor the
+near and distant triangle counts when changing the ring resolution. The town director, named
 groups and conversations remain in src/npc.ts and src/npc/population.ts.
 [Resident checks and same-view captures](benevento/residents/README.md) cover
 the default and the earlier Track B kit, still available with ?npc=b.

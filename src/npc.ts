@@ -254,6 +254,7 @@ export interface Look {
   /** Skin: 0-1 along the existing tan and olive axes, and a lightness factor. */
   skin?: { tan: number; olive: number; light?: number };
   apron?: number;
+  brooch?: 'right' | 'throat';
   hair?: number; grey?: number; beard?: number;
   /** Clothes: tunic, overgarment, headcloth, belt colours and the fabric kinds of the first three. */
   colors?: { tunic: number; over: number; head: number; belt?: number; beltKind?: FabricKind; kinds?: [FabricKind, FabricKind, FabricKind] };
@@ -264,7 +265,7 @@ export interface Look {
   equip?: (h: EquipHooks) => void;
 }
 export interface EquipHooks {
-  person: Person; m: Measure; belt: Garment['belt']; rnd: () => number;
+  person: Person; m: Measure; fastening?: THREE.Vector3; belt: Garment['belt']; rnd: () => number;
   /** Hang an object on a bone, given where it sits in the bind pose. */
   on: (bone: string, obj: THREE.Object3D, place: THREE.Matrix4) => void;
 }

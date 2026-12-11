@@ -36,7 +36,7 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Townsfolk
 
-The [resident gallery](docs/benevento/residents/README.md) compares the previous and current rigs at identical camera positions. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+See [the garment studies](docs/benevento/garments/README.md) for the current silhouettes, colours and cloth motion. The [resident gallery](docs/benevento/residents/README.md) compares the previous and current rigs at identical camera positions. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
 ## Checks
 

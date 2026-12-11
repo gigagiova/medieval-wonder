@@ -872,3 +872,11 @@ draws the tunic in by a physical solve that keeps every panel's dimensions
 **Inferred for Benevento around 700.** Wool and linen tunics, belts, leg bindings, covered heads and occupational differences in dress follow those references. The game retains the district populations and occupations listed in People.
 
 **Hypothesis.** Individual faces, the precise cuts of mantles, apron lengths, colours, trim, gestures and walking styles are artistic choices. The modern scans supply anatomy. They do not document the appearance of any named historical person.
+
+## Painted garment details
+
+**Attested in the wider Lombard context.** Paul the Deacon, *Historia Langobardorum* IV.22, describes loose linen clothing with broad, coloured borders in his account of older Lombard dress. The sources for clothing, belt fittings and fasteners are collected in [People](PEOPLE.md) and in the section on belts above.
+
+**Inferred.** Varying the amount of decorative work and the condition of a garment by occupation and resources is a way to suggest differences within the population.
+
+**Artistic interpretation.** The lozenges, chevrons, running stitches, visible repairs, cut of the shoulder wraps, brooch locations and exact colours in this version are design choices. The painted finish has no claim to reproduce a particular textile or fresco from Benevento.
