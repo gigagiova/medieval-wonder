@@ -24,7 +24,11 @@ export function buildSanModesto(b: Builder) {
     if(mode!=='render'){b.mode='collide';interiorCollider(b,MODESTO_LOT);b.mode=mode;}
     if(mode!=='collide')buildInterior(b,MODESTO_LOT);
     const f=interiorFrame(MODESTO_LOT),u=f.L/2,w=f.D/2;
-    b.box('slab',f.L-.9,.22,f.D-.9,f.a.x+f.e.x*u+f.inn.x*w,-.22,f.a.y+f.e.y*u+f.inn.y*w,f.ry,true);
+    const x=f.a.x+f.e.x*u+f.inn.x*w,z=f.a.y+f.e.y*u+f.inn.y*w;
+    // Return the footing below the sloping pavement on every side.
+    // The cut in the street follows a coarser grid than the rotated slab.
+    b.box('rubble',f.L+1.28,.82,f.D+1.28,x,-1.01,z,f.ry,false);
+    b.box('slab',f.L-.9,.22,f.D-.9,x,-.22,z,f.ry,true);
     if(mode!=='collide'){const a=interiorAnchors(MODESTO_LOT);markReadable('sanctusModestus',...a.read,b.absY);}
   } finally {b.absY=saved;b.mode=mode;}
 }

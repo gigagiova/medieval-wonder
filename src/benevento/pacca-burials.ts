@@ -202,7 +202,9 @@ export function buildPaccaBurials(b: Builder) {
       wall(-.2,-2.15,.34,6.35,3.44);
       // Close the cheek of the landing between the stair and the doorway.
       wall(.138,.921,.916,.39,2.92);
-      wall(-1.25,-5.39,1.97,.39,3.28);
+      // The raster edge of the rotated stair cut extends beyond the
+      // first riser. Return its buried headwall into the lane.
+      wall(-1.25,-5.565,2.12,.74,3.28);
       wall(2.15,3.63,9.22,.38,3.67);
       wall(6.8,.4,.4,6.5,2.97);
       wall(3.825,-2.56,6.55,.46,2.97);

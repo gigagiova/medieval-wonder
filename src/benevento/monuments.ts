@@ -59,8 +59,6 @@ export function arcusSacramenti(b: Builder) {
   b.geo('brick', arcadeGeo(W, 8.2, D, 1, OW, SP), 0, -0.3, 0, 0);
   archRings(b, 'brick', 0, -0.3, 0, 0, D, OW, SP, 0.9, 0.075);
   ruin(b, 'brick', W, 2.4, D, 0, 7.8, 0, 0, 0.75);
-  // Sockets where the marble cladding was clamped, a few slabs left.
-  for (let i = 0; i < 14; i++) b.box('iron', 0.14, 0.1, 0.08, R(-W / 2 + 0.4, W / 2 - 0.4), R(0.6, 7.5), (rand() < 0.5 ? -1 : 1) * (D / 2 + 0.01), 0, false);
   b.box('marble', 1.6, 2.1, 0.18, -(OW / 2 + 1.3), 0.4, D / 2 + 0.1, 0, false);
   // The late-antique pentagonal tower beside it, of big reused blocks.
   const g = new THREE.CylinderGeometry(3.2, 3.4, 11.5, 5, 4);

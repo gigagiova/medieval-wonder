@@ -35,6 +35,25 @@ const travel = getTeleports().find(t=>t.name===site.name)!;
 assert(Math.hypot(travel.x-section(-9.5)[0],travel.z-section(-9.5)[1]) < .2);
 const chunks = new Map([...makeChunks(lay,holes)].filter(([,it])=>
   it.i*CHUNK>=-128 && it.i*CHUNK<=0 && it.j*CHUNK>=-96 && it.j*CHUNK<=0));
+// A former set of fasteners covered the bounding rectangle, including
+// the void under the vault. Test the visible mesh as well as collision.
+const visible=new Builder();
+setSite(site);
+arcusSacramenti(visible);
+setSite(null);
+const faces = Array.from(visible.parts.values()).flat();
+const model = new THREE.Mesh(mergeGeometries(faces,false)!,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+const probe = (u:number,y:number,z:number) => {
+  const [x,w]=siteToWorld(site,u,z);
+  return new THREE.Vector3(x,fastTerrain(site.x,site.z)+y,w);
+};
+for(let i=-18;i<=18;i++) for(let j=3;j<=41;j++) {
+  const origin=probe(i*.1,j*.1,-3);
+  const dir=probe(i*.1,j*.1,3).sub(origin).normalize();
+  const ray=new THREE.Raycaster(origin,dir,0,6);
+  assert.equal(ray.intersectObject(model).length,0,'debris hanging in archway at '+[i*.1,j*.1]);
+}
+console.log('Clear opening at 1,443 sightlines');
 const b=new Builder();
 b.mode='collide';
 for(const it of chunks.values()) buildChunk(b,it);

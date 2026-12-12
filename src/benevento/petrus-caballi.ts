@@ -215,7 +215,11 @@ export function bay(
   for (let j = 0; j < count; j++) {
     const [x, y] = points[j],
       [u, v] = points[j + 1];
-    edge(x, y, u, v, f.p((x + u) * 0.5, top, -depth / 2));
+    // The first and last stones stand almost vertically. A point above
+    // them can fall inside the opening once the pier bows. Step outward
+    // normal to this chord instead, into the actual body of the arch.
+    const t = .28 / Math.hypot(u-x,v-y);
+    edge(x, y, u, v, f.p((x+u)*.5 - t*(v-y), (y+v)*.5 + t*(u-x), -depth/2));
   }
 }
 

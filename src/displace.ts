@@ -122,6 +122,7 @@ let extra: ((x: number, z: number) => number) | null = null;
 /** Extra ground relief (street gutters), sampled for the 'ground' material only. */
 export function setGroundExtra(f: (x: number, z: number) => number) { extra = f; }
 
+export const GROUND_STEP = .64;
 export function groundBump(x: number, z: number) {
   // Rougher, lumpier ground outside the walls (fields, scrub, ruins).
   const out = 1 - insideness(x, z);

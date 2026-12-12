@@ -58,6 +58,23 @@ for (const x of [1.1, 4.3, 6.22, 7.88])
         probes++;
       }
   }
+// A steep view from under the east bay also exposes the oblique
+// returns of the arch near the springing. Cover the entire photographed
+// opening at that angle, including both ends of its intrados.
+const cam=new T.PerspectiveCamera(72,1.6,.05,900);
+cam.position.copy(point(4.3,2.076,0));
+cam.rotation.set(.86,-Math.PI/2,0,'YXZ');
+cam.updateMatrixWorld();
+const r=new T.Raycaster();
+for(let y=150;y<425;y+=2)for(let x=104;x<=576;x+=2){
+  r.setFromCamera(new T.Vector2(x/340-1,1-y/212.5),cam);
+  const first=roof.raycastFirst(r.ray,T.FrontSide);
+  if(!first || first.distance>9){
+    if(samples.length<6)samples.push([x,y,roof.raycastFirst(r.ray,T.DoubleSide)?.distance??-1]);
+    missed++;
+  }
+  probes++;
+}
 console.log({ probes, missed, exposed, samples, tris, slots: b.parts.size, lights: b.lamps.length });
 assert.equal(missed + exposed, 0);
 

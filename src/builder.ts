@@ -1,3 +1,4 @@
+import { removeCollapsedFaces } from './benevento/face-cleanup';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -292,6 +293,7 @@ export class Builder {
    * Large pieces (the ground) are split per triangle.
    */
   build(scene: THREE.Scene): { collider: THREE.Mesh; cells: Cell[] } {
+    removeCollapsedFaces(this);
     const buckets = new Map<string, Map<MatName, THREE.BufferGeometry[]>>();
     const put = (key: string, m: MatName, g: THREE.BufferGeometry) => {
       let b = buckets.get(key);

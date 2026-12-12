@@ -1,0 +1,63 @@
+# Loose triangles and gaps in the town
+
+Run these checks from the project root after installing the dependencies.
+Each script builds the geometry from the game sources. Run them separately
+for lower peak memory. The scans stay out of the game's frame loop.
+
+## Ground, paving and planting
+
+- `npx tsx tools/scan-ground.ts` builds the near and middle meshes of all
+  3,225 chunks, including vertical strips at the edges. It checks finite
+  attributes, area, upward winding and slopes. Where ground is cut away,
+  it also looks for an isolated pair of triangles and checks adjoining
+  chunks before counting a border case. Use `--cuts` for the 335 chunks
+  affected by building masks, shafts and stairways.
+- `npx tsx tools/check-terrain-seams.ts` compares the height profiles of
+  the three resolutions along 6,450 grid edges. The largest measured
+  difference was 0.768 m. The 0.8 m return covers it.
+- `npx tsx tools/check-floor-joins.ts` casts downward rays 4 cm apart at
+  the San Modesto foundation and the Pacca and Triggio stair mouths.
+  The first run saw through the pavement at 297 points at San Modesto
+  and two at Pacca. Extending the footings below the visible stone
+  closed all 299. Triggio passed both times.
+- `npx tsx tools/scan-loose-faces.ts` checks the folds of each grass blade
+  and samples the middle of its root against the actual ground triangles.
+  Across 482 plots, all 30,956 blades reach the terrain. The tolerance is
+  2 mm. A pruned winter vine now follows the supports without scattered
+  leaf cards.
+
+The first ground pass covered 19,191,492 faces. Of 25 possible islands,
+one joined the next chunk. The other 24 resulted from skipping too much
+ground under adjacent buildings. Check the complete footprint around a
+sample and extend the sheet under the wall where needed. Keep stairways
+and wells open. The repeat pass covered all 1,737,552 faces in the affected
+chunks. There were no islands, folded or collapsed triangles, or invalid
+attributes. One unusually narrow triangle follows the rim of a well near
+(167.15, -133.95). Removing it would leave a gap.
+
+## Masonry and objects
+
+- `npx tsx tools/check-face-cleanup.ts` exercises 256 combinations of
+  valid and bad faces and verifies vertex order, normals and UVs.
+  A second pass must leave the result unchanged.
+- `npx tsx tools/check-landmark-faces.ts` checks the procedural landmark
+  and bridge geometry in 24 batches. It compares positions across material
+  and UV seams in millimetre bins. Of the triangles built here, 434 collapsed
+  to zero area. The remaining 1,482,590 passed the finite area and shared
+  corner checks.
+- `npx tsx tools/check-town-faces.ts` repeats the shared corner check for
+  the houses, outbuildings, wall sections, gates and plot furnishings
+  built by the streaming worker at near and middle detail.
+- `npx tsx tools/check-hilarius.ts` checks the vault from inside, including
+  oblique views across the spring of the arch. `npx tsx tools/check-sacramenti.ts`
+  tests 1,443 sightlines through the passage and walks the descent.
+- `python tools/seal-spolia.py` checks the separately loaded sculpture
+  scans at both resolutions. See also [the sculpture notes](HISTORY.md).
+
+The automatic cleanup drops triangles with zero or nonfinite area after
+placement in world coordinates. A small face with real area survives.
+The shared corner check flags individual triangles with three unique
+vertices. Connected fragments, doubled surfaces, moving figures, texture
+artifacts and view-dependent clipping can evade that test. For a visible
+gap, add rays from the actual viewing angle and inspect the corresponding
+[paired images](life/README.md).

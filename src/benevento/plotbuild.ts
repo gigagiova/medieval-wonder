@@ -1,3 +1,4 @@
+import { field, fastTerrain, GROUND_STEP } from '../displace';
 import { slump } from '../arch/fall';
 import { gardenBeds } from '../arch/garden';
 import * as THREE from 'three';
@@ -47,27 +48,30 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   }
   if (coll) return;
   gardenBeds(b, plan.beds, seed);
-  // Vines on stakes, a pole tied along the row at shoulder height.
+  // Winter vines are pruned. Keep a bare cordon tied to each run of
+  // stakes instead of loose leaf cards and free-floating cut twigs.
   for (const row of plan.vines) {
     const L = Math.hypot(row.b[0] - row.a[0], row.b[1] - row.a[1]);
     if (L < 1.5) continue;
     const ex = (row.b[0] - row.a[0]) / L, ez = (row.b[1] - row.a[1]) / L;
-    const ry = Math.atan2(ex, ez);
-    flat(b, 'wood', 0.05, 0.05, L + 0.2, (row.a[0] + row.b[0]) / 2, 1.3, (row.a[1] + row.b[1]) / 2, ry, false, R(-0.02, 0.02));
-    for (let t = 0; t <= L; t += R(1.25, 1.5)) {
-      const x = row.a[0] + ex * t, z = row.a[1] + ez * t;
-      flat(b, 'wood', 0.06, 1.55, 0.06, x, -0.2, z, R(0, 3), false, R(-0.05, 0.05), R(-0.05, 0.05));
-      // The vine: a gnarled stock leaning to its stake, a cane along the pole.
-      flat(b, 'wood', 0.07, 1.25, 0.07, x + ez * 0.12, -0.1, z - ex * 0.12, R(0, 3), false, R(-0.18, 0.18), R(-0.18, 0.18));
-      if (r() < 0.6) flat(b, 'wood', 0.03, 0.03, R(0.8, 1.3), x + ex * 0.4, 1.22, z + ez * 0.4, ry + R(-0.2, 0.2), false, R(-0.15, 0.15));
-      // The last leaves along the pole.
-      if (!DETAIL.mid) for (const k of [0.1, 0.6]) if (r() < 0.8) fol.leaves(x + ex * k, 1.15 + R(-0.1, 0.15), z + ez * k, R(0.3, 0.5), 9);
+    const ry = Math.atan2(ex, ez), spans = Math.ceil(L / 1.74);
+    // Short spans follow the warp between posts. All joints share
+    // the same height and x/z before displacement, even on a slope.
+    for (let i=0; i<=spans; i++) {
+      const t=i*L/spans, x=row.a[0]+ex*t, z=row.a[1]+ez*t;
+      flat(b, 'wood', .064, 1.57, .064, x, -.23, z, ry);
+      if (i===spans) break;
+      const d=L/spans;
+      flat(b, 'wood', .057, .056, d+.04, x+ex*d*.5, 1.21, z+ez*d*.5, ry);
+      const lean=R(-.14,.14);
+      flat(b, 'wood', .072, 1.48, .067, x+ex*lean*.5, -.18, z+ez*lean*.5,
+        ry, false, -Math.atan2(lean,1.4));
     }
   }
   // Tussocks of grass and weeds on the unworked ground.
   if (!DETAIL.mid) for (let i = 0; i < plan.tufts.length; i += 3) {
     const s = plan.tufts[i + 2];
-    fol.tuft(plan.tufts[i], plan.tufts[i + 1], 0.21 * s, 5 + Math.floor(r() * 3));
+    fol.tuft(plan.tufts[i], plan.tufts[i + 1], .21*s);
   }
   fol.flush(b);
   for (const g of plan.graves) {
@@ -169,6 +173,27 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   spoil.flush(b);
 }
 
+// Interpolate the deformed ground triangle beneath each tuft. Its
+// smooth height alone can be tens of centimetres above the actual
+// surface. Use the same diagonal as fabric.ground (a,d,c / c,d,e).
+function grassRoot(x:number,z:number) {
+  const step=GROUND_STEP;
+  const x0=Math.floor(x/step)*step,z0=Math.floor(z/step)*step;
+  const u=(x-x0)/step, v=(z-z0)/step;
+  const base=new THREE.Vector3(), shift=new THREE.Vector3();
+  const sample=(px:number,pz:number,t:number)=>{
+    field(px,0,pz,'ground',shift);
+    shift.x+=px; shift.z+=pz;
+    shift.y+=fastTerrain(shift.x,shift.z);
+    base.addScaledVector(shift,t);
+  };
+  if (u+v<=1) sample(x0,z0,1-u-v);
+  else sample(x0+step,z0+step,u+v-1);
+  sample(x0+step,z0,Math.min(u,1-v));
+  sample(x0,z0+step,Math.min(v,1-u));
+  return base;
+}
+
 /**
  * Untextured foliage built from thin double-sided blades and leaves (no lumps: a solid clump
  * reads as a rock). One geometry per plot; normals lean upwards so the blades take the sky
@@ -186,26 +211,23 @@ class Foliage {
     const mx=nx*.45, my=Math.abs(ny)*.45+.75, mz=nz*.45, ml=Math.hypot(mx,my,mz);
     for(const v of [a,b,c]) {this.pos.push(...v);this.nor.push(mx/ml,my/ml,mz/ml);}
   }
-  /** A tussock: n blades fanning out from one root, up to h tall. */
-  tuft(x: number, z: number, h: number, n: number) {
-    const r = this.r;
-    for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2, lean = 0.24 + r() * 0.81, hh = h * (0.55 + 0.45 * r()), w = 0.012 + r() * 0.018;
-      const bx = x + Math.cos(a) * 0.05, bz = z + Math.sin(a) * 0.05;
-      const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
-      this.tri([bx - px, -0.03, bz - pz], [bx + px, -0.03, bz + pz], [bx + Math.cos(a) * hh * lean, hh, bz + Math.sin(a) * hh * lean]);
-    }
-  }
-  /** A spray of leaves (on the vines): n small leaves round a point. */
-  leaves(x: number, y: number, z: number, s: number, n: number) {
-    const r = this.r;
-    for (let i = 0; i < n; i++) {
-      const cx = x + (r() - 0.5) * s * 1.6, cy = y + (r() - 0.5) * s, cz = z + (r() - 0.5) * s * 1.6;
-      const a = r() * Math.PI * 2, t = (r() - 0.5) * 1.2, L = 0.1 + r() * 0.06;
-      const ex = Math.cos(a) * L, ez = Math.sin(a) * L, ey = t * L;
-      const fx = -Math.sin(a) * L * 0.6, fz = Math.cos(a) * L * 0.6;
-      this.tri([cx - ex, cy - ey, cz - ez], [cx + fx, cy + 0.03, cz + fz], [cx + ex, cy + ey, cz + ez]);
-      this.tri([cx - ex, cy - ey, cz - ez], [cx + ex, cy + ey, cz + ez], [cx - fx, cy - 0.02, cz - fz]);
+  /** Folded grass emerging from one buried crown. Three joined
+   * triangles per blade, two blades per tuft at the old face budget. */
+  tuft(x: number, z: number, h: number) {
+    const r=this.r, base=grassRoot(x,z), angle=r()*Math.PI*2;
+    for(let i=0;i<2;i++) {
+      const a=angle + i*(2.18+r()*1.48), dx=Math.cos(a), dz=Math.sin(a);
+      const rise=h*(.67+.33*r()), reach=rise*(.34+.59*r()), w=.012+r()*.01;
+      const point=(u:number,v:number,y:number)=>{
+        const px=base.x+dx*u-dz*v, pz=base.z+dz*u+dx*v;
+        return [px,base.y+y-fastTerrain(px,pz),pz];
+      };
+      const left=point(0,-w,-.045), right=point(0,w,-.045);
+      const m=point(.27*reach,-.69*w,.64*rise), n=point(.33*reach,.8*w,.6*rise);
+      const tip=point(reach,-.13*rise,rise);
+      this.tri(left,right,m);
+      this.tri(m,right,n);
+      this.tri(m,n,tip);
     }
   }
   flush(b: Builder) {

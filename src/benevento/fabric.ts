@@ -1,3 +1,4 @@
+import { removeCollapsedFaces } from './face-cleanup';
 import { gardenBeds } from '../arch/garden';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -10,7 +11,7 @@ import { curtainRepairs } from '../arch/patina';
 import { reseedKit } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
 import { reseedShapes, arcadeGeo, quoinBox, wellHead } from '../shapes';
-import { fastTerrain } from '../displace';
+import { fastTerrain, GROUND_STEP } from '../displace';
 import { torch, brazier } from '../lights';
 import { WALL700, BOUNDS, insideness, GEO_TOWERS, type P2 } from './geo';
 import { GATES, SITES, siteToWorld } from './sites';
@@ -361,9 +362,8 @@ function yardThings(b: Builder, p: PlotData) {
 }
 
 // ---------------------------------------------------------------- the ground
-const GSTEP = 0.64;
-function ground(b: Builder, it: ChunkItems) {
-  const x0 = it.i * CHUNK, z0 = it.j * CHUNK, n = Math.round(CHUNK / (DETAIL.mid ? 2 : GSTEP));
+export function ground(b: Builder, it: ChunkItems) {
+  const x0 = it.i * CHUNK, z0 = it.j * CHUNK, n = Math.round(CHUNK / (DETAIL.mid ? 2 : GROUND_STEP));
   const st = CHUNK / n;
   const pos = new Float32Array((n + 1) * (n + 1) * 3), nor = new Float32Array((n + 1) * (n + 1) * 3);
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
@@ -388,7 +388,7 @@ function ground(b: Builder, it: ChunkItems) {
     if (!it.mask) return false;
     const i = Math.floor((x - x0) / 0.5), j = Math.floor((z - z0) / 0.5);
     const m = (a: number, c: number) => a >= 0 && c >= 0 && a < MR && c < MR && it.mask![c * MR + a] === 1;
-    for (let dj = -reach; dj <= reach; dj += reach) for (let di = -reach; di <= reach; di += reach) if (!m(i + di, j + dj)) return false;
+    for (let dj = -reach; dj <= reach; dj++) for (let di = -reach; di <= reach; di++) if (!m(i + di, j + dj)) return false;
     return true;
   };
   const idx: number[] = [];
@@ -408,6 +408,28 @@ function ground(b: Builder, it: ChunkItems) {
   const skirt: number[] = [], kept = new Set<number>();
   for (let k = 0; k < idx.length; k += 6) kept.add(idx[k]);
   const quadAt = (i: number, j: number) => kept.has(j * (n + 1) + i);
+  // The raster of abutting houses can leave an isolated pair of
+  // triangles. Carry the ground under the nearest wall to meet the
+  // rest of the sheet. Keep deliberate stair openings and wells clear.
+  if (it.mask) for (const a of kept) {
+    const i = a % (n + 1), j = (a-i)/(n+1);
+    if (quadAt(i-1,j) || quadAt(i+1,j) || quadAt(i,j-1) || quadAt(i,j+1)) continue;
+    let distance=n, stride=0;
+    for (const [di,dj] of [[1,0],[0,1],[-1,0],[0,-1]]) {
+      for(let r=1; r<distance; r++) {
+        const u=i+r*di, v=j+r*dj;
+        if(u<0 || v<0 || u>=n || v>=n) break;
+        if(quadAt(u,v)) {distance=r;stride=dj*(n+1)+di;break;}
+        const x=x0+(u+.5)*st, z=z0+(v+.5)*st;
+        if(inHole(x,z) || inWell(x,z)) break;
+      }
+    }
+    if(stride) for(let r=1;r<distance;r++) {
+      const q=a+stride*r;
+      kept.add(q);
+      idx.push(q,q+n+1,q+1,q+1,q+n+1,q+n+2);
+    }
+  }
   const nv = (n + 1) * (n + 1);
   const extra: number[] = [];
   const vert = (i: number, j: number, y: number) => { extra.push(x0 + i * st, y, z0 + j * st); return nv + extra.length / 3 - 1; };
@@ -498,6 +520,7 @@ export interface Baked { m: MatName; pos: Float32Array; nor: Int8Array;
   /** Triangles sorted by cluster of the chunk (see clusters.ts): each cluster's first vertex, vertex count and box. */
   start: Uint32Array; count: Uint32Array; box: Float32Array }
 export function bake(b: Builder, it: { i: number; j: number }): Baked[] {
+  removeCollapsedFaces(b);
   const out: Baked[] = [];
   const small: { pos: Float32Array; nor: Int8Array; id: number }[] = [];
   for (const [m, geos] of b.parts) {

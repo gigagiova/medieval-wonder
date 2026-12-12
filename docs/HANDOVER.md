@@ -1,5 +1,8 @@
 # Beneventum • 12 December 2026
 
+See [the geometry checks](benevento/GEOMETRY.md) for terrain, stair mouths,
+foliage and isolated faces in the streamed town and landmarks.
+
 The outward axis of Arcus Sacramenti is local +z. Keep the way through
 the arch, the shoulder of the hill and the fork towards San Modesto
 together. Run `npx tsx tools/check-sacramenti.ts` after changes to

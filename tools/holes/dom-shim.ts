@@ -17,6 +17,12 @@ if (typeof g.document === 'undefined') {
     });
     return proxy;
   };
+  // The court draws its curtain using SVG paths on the stub canvas.
+  g.Path2D ??= stub();
+  // Three FileLoader emits progress while parsing local binary assets.
+  g.ProgressEvent ??= class extends Event {
+    constructor(type: string, init = {}) { super(type); Object.assign(this, init); }
+  };
   const el = () => {
     const ctx = stub();
     return new Proxy({ style: {}, width: 1, height: 1, addEventListener() {}, removeEventListener() {}, setAttribute() {}, appendChild() {}, getContext: () => ctx, toDataURL: () => '' } as Record<string | symbol, unknown>, {
@@ -38,7 +44,7 @@ if (typeof g.document === 'undefined') {
   if (!g.navigator) g.navigator = { hardwareConcurrency: 4 };
   const nodeFetch = g.fetch as typeof fetch;
   g.fetch = async (url: string | URL, init?: RequestInit) => {
-    const s = String(url);
+    const s = typeof url === 'object' && 'url' in url ? String(url.url) : String(url);
     if (/^[a-z]+:/i.test(s)) return nodeFetch(url, init);
     try {
       const buf = await readFile(resolve('public', s.replace(/^\.?\//, '')));
