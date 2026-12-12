@@ -425,6 +425,10 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   }
 }
 #endif
+#if MAT == 30
+uniform sampler2D uSigns;
+varying vec2 vSignsUv;
+#endif
 Surf surface(vec3 p, vec3 n){
   Surf s; s.emi = vec3(0.); s.rough = 0.9; s.ao = 1.0; s.nrm = n; s.alb = vec3(0.2); s.h = 0.5; s.wet = 0.0;
 #if defined(TILE) && MAT != 1 && MAT != 4
@@ -434,6 +438,23 @@ Surf surface(vec3 p, vec3 n){
   s.rough = POROUS(t.m.g * ROUGH_K);
   s.nrm = normalize(n + t.n * NRM_K);
   s.h = t.m.b;
+  #if MAT == 30
+    // Rosy feldspar, dark flecks and worn recessed signs in red granite.
+    // Mikkelsen 2010, surface gradient bump mapping. All non-inscribed
+    // geometry samples the unmarked margin at UV zero.
+    float grain=texture2D(uNoise, vec2(p.x+.72*p.z,p.y-.39*p.z)*1.77).r;
+    vec2 signs=texture2D(uSigns,abs(vSignsUv)).rg;
+    float signCut=(vSignsUv.x<0. ? signs.g : signs.r)*step(.001,abs(vSignsUv.x));
+    s.alb=mix(vec3(.435,.197,.131),s.alb,.20)*(.62+.7*grain);
+    s.alb*=1.-.81*signCut;
+    s.ao=mix(s.ao,1.,.6)-.24*signCut;
+    s.h=.57-.4*signCut;
+    vec3 px=dFdx(p),py=dFdy(p);
+    vec3 tx=cross(py,n),ty=cross(n,px);
+    float det=dot(px,tx);
+    vec3 dg=tx*dFdx(signCut)+ty*dFdy(signCut);
+    s.nrm=normalize(s.nrm+.004*sign(det)*dg/max(abs(det),.000001));
+  #endif
   #if MAT == 21
     // Carved relief already has geometric depth. The generic masonry scan's
     // deep pits must not overwhelm faces, letters and fine Corinthian mouldings.
@@ -486,6 +507,16 @@ Surf surface(vec3 p, vec3 n){
   #else
     weather(s, p, n, MOSS);
   #endif
+#elif MAT == 31
+  // A shallow cistern. Broad damp patches break the reflection of the
+  // lamps, with travelling capillary ripples on the standing water.
+  vec2 q=p.xz;
+  float ripple=sin(21.*q.x+11.*q.y+uTime*.83);
+  float wave=sin(17.*q.y-7.*q.x+uTime*1.24+1.8*ripple);
+  float silt=texture2D(uNoise,q*.31).r;
+  s.alb=mix(vec3(.011,.027,.026),vec3(.037,.052,.039),silt);
+  s.wet=1.; s.rough=.16+.085*silt;
+  s.nrm=normalize(n+vec3(ripple,.0,wave)*.039);
 #elif MAT == 4
   // Roof: one projection aligned with the slope, tiles running down it.
   // Stable in world space: interpolated normals multiplied by large

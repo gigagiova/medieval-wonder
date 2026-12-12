@@ -3,7 +3,6 @@
 // doorways, the rolled arris, and material boundaries in the same wall.
 import assert from 'node:assert/strict';
 import { Vector3, type BufferGeometry } from 'three';
-import { groundBump } from '../src/displace';
 import { Builder, DETAIL, rng } from '../src/builder';
 import { Acc } from '../src/arch/kit';
 import { fragment } from '../src/arch/remains';
@@ -25,7 +24,7 @@ function verify(parts: BufferGeometry[], buried = false, door = 0) {
       const keys = v.map(q => q.toArray().join(','));
       for (let k = 0; k < 3; k++) {
         const j = (k + 1) % 3;
-        if (buried && [v[k], v[j]].every(q => q.y < groundBump(q.x, q.z) - 0.02)) continue;
+        if (buried && [v[k], v[j]].every(q => q.y < - 0.02)) continue;
         const key = keys[k] + '/' + keys[j];
         assert(!edges.has(key), 'double face or incorrect winding at ' + key);
         edges.set(key, 1);

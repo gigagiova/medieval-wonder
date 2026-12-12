@@ -4,7 +4,8 @@ import { traianaRooms } from './remains';
 import { fitPartyWalls } from './party-walls';
 import { rng } from '../builder';
 import { GEO_STREETS, GEO_PARCELS, GEO_STREET_AREAS, DECUMANUS, WALL700, BOUNDS, insideness, inPoly, distPolyline, type P2 } from './geo';
-import { SITES, GATES, ROADS, EXPLORE_TARGETS, FIXED_EXPLORE_LOTS, siteToWorld, type ExploreKind } from './sites';
+import { stairMarks } from './wall-walk';
+import { SITES, GATES, ROADS, onWall, EXPLORE_TARGETS, FIXED_EXPLORE_LOTS, siteToWorld, type ExploreKind } from './sites';
 import DENSITY from './layout-density.json';
 import type { Lot, BridgeSpec } from '../town';
 import { fastTerrain } from '../displace';
@@ -23,6 +24,27 @@ const gateCourts = traianaRooms().shells.filter(q=>q.z>0).map(q=>{
   const [x,z]=siteToWorld(SITES.arcusTraiani,q.x,q.z);
   return {x,z,r:Math.hypot(q.w,q.d)/2+.53};
 });
+// Reserve stair beds, including their approaches, before placing the
+// orchard pens, farm carts and collapsed buildings in the open cells.
+const stairBeds=stairMarks.map(([x,z,X,Z])=>{
+  const {p:a,k}=onWall(x,z), b=onWall(X,Z).p;
+  const A=WALL700[k],B=WALL700[(k+1)%WALL700.length];
+  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)||1;
+  const sign=Math.sign((B[0]-A[0])*dx+(B[1]-A[1])*dz);
+  const u=dx/length,v=dz/length;
+  return {x:a[0]+2.12*v*sign,z:a[1]-2.12*u*sign,u,v,length};
+});
+function stairClearance(x:number,z:number) {
+  let d=Infinity;
+  for(const bed of stairBeds) {
+    const dx=x-bed.x,dz=z-bed.z;
+    if(Math.abs(dx)>30 || Math.abs(dz)>30) continue;
+    const t=Math.max(-3.85,Math.min(bed.length+.8,dx*bed.u+dz*bed.v));
+    d=Math.min(d,Math.hypot(dx-bed.u*t,dz-bed.v*t)-1.68);
+  }
+  return d;
+}
+
 function courtDistance(x:number,z:number){
   const gate=SITES.arcusTraiani;
   if(Math.abs(x-gate.x)>45 || Math.abs(z-gate.z)>45)return Infinity;
@@ -532,6 +554,27 @@ export function layoutTown(seed = 700): Layout {
   vergeIslands(lay,precinct);
   // 9. Roads outside the walls.
   for (const rd of ROADS) lay.streets.push({ pts: rd.pts.map(([x, z]) => V(x, z)), w: rd.w, main: false, kind: 'road' });
+  // Partition the street end of the large Triggio parcel. Preserve the
+  // irregular perimeter, including the narrow wedge beyond the chancel.
+  // Do this after planning yards so other neighbourhoods do not change.
+  // A geometric anchor survives parcel filtering and changes to lot numbering.
+  const host = lay.lots.find(l => l.front && Math.hypot(l.front.a.x-77.457,l.front.a.y-6.302)<.12);
+  if (!host?.front || host.explore) throw Error('Missing Triggio frontage');
+  const a = host.front.a, direction = host.front.b.clone().sub(a).normalize();
+  const inward = host.front.out.clone().negate();
+  const end = a.clone().addScaledVector(direction, 11.87), deep = a.clone().addScaledVector(inward, 6);
+  const next = clipBeyond(host.c, end, direction);
+  const first = clipBeyond(host.c, end, direction.clone().negate());
+  const rear = clipBeyond(first, deep, inward);
+  const wedge = clipBeyond(clipBeyond(first, deep, inward.clone().negate()), a, direction.clone().negate());
+  for (const ring of [next, rear, wedge]) {
+    // A cut through an existing corner can emit the same vertex twice.
+    const c=ring.filter((p,i)=>p.distanceToSquared(ring[(i+1)%ring.length])>1e-8);
+    if (c.length >= 3 && areaOf(c) > 1) lay.lots.push({id:lotId++, c, h:host.h-.75, parcel:host.parcel});
+  }
+  host.c = [a, end, end.clone().addScaledVector(inward,6), deep];
+  host.front = {a, b:end, out:host.front.out};
+  host.explore = {id:'triggioOratory',kind:'ecclesia'};
   addFarmsteads(lay, lotId);
   void BOUNDS; void distPolyline;
   return lay;
@@ -583,7 +626,7 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
         c = Math.min(c, laneClear(x, z, x0, z0, x1, z1));
         for(const s of markets) c=Math.min(c,Math.hypot(x-s.x,z-s.z)-(s.clear??0));
       }
-      c = Math.min(c,courtDistance(x,z));
+      c = Math.min(c,courtDistance(x,z),stairClearance(x,z));
       if (c < 0.3) continue;
       out.push(x, z, Math.round(c * 10) / 10);
     }
@@ -686,7 +729,7 @@ function vergeIslands(lay:Layout,precinct:Uint8Array) {
     if(!d[k]) continue;
     const x=r.x0+(k%nx+.5)*.5,z=r.z0+(Math.floor(k/nx)+.5)*.5;
     const radius=Math.min(5.2,d[k]*.5-.78);
-    if(courtDistance(x,z)<radius || lay.wells.some(w=>Math.hypot(w.x-x,w.z-z)<radius+2) ||
+    if(stairClearance(x,z)<radius || courtDistance(x,z)<radius || lay.wells.some(w=>Math.hypot(w.x-x,w.z-z)<radius+2) ||
        GATES.some(g=>Math.hypot(g.at[0]-x,g.at[1]-z)<radius+14)) continue;
     // No new boundary or filled land on the parchment.
     lay.plots.push({pts:[[x,z]],cx:x,cz:z,kind:'verge',open:true,free:[x,z,radius],seed:1000000000+k});

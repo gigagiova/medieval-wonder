@@ -65,9 +65,11 @@ retrieved28October2026. Individual feature URLs use
 `https://www.openstreetmap.org/way/<id>`. © OpenStreetMap contributors,
 [ODbL](https://www.openstreetmap.org/copyright).
 The source drawing is `urban-plan-reference.webp`, with registration stored in
-`tools/benevento/registration.json`. Wikipedia requests for the walls, Panaro
-and Catena returned403 in this session; no unsupported chronology is attributed
-to those inaccessible articles.
+`tools/benevento/registration.json`. The [basket bearer](https://it.wikipedia.org/wiki/Mura_di_Benevento)
+on the outer drum follows the written description of the motif. The pose,
+dress, stone and setting in AD 700 are inferred. See [HISTORY.md](HISTORY.md#the-panaro-stone-reported-motif-conjectural-setting).
+`tools/check-panaro-relief.ts` tests both detail levels for exposed boundary
+edges, buried carving and collapsed faces.
 
 `tools/check-panaro.ts` checks curtain contact, duplicate suppression, house
 clearance and the travel destination. `check-gate-connections.ts` retains the
@@ -97,3 +99,34 @@ building corner. The late-antique tower by the Sacramento arch is 6.8 m outside 
 inferred edge under triangle 4 and is not added (it would be detached, or need an invented
 link). Torre della Catena stays a separate landmark; the Civitas Nova and Rocca towers are
 not part of the circuit of 700.
+
+## Walking the curtain
+
+The continuous parapet follows the circuit in [PLAN-TRACE.md](PLAN-TRACE.md).
+The inventory of towers and the wall line come from that registration. The
+walk, stairs, raised gate crossings, watch rooms and their openings are
+reconstructions. We do not have a survey of the individual stair flights or
+of the height or state of repair of every parapet around AD 700. The game
+assumes the garrison could circulate along the surviving walls. The
+connection to the waterworks is discussed in [HISTORY.md](HISTORY.md).
+
+The walk follows a graded bed about eight metres above local ground, with
+a higher breastwork on the outside and a low curb toward town. It levels
+out where the watch enters a tower and over gateways. The exceptional
+climbs over the two Roman arches are an interpretation for continuous
+access. At the south and west returns where the plan doubles back within
+one masonry thickness the paving expands over a rounded buttress.
+
+The guard rooms open toward the approach of each adjoining length of wall.
+The passage across Santo Panaro follows the inner side of its curved
+drum. Flights climb against the inside face of the curtain. Their
+approaches are reserved when the open ground is furnished. The stone
+treads have worn nosings, with a sloped support surface for the player
+so the eye moves smoothly uphill.
+
+Run `npx tsx tools/check-wall-walk.ts --city` to walk both ways on each
+stair, enter the guard rooms and make a complete circuit with the
+nearby buildings, gardens and street surfaces present. Without `--city`
+the check isolates the defences and gateway arches. Run
+`npx tsx tools/check-panaro-relief.ts` to check the mounting of the
+carving on the rebuilt drum.

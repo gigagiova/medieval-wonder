@@ -8,6 +8,67 @@ type Story = Required<Pick<Look, 'name' | 'title' | 'lines' | 'manner' | 'hair' 
   mantle?: number;
 };
 export const stories: Record<string, Story> = {
+  // Imagined members of the house at old San Modesto.
+  'modestoPorter.0': {
+    name: 'Frater Audo', title: 'ostiarius', manner: 'warm',
+    body: 1, hair: 0x422e20, grey: .52, beard: .39, dye: 0x857059, mantle: 0x574237,
+    lines: [{la: 'Intra. Si fratres legis causa quaeris, trans hortum sunt.', en: 'Come in. If you’ve come for a reading lesson, the brothers are across the garden.'}],
+  },
+  'modestoCantor.0': {
+    name: 'Frater Petrus', title: 'cantor', manner: 'measured',
+    body: 2, hair: 0x453225, grey: .75, beard: .63, dye: 0x635348, mantle: 0x49372d,
+    lines: [{la: 'Dic mihi, hospes, quomodo apud vos hunc psalmum canunt?', en: 'Tell me, friend, how do they sing this psalm where you come from?'}],
+  },
+  'modestoGarden.0': {
+    name: 'Frater Lupus', title: 'hortulanus', manner: 'bright',
+    body: 0, hair: 0x2e211a, grey: .06, beard: .18, dye: 0x8b714b, mantle: 0x574c38,
+    lines: [{la: 'Cave ubi pedem ponas. Sub lateribus cavum est.', en: 'Mind your step. It’s hollow under the bricks.'}],
+  },
+  'modestoScribe.0': {
+    name: 'Frater Maurus', title: 'scriptor', manner: 'dry',
+    body: 0, hair: 0x613e29, grey: .18, beard: .44, dye: 0x766459, mantle: 0x443831,
+    lines: [{la: 'Paulum ad latus, quaeso. Lucem mihi aufers.', en: 'A little to one side, please. You’re in my light.'}],
+  },
+  'modestoCellar.0': {
+    name: 'Frater Ursinus', title: 'cellararius', manner: 'warm',
+    body: 1, hair: 0x302a22, grey: .31, beard: .72, dye: 0x79604c, mantle: 0x584337,
+    lines: [{la: 'Quot estis? Panem iam divisi, sed meum adhuc habeo.', en: 'How many of you are there? I’ve shared out the bread, but I still have mine.'}],
+  },
+  'petrusGuest.0': {
+    name: 'Soror Agata', title: 'hospitibus praeposita', manner: 'warm',
+    body: 0, hair: 0x3e2519, grey: .23, beard: 0, dye: 0x796650, mantle: 0x574837,
+    lines: [{la: 'Venisti per pontem? Da mihi pallium tuum, ut siccetur.', en: 'Did you come over the bridge? Give me your cloak to dry.'}],
+  },
+  'petrusAbbess.0': {
+    name: 'Soror Rodelinda', title: 'abbatissa', manner: 'measured',
+    body: 1, hair: 0x382b22, grey: .69, beard: 0, dye: 0x493a35, mantle: 0x564639,
+    lines: [{la: 'Antequam loquaris, sede paulisper. Longa via est ab urbe.', en: 'Sit a little before you speak. It’s a long walk from town.'}],
+  },
+  'petrusWell.0': {
+    name: 'Soror Lea', title: 'vestiaria', manner: 'dry',
+    body: 0, hair: 0x543b27, grey: .12, beard: 0, dye: 0x887463, mantle: 0x4d4139,
+    lines: [{la: 'Pannos hodie ter lavi. Aqua adhuc rubra est.', en: 'I’ve rinsed the cloth three times today. The water still runs red.'}],
+  },
+  'petrusVigil.0': {
+    name: 'Soror Iusta', title: 'custos ecclesiae', manner: 'warm',
+    body: 1, hair: 0x32271e, grey: .44, beard: 0, dye: 0x584939, mantle: 0x3f3932,
+    lines: [{la: 'Unam lucernam usque ad matutinum servo.', en: 'I keep one lamp burning until the morning office.'}],
+  },
+  'aquaePorter.0': {
+    name: 'Walto', title: 'arimannus', manner: 'bright',
+    body: 1, hair: 0x5e4026, grey: .08, beard: .49, dye: 0x764035, mantle: 0x604737,
+    lines: [{la: 'Ad portam Summam? Vide prius unde aqua veniebat.', en: 'Going to Porta Summa? Come see where the water used to come in.'}],
+  },
+  'aquaeWatch.0': {
+    name: 'Sigo', title: 'custos muri', manner: 'dry',
+    body: 2, hair: 0x38241b, grey: .46, beard: .84, dye: 0x474b42, mantle: 0x703d31,
+    lines: [{la: 'Hinc prius pulverem quam equos video.', en: 'From here I see the dust long before I see the horses.'}],
+  },
+  'orchardKeeper.0': {
+    name: 'Leo', title: 'custos horti', manner: 'measured',
+    body: 0, hair: 0x47321e, grey: .27, beard: .32, dye: 0x6c5540, mantle: 0x4a4532,
+    lines: [{la: 'Lucernam habes? Descende lente. Gradus humidi sunt.', en: 'Have you a lamp? Go slowly. The steps are damp.'}],
+  },
   // Gisulf I and his family are attested (Paul the Deacon, V.25 and
   // VI.1–2). His words, appearance and reception in the hall are imagined.
   'gisulf.0': {

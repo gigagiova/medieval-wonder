@@ -1,9 +1,10 @@
+import {churchFooting} from '../src/benevento/burial-aisle';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Builder} from '../src/builder';
 import {setSite,fastTerrain} from '../src/displace';
 import {SITES,siteToWorld} from '../src/benevento/sites';
-import {buildTriggioBurials,TRIGGIO_BURIALS as C,triggioBurialHole,triggioBurialDatum} from '../src/benevento/triggio-burials';
+import {buildTriggioBurials,TRIGGIO_BURIALS as C,triggioBurialDatum} from '../src/benevento/triggio-burials';
 import {layoutTown} from '../src/benevento/layout';
 import {CHUNK,makeChunks,buildChunk} from '../src/benevento/fabric';
 import {shared,texturesReady} from '../src/materials';
@@ -17,7 +18,7 @@ const before=new THREE.Group(),after=new THREE.Group();scene.add(before,after);
 const layout=layoutTown();let collider:THREE.Mesh;const lamps:THREE.PointLight[]=[];
 // Follow the registered opening even if the town plan moves. Include the
 // approaches and the chamber on both sides of the entrance in both renders.
-const opening=triggioBurialHole().map(([x,z])=>siteToWorld(SITES.triggioBurials,x,z));
+const opening=churchFooting().map(([x,z])=>siteToWorld(SITES.triggioBurials,x,z));
 const zone=new THREE.Box2().setFromPoints(opening.map(([x,z])=>new THREE.Vector2(x,z))).expandByScalar(8);
 for(const [group,enabled] of [[before,false],[after,true]] as const){
  const b=new Builder(),holes=enabled?[{pts:opening}]:[];
@@ -26,7 +27,7 @@ for(const [group,enabled] of [[before,false],[after,true]] as const){
    it.i*CHUNK<=zone.max.x && (it.i+1)*CHUNK>=zone.min.x &&
    it.j*CHUNK<=zone.max.y && (it.j+1)*CHUNK>=zone.min.y));
  for(const it of near.values())buildChunk(b,it);
- // Use the production terrain collider and its 0.5m opening grid.
+ // Use the production terrain collider and its exact floor cut.
  groundCollider(b,near,holes);
  if(enabled){setSite(SITES.triggioBurials);buildTriggioBurials(b);setSite(null);}
  const result=b.build(group as unknown as THREE.Scene);

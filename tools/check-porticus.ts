@@ -36,12 +36,19 @@ for (const [x, z, endX, endZ] of [
     for (const height of [0.5, 1.75]) {
       const dx = x === endX ? side : 0,
         dz = z === endZ ? side : 0;
-      const a = pt(x + dx, z + dz, height),
-        d = pt(endX + dx, endZ + dz, height).sub(a);
-      ray.set(a, d.clone().normalize());
-      ray.far = d.length();
-      assert.equal(ray.intersectObject(mesh).length, 0, 'obstruction at ' + [x, z, side, height]);
-      rays++;
+      // The road rises outside both mouths. Follow the player's path
+      // over the ground, since an 83 m chord intersects the hillside.
+      const steps = Math.ceil(Math.hypot(endX-x,endZ-z));
+      let a = pt(x+dx,z+dz,height);
+      for(let k=1;k<=steps;k++){
+        const next = pt(x+dx+(endX-x)*k/steps,z+dz+(endZ-z)*k/steps,height);
+        const d = next.clone().sub(a);
+        ray.set(a,d.clone().normalize());
+        ray.far=d.length();
+        assert.equal(ray.intersectObject(mesh).length,0,'obstruction at '+[x,z,side,height,k]);
+        rays++;
+        a=next;
+      }
     }
 }
 // Ensure a vacuous test of empty land is impossible.

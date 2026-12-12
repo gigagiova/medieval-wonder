@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MatName } from './materials';
-import { baseHeight, insideness } from './benevento/geo';
-import { plateausNear, SITES } from './benevento/sites';
+import { baseHeight } from './benevento/geo';
+import { plateausNear } from './benevento/sites';
 
 // Nothing medieval is flat. Every vertex in the world is pushed through one
 // continuous world-space vector field, so walls bulge and lean, roofs sag and
@@ -70,36 +70,14 @@ export function toLocalXZ(x: number, z: number, out: number[]) {
   return out;
 }
 
-// Continue the upper city to the arch, with a worn shoulder facing
-// Triggio. The 10 m DEM smooths over this break in grade. These relative
-// heights are reconstruction choices documented in HISTORY.md.
-const sacramenti = SITES.arcusSacramenti;
-const across = Math.cos(sacramenti.rot), outward = Math.sin(sacramenti.rot);
-const lip = baseHeight(SITES.episcopium.x, SITES.episcopium.z) - .58;
-function triggioShoulder(x:number, z:number, h:number) {
-  const dx=x-sacramenti.x, dz=z-sacramenti.z;
-  if(Math.abs(dx)>75 || Math.abs(dz)>78) return h;
-  const u=across*dx-outward*dz, v=outward*dx+across*dz;
-  if (u<=-55 || u>=82 || v<=-39 || v>=28) return h;
-  const ease=THREE.MathUtils.smoothstep;
-  // Withdraw the upper apron before the Iseum steps. The eastern
-  // shoulder then follows the curtain towards the old cloister.
-  const east = ease(u,3,25);
-  const sides = ease(u,-55,-12)*(1-ease(u,46,82));
-  const back = ease(v,-39+25*east,-10+10*east);
-  const toe = 1-ease(v,2.6-.8*east,28-4*east);
-  return h + sides*back*toe*Math.max(0,lip-h);
-}
-
 /** Terrain height (game units, DATUM below sea level) at a world point. */
 export function worldTerrain(x: number, z: number) {
-  let h = triggioShoulder(x, z, baseHeight(x, z));
+  let h = baseHeight(x, z);
   for (const p of plateausNear(x, z)) {
     const d = p.ex ? Math.max(Math.abs((x - p.x) * p.ca + (z - p.z) * p.sa) / p.ex, Math.abs(-(x - p.x) * p.sa + (z - p.z) * p.ca) / p.ez!) * p.r0 : Math.hypot(x - p.x, z - p.z);
     if (d >= p.r1) continue;
     const t = d <= p.r0 ? 0 : THREE.MathUtils.smoothstep(d, p.r0, p.r1);
-    const ph = p.cut ? Math.min(h, p.h) : p.h;
-    h = ph + (h - ph) * t;
+    h = p.h + (h - p.h) * t;
   }
   return h;
 }
@@ -118,16 +96,7 @@ export function terrainGrad(x: number, z: number, out: number[]) {
   out[1] = (worldTerrain(x, z + e) - worldTerrain(x, z - e)) / (2 * e);
   return out;
 }
-let extra: ((x: number, z: number) => number) | null = null;
-/** Extra ground relief (street gutters), sampled for the 'ground' material only. */
-export function setGroundExtra(f: (x: number, z: number) => number) { extra = f; }
-
 export const GROUND_STEP = .64;
-export function groundBump(x: number, z: number) {
-  // Rougher, lumpier ground outside the walls (fields, scrub, ruins).
-  const out = 1 - insideness(x, z);
-  return 0.09 * noise(x / 3.1, 7.7, z / 3.1) + 0.035 * noise(x / 1.2, 3.3, z / 1.2) + out * 0.5 * noise(x / 22, 1.1, z / 22);
-}
 
 const AMP: Partial<Record<MatName, number>> = { bone: 0.3, cloth: 0, marble: 0.5, horn: 0.2, clay: 0.1, bronze: 0.2, ember: 0.2 };
 
@@ -144,6 +113,8 @@ function toLocalVec(v: THREE.Vector3) {
   return v;
 }
 function shapeFieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3) {
+  // Soil takes its position and normal from the elevation grid alone.
+  if (m === 'ground') return out.set(0,0,0);
   const a = (AMP[m] ?? 1) * (1.6 - 0.6 * THREE.MathUtils.smoothstep(y, -4, -2));
   const dx = a * (0.2 * noise(x / 4.7, y / 4.7, z / 4.7) + 0.07 * noise(x / 1.3 + 31, y / 1.3, z / 1.3));
   const dy = a * (0.12 * noise(x / 4.7 + 17, y / 4.7, z / 4.7) + 0.07 * noise(x / 1.3, y / 1.3 + 19, z / 1.3));
@@ -156,11 +127,13 @@ export function field(x: number, y: number, z: number, m: MatName, out: THREE.Ve
   return fieldW(x, y, z, m, out);
 }
 function fieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3) {
+  // Soil takes its position and normal from the elevation grid alone.
+  if (m === 'ground') return out.set(0,0,0);
   const a = (AMP[m] ?? 1) * (1.6 - 0.6 * THREE.MathUtils.smoothstep(y, -4, -2));
   // Masonry keeps its bulge and lean (macro) but not metre-scale dents: with
   // smooth vertex normals those read as moulded clay, and the scanned relief
   // in the shader does that job crisply. Ground and rock keep their lumps.
-  const macro = .225, meso = m === 'ground' || m === 'rock' ? .073 : .044;
+  const macro = .225, meso = m === 'rock' ? .073 : .044;
   let dx = macro * noise(x / 4.7, y / 4.7, z / 4.7) + meso * noise(x / 1.3 + 31, y / 1.3, z / 1.3);
   let dy = macro * 0.6 * noise(x / 4.7 + 17, y / 4.7, z / 4.7) + meso * noise(x / 1.3, y / 1.3 + 19, z / 1.3);
   let dz = macro * noise(x / 4.7, y / 4.7, z / 4.7 + 53) + meso * noise(x / 1.3, y / 1.3, z / 1.3 + 41);
@@ -179,11 +152,6 @@ function fieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3)
   dx += lean * noise(x / 9 + 5, 0.5, z / 9);
   dz += lean * noise(x / 9, 0.5, z / 9 + 5);
   if (m === 'roof') dy -= 0.16 * Math.abs(noise(x / 3, y / 3 + 9, z / 3));
-  // Everything near the ground rides the ground's undulation.
-  // (Both the street level and the catacomb floor.)
-  const gw = Math.exp(-Math.abs(y) / 1.2) + 0.6 * Math.exp(-Math.abs(y + 7) / 0.8);
-  if (gw > 0.01) dy += groundBump(x, z) * gw;
-  if (m === 'ground' && extra) dy += extra(x, z);
   out.set(dx, dy, dz);
   return out;
 }

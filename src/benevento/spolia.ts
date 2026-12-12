@@ -1,3 +1,5 @@
+import { SCULPTURE } from './iseum-order';
+import { iseumDatum } from './iseum-podium';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadGltf } from '../gltf';
@@ -364,9 +366,20 @@ function ruins(occ: Occupancy, b: Builder) {
   // The Iseum: whatever the site's frame is, its Egyptian pieces lie round it.
   const is = S.iseum;
   if (is) {
-    const eg: [SpoliaId, number, { rx?: number; rz?: number; sink: number }][] = [
-      ['sphinx', 0.6, { sink: 0.3 }], ['pharaoh', 1, { rx: -1.35, sink: 0.25 }], ['isis', 1, { rz: Math.PI / 2 - 0.1, sink: 0.25 }],
-      ['apis', 1, { sink: 0.12 }], ['ram_amun', 1, { sink: 0.35 }], ['sarcophagus_lid', 1, { rz: 0.15, sink: 0.25 }],
+    // The throne, king and two small sphinxes sit on the podium's stepped
+    // stone beds. Use the same datum here, after the site frame has closed.
+    const datum=iseumDatum();
+    for(const figure of SCULPTURE){
+      const [x,z]=siteToWorld(is,figure.x,figure.z);
+      onGround(figure.id,x,z,is.rot+figure.yaw,{s:figure.s,sink:0,y:datum+figure.y-.029,collide:b});
+      count('iseum');
+    }
+    const [ax,az]=siteToWorld(is,-5.5,-9.5);
+    onGround('apis',ax,az,is.rot-.26,{sink:.12,collide:b});
+    occ.take(ax,az,1.3);
+    count('iseum');
+    const eg: [SpoliaId, number, { rz?: number; sink: number }][] = [
+      ['ram_amun', 1, { sink: 0.35 }], ['sarcophagus_lid', 1, { rz: 0.15, sink: 0.25 }],
     ];
     for (const [id, s, o] of eg) {
       const sz = SIZE(id);

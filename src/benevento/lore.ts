@@ -78,8 +78,8 @@ const L: Lore[] = [
   {
     id: 'sanctusModestus', place: 'Sanctus Modestus', title: 'A prayer in the Triggio', kind: 'codex', status: 'attested',
     latin: 'DOMINE DILEXI DECOREM DOMVS TVAE',
-    english: '“Lord, I have loved the beauty of your house.” The words are read beside an oil lamp. The small church shelters those who come from the houses and gardens nearby.',
-    source: 'Psalm 25:8 in the Vulgate numbering. Old San Modesto precinct at Via Episcopio/Triggio; a chapel in 700 is an authorized reconstruction because traditional 649 and documented 774 dates differ. The later church and cloister are not copied wholesale. See MISSING-CHURCHES.md.',
+    english: '“Lord, I have loved the beauty of your house.” A brother sounds out the verse. Across the cloister another mouths the same words as he draws his pen along the ruled skin.',
+    source: 'Psalm 25:8 in the Vulgate numbering. The psalm is attested. The monks at work are an imagined scene. The old Triggio complex appears in 774, with a male community recorded by 852. The AD 700 setting follows the disputed earlier foundation tradition. See SAN-MODESTO.md.',
   },
   {
     id:'paccaBurials',place:'Sepulcra Sancti Petri',title:'Beneath the old walls',kind:'inscription',status:'style',
@@ -88,9 +88,15 @@ const L: Lore[] = [
     source:'Invented early Christian formula. Piazza Cardinal Pacca excavations reported urban tombs in May2023; their AD700 use, this reused chamber and access are authorized reconstruction, not a surveyed excavated plan. See docs/benevento/PIAZZA-PACCA.md.',
   },
   {
+    id: 'triggioOratory', place: 'Oratorium ad Sepulcra', title: 'A light for the dead', kind: 'codex', status: 'attested',
+    latin: 'LVCERNA PEDIBVS MEIS VERBVM TVVM',
+    english: '“Your word is a lamp to my feet.” The last line trails off into a list of names. A lamp beside the low wall marks the way down to their graves.',
+    source: 'Psalm 118:105 in the Vulgate numbering. The book, the names and this funerary oratory above the Triggio graves are conjectural.',
+  },
+  {
     id: 'sanctusPetrusForum', place: 'Sanctus Petrus ad Forum', title: 'The apostle’s keys', kind: 'codex', status: 'attested',
     latin: 'ET TIBI DABO CLAVES REGNI CAELORVM',
-    english: '“And I will give you the keys of the kingdom of heaven.” A small lamp burns beside the book on the stone altar. Beyond the doorway, the street passes the old Roman masonry.',
+    english: '“And I will give you the keys of the kingdom of heaven.” A small lamp burns beside the book on the stone altar. The steps behind the low stone wall descend to the graves.',
     source: 'Matthew 16:19, Vulgate phrase. Church placement uses the San Pietro delle Monache/Piazza Cardinal Pacca area; AD 700 predecessor, ad Forum identification and this compact plan are reconstruction hypotheses, not a measured excavated basilica. See MISSING-CHURCHES.md.',
   },
   {
@@ -162,9 +168,9 @@ const L: Lore[] = [
   },
   {
     id: 'obeliscus', title: 'Signs of Egypt', kind: 'inscription', status: 'paraphrase', range: 6,
-    latin: '[ an owl · a reed · the throne-sign of Isis · a seated woman · a coiled serpent · a falcon on a standard · … ]',
-    english: 'No one in Beneventum can read these signs. Scholars twelve centuries later will: the obelisk was set up for Isis, the Great, Lady of Beneventum, by one Rutilius Lupus, for the health and safe return of the emperor Domitian. Its broken brothers lie in the mud of the goddess\'s temple.',
-    source: 'Obelisks of the Iseum of Benevento (AD 88); reading after A. Erman (1893).',
+    latin: '[ a falcon · a reed · the throne-sign of Isis · a seated woman · an eye · the sun · … ]',
+    english: 'The same signs run down both red stones. They call Isis the Great, Lady of Beneventum, mistress of the stars. A patron, perhaps Rutilius Lupus, raised the pair for the safety and homecoming of Domitian. Look between them to see the goddess in the ruined hall.',
+    source: 'Benevento obelisks, AD 88–89. Paraphrase after Erman (1893), faces II–IV. The signs are abbreviated. The placing of the pair and the surviving hall are conjectural.',
   },
   {
     id: 'apis', title: 'The bull with the sun between its horns', kind: 'note', status: 'attested',
@@ -185,16 +191,22 @@ const L: Lore[] = [
     source: 'Two fragments naming the three emperors (AD 367-375), from the parapet, now reused in a pier: Notizie degli Scavi 1891; Meomartini (1889). "Pontem marmoreum quod dicitur de Leprosis": charter of 1077 (Chronicon S. Sophiae). The wording after the names is reconstruction.',
   },
   {
-    id: 'castellum', title: 'The water-castle', kind: 'note', status: 'paraphrase',
-    latin: 'castellum aquae',
-    english: 'The Romans brought the water of the Serino here, to the highest ground of the town, and shared it out from this vaulted house to the baths and fountains below. The channel on the arches is dry now except after rain; a trickle still fills the dark hall, and the poor fetch it in jars. The watchmen on the roof can see the Via Summa a mile out.',
-    source: 'Roman bath building / castellum aquae of the Serino aqueduct under the Rocca dei Rettori, and the Samnite rampart and necropolis below it: excavations of 1998 (Rete museale della Provincia di Benevento, "Rocca dei Rettori"). The Lombard lookout is inferred.',
+    id: 'castellum', title: 'Three mouths for the city', kind: 'note', status: 'attested',
+    latin: 'Cumque venerit ad moenia, efficiatur castellum …',
+    english: '“When it reaches the walls, let a reservoir be built.” Vitruvius gives the public fountains first claim on the water. Separate pipes serve the baths and private houses. Here among the empty jars the last sound of water comes from the rain dripping through the seams.',
+    source: 'Vitruvius, De architectura VIII.6.1–2. His description inspired the three pipes in this reconstruction. The actual division of Benevento’s water is unknown.',
   },
   {
-    id: 'rocca', title: 'What the height will carry', kind: 'note', status: 'paraphrase',
-    latin: 'castrum vetus · turris · rocca rectorum',
-    english: 'Nobody here knows it yet: on this height a Lombard prince will raise a great tower (871/875); Arechis II will join a nunnery to a fortified house here (the castrum vetus); and in 1321 the governors sent by the Pope will build their castle, the Rocca of the Rectors, over this hall, with stones of the goddess\'s temple in its walls.',
-    source: 'Rocca dei Rettori: Torrione (871/875), Benedictine monastery (8th c.), papal works from 1321 (Pope John XXII). Isiac fragments built into the Rocca: Müller (1969).',
+    id: 'rocca', title: 'The height above Porta Summa', kind: 'note', status: 'paraphrase',
+    latin: 'castrum vetus',
+    english: 'Below the fire lie the vaults of a Roman reservoir. Deeper still, the Samnites banked up the hill above their graves. The Lombards raised the eastern wall and joined it to the city defences. In another lifetime the sisters of Santa Maria will live here. A fortified house will grow beside them. The papal fortress follows in 1321.',
+    source: 'Excavations at the Rocca dei Rettori completed in 1998. The exact layout and date of the fortification are uncertain. The later castrum vetus is associated with Arechis II from 771. See CASTELLUM-AQUAE.md.',
+  },
+  {
+    id: 'aquaeWatch', title: 'The third watch', kind: 'graffito', status: 'style',
+    latin: 'VIGILIA III',
+    english: '“Third watch.” The last stroke cuts deep into the lime. From this landing turn left and keep the town on your left. Follow the bend in the wall until you can hear the gate below your feet.',
+    source: 'Imagined watch mark on the inner parapet. The route from the reservoir to Porta Summa follows the traced circuit.',
   },
   {
     id: 'sophia', title: 'Six columns in the orchard', kind: 'note', status: 'paraphrase',
@@ -230,7 +242,7 @@ const L: Lore[] = [
     id: 'cisterna', title: 'The serpent hollow', kind: 'note', status: 'legend', trail: 4,
     latin: 'Hic latuit.',
     english: '"Here it was hidden." In the plaster of the niche there is the print of a coiled snake, a hand long, and nothing in it. Romuald\'s wife Theuderada was a Christian; while the duke was away she gave the golden viper to the bishop. What did Barbatus make of it? Look at his altar.',
-    source: 'Legend after the Vita Barbati. The cistern under the future S. Sofia is invented.',
+    source: 'Legend after the Vita Barbati. The cistern and its fortified court on the future S. Sofia site are imagined. The Roman waterworks by Porta Summa are a separate site.',
   },
   {
     id: 'calix', title: 'The chalice of Barbatus', kind: 'relic', status: 'legend', trail: 5,

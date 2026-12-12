@@ -9,9 +9,7 @@ import { AUREA_CENTER } from './aurea-perimeter';
 
 /** A landmark's frame: module code authored at (lx, lz) in its own coordinates lands at (x, z), turned by rot. */
 export interface Frame2 { x: number; z: number; rot: number; lx?: number; lz?: number }
-export interface Plateau { x: number; z: number; r0: number; r1: number; h: number; ex?: number; ez?: number; ca: number; sa: number;
-  /** Only lower the ground to h (a cut), never raise it. */
-  cut?: boolean }
+export interface Plateau { x: number; z: number; r0: number; r1: number; h: number; ex?: number; ez?: number; ca: number; sa: number }
 
 /** The Roman grid of the eastern town (decumanus along the later Via Magistrale, ~21.5° south of east). */
 export const GRID_ROT = -0.375;
@@ -28,7 +26,7 @@ function plateau(x: number, z: number, r0: number, r1: number, dh = 0, rect?: { 
 export interface SiteDef extends Frame2 {
   id: string;
   name: string;
-  /** Terrace radius (flat) and blend radius; 0 = follow the land. */
+  /** Building and outer precinct radii for vegetation clearance. */
   flat?: [number, number];
   /** Clear radius in the town raster (no houses / alleys). */
   clear?: number;
@@ -44,12 +42,10 @@ export interface SiteDef extends Frame2 {
 // Module-authored sites carry their old local origin (lx, lz).
 export const SITES: Record<string, SiteDef> = {
   // Old Triggio San Modesto parcel, not the modern Rione Libertà church.
-  sanctusModestus: { id: 'sanctusModestus', name: 'Sanctus Modestus', x: -22.98, z: 6.81, rot: 0,
-    floors: [[[-4.62,-2.81],[-5.37,.74],[4.42,2.81],[5.17,-.74]]] },
-  // Street-side access beneath a traced house front in Triggio (tools/benevento/anchor_burials.ts:
-  // the nearest front, 32 m from the former site, whose lane takes the stair); no clearing or
-  // terrace change. Inspired by Triggio burial evidence; exact access/plan are reconstruction.
-  triggioBurials: { id: 'triggioBurials', name: 'Sepulcra Langobardorum', x: 84.264, z: 8.645, rot: 1.238895 },
+  sanctusModestus: { id: 'sanctusModestus', name: 'Sanctus Modestus', x: -22.98, z: 6.81, rot: 0 },
+  // Back aisle of the reconstructed oratory within the traced Triggio
+  // parcel. Local +z follows the descent, +x points into the nave.
+  triggioBurials: { id: 'triggioBurials', name: 'Sepulcra Langobardorum', x: 82.45252, z: 4.84749, rot: -1.902698 },
   // The dukes' residence in the old praetorium: planum curiae, today Piazza Piano di Corte.
   curtis: { id: 'curtis', name: 'Curtis Ducis', x: 506, z: -140, rot: GRID_ROT, lx: 40, lz: -23, flat: [24, 40], clear: 22 },
   // The cathedral of S. Maria (consecrated 15 Dec 600) with its atrium; the bishop's house and books.
@@ -63,7 +59,7 @@ export const SITES: Record<string, SiteDef> = {
   thermae: { id: 'thermae', name: 'Thermae', x: -419, z: -140, rot: 0.38, lx: -33, lz: 24, flat: [24, 42] },
   // Nunnery of St Peter outside the walls, founded by Theuderada (wife of Romuald I) beyond the Sabato on the Appia.
   sanctusPetrus: { id: 'sanctusPetrus', name: 'Sanctus Petrus extra muros', x: -858, z: -6, rot: -0.9, lx: -16, lz: -50, flat: [30, 50] },
-  theatrum: { id: 'theatrum', name: 'Theatrum', x: -229, z: -8, rot: 0, flat: [52, 74] },
+  theatrum: { id: 'theatrum', name: 'Theatrum', x: -234.92, z: -26.18, rot: -.563, flat: [52, 74] },
   amphitheatrum: { id: 'amphitheatrum', name: 'Amphitheatrum', x: -593, z: -214, rot: 0.5, flat: [56, 80] },
   arcusTraiani: { id: 'arcusTraiani', name: 'Porta Aurea', x: AUREA_CENTER[0], z: AUREA_CENTER[1], rot: -Math.atan2(24, 18), flat: [9, 22] },
   // OSM 228486757 long side runs 4 east, 3 south. Outbound is local +z.
@@ -80,10 +76,10 @@ export const SITES: Record<string, SiteDef> = {
   nux: { id: 'nux', name: 'Nux Sacra', x: -330, z: 478, rot: 0, flat: [12, 24] },
   molendinum: { id: 'molendinum', name: 'Molendinum', x: -692, z: 2, rot: 0 },
   forum: { id: 'forum', name: 'Forum', x: -40, z: -168, rot: GRID_ROT, flat: [16, 30], clear: 18 },
-  // The Roman castellum aquae on the height outside Porta Summa, where the Rocca dei Rettori will stand
+  // The Roman castellum aquae adjoining the curtain by Porta Summa, where the Rocca dei Rettori will stand
   // (OSM: the Rocca at 41.1290 N, 14.7820 E); the aqueduct comes in from the east-south-east.
   castellumAquae: { id: 'castellumAquae', name: 'Castellum Aquae', x: 622, z: 160, rot: 2.64, flat: [14, 30], clear: 17 },
-  hortusSophiae: { id: 'hortusSophiae', name: 'Hortus Curtis', x: 566, z: -16, rot: GRID_ROT, clear: 20 },
+  hortusSophiae: { id: 'hortusSophiae', name: 'Hortus Curtis', x: 566, z: -16, rot: GRID_ROT, flat: [10,18], clear: 20 },
   // The little square before the curtis gate named after a Roman equestrian statue (Piazza Piano di
   // Corte: two fragments of an equestrian monument found there in 1920), with the church of
   // S. Petrus ad Caballum on its east side (HISTORY.md §5 "Ad Caballum"). Kept open as a square.
@@ -91,27 +87,33 @@ export const SITES: Record<string, SiteDef> = {
     reserve: [[-12, -10], [16.5, -10], [16.5, 10], [-12, 10]] },
 };
 
-// Terraces for the sites that need level footing.
-for (const s of Object.values(SITES)) if (s.flat) plateau(s.x, s.z, s.flat[0], s.flat[1]);
-// The Sabato's gravel bed under the Ponte Leproso in 700. The modern ground (the DEM) has the
-// river pushed against the left bank and the three northern arches silted to above their
-// springing: that is the work of the mills Dacomarius was allowed to build in 1077 (Meomartini
-// 1889, p. 277). Before them the river spread its bed under the whole bridge: the ground under
-// and beside it is cut down to a gravel bed a hand above the water (12.5 here), the channel
-// itself left as it is. Axis of the bridge (OSM way 59431406, as in pons.ts): from (-736.8,
-// -143.4) to (-788.5, -61.4); the five arches between 20 and 83.5 m from the town end.
-{
-  const A = [-736.8, -143.4], B = [-788.5, -61.4], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-  const D = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], sm = (20 + 83.5) / 2;
-  const p = plateau(A[0] + D[0] * sm, A[1] + D[1] * sm, 1, 8, 0, { ex: 33, ez: 20, rot: Math.atan2(D[1], D[0]) });
-  p.h = 12.75; p.cut = true;
+// Only occupied foundations need a level floor. The old vegetation
+// clearance radii spanned whole hillsides (70 m at the galleries).
+// Ruins, roads, the theatre and open ground follow the DTM directly.
+for (const [site, radius, edge] of [
+  [SITES.curtis,18,24], [SITES.episcopium,22,27], [SITES.sanctusPetrus,25,31],
+  [SITES.thermae,23,28], [SITES.sanctusHilarius,8,11], [SITES.caballus,10,13],
+  [SITES.hortusSophiae,8,11], [SITES.castellumAquae,12,16],
+] as const) plateau(site.x,site.z,radius,edge);
+// The Porticus follows the hillside too. Its western end is nearly
+// four metres below the middle of the surviving gallery.
+// Keep both west door thresholds level with the cloister. The downhill
+// ranges rest on a masonry substructure above the surveyed slope.
+const modesto = SITES.sanctusModestus;
+const angle = Math.atan2(.206705,.978402);
+export const modestoFrame = { x:modesto.x, z:modesto.z, rot:-angle };
+const [mx,mz] = siteToWorld(modestoFrame,6,9);
+const [doorX,doorZ] = siteToWorld(modestoFrame,-5,3.2);
+plateau(doorX,doorZ,1,4,0,{ex:2.3,ez:4.6,rot:angle}).h = baseHeight(modesto.x,modesto.z);
+export function inModesto(x:number,z:number,margin=0) {
+  const dx=x-mx, dz=z-mz, c=Math.cos(angle), s=Math.sin(angle);
+  return Math.abs(dx*c+dz*s)<11+margin && Math.abs(dz*c-dx*s)<13+margin;
 }
-
 // Spatial hash so the terrain does not scan every terrace per vertex.
 const HC = 64;
 const hash = new Map<number, Plateau[]>();
 for (const p of pl) {
-  const r = p.ex ? Math.max(p.ex, p.ez!) * p.r1 / p.r0 : p.r1;
+  const r = p.ex ? Math.hypot(p.ex, p.ez!) * p.r1 / p.r0 : p.r1;
   for (let i = Math.floor((p.x - r) / HC); i <= Math.floor((p.x + r) / HC); i++)
     for (let j = Math.floor((p.z - r) / HC); j <= Math.floor((p.z + r) / HC); j++) {
       const k = i * 4096 + j;
@@ -188,7 +190,7 @@ export const ROADS: Road[] = [
   { name: 'Via Appia', w: 3.4, pts: [[-1120, 40], [-990, 18], [-900, -10], [-845, -30], [-808.0, -30.5], [-714.4, -178.9], [-700, -184], [-664, -246], [-630, -294], [-590, -326], [-520, -347], [-460, -345], g('laurentii')] },
   // From the Arcus Sacramenti down past the theatre and Torre della Catena to the Sabato, along its
   // bank upstream of the bridge, and up to the bridge's town-side ramp.
-  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), triggioFork, [-100,-43.1], [-120, -38], [-168, -30], [-205, -52], [-262, -70], [-330, -60], [-400, -48], [-470, -40], [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
+  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), triggioFork, [-100,-43.1], [-120, -38], [-168, -30], [-189,-51], [-209,-71], [-235,-78], [-262,-72], [-330, -60], [-400, -48], [-470, -40], [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
   // Outside the older curtain, below the pentagonal tower. Inferred
   // approach to the old San Modesto parcel along the Via Episcopio side.
   { name: 'Ad Sanctum Modestum', w: 2.2, pts: [triggioFork, [-78.1,-46.1], [-63.5,-36.3],
@@ -237,7 +239,7 @@ export const DISTRICTS: District[] = [
   { id: 'insulaeOccidentales', name: 'Insulae Occidentales', kind: 'latin', certainty: 'inferred', people: ['Latin households', 'potters', 'weavers', 'the poor'], center: [-250, -220], poly: [[-430, -260], [-330, -350], [-150, -320], [-120, -190], [-200, -170], [-330, -200]] },
   { id: 'graeci', name: 'Domus Graecorum', kind: 'eastern', certainty: 'hypothesis', people: ['a Greek merchant family', 'eastern monks passing', 'travellers on the Traiana'], center: [335, -228], poly: circle(335, -225, 40) },
   { id: 'hortiSeptentrionales', name: 'Horti Septentrionales', kind: 'gardens', certainty: 'inferred', people: ['gardeners', 'goatherds', 'children'], center: [60, -290], poly: [[-120, -330], [380, -280], [380, -250], [-120, -300]] },
-  { id: 'theatrum', name: 'Theatrum habitatum', kind: 'latin', certainty: 'attested', people: ['poor Latin families living in the arches', 'lime burners'], center: [-222, -23], poly: circle(-222, -23, 55) },
+  { id: 'theatrum', name: 'Theatrum habitatum', kind: 'latin', certainty: 'attested', people: ['poor Latin families living in the arches', 'lime burners'], center: [-234.92, -26.18], poly: circle(-234.92, -26.18, 55) },
   { id: 'ripaSabbati', name: 'Ripa Sabbati (molendina)', kind: 'river', certainty: 'inferred', people: ['millers', 'fishermen', 'washerwomen', 'carters on the Appia'], center: [-700, -40], poly: circle(-700, -40, 90) },
   { id: 'calcariae', name: 'Calcariae', kind: 'industry', certainty: 'inferred', people: ['lime burners', 'stone robbers', 'carters'], center: [-593, -214], poly: circle(-593, -214, 60) },
   { id: 'sanctusPetrus', name: 'Sanctus Petrus extra muros', kind: 'ecclesiastical', certainty: 'attested', people: ['abbess', 'nuns', 'lay servants', 'pilgrims'], center: [-858, -6], poly: circle(-858, -6, 45) },

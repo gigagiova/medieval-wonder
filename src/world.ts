@@ -1,3 +1,5 @@
+import { cutGround } from './benevento/ground-cut';
+import { churchFooting } from './benevento/burial-aisle';
 import { FARMS } from './benevento/farmsteads';
 import { quadragintaRuins } from './benevento/porticus';
 export { quadragintaRuins };
@@ -10,7 +12,8 @@ import { Acc, Frame } from './arch/kit';
 import { cornice } from './arch/carve';
 import { basilicaPaving, clerestory, basilicaApse, atriumReturn } from './benevento/episcopium';
 import { sanctuary } from './benevento/furnishings';
-import { buildSanModesto, MODESTO_LOT, modestoDatum } from './benevento/san-modesto';
+import { monasteryPlan, nunnery } from './benevento/monastery';
+import { buildSanModesto, MODESTO_LOT, MODESTO_FLOOR, modestoPoint } from './benevento/san-modesto';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, type Cell } from './builder';
@@ -24,7 +27,7 @@ import { buildLibrary } from './library';
 import { setSite, worldTerrain, fastTerrain, terrain, toLocalXZ } from './displace';
 import { placeProp, commitProps, rand01, propSize, propsLoaded, type PropId } from './props';
 import { BOUNDS, RIVERS, WALL700, CIVITAS_NOVA, MEDIEVAL_OUTLINE, insideWalls, insideness, riverAt, inPoly, type P2 } from './benevento/geo';
-import { SITES, GATES, ROADS, siteToWorld, DISTRICTS, onWall, type SiteDef } from './benevento/sites';
+import { SITES, GATES, ROADS, siteToWorld, inModesto, DISTRICTS, onWall, type SiteDef } from './benevento/sites';
 import { layoutTown, density, FREE, STREET, RESERVED, HOUSE, PLOT, type Layout } from './benevento/layout';
 import { REGISTERED_WALL_TOWERS } from './benevento/tower-sites';
 import { makeChunks, buildChunk, wallPlan, CHUNK, lotForm, type Hole, type ChunkItems } from './benevento/fabric';
@@ -42,8 +45,8 @@ import { buildPonteFratto, ponsTeleport, inPons, PONS as PONS_FRATTO, PONS_LANDM
 import { buildSpolia } from './benevento/spolia';
 import { addTrajanReliefs } from './benevento/trajan-reliefs';
 import { planFront } from './arch/dress';
-import { buildTriggioBurials, TRIGGIO_BURIALS, triggioBurialHole, triggioBurialDatum } from './benevento/triggio-burials';
-import { buildPaccaBurials, PACCA_SITE, PACCA, paccaHole, paccaDatum } from './benevento/pacca-burials';
+import { buildTriggioBurials, TRIGGIO_BURIALS, triggioBurialDatum } from './benevento/triggio-burials';
+import { buildPaccaBurials, PACCA_SITE, PACCA, paccaDatum } from './benevento/pacca-burials';
 
 // Benevento in AD 700, under Duke Gisulf I: the town of the first Lombard
 // circuit on its ridge between the Calore and the Sabato, laid out on the
@@ -134,7 +137,8 @@ export function getTeleports(): Teleport[] {
   at('Sancta Maria', S.episcopium, -17.6, -45, -17, -62);
   at('Bibliotheca', S.episcopium, -12.6, -50, -7, -50);
   at('Forum', S.forum, 12, 10, -6, -5);
-  { const a = interiorAnchors(MODESTO_LOT); const [x,z] = sw(S.sanctusModestus,...a.outside), [dx,dz] = sw(S.sanctusModestus,...a.door); out.push({...tp('Sanctus Modestus',x,z,dx,dz),y:modestoDatum()+1.8}); }
+  // Stand back far enough to see both entrances and the tiled gable.
+  at('Sanctus Modestus', S.sanctusModestus, ...modestoPoint(-12.8,1.8), ...interiorAnchors(MODESTO_LOT).door);
   {
     // On the lower walkway of the cavea, looking across the seats to the stage.
     const v = theatreView(), [x, z] = sw(S.theatrum, v.x, v.z), [lx, lz] = sw(S.theatrum, v.lx, v.lz);
@@ -143,17 +147,23 @@ export function getTeleports(): Teleport[] {
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
   at('Porticus Romanae', S.quadraginta, 38, 0, 26, 0);
-  const burial = TRIGGIO_BURIALS;
-  at('Ad Sepulcra', S.triggioBurials, burial.entry.x, burial.entry.z, burial.stairX, burial.bottom);
-  at('Ad Sepulcra Sancti Petri', PACCA_SITE, PACCA.entry.x, PACCA.entry.z, PACCA.stairX, PACCA.bottom);
+  // These landings are inside the churches. The ordinary street
+  // search would move the player out through a wall.
+  for(const [name,site,plan,datum] of [
+    ['Ad Sepulcra', S.triggioBurials, TRIGGIO_BURIALS, triggioBurialDatum()],
+    ['Ad Sepulcra Sancti Petri', PACCA_SITE, PACCA, paccaDatum()],
+  ] as const) {
+    const [x,z]=sw(site,plan.entry.x,plan.entry.z);
+    out.push({name,x,z,y:datum+1.8,yaw:site.rot+Math.PI});
+  }
   {
     const [x,z]=sw(PACCA_SITE,PACCA.chamber.x,PACCA.chamber.z);
     out.push({name:'Sepulcra Sancti Petri',x,z,y:paccaDatum()+PACCA.floor+1.8,yaw:PACCA_SITE.rot});
   }
   {
-    const [x, z] = sw(S.triggioBurials, burial.chamber.x, burial.chamber.z);
+    const [x, z] = sw(S.triggioBurials, TRIGGIO_BURIALS.chamber.x, TRIGGIO_BURIALS.chamber.z);
     out.push({ name: 'Sepulcra Langobardorum', x, z,
-      y: triggioBurialDatum() + burial.floor + 1.8, yaw: S.triggioBurials.rot });
+      y: triggioBurialDatum() + TRIGGIO_BURIALS.floor + 1.8, yaw: S.triggioBurials.rot });
   }
   at('Turris Catenae', S.turrisCatenae, -10, 0, 0, 0);
   {
@@ -163,18 +173,19 @@ export function getTeleports(): Teleport[] {
   }
   at('Sanctus Petrus', S.sanctusPetrus, -15.5, -31, -17, -45);
   at('Sanctus Hilarius', S.sanctusHilarius, -13, 0, 0, 0);
-  at('Iseum', S.iseum, -19, -4.12, -19, -14);
+  at('Iseum', S.iseum, -19, .4, -19, -14);
   at('Ad Caballum', S.caballus, -6.6, 3.45, 4, 2.9);
   at('Coemeterium Langobardorum', S.necropolis, 0, 11, 0, 0);
   at('Nux Sacra', S.nux, 0, 3.25, 0, 0);
   at('Molendinum', S.molendinum, 8, -9, 4, 0);
+  out.push(tp('Gradus Muri',645.74,-157.09,660,-147));
   at('Hortus Curtis', S.hortusSophiae, 0, 8, 0, 0);
   at('Sancta Sophia', S.hortusSophiae, 5.5, 15, 9.5, 8.5);
-  at('Castellum Aquae', S.castellumAquae, -3, 21, -12, 0);
+  at('Castellum Aquae', S.castellumAquae, -5.4, 13.8, -5.3, 0);
   {
     const c = M.CISTERN;
-    const [x, z] = sw(S.hortusSophiae, 0, c.bottom - 3);
-    out.push({ name: 'Cisterna', x, z, y: fastTerrain(x, z) + c.depth + 1.85, yaw: 0 });
+    const [x, z] = sw(S.hortusSophiae, -1.63, c.bottom - 1.44);
+    out.push({ name: 'Cisterna', x, z, y: M.cisternDatum() + c.depth + 1.7, yaw: S.hortusSophiae.rot-.105 });
   }
   // The gates: stand outside on the road that leaves each one (or straight out from the wall), a few
   // metres off, looking back at the gateway (inside, the houses of the plan come right up to them).
@@ -238,7 +249,7 @@ function buttress(b: Builder, m: MatName, w: number, h: number, d: number, x: nu
  * collapsed annex; columns of different stones and heights; apse askew.
  * Oriented north, with an atrium (quadriporticus) before it, half fallen.
  */
-function church(b: Builder, library = false) {
+export function church(b: Builder, library = false) {
   const x0 = -21, x1 = -13.6, z0 = -64, z1 = -41, H = 10.5;
   const cx = (x0 + x1) / 2, L = z1 - z0, cz = (z0 + z1) / 2;
   // West wall: solid, buttressed, with a few small windows.
@@ -277,29 +288,33 @@ function church(b: Builder, library = false) {
   b.box('iron', 0.6, 0.9, 1.0, cx - 0.5, 7.2, z1, 0, false);
   // Return the aisle to the nave at the end of the lean-to.
   b.geo('brick', arcadeGeo(ax1-x1+.2, 5.35, .62, 1, 1.96, 2.52), (x1+ax1)/2, -.3, z1-3);
-  const acx = cx + .5;
+  const acx = cx + .3;
   basilicaApse(b, acx, z0);
   // The nave's east wall above the apse arch, up to the roof.
   b.box('rubble', x1 - x0 + 0.9, H - 6.4, 0.8, cx, 6.6, z0 - 0.1, 0.012);
-  // Two cells backed onto the west wall. Keep both doors towards the
-  // atrium and let the church masonry serve as the eastern return.
-  const annex = new Acc();
-  const plan: {ruins: Remnant[]; shells: Shell[]} = {ruins:[], shells:[]};
-  houseRow(plan,x0-4.65,z0+11.5,0,4.28,6.88,2,rng(435));
-  for(const wall of plan.ruins) {
-    if (wall.profile==='return' && wall.x>x0-1) continue;
-    fragment(b,annex,wall,.63);
+  if (library) {
+    // Two cells backed onto the west wall. Keep both doors towards the
+    // atrium and let the church masonry serve as the eastern return.
+    const annex = new Acc();
+    const plan: {ruins: Remnant[]; shells: Shell[]} = {ruins:[], shells:[]};
+    houseRow(plan,x0-4.65,z0+11.5,0,4.28,6.88,2,rng(435));
+    for(const wall of plan.ruins) {
+      if (wall.profile==='return' && wall.x>x0-1) continue;
+      fragment(b,annex,wall,.63);
+    }
+    if(b.mode!=='collide') for(const room of plan.shells) collapse(annex,room);
+    annex.flush(b);
   }
-  if(b.mode!=='collide') for(const room of plan.shells) collapse(annex,room);
-  annex.flush(b);
   // Interior: worn floor slabs, a chancel screen of carved plutei (one fallen),
   // the altar under its ciborium, polykandela.
   basilicaPaving(b, library);
-  b.box('marble', 2.2, 0.95, 0.16, cx - 1.6, -0.3, z0 + 5.5, 0.03);
-  b.box('marble', 2.0, 0.16, 0.95, cx + 1.4, -0.25, z0 + 5.9, 0.3, true, 0, 0.12);
-  const alx = acx - 0.2, alz = z0 + 1.6;
+  b.box('marble', 1.62, 0.95, 0.16, cx - 1.49, -0.3, z0 + 5.5, 0.03);
+  b.box('marble', 1.6, 0.16, 0.75, cx + 1.32, -0.12, z0 + 5.9, 0.3, true, 0, 0.055);
+  const alx = acx, alz = z0 + 1.6;
   b.box('marble', 1.6, 1.0, 0.95, alx, -0.3, alz, 0.05);
-  const cib: [number, number, number][] = [[-1.1, -1.0, 0.13], [1.0, -1.05, 0.12], [-1.05, 1.0, 0.14], [1.15, 0.95, 0.11]];
+  // Seat the four shafts under the canopy with a clear passage on
+  // both sides to the apse. Leave the altar and chalice on their axis.
+  const cib: [number, number, number][] = [[-.96, -.83, .13], [.97, -.86, .12], [-1.01, 1, .14], [1, .97, .11]];
   for (const [dx, dz, r] of cib) column(b, alx + dx, -0.3, alz + dz, 3.4, r, 0);
   b.box('marble', 2.8, 0.42, 2.6, alx, 3.1, alz, 0.04);
   pyramidRoof(b, 3.0, 1.0, alx, 3.52, alz);
@@ -319,44 +334,18 @@ function church(b: Builder, library = false) {
   // Atrium: trapezoid court; portico survives on the east and part of the south.
   const az0 = z1, az1 = -29.5;
   b.box('rubble', 0.8, 4.2, az1 - az0, -9.2, -0.3, (az0 + az1) / 2, 0.05);
-  for (let i = 0; i < 4; i++) column(b, -12, -0.3, az0 + 2 + i * 2.9, 3.4, R(0.2, 0.26), i === 2 ? 0.45 : 0, rand() < 0.5 ? 'marble' : 'stone');
+  for (let i = 0; i < 4; i++) column(b, -12, -0.3, az0 + 2 + i * 2.9, 3.4, R(0.2, 0.26), library && i === 2 ? 0.45 : 0, rand() < 0.5 ? 'marble' : 'stone');
   leanTo(b, az1 - az0, 2.9, 4.2, 3.2, -10.6, (az0 + az1) / 2, -Math.PI / 2);
-  atriumReturn(b);
-  for (let i = 0; i < 2; i++) column(b, -10.6 - i * 2.4, -0.3, az1 - 0.8, 3.3, 0.22, i === 1 ? 0.6 : 0);
+  if (library) {
+    atriumReturn(b);
+    for (let i = 0; i < 2; i++) column(b, -10.6 - i * 2.4, -0.3, az1 - 0.8, 3.3, 0.22, i === 1 ? 0.6 : 0);
+  } else b.box('wood',.34,.33,11.52,-12,2.99,-35.3,0,false);
   // The cantharus, the fountain of the atrium, long dry.
   b.geo('marble', ringGeo(1.0, 0.72, 0.72), -16.5, -0.05, -35.5);
   b.geo('marble', new THREE.CircleGeometry(0.9, 24).rotateX(-Math.PI / 2), -16.5, 0.12, -35.5, 0, false);
   brazier(b, -14.2, -32.5);
   b.box('wood', 3.04, .16, .14, -10.61, 3.09, -38.5, -.025, false);
   hornLantern(b, -11.2, 2.4, -38.5);
-}
-
-// ---------------------------------------------------------------- the nunnery of St Peter
-/**
- * Theuderada's foundation (before 687) across the Sabato: the church (built
- * like the cathedral's, in its own frame), a cloister-less enclosure of
- * rubble, two ranges of cells and a refectory, the nuns' graves.
- */
-function nunnery(b: Builder) {
-  const enc: [number, number][] = [[-50, -72], [-30, -78], [-4, -74], [2, -48], [-2, -22], [-26, -18], [-48, -26], [-52, -50]];
-  for (let i = 0; i < enc.length; i++) {
-    if (i === 5) continue; // the gate
-    const a = enc[i], c = enc[(i + 1) % enc.length], mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
-    ruin(b, 'rubble', Math.hypot(c[0] - a[0], c[1] - a[1]) + 0.4, R(2.6, 3.2), 0.7, mid[0], -0.3, mid[1], Math.atan2(-(c[1] - a[1]), c[0] - a[0]), 0.15);
-  }
-  for (const [x, z, w, d, ry] of [[-36, -62, 14, 6, 0.05], [-38, -36, 12, 6, -0.04], [-8, -24, 8, 5.5, 0.1]] as const) {
-    b.box('rubble', w, 4.2, d, x, -0.3, z, ry);
-    gable(b, w + 0.3, d + 0.3, 1.4, x, 3.9, z, ry, 'rubble', 0.4);
-    b.box('wood', 1.0, 2.0, 0.1, x, -0.2, z + d / 2 + 0.02, ry, false);
-    if (rand() < 0.7) b.lamp('window', new THREE.Vector3(x + 1.5, 2.2, z + d / 2 + 0.1));
-  }
-  for (let i = 0; i < 22; i++) {
-    const x = R(-31, -24), z = R(-58, -42), ry = R(-0.3, 0.3);
-    if (rand() < 0.5) b.box('wood', 0.08, R(0.8, 1.1), 0.08, x, -0.2, z, ry, false, R(-0.15, 0.15), R(-0.15, 0.15));
-    else b.box('ground', 0.8, 0.3, 1.9, x, -0.12, z, ry);
-  }
-  torch(b, -26, 2.6, -17.6, 0);
-  candle(b, -8.5, 1.0, -21.2, 0.3);
 }
 
 /** The temple of the forum (old frame: centre 21, 6), its columns scavenged, houses grown against it. */
@@ -434,7 +423,13 @@ export function getMapData() {
       return {pts:p.pts,kind:p.kind,ruins,shells,trees,huts,spoil};
     }),
     /** The traced building footprints, as built (the parchment inks them one by one). */
-    houses: lay.lots.map((l) => l.c.map((p) => [p.x, p.y] as P2)),
+    houses: lay.lots.map((l) => l.c.map((p) => [p.x, p.y] as P2)).concat(
+      [[[-5.5,-6.5],[5.5,-6.5],[5.5,5.75],[-5.5,5.75]].map(([x,z])=>sw(S.hortusSophiae,x,z))],
+      monasteryPlan().map(plot=>plot.map(([x,z])=>sw(S.sanctusPetrus,x,z))),
+      // Ink the church and ranges around the open cloister garden.
+      [[-5,-3.8,13,6.05],[-5,6.05,-2.25,15.75],[10.5,6.05,17,15.75],[-5,15.75,17,22]]
+        .map(([u,v,U,V])=>[[u,v],[U,v],[U,V],[u,V]].map(([a,b])=>sw(S.sanctusModestus,...modestoPoint(a,b))))
+    ),
     landmarks,
     /** Quarters of the town and its surroundings, for placing people (see sites.ts DISTRICTS). */
     districts: DISTRICTS,
@@ -464,14 +459,15 @@ function siteGroup(scene: THREE.Scene, s: SiteDef) {
 }
 export const siteGroups: Record<string, THREE.Group> = {};
 
-/** Stair openings in the ground, in world space. */
+/** Stair openings and solid floor cuts in the ground, in world space. */
 function holes(): Hole[] {
   const S = SITES;
   const rect = (s: SiteDef, x0: number, z0: number, x1: number, z1: number): Hole => ({ pts: [sw(s, x0, z0), sw(s, x1, z0), sw(s, x1, z1), sw(s, x0, z1)] });
   const c = M.CISTERN;
-  const list = [rect(S.hortusSophiae, c.x0, c.bottom, c.x1, c.top),
-    { pts: triggioBurialHole().map(([x, z]) => sw(S.triggioBurials, x, z)) },
-    { pts: paccaHole().map(([x,z])=>sw(PACCA_SITE,x,z)) }];
+  const list = [rect(S.hortusSophiae, -5.26,-6.24,5.26,5.5),
+    { pts: churchFooting().map(([x, z]) => sw(S.triggioBurials, x, z)) },
+    { pts: churchFooting().map(([x,z])=>sw(PACCA_SITE,x,z)) },
+    { pts: MODESTO_FLOOR.map(([x,z])=>sw(S.sanctusModestus,x,z)) }];
   STAIR_ZONES.length = 0;
   STAIR_ZONES.push({ ...xz(sw(S.hortusSophiae, 0, (c.top + c.bottom) / 2)), r: 8 },
     { ...xz(sw(S.triggioBurials, TRIGGIO_BURIALS.stairX, -1)), r: 12 },
@@ -588,19 +584,26 @@ export function groundCollider(b: Builder, items: Map<number, ChunkItems>, hl: H
   const pos: number[] = [];
   const gv = new THREE.Vector3();
   const Y = (x: number, z: number) => { field0(x, z, gv); return gv.y + fastTerrain(x, z); };
-  const inHole = (x: number, z: number) => hl.some((h) => inPoly(x, z, h.pts));
+
   for (const it of items.values()) {
     const x0 = it.i * CHUNK, z0 = it.j * CHUNK;
     const near = Math.abs(x0 + 16 - 60) < 900 && Math.abs(z0 + 16 + 90) < 560;
+    const cut = it.holes.length > 0;
+    const triangles = cut ? [] : pos;
     const st = it.holes.length ? 0.5 : near ? 4 : 8;
     const n = Math.round(CHUNK / st);
     const H: number[] = [];
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H.push(Y(x0 + i * st, z0 + j * st));
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = x0 + i * st, z = z0 + j * st;
-      if (it.holes.length && inHole(x + st / 2, z + st / 2)) continue;
       const a = H[j * (n + 1) + i], c = H[j * (n + 1) + i + 1], d = H[(j + 1) * (n + 1) + i], e = H[(j + 1) * (n + 1) + i + 1];
-      pos.push(x, a, z, x, d, z + st, x + st, c, z, x + st, c, z, x, d, z + st, x + st, e, z + st);
+      triangles.push(x, a, z, x, d, z + st, x + st, c, z, x + st, c, z, x, d, z + st, x + st, e, z + st);
+    }
+    if (cut) {
+      const patch = new THREE.BufferGeometry();
+      patch.setAttribute('position', new THREE.Float32BufferAttribute(triangles, 3));
+      cutGround(patch, it.holes);
+      for (const value of patch.attributes.position.array) pos.push(value);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -640,6 +643,7 @@ function distToPolyline(x: number, z: number, pts: P2[]) {
   return best;
 }
 function keepOut(x: number, z: number, low = false) {
+  if (inModesto(x,z,low ? 1 : 4)) return true;
   for (const f of FARMS) if ((x-f.x)**2 + (z-f.z)**2 < 16*16) return true;
   // No trees against the outer face of the curtain (a defended wall keeps its foot clear),
   // nor on the view from a registered tower's visiting point.
@@ -802,13 +806,15 @@ function townTexture(L: Layout): THREE.DataTexture {
     }
   };
   for(const church of [SITES.episcopium,SITES.sanctusPetrus]) clear(church,-15,-47,32,42);
+  clear(SITES.hortusSophiae,0,0,12,14);
+  clear(SITES.sanctusPetrus,-36,-49,31,34);
   clear(SITES.forum,0,0,26,24);
   clear(SITES.curtis,40,-23,40,44);
   clear(SITES.arcusTraiani,0,0,14,18);
   clear(SITES.caballus,4,2,24,10);
   clear(SITES.sanctusHilarius,0,0,20,11);
   clear(SITES.molendinum,0,0,10,10);
-  clear(SITES.sanctusModestus,0,0,14,14);
+  clear(SITES.sanctusModestus,4,10,30,33);
   clear(SITES.quadraginta,0,0,61,6);
   clear(SITES.quadraginta,8,-10,5,17);
   clear(SITES.quadraginta,26,-7,5,12);
@@ -829,7 +835,7 @@ export function regionName(p: THREE.Vector3): string {
   if (ly < -1.0 && near(S.triggioBurials, 16)) return 'Sepulcra Langobardorum';
   if (ly < -1.0 && near(PACCA_SITE, 12)) return 'Sepulcra Sancti Petri';
   if (near(PACCA_SITE, 10)) return 'Sanctus Petrus ad Forum';
-  if (near(S.sanctusModestus, 10)) return 'Sanctus Modestus';
+  if (inModesto(p.x,p.z,2)) return 'Sanctus Modestus';
   for (const g of GATES) if (Math.hypot(p.x - g.at[0], p.z - g.at[1]) < 8) return g.name;
   const named: [SiteDef, number][] = [[S.iseum, 13], [S.caballus, 15], [S.curtis, 26], [S.episcopium, 30], [S.forum, 18], [S.theatrum, 50], [S.thermae, 28], [S.amphitheatrum, 55], [S.quadraginta, 48],
     [S.turrisCatenae, 14], [S.sanctusHilarius, 16], [S.sanctusPetrus, 32], [S.necropolis, 28], [S.nux, 14], [S.molendinum, 14], [S.hortusSophiae, 16], [S.castellumAquae, 26], [S.pontesLeprosus, 50], [S.pontesOnuphrii, 45]];

@@ -4,9 +4,10 @@ import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder } from '../src/builder';
-import { fastTerrain,groundBump } from '../src/displace';
+import { fastTerrain } from '../src/displace';
 import { ONUPHRII, ponsOnuphrii } from '../src/benevento/onuphrii';
-import { RIVERS, riverAt } from '../src/benevento/geo';
+import { BOUNDS, RIVERS, riverAt } from '../src/benevento/geo';
+import { CELLARULO } from '../src/benevento/cellarulo';
 import RAW from '../src/benevento/geo.json';
 import { buildRivers } from '../src/benevento/rivers';
 const b=new Builder(), scene=new T.Scene(), river=new Builder();
@@ -55,31 +56,47 @@ for(const [a,z] of apertures) for(let i=1;i<80;i++) {
   }
 }
 for(const i of [1,heights.length-1]) {
-  const xy=at(i/20,0),step=heights[i]-fastTerrain(...xy)-groundBump(...xy);
+  const xy=at(i/20,0),step=heights[i]-fastTerrain(...xy);
   assert(step<.15 && step>-.3,'abrupt transition at '+i+' of '+step);
 }
 console.log({triangles:render.attributes.position.count/3,collision:geo.attributes.position.count/3,samples});
 buildRivers(scene,river);
-assert.deepEqual(RIVERS[1],RAW.rivers[1]);
+assert.deepEqual(RIVERS[1].pts,RAW.rivers[1].pts);
 const cal=RIVERS[0];
-assert.deepEqual(cal.level.slice(210),RAW.rivers[0].level.slice(210));
-assert(Math.abs(riverAt(-85.7,-372.1)!.level-14.74)<.001);
-for(let i=1;i<cal.level.length;i++)assert(cal.level[i]<=cal.level[i-1]+1e-5,'river runs uphill');
-const waterGeo=(scene.children[0] as T.Mesh).geometry;
-const points=waterGeo.attributes.position, stride=points.count/cal.pts.length;
-let worst=100;
-for(let k=57;k<207;k++)for(const sign of [0,stride-1]){
-  const j=k*stride+sign;
-  for(let i=0;i<12;i++){
-    const p=new T.Vector3().fromBufferAttribute(points,j).lerp(new T.Vector3().fromBufferAttribute(points,j+stride),i/12);
-    const margin=fastTerrain(p.x,p.z)+groundBump(p.x,p.z)-p.y;
-    worst=Math.min(worst,margin);
-    assert(margin>.05,'visible water edge at '+[k,i,margin]);
-  }
+assert.deepEqual(cal.pts,RAW.rivers[0].pts.slice(0,236));
+assert(Math.abs(riverAt(-85.7,-372.1)!.level-11.55)<.02);
+assert(Math.abs(RIVERS[1].level[141]-111.57)<.02);
+const receiverStart=RIVERS.slice(0,2).reduce((sum,r)=>sum+Math.ceil((r.pts.length-1)/16),0);
+const receivingWater=scene.children.slice(receiverStart) as T.Mesh[];
+function submerged(p:T.Vector3) {
+  const beam=new T.Raycaster(new T.Vector3(p.x,p.y+2,p.z),down,0,1.97);
+  return beam.intersectObjects(receivingWater,false).length>0;
 }
-assert.equal(river.colliders.length,1);
-console.log({minimumBankMargin:worst,level:cal.level[150]});
-
+let piece=0;
+for(const r of RIVERS) {
+  for(let i=1;i<r.level.length;i++)assert(r.level[i]<=r.level[i-1]+1e-5,'river runs uphill');
+  const waterGeo=(scene.children[piece] as T.Mesh).geometry;
+  piece+=Math.ceil((r.pts.length-1)/16);
+  const points=waterGeo.attributes.position, stride=points.count/r.pts.length;
+  let checked=0;
+  let worst=100;
+  for(let k=0;k<r.pts.length-1;k++)for(const sign of [0,stride-1]){
+    const j=k*stride+sign;
+    for(let i=0;i<12;i++){
+      const p=new T.Vector3().fromBufferAttribute(points,j).lerp(new T.Vector3().fromBufferAttribute(points,j+stride),i/12);
+      // The centreline extends past the rendered terrain at each end.
+      if(![BOUNDS,CELLARULO].some(b=>p.x>=b.x0&&p.x<=b.x1&&p.z>=b.z0&&p.z<=b.z1)) continue;
+      const margin=fastTerrain(p.x,p.z)-p.y;
+      if(margin<=.05 && r===RIVERS[1] && submerged(p)) continue;
+      worst=Math.min(worst,margin);
+      assert(margin>.05,'visible water edge at '+[r.name,k,i,margin]);
+      checked++;
+    }
+  }
+  assert(checked>1000);
+  console.log(r.name,{minimumBankMargin:worst,checked});
+}
+assert.equal(river.colliders.length,3);
 // Exercise the real capsule at walking pace, on the bridge plus a 4 m
 // terrain mesh at both approaches, in each direction.
 const target = { addEventListener() {} };
@@ -90,11 +107,11 @@ Object.assign(globalThis, {
 });
 if(!globalThis.navigator) Object.defineProperty(globalThis,'navigator',{value:{}});
 const { Player } = await import('../src/player');
-const bank = new T.PlaneGeometry(64,128,16,32).rotateX(-Math.PI/2).translate(-88,0,-376);
+const bank = new T.PlaneGeometry(144,320,36,80).rotateX(-Math.PI/2).translate(-88,0,-376);
 const P=bank.attributes.position;
 for(let i=0;i<P.count;i++){
   const x=P.getX(i),z=P.getZ(i);
-  P.setY(i,fastTerrain(x,z)+groundBump(x,z));
+  P.setY(i,fastTerrain(x,z));
 }
 const g=bank.toNonIndexed();
 g.deleteAttribute('normal'); g.deleteAttribute('uv');

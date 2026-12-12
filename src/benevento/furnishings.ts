@@ -951,19 +951,12 @@ export function sanctuary(b:Builder,x:number,z:number,altarX:number,altarZ:numbe
         b.box('wood',.18,1.83,.17,x+s*2.95,7.184,z+v,0,false,0,s*.71);
       }
     }
-    for(const sign of [-1,1]){
-      const u=sign*2.24;
-      for(let row=0;row<3;row++)box(a,'brick',f,u,2.8+row*.125,.005,1.26,.052,.125,.017);
-      // Reused slab with flanking thin strips of dark porphyry.
-      box(a,'marble',f,u,1.32,0,1.02,1.29,.1,.021);
-      for(let i=0;i<7;i++)box(a,'brick',f,u+sign*.93,.31+i*.333,.12,.077,.16,.052,.009);
-    }
     a.flush(b);
   });
   // Bridge the seam beneath the curved rear wall, even over uneven fill.
   for(let i=0;i<12;i++){
     const angle=pi*.5+(i+.5)*pi/12+.08;
-    b.box('bigstone',1.18,1.57,1.24,x+.5+Math.sin(angle)*3.48,-1.12,z+Math.cos(angle)*3.48,angle,false);
+    b.box('bigstone',1.18,1.57,1.24,altarX+Math.sin(angle)*3.48,-1.12,z+Math.cos(angle)*3.48,angle,false);
   }
   b.box('marble',1.84,.11,1.12,altarX,.648,altarZ,.043,false);
   const foot=turn([[0,0],[.122,0],[.127,.017],[.104,.031],[.042,.056],[.036,.11],[.058,.131],[.029,.158],[.036,.19],[.097,.205],[.134,.266],[.139,.342],[.128,.344],[.119,.27],[.066,.217],[0,.212]],24);

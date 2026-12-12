@@ -1,4 +1,116 @@
-# Geographic terrain — 28 October 2026
+# Benevento terrain
+
+The game uses the **Regione Campania 5 m digital terrain model**, surveyed
+in 2020 and published in 2024 as part of the regional technical map.
+One sheet covers the city, the ground beyond its walls, Cellarulo and both
+mapped rivers. The entire elevation grid comes from that sheet.
+
+## Source and registration
+
+Regione Campania, Ufficio SIT, *Carta Tecnica Regionale 1:5000, Modello
+Digitale del Terreno*, sheet **432064**, 2020 survey, 2024 edition.
+[Official catalogue](https://sit.regione.campania.it/carta-tecnica-regionale),
+[public repository](https://regionecampania.sharepoint.com/:f:/s/50-09-92-CTR2020/EvRHI9pVLaFBqv5dCdU5En4BFow1F0zwnogr-RabrKTlsA?e=AmNjE3),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+- The download is `PRODOTTI_CARTOGRAFICI/DTM_ASC_5K/432064.asc`. SHA-256
+  `af151aa83c757144659f5f17ed83bfe01efdae1e33d8f3192c369e870094c5ab`.
+- The complete [native sheet](terrain-audit/ridge/campania.tif) preserves
+  the original 721 columns, 577 rows, 5 m spacing and lower left corner
+  (478894.346 E, 4552490.096 N). The ASCII grid has no embedded CRS.
+  The [regional map index](https://geomaps.regione.campania.it/federated/rest/services/Amministrativo/Mappa_CTR2020___Link_Download_Comuni_MIL1/MapServer/0?f=pjson)
+  specifies RDN2008 / UTM zone 33N, EPSG:7792, easting first. Assigning
+  that CRS in GDAL places the tile on the centre of Benevento.
+- The game frame is centred on 41.1305° N, 14.7745° E. X runs east,
+  Z south, with one metre per game unit. For every 5 m node, the script
+  converts local coordinates to longitude and latitude in that order,
+  projects into RDN2008, and uses the inverse tile transform. Subtracting
+  half a pixel converts GDAL corner coordinates to sample centres.
+- Bilinear interpolation uses the four surrounding measurements. The
+  script checks for missing data and rejects any extrapolation. All
+  205,039 nodes, from (−1620,−1120) through (1080,770), lie within the
+  measured sheet. Heights range from 104.58 to 254.10 m.
+- Heights retain the published vertical reference. The legacy JSON field
+  `dm` now stores little-endian signed 16-bit integers in **centimetres**,
+  with `unitsPerMetre: 100`. Rounding adds at most 5 mm of storage error.
+  This describes encoding precision only. No elevations are smoothed,
+  blended, offset, carved or otherwise adjusted in the bake.
+
+## Evidence and interpretation
+
+The older INGV terrain had the broad ridge too low. At local point
+(648,117), close to Porta Summa, it read 145.0 m. The new regional
+grid reads 160.9 m. Looking left beyond the gate, the northbound
+section following modern Viale dei Rettori descends about 6 m in
+the first 132 m and about 11.6 m across 248 m. The road is a modern
+reference for testing relief. The historical plan determines the layout.
+
+Independent checks use [inclines.json](terrain-audit/ridge/inclines.json),
+lower and upper ends (x, z) of modern stairs tagged with direction
+and spanning at least 10 m horizontally in the
+[east](https://api.openstreetmap.org/api/0.6/map?bbox=14.775,41.128,14.785,41.136)
+and [west](https://api.openstreetmap.org/api/0.6/map?bbox=14.765,41.128,14.775,41.136)
+extracts. The road section follows ways 59430415 and 160382293.
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+ODbL. These points play no part in the bake.
+
+Bilinear sampling of the game grid agrees with 11 of 13 stair directions.
+Ways 189132685 and 423814468 show small reversals of about 0.3 and 0.4 m.
+Five-metre samples cannot resolve every narrow staircase or retaining wall.
+The survey records **modern terrain**. Street levels, riverbeds, modern
+excavations and accumulated fill remain sources of uncertainty for AD 700.
+
+![The descent through Sacramenti and the road north of Porta Summa](terrain-audit/ridge/section.svg)
+
+## How the player meets the terrain
+
+The same bilinear interpolant supplies the world mesh, its metre-spaced
+height cache and the controller's collision samples. Terrain vertices
+receive no procedural horizontal or vertical displacement. The rendered
+triangles and the coarser collision triangles approximate that surface
+between their own vertices. The 100 m rendering datum is added back in
+the chart. The ground through Sacramenti drops from 132.30 m at 15 m
+inside to 130.68 m at the arch and 127.03 m at 30 m outside. The masonry
+is carried on deeper piers, keeping the crown horizontal.
+
+Some building foundations and doorways still need level floor surfaces.
+These are surveyed separately by `tools/check-ridge.ts` and leave the
+stored heights intact. At 440 of 205,039 grid nodes the runtime surface
+differs from the grid by more than 1 cm. The largest difference there
+is 2.37 m. Floor slabs, stair openings, bridges and the
+seasonal river surfaces are architectural or environmental reconstructions.
+The former 70 m terrace at Santi Quaranta and the western riverbed cut
+have been removed. See [registration](REGISTRATION.md) for the wall
+line and the independent distance checks.
+
+## Reproduction
+
+The checked-in GeoTIFF allows a fully offline rebuild with GDAL and
+NumPy. To regenerate the GeoTIFF from the regional repository first,
+use the following lossless compression command.
+
+```sh
+gdal_translate -a_srs EPSG:7792 -co COMPRESS=DEFLATE -co PREDICTOR=3 432064.asc docs/benevento/terrain-audit/ridge/campania.tif
+```
+
+Verify the working grid with the first command. The second command
+replaces only `geo.json.terrain`.
+
+```sh
+python3 tools/benevento/bake_ridge.py
+python3 tools/benevento/bake_ridge.py --apply
+npx tsx tools/check-ridge.ts
+```
+
+The decoded centimetre payload has SHA-256
+`e14f7197cdfa40db087ac5abfd811dccb106acccbe305acbbdaab5e7f3a4afba`.
+
+---
+
+# Archived TINITALY-only reconstruction — 28 October 2026
+
+The following describes the earlier release. Running the old bake with
+`--apply` would restore its terrain.
 
 The landscape now uses **TINITALY 1.1**, the INGV bare-ground digital terrain
 model at10m cell spacing. The prior model used EU-DEM25m, resampled to10m and

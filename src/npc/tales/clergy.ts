@@ -192,6 +192,71 @@ export const clergy: Tales = {
     },
   ],
 
+  'modestoPorter.0': [
+    { ask: 'Who comes here to learn?', la: 'Filia figuli. Ante lucem venit. Hodie tabulam suam apud Maurum reliquit.',
+      en: 'The potter’s daughter. She comes before dawn. Today she left her wax tablet with Maurus.', gives: 'wax-tablet' },
+    { ask: 'May I come in with muddy shoes?', la: 'Vide vestigia mea. Ego quoque modo ex horto veni.',
+      en: 'Look at my footprints. I’ve just come in from the garden myself.' },
+    { ask: 'She wants to sing with her father.', needs: 'wax-song', la: 'Ergo cras ambos admittam. Pater adhuc foris exspectat dum puella legit.',
+      en: 'Then tomorrow I’ll let them both in. Until now her father has waited outside while she reads.' },
+  ],
+  'modestoScribe.0': [
+    { ask: 'What do you write on first?', la: 'In cera scribo. Si erro, stilum verto. In membrana cultello opus est.',
+      en: 'Wax. If I slip, I turn the stylus round. On parchment I need a knife.' },
+    { ask: 'Why sit here in winter?', la: 'Hic sol hieme usque ad mensam venit. Ecce ubi cera mollis est.',
+      en: 'The winter sun reaches all the way to the desk here. Feel where the wax is soft.' },
+    { ask: 'Audo mentioned a tablet.', needs: 'wax-tablet', gives: 'wax-verse',
+      la: 'Ecce. Scripsit «Cantate» et sub litteris puncta posuit. Petrus in ecclesia scit cur.',
+      en: 'Here. She wrote “Sing” and pricked dots under the letters. Petrus in the church knows why.' },
+  ],
+  'modestoCantor.0': [
+    { ask: 'How do you teach a psalm?', la: 'Ego unum versum canto, tu repetis. Si vocem amittis, audi vicinum.',
+      en: 'I sing a verse, you sing it back. If you lose your place, listen to your neighbour.' },
+    { ask: 'May I sit and listen?', la: 'Sede. Ubi spiritum traho, tu pro me cane.',
+      en: 'Sit down. When I draw breath, sing for me.', bless: true },
+    { ask: 'Why the dots under “Sing”?', needs: 'wax-verse', gives: 'wax-song',
+      la: 'Patri suo puella cantum docet. Digito puncta tangit et ille cum ea canit. Dic hoc Audoni.',
+      en: 'She’s teaching her father the tune. She taps the dots with one finger and he sings with her. Tell Audo.' },
+  ],
+  'modestoGarden.0': [
+    { ask: 'What held this floor up?', la: 'Pilae ex lateribus. Aiunt hic olim balnea fuisse. Nunc inter pilas lacertae dormiunt.',
+      en: 'Little stacks of tiles. They say there were baths here once. Now lizards sleep between the stacks.',
+      next: [{ ask: 'Why leave the gaps?', la: 'Inde calor sub pavimento ibat, ut mihi dixit faber.',
+        en: 'The mason tells me hot air passed under the floor that way.' }] },
+    { ask: 'What grows here in winter?', la: 'Brassica. Frigus eam dulciorem facit. Ursinus autem diu coquit.',
+      en: 'Cabbage. The cold makes it sweeter. Then Ursinus boils it for hours.' },
+  ],
+  'modestoCellar.0': [
+    { ask: 'Who reads at supper?', la: 'Hodie Lupus. Heri cum legeret, in ipsa lectione obdormivit.',
+      en: 'Lupus today. Yesterday he fell asleep in the middle of the reading.' },
+    { ask: 'How long do you cook the cabbage?', la: 'Dum fratres psalmos canunt. Si dura est, culpa cantoris est.',
+      en: 'As long as the brothers take to sing the psalms. If it’s tough, blame the cantor.' },
+  ],
+
+  'petrusGuest.0': [
+    { ask:'Who built this house?',la:'Theuderada, uxor Romualdi ducis. Rodelinda eam vidit. Quaere ab ea quid in manibus teneret.',
+      en:'Theuderada, Duke Romuald’s wife. Rodelinda saw her. Ask her what the duchess had in her hands.',gives:'red-cloth' },
+    { ask:'Is there a place for travellers?',la:'Ad mensam nostram saepe duo loca vacua sunt. Hodie unum.',
+      en:'We usually keep two places free at table. Today there’s one.' },
+  ],
+  'petrusAbbess.0': [
+    { ask:'Why settle outside the walls?',la:'Hic sorores cantantes audio. In urbe rotas tantum audiebam.',
+      en:'Here I can hear the sisters singing. In town all I could hear were wheels.' },
+    { ask:'Who watches the church?',la:'Iusta. Etiam nocte pedes eius super lapides audio.',en:'Iusta. Even at night I hear her footsteps on the flags.' },
+    { ask:'What did Theuderada bring?',la:'Linum rubrum puellae aegrae attulit. Lea nunc eundem colorem quaerit.',
+      en:'She brought red linen for a sick girl. Lea has been trying to match that colour.',needs:'red-cloth',gives:'red-linen' },
+  ],
+  'petrusWell.0': [
+    { ask:'How do you get the red?',la:'Radicem rubiae tero. Vide ungues meos.',en:'I pound madder root. Look at my fingernails.' },
+    { ask:'May I draw water?',la:'Funem ambabus manibus tene. Urceus plenus gravis est.',en:'Hold the rope with both hands. The full jar is heavy.' },
+    { ask:'Did you match the old linen?',la:'Vix. Puella illa nunc abbatissa nostra est. Cras ei pannum dabo.',
+      en:'Almost. That little girl is our abbess now. Tomorrow I’ll give her the cloth.',needs:'red-linen' },
+  ],
+  'petrusVigil.0': [
+    { ask:'Why keep a lamp lit?',la:'Soror nostra oculis male videt. Ad lucem tamen viam invenit.',en:'One of our sisters is losing her sight. She can still find her way by the light.' },
+    { ask:'Will you remember me?',la:'Cum pro peregrinis oramus, te quoque nominabo.',en:'When we pray for travellers, I’ll remember you too.',bless:true },
+  ],
+
   'hilariusPriest.0': [
     {
       ask: 'Who lies behind the church?',

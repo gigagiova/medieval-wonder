@@ -6,6 +6,7 @@ import { lucerna } from '../lights';
 // The dedications/location evidence is separate from this reconstructed plan.
 export function urbanChurchLayout(f: IFrame) {
   const at = (u: number, w: number): [number, number] => [f.a.x + f.e.x * u + f.inn.x * w, f.a.y + f.e.y * u + f.inn.y * w];
+  if(f.burial) return {at, altarU:1.74, altarW:1.88};
   return { at, altarU: f.L / 2, altarW: f.D - f.T - 0.85 };
 }
 

@@ -43,6 +43,18 @@ interface Thread {
 // Each journal line points to an existing mark on the parchment. Earlier
 // questions can be revisited in any order without rewinding a story.
 export const threads: Thread[] = [
+  { title: 'The colour of madder', stages: [
+    ['red-cloth','Sanctus Petrus','Find Rodelinda along the far cloister walk'],
+    ['red-linen','Sanctus Petrus','Ask Lea by the well about the linen'],
+  ], ending: 'Lea’s red cloth is a gift for the abbess.' },
+  { title: 'A stone in his tunic', stages: [
+    ['wall-stone','Castellum Aquae','Ask Sigo on the roof about the stone'],
+  ], ending: 'Sigo keeps his son’s little ship close.' },
+  { title: 'A song in wax', stages: [
+    ['wax-tablet', 'Sanctus Modestus', 'Ask Maurus at the writing desks about the tablet'],
+    ['wax-verse', 'Sanctus Modestus', 'Show the dots to Petrus in the church'],
+    ['wax-song', 'Sanctus Modestus', 'Speak to Audo under the colonnade'],
+  ], ending: 'Tomorrow the potter will come in to sing with his daughter.' },
   { title: 'The Hare of Beneventum', stages: [
     ['court-hare', 'Domus Audoini', 'Ask Aio about the girl at the gate'],
     ['court-runner', 'Curtis Ducis', 'Ask Gisulf what the runner carried'],

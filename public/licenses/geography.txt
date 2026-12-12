@@ -1,0 +1,7 @@
+Mapped features, monument controls and wall alignments © OpenStreetMap
+contributors, available under the Open Database License 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The source way identifiers, derived linework and registration procedure are
+available at https://github.com/gigagiova/medieval-wonder/tree/main/tools/benevento
+The surviving walls are evidence for a conjectural early medieval circuit.

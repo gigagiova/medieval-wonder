@@ -1,3 +1,4 @@
+import { obeliskSigns } from './benevento/iseum-signs';
 import { stock, paperGLSL } from './people/paper';
 import { FOG } from './fogcull';
 import { eveningSky } from './atmosphere';
@@ -79,7 +80,7 @@ export const MAT = {
   leaf: 23,
   /** Weathered stalks, bindings and split timber ends. */
   straw: 24, gilt: 25,
-  soil: 26, heart: 27, beet: 28, leek: 29,
+  soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
@@ -107,6 +108,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   19: { set: 'block', tile: 1.4, alb: 0.95, moss: 0.5, tint: [0.98, 0.98, 1.04] },
   // Reuses the resident marble textures; no additional texture allocation.
   21: { set: 'marble', tile: 0.65, alb: 1.0, nrm: 0.30, moss: 0.12 },
+  30: { set: 'marble', tile: .38, alb: .92, nrm: .29, moss: .12 },
   // Reuse the earth maps without the street and water layers.
   26: { set: 'mud', tile: 1.13, alb: .84, nrm: .87, moss: 0 },
   22: { set: 'charcoal', tile: 0.70, alb: 0.4, rough: 1.0, nrm: 0, moss: 0 },
@@ -130,6 +132,9 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     Object.assign(defines, { TILE: f(cfg.tile), ALB_K: f(cfg.alb ?? 0.75), ROUGH_K: f(cfg.rough ?? 1), NRM_K: f(cfg.nrm ?? 1.5), MOSS: f(cfg.moss ?? 0.5) });
     if (cfg.tint) defines.TINT = `vec3(${cfg.tint.map(f).join(',')})`;
     Object.assign(uniforms, { tA: { value: t.a }, tN: { value: t.n }, tM: { value: t.m } });
+    if (id === MAT.granite) {
+      uniforms.uSigns = { value: obeliskSigns() };
+    }
     if (id === MAT.plaster) {
       // Lime render that has fallen away in patches shows the rubble beneath.
       const u = textureSet('rubble');
@@ -146,10 +151,10 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     Object.assign(sh.uniforms, shared, uniforms, {uPaper:{value:stock}});
     const misc = id === MAT.misc;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (id === MAT.granite ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
       .replace(
         '#include <project_vertex>',
-        `#include <project_vertex>${misc ? '\nvMat = matId;' : ''}
+        `#include <project_vertex>${id === MAT.granite ? '\nvSignsUv = uv;' : ''}${misc ? '\nvMat = matId;' : ''}
         #ifdef USE_INSTANCING
           vWPos = (modelMatrix * instanceMatrix * vec4(transformed,1.0)).xyz;
           vWNrm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
@@ -234,7 +239,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
             glint*=.18;
           }
         #endif
-        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21
+        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30
           // Signed normal change per metre, before the fine material normal.
           // Rubbed ridges catch local amber light. Concavities hold the wash.
           vec3 dx=dFdx(vWPos),dy=dFdy(vWPos);

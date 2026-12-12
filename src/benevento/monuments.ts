@@ -1,3 +1,6 @@
+import { buildCistern } from './cistern';
+export { CISTERN, cisternDatum } from './cistern';
+import { obelisks, sanctum, serpentStone } from './iseum-order';
 import { iseumCella } from './iseum-cella';
 import { iseumDatum, iseumPodium } from './iseum-podium';
 import { petrusCaballi } from './petrus-caballi';
@@ -11,7 +14,7 @@ import { Acc, Frame } from '../arch/kit';
 import { dedication } from '../arch/carve';
 import { tiledGable } from '../arch/roof';
 import { torch, brazier, lucerna, candle, bracketLantern } from '../lights';
-import { toWorldXZ, toLocalXZ, SITE } from '../displace';
+import { fastTerrain, toWorldXZ, toLocalXZ, SITE } from '../displace';
 import { markReadable } from './readables';
 import { placeProp } from '../props';
 
@@ -56,17 +59,23 @@ export { arcusTraiani } from './arcus-traiani';
 export function arcusSacramenti(b: Builder) {
   seed(77);
   const W = 10.3, D = 4.8, OW = 4.4, SP = 4.4;
-  b.geo('brick', arcadeGeo(W, 8.2, D, 1, OW, SP), 0, -0.3, 0, 0);
+  // A horizontal vault spans the surveyed fall. Extend its piers into
+  // the low side without changing any street or approach elevation.
+  const previous = b.absY;
+  const datum = fastTerrain(SITE.x,SITE.z);
+  b.absY = datum;
+  b.geo('brick', arcadeGeo(W, 11.2, D, 1, OW, SP + 3), 0, -3.3, 0, 0);
   archRings(b, 'brick', 0, -0.3, 0, 0, D, OW, SP, 0.9, 0.075);
   ruin(b, 'brick', W, 2.4, D, 0, 7.8, 0, 0, 0.75);
   b.box('marble', 1.6, 2.1, 0.18, -(OW / 2 + 1.3), 0.4, D / 2 + 0.1, 0, false);
+  torch(b, -(OW / 2 + 0.3), 3.0, -D / 2 - 0.3, Math.PI);
+  markReadable('sacramentum', -(OW / 2 + 1.3), 1.4, D / 2 + 0.25, datum);
+  b.absY = previous;
   // The late-antique pentagonal tower beside it, of big reused blocks.
   const g = new THREE.CylinderGeometry(3.2, 3.4, 11.5, 5, 4);
   // Keep the tower at the mapped ruins (OSM way 423814415), above the fork.
   b.geo('bigstone', g, 10.3, 5.45, 5.95, 0.3);
   ruin(b, 'rubble', 4.6, 1.8, 4.2, 10.3, 11.1, 5.95, 0.3, 0.85);
-  torch(b, -(OW / 2 + 0.3), 3.0, -D / 2 - 0.3, Math.PI);
-  markReadable('sacramentum', -(OW / 2 + 1.3), 1.4, D / 2 + 0.25);
 }
 
 // ---------------------------------------------------------------- the theatre, lived in
@@ -149,65 +158,23 @@ export function turrisCatenae(b: Builder) {
 export { sanctusHilarius } from './sanctus-hilarius';
 
 // ---------------------------------------------------------------- the Iseum
-/**
- * What is left of Domitian's temple of Isis (AD 88) in AD 700, in the heart
- * of the town before the bishop's church: authored in the Episcopium's frame
- * (the church's atrium front is at z = -29.5, x -22…-9). The temple's podium
- * stumps out of the square with a house built on it; one obelisk lies broken
- * across the square, the other in pieces; two granite sphinxes have been set
- * up as guardians at the atrium gate; the Apis bull sinks in the mud at the
- * corner; a pharaoh's statue is walled into the house. See HISTORY.md §5.
- */
+// Reconstructed tetrastyle approach and roofless sanctuary in the bishop's
+// quarter (HISTORY.md §5). The original location and elevation are uncertain.
 export function iseum(b: Builder) {
-  seed(88);
-  const px = -19, pz = -16, pw = 12, pd = 15;
   const previous = b.absY;
   b.absY = iseumDatum();
   try {
     iseumPodium(b);
-    // The surviving granite shafts flank the worn central stair.
-    const shaftHeight = R(5, 6);
-    column(b, px - 2.55, 1.09, pz + pd / 2 - 1.2, shaftHeight, 0.38, 0, 'stone');
-    iseumCella(b, 1.09 + shaftHeight);
-    column(b, px + 2.6, 1.09, pz + pd / 2 - 1.2, R(4.2, 5), 0.38, R(0.3, 0.5), 'stone');
-    column(b, px - 2.55, 1.09, pz + pd / 2 - 3.8, R(2, 3), 0.36, R(0.5, 0.8), 'stone');
-    // The house, reused fragment, roof and bracket share the podium datum.
-    b.box('rubble', 6.5, 3.4, 5.0, px - 1.5, 1.1, pz - 4.5, 0.04);
-    gable(b, 6.5, 5.0, 1.4, px - 1.5, 4.5, pz - 4.5, 0.04, 'rubble', 0.4);
-    b.box('wood', 1.0, 1.9, 0.14, px - 1.2, 1.1, pz - 1.98, 0.04, false);
-    b.box('stone', 0.75, 1.9, 0.55, px + 1.75, 1.1, pz - 2.05, 0.04, false);
-    b.box('stone', 1.0, 0.3, 0.6, px + 1.75, 2.95, pz - 2.05, 0.04, false);
-    bracketLantern(b, px - 3.47, 2.48, pz - 1.98, 0.04);
+    iseumCella(b, 6.56);
+    obelisks(b);
+    sanctum(b);
   } finally {
     b.absY = previous;
   }
-  // Fallen drums outside the stair, each bedded in the sloping street.
-  for (const side of [-1,1]) for (const [x,z] of [[4.53,-7.3],[3.4,-5.5]])
-    fallenDrum(b,px+side*x,z,.38,R(1.2,2.1),R(.18,2.65));
-  // Obelisks of red granite: one lying broken across the square, the other in pieces.
-  const ob = (h: number, x: number, z: number, rx: number, rz: number, ry: number, y: number) => b.geo('stone', new THREE.CylinderGeometry(0.4, 0.58, h, 4, 6), x, y + h / 2, z, ry, true, rx, rz);
-  // (Lying pieces: the cylinder's centre sits at y + h/2, so lift y by -h/2 to lay them on the ground.)
-  ob(4.8, -8.0, -19.5, Math.PI / 2 - 0.04, 0, 0.35, 0.25 - 2.4);
-  ob(2.6, -6.4, -24.4, Math.PI / 2 + 0.06, 0, 0.35, 0.2 - 1.3);
-  ob(2.2, -4.6, -12.2, 0.05, Math.PI / 2 + 0.08, 1.1, 0.2 - 1.1);
-  b.geo('stone', new THREE.ConeGeometry(0.5, 0.85, 4), -5.2, 0.15, -27.0, 0.3, false, 0.4, 1.2);
-  // Two sphinxes set up as guardians at the gate of the atrium.
-  for (const sx of [-18.6, -13.4]) {
-    const fz = -28.3;
-    b.box('block', 1.0, 0.5, 2.2, sx, -0.3, fz + 0.2, 0);
-    b.box('stone', 0.75, 0.62, 1.8, sx, 0.2, fz + 0.15, 0);
-    b.box('stone', 0.62, 0.95, 0.6, sx, 0.4, fz + 0.95, 0);
-    b.box('stone', 0.5, 0.55, 0.5, sx, 1.3, fz + 1.05, 0, false);
-    b.geo('stone', new THREE.CylinderGeometry(0.1, 0.36, 0.55, 4), sx, 1.45, fz + 0.9, Math.PI / 4, false);
-  }
-  // Where the Apis bull lies, sunk to its belly at the corner of the square.
-  const bx = -5.5, bz = -9.5;
-  // (The bull itself is the scanned Apis among the spolia: src/benevento/spolia.ts.)
+  // The bull and seated figures are scanned sculpture in spolia.ts.
+  markReadable('apis', -5.5, .9, -8.6);
   // The relief of the Lady with the serpent at her brow, propped against the podium.
-  b.box('marble', 1.1, 1.5, 0.22, px + pw / 2 + 0.75, -0.2, pz + 3.5, Math.PI / 2 - 0.2, false, 0.12);
-  markReadable('obeliscus', -8.0, 0.8, -18.6);
-  markReadable('apis', bx + 0.4, 0.9, bz + 0.9);
-  markReadable('isisVipera', px + pw / 2 + 0.95, 0.9, pz + 3.5);
+  serpentStone(b);
 }
 
 // ---------------------------------------------------------------- the Lombard cemetery
@@ -328,61 +295,9 @@ export function forumMarket(b: Builder) {
 }
 
 // ---------------------------------------------------------------- the dukes' orchard and the cistern under it
-export const CISTERN = { x0: -1.0, x1: 1.0, top: 3.0, bottom: -4.2, depth: -5.2 };
-/** The ground opening of the stair down (local rect: x0..x1 × z bottom..top). */
-export function cisternHole(): [number, number][] { return [[CISTERN.x0, CISTERN.bottom], [CISTERN.x1, CISTERN.bottom], [CISTERN.x1, CISTERN.top], [CISTERN.x0, CISTERN.top]]; }
-/**
- * Where Arechis would later raise S. Sofia: in 700 the dukes' orchard, and
- * under it a Roman cistern reached by a stair, its vault dripping.
- */
 export function cisterna(b: Builder) {
   seed(760);
-  const C = CISTERN, d = C.depth, w = C.x1 - C.x0;
-  // Stair down toward -z: steps of 0.26 m.
-  const n = Math.round(-d / 0.26);
-  const run = (C.top - C.bottom) / n;
-  for (let i = 0; i < n; i++) {
-    const y = -(i + 1) * (-d / n);
-    b.box('block', w, 0.3, run + 0.05, 0, y - 0.04, C.top - (i + 0.5) * run, 0, false);
-  }
-  // Walk on a ramp, as on every stair here.
-  {
-    const h = w / 2, t = C.top + 0.2, bo = C.bottom;
-    const ramp = new THREE.BufferGeometry();
-    ramp.setAttribute('position', new THREE.Float32BufferAttribute([-h, 0.02, t, h, 0.02, t, h, d + 0.05, bo, -h, 0.02, t, h, d + 0.05, bo, -h, d + 0.05, bo], 3));
-    b.collide(ramp);
-    const fl = new THREE.PlaneGeometry(w, 3, 1, 1).rotateX(-Math.PI / 2).translate(0, d + 0.02, C.bottom - 1.5);
-    b.collide(fl);
-  }
-  const stairLen = C.top - C.bottom;
-  // Stair walls going down.
-  for (const s of [-1, 1]) b.box('rubble', 0.5, -d + 0.6, stairLen + 1, s * (w / 2 + 0.25), d - 0.3, (C.top + C.bottom) / 2, 0, true);
-  // The cistern: a hall 12 x 6 m, two aisles of piers, barrel vaults, black water.
-  const cz = C.bottom - 6.2, hw = 6, hl = 6;
-  const floor = d;
-  b.box('rubble', 2 * hw + 1, 0.5, 2 * hl + 1, 0, floor - 0.5, cz, 0, true);
-  for (const s of [-1, 1]) b.box('rubble', 0.6, 5.0, 2 * hl + 1, s * (hw + 0.3), floor, cz, 0, true);
-  b.box('rubble', 2 * hw, 5.0, 0.6, 0, floor, cz - hl - 0.3, 0, true);
-  b.box('rubble', hw - w / 2 - 0.5, 5.0, 0.6, -(hw + w / 2 + 0.5) / 2, floor, cz + hl + 0.3, 0, true);
-  b.box('rubble', hw - w / 2 - 0.5, 5.0, 0.6, (hw + w / 2 + 0.5) / 2, floor, cz + hl + 0.3, 0, true);
-  b.box('rubble', w + 1, 5.0 + d + 0.5, 0.6, 0, floor + 2.6, cz + hl + 0.3, 0, true);
-  for (const x of [-hw / 2, hw / 2]) vault(b, 'brick', 2 * hl + 0.6, hw / 2, x, floor + 2.6, cz, Math.PI / 2);
-  for (let k = -1; k <= 1; k++) b.box('brick', 0.9, 2.6, 0.9, 0, floor, cz + k * 4, 0, true);
-  b.box('rubble', 2 * hw + 1.2, 0.5, 2 * hl + 1.2, 0, floor + 2.6 + hw / 2, cz, 0, false);
-  // Opus signinum floor under a skin of water at the far end.
-  b.box('slab', 2 * hw - 0.4, 0.04, 2 * hl - 0.4, 0, floor, cz, 0, false);
-  // A niche in the back wall: an empty serpent-shaped hollow in the plaster, a lamp.
-  b.box('plaster', 1.4, 1.6, 0.1, -2, floor + 0.6, cz - hl + 0.05, 0, false);
-  b.geo('iron', new THREE.TorusGeometry(0.3, 0.05, 6, 16, Math.PI * 1.6), -2, floor + 1.4, cz - hl + 0.12, 0, false);
-  lucerna(b, -1.3, floor + 0.62, cz - hl + 0.4, 0, true);
-  lucerna(b, 2.6, floor + 0.05, cz - 2, 0, true);
-  b.lamp('oil', V3(0, floor + 0.3, C.bottom - 0.6), true);
-  markReadable('cisterna', -2, floor + 1.2, cz - hl + 0.6);
-  // Above: the orchard, a well-head over the stair, beehives, a bench.
-  b.box('rubble', w + 1.2, 0.6, 0.4, 0, -0.2, C.top + 0.2, 0, true);
-  for (const s of [-1, 1]) b.box('rubble', 0.4, 0.6, stairLen, s * (w / 2 + 0.2), -0.2, (C.top + C.bottom) / 2, 0, true);
-  for (let i = 0; i < 4; i++) b.geo('wood', new THREE.ConeGeometry(0.35, 0.7, 10), 5 + i * 0.9, 0.35, 4, 0, false);
-  b.box('wood', 2.2, 0.45, 0.4, -5, 0, 2, 0.3);
+  buildCistern(b);
   // Roman columns stacked in the orchard by the duke's men: six granite and marble shafts, two set
   // upright to carry a vine, the rest lying in a rough ring. Sixty years on Arechis II will raise
   // S. Sophia here on a ring of six Roman columns (the plan is a star; the columns are spolia).
@@ -412,87 +327,8 @@ export function cisterna(b: Builder) {
 }
 
 
-// ---------------------------------------------------------------- the castellum aquae (where the Rocca will stand)
-/**
- * The Roman water-castle on the height outside Porta Summa, where the
- * aqueduct from the Serino reached the town: a brick-faced hall of two
- * barrel vaults over a cistern (enterable through a broken arch; water
- * still stands in it), the distribution tank on its roof, and the last
- * arches of the aqueduct coming in from the east, two of them fallen. On
- * the roof the Lombards keep a timber watch platform over the Via Summa.
- * The papal rectors' Rocca (1321) and the Lombard Torrione (871/875) will
- * stand here; the Benedictine nuns come later in the 8th century.
- * Frame: the hall's long axis along local x, its door on local +z.
- */
-export function castellumAquae(b: Builder) {
-  seed(1321);
-  const L = 16, W = 11, H = 6.6, T = 1.1;
-  // Long walls: the front (+z) with three arches, one open, two walled up with rubble.
-  b.geo('brick', arcadeGeo(L, H, T, 3, 2.6, 2.6), 0, -0.3, W / 2, 0);
-  for (const k of [-1, 0, 1]) archRings(b, 'brick', k * L / 3, -0.3, W / 2, 0, T, 2.6, 2.6, 0.45, 0.24);
-  b.geo('rubble', arcadeGeo(2.7, 3.9, 0.5, 1, 0.7, 2.6), 0, -0.3, W / 2 - 0.2, 0);
-  b.geo('rubble', arcadeGeo(2.7, 3.9, 0.5, 1, 0.8, 1.2), L / 3, -0.3, W / 2 - 0.2, 0);
-  b.box('brick', L, H, T, 0, -0.3, -W / 2, 0);
-  for (const s of [-1, 1]) b.box('brick', T, H, W, s * (L / 2 - T / 2), -0.3, 0, 0);
-  // Buttresses on the downhill side.
-  for (const x of [-5.5, 0.6, 5.5]) b.box('rubble', 1.6, 4.5, 1.2, x, -0.3, -W / 2 - T / 2 - 0.55, 0);
-  // Inside: a row of piers down the middle, two barrel vaults, standing water.
-  for (let k = -1; k <= 1; k++) b.box('brick', 1.0, 3.4, 1.0, k * 4.6, -0.3, 0, 0);
-  for (const z of [-W / 4 + 0.25, W / 4 - 0.25]) vault(b, 'brick', L - 2 * T, W / 4 - 0.25, 0, 3.1, z, 0);
-  b.box('slab', L - 2 * T, 0.06, W - 2 * T, 0, -0.32, 0, 0, true);
-  b.box('ground', L - 2 * T - 0.4, 0.04, W / 2 - T - 0.6, 0, -0.27, -W / 4, 0, false);
-  // A channel along the back wall: the water still comes in a trickle.
-  b.box('slab', L - 2 * T, 0.3, 0.6, 0, -0.32, -W / 2 + T + 0.35, 0, false);
-  // The roof: the distribution tank, its rim broken; a mantle of earth and grass.
-  b.box('rubble', L, 0.7, W, 0, H - 0.6, 0, 0);
-  for (const [x, z, l, ry] of [[0, -W / 2 + 0.3, L, 0], [-L / 2 + 0.3, 0, W, Math.PI / 2], [L / 2 - 0.3, 0, W, Math.PI / 2]] as const) ruin(b, 'brick', l, R(0.6, 1.2), 0.55, x, H + 0.1, z, ry, 0.8);
-  ruin(b, 'brick', L * 0.55, R(0.4, 1.0), 0.55, -L * 0.2, H + 0.1, W / 2 - 0.3, 0, 0.9);
-  // The Lombard watch platform on the roof's east corner: posts, planks, a rail, a ladder.
-  const px = -L / 2 + 2.4, pz = -W / 2 + 2.4;
-  for (const [dx, dz] of [[-1.3, -1.3], [1.3, -1.3], [1.3, 1.3], [-1.3, 1.3]]) b.box('wood', 0.22, 4.2, 0.22, px + dx, H + 0.1, pz + dz, 0, true, R(-0.03, 0.03), R(-0.03, 0.03));
-  b.box('wood', 3.0, 0.14, 3.0, px, H + 2.6, pz, 0.05, true);
-  for (const s of [-1, 1]) {
-    b.box('wood', 3.0, 0.1, 0.1, px, H + 3.5, pz + s * 1.45, 0.05, false);
-    b.box('wood', 0.1, 0.1, 3.0, px + s * 1.45, H + 3.5, pz, 0.05, false);
-  }
-  gable(b, 3.2, 3.2, 0.9, px, H + 4.3, pz, 0.05, 'wood', 0.3);
-  // A cleated plank up to it from the roof.
-  b.box('wood', Math.hypot(4, 2.64), 0.1, 0.9, px + 3.3, H + 0.1 + 1.32 - 0.05, pz, 0, true, 0, -Math.atan2(2.64, 4));
-  for (let i = 1; i < 7; i++) b.box('wood', 0.06, 0.05, 0.85, px + 5.3 - i * 0.57, H + 0.1 + i * 0.377, pz, 0, false);
-  // A stair of reused blocks up the far end to the roof, walkable as a ramp.
-  for (let i = 0; i < 12; i++) b.box('block', 1.3, 0.55, 0.9, L / 2 + 1.0, -0.3 + i * 0.55, W / 2 - 1.0 - i * 0.82, 0, false);
-  {
-    const x0 = L / 2 + 0.35, x1 = L / 2 + 1.65, z0 = W / 2 - 0.5, z1 = W / 2 - 0.5 - 12 * 0.82, y1 = H + 0.1;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([x0, 0, z0, x1, 0, z0, x1, y1, z1, x0, 0, z0, x1, y1, z1, x0, y1, z1], 3));
-    b.collide(g);
-  }
-  
-  // The aqueduct from the Serino coming in from the east (local -x) on arches; two have fallen.
-  const n = 6, span = 4.2, pier = 1.5;
-  for (let i = 0; i < n; i++) {
-    const x = -(L / 2 + 1.5 + pier / 2 + span / 2 + i * (span + pier));
-    const hy = H + 0.4 - i * 0.12;
-    if (i === 3 || i === 4) {
-      ruin(b, 'brick', span + pier, R(1, 2.5), 2.2, x, -0.3, 0, 0, 0.9);
-      for (let k = 0; k < 4; k++) b.box('brick', R(0.8, 1.6), R(0.5, 0.9), R(0.8, 1.6), x + R(-2, 2), -0.3, R(-3, 3), R(0, 3));
-      continue;
-    }
-    b.geo('brick', arcadeGeo(span + pier, hy, 2.2, 1, span, hy - span / 2 - 1.3), x, -0.3, 0, 0);
-    archRings(b, 'brick', x, -0.3, 0, 0, 2.2, span, hy - span / 2 - 1.3, 0.5, 0.36);
-    // The specus on top, its cover slabs gone in places.
-    b.box('rubble', span + pier, 1.0, 1.8, x, hy - 0.3, 0, 0, false);
-    if (rand() < 0.6) b.box('slab', span + pier - 0.3, 0.2, 1.9, x, hy + 0.7, 0, 0, false);
-  }
-  // Tombs of the old cemetery on the slope, a spring trough by the door.
-  for (let k = 0; k < 4; k++) b.box('block', R(1.8, 2.4), R(0.6, 0.9), R(0.9, 1.2), R(4, 12), -0.4, R(9, 15), R(-0.3, 0.3));
-  b.box('stone', 2.2, 0.7, 0.9, 3.5, -0.3, W / 2 + 1.6, 0.05);
-  torch(b, -L / 3 - 1.6, 2.6, W / 2 + T / 2 + 0.1, 0);
-  lucerna(b, -2, 0.1, 2.2, 0, false);
-  torch(b, px + 1.3, H + 3.2, pz + 1.45, 0);
-  markReadable('castellum', -L / 3, 1.5, W / 2 + 0.7);
-  markReadable('rocca', px, H + 3.1, pz + 1.4);
-}
+// The reservoir and its link to the rampart at Porta Summa.
+export { castellumAquae } from './castellum-aquae';
 
 export { wellHead, placeProp, SITE, toLocalXZ, toWorldXZ, tiledGable, Acc };
 

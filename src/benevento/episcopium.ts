@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { field } from '../displace';
-import { Acc } from '../arch/kit';
+import { Acc, Frame, box, voussoirs, withStream } from '../arch/kit';
 import type { Builder } from '../builder';
 
 // Reconstruction of the masonry above the nave arcade. Small, deep openings
@@ -57,9 +57,80 @@ export function clerestory(b: Builder, x: number, z: number, length: number, lig
   wall.flush(b,true);
 }
 
+// The drum and the long walls meet obliquely. Bed both ends in a single
+// transverse arch with a 5.48 m opening, thick enough to swallow the cut
+// ends of the curved brickwork. Build the spandrels in strips sharing
+// their course ends so movement of the high wall cannot open a slit.
+function apseArch(b: Builder, x: number, z: number) {
+  const wall = new Acc(), art = new Acc(), spring = 3.58, r = 2.74;
+  const frame = Frame.facade(x,z,1,0,0,1);
+  const p = (u:number,y:number,side:number) => frame.p(u,y,.68*side-.075);
+  const top = 7.12;
+  for (const s of [-1,1]) {
+    const spans = [s*r,s*3.48,s*4.12];
+    const levels = [-.38,.65,1.62,2.66,spring,4.44,5.34,6.23,top];
+    for (let i=1; i<spans.length; i++) for (let j=1; j<levels.length; j++) {
+      const a=spans[i-1], c=spans[i], lo=levels[j-1], hi=levels[j];
+      const inside = p((a+c)/2,(lo+hi)/2,0);
+      for (const d of [-1,1])
+        wall.quad('rubble',p(a,lo,d),p(c,lo,d),p(c,hi,d),p(a,hi,d),inside);
+      if (i===1 && lo<spring)
+        wall.quad('rubble',p(a,lo,-1),p(a,lo,1),p(a,hi,1),p(a,hi,-1),inside);
+      if (i===2)
+        wall.quad('rubble',p(c,lo,-1),p(c,lo,1),p(c,hi,1),p(c,hi,-1),inside);
+    }
+    // Worn stone imposts and inset panels of reused marble on the piers.
+    const u=s*3.15;
+    box(art,'block',frame,u,spring-.16,.59,.5,.105,.18,.014);
+    box(art,'marble',frame,u,spring-.034,.62,.55,.064,.21,.011);
+    box(art,'marble',frame,u,1.42,.60,.332,1.21,.062,.013);
+    for(let i=0;i<3;i++) box(art,'brick',frame,u,2.75+i*.118,.602,.406,.06,.083,.009);
+  }
+  for (let i=0;i<28;i++) {
+    const profile=(j:number)=>{
+      const t=Math.PI*j/28, u=-r*Math.cos(t), y=spring+r*Math.sin(t);
+      return [y,...[4.44,5.34,6.23,top].map(h=>y+(h-spring)*(top-y)/(top-spring))].map(h=>[p(u,h,-1),p(u,h,1)]);
+    };
+    const a=profile(i),c=profile(i+1);
+    const centre=a[0][0].clone().lerp(c[0][1],.5);
+    centre.y+=.4;
+    wall.quad('rubble',a[0][0],a[0][1],c[0][1],c[0][0],centre);
+    for(let k=0;k<2;k++) for(let h=1;h<a.length;h++)
+      wall.quad('rubble',a[h-1][k],a[h][k],c[h][k],c[h-1][k],centre);
+  }
+  // The aisle also needs an end wall under the slope of its lean-to.
+  const section = (i:number,j:number,d:number) => {
+    const u=3.39+i*.52;
+    return frame.p(u,-.39+(7.02-.18*i)*j/8,d);
+  };
+  for(let i=0;i<8;i++) for(let j=0;j<8;j++) {
+    const inside=section(i+.5,j+.5,.06);
+    for (const d of [-.37,.49]) wall.quad('rubble',section(i,j,d),section(i+1,j,d),
+      section(i+1,j+1,d),section(i,j+1,d),inside);
+    if(i===7)wall.quad('rubble',section(8,j,-.37),section(8,j,.49),section(8,j+1,.49),section(8,j+1,-.37),inside);
+    if(j===7)wall.quad('rubble',section(i,8,-.37),section(i,8,.49),section(i+1,8,.49),section(i+1,8,-.37),inside);
+  }
+  wall.flush(b,true);
+  voussoirs(art,'brick',frame,0,spring,r+.05,r+.44,.52,.649,0,Math.PI,.23);
+  art.flush(b);
+}
+
+// Lime-plastered conch: let the lower lip run into the drum and carry
+// the front rim into the masonry above the chancel opening.
+function conch(b: Builder,x:number,z:number) {
+  const lining=new THREE.SphereGeometry(1,32,12,Math.PI-.11, Math.PI+.22,0,Math.PI*.53);
+  lining.scale(3.2,2.95,3.2);
+  const idx=lining.index!.array;
+  for(let i=0;i<idx.length;i+=3) [idx[i],idx[i+1]]=[idx[i+1],idx[i]];
+  b.geo('plaster',lining,x,3.68,z,0,false,0,0,true);
+  lining.dispose();
+}
+
 // One bent wall with a projecting brick cornice. The legs continue just
 // inside the nave masonry, so neither end leaves an open slit at the joint.
 export function basilicaApse(b: Builder, x: number, z: number) {
+  withStream(4470,()=>apseArch(b,x,z));
+  conch(b,x,z);
   const course = [[3.95,-.4],[3.92,1.1],[3.9,2.7],[3.85,4.1],[3.84,5.8],
     [3.85,6.39],[3.93,6.47],[3.93,6.55],[4.01,6.65],[4.015,6.76],[3.91,6.8],[3.91,6.98],
     [3,6.98],[3,6.48],[2.9,6.42],[2.9,6.32],[3.04,6.22],[3.06,4.7],[3.08,3.2],[3.1,1.5],[3.08,-.4]];
@@ -122,10 +193,23 @@ export function basilicaPaving(b: Builder, library: boolean) {
     for(const v of [a,c]) positions.push(positions[3*v],positions[3*v+1]-.41,positions[3*v+2]);
     indices.push(c,a,n,c,n,n+1);
   };
-  for(const z of zs) for(const x of xs) {
+  const pave=(x:number,z:number)=>{
     field(x,0,z,'ground',vertex);
     const wear=.011*Math.sin(.84*z+1.57*x)*Math.sin(x*2.4-z*.67);
     positions.push(x+vertex.x,vertex.y+.074+wear,z+vertex.z);
+  }
+  for(const z of zs) for(const x of xs) pave(x,z);
+  // Continue the paving round the apse from the same row as the nave,
+  // sharing edge vertices so no strip of soil shows behind the altar.
+  let prev=0;
+  for(let j=1;j<=7;j++){
+    const first=positions.length/3;
+    for(let i=0;i<=14;i++){
+      const t=j/7, a=(i-7)*1.35/7;
+      pave(xs[i]*(1-t)+(-17+3.45*Math.sin(a))*t,rows[0]-3.45*t*Math.cos(a));
+      if(i>0) indices.push(first+i-1,prev+i-1,first+i, first+i,prev+i-1,prev+i);
+    }
+    prev=first;
   }
   for(let j=0;j<zs.length-1;j++) {
     const span=j>=37?14:library?28:21;
@@ -134,7 +218,7 @@ export function basilicaPaving(b: Builder, library: boolean) {
       indices.push(a,d,c,c,d,e);
       if(!i)edge(a,d);
       if(i===span-1)edge(e,c);
-      if(!j)edge(c,a);
+      if(!j && i>=14)edge(c,a);
       if(j===zs.length-2 || (j===36 && i>=14))edge(d,e);
     }
   }

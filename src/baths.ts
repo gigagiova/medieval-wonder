@@ -1,10 +1,12 @@
+import { bathArch, bathEntrance, bathSteps, thermalWindow, hotDrum } from './arch/thermae';
+import { Acc, box, Frame, withStream } from './arch/kit';
 import { slump } from './arch/fall';
 import * as THREE from 'three';
 import { Builder, rng } from './builder';
 import type { MatName } from './materials';
 import { shared } from './materials';
 import { noiseGLSL, atmosGLSL } from './shaders';
-import { arcadeGeo, ruinGeo, ruin, column, fallenDrum } from './shapes';
+import { arcadeGeo, ruin, column, fallenDrum } from './shapes';
 import { brazier, lucerna } from './lights';
 import { displacePositions, terrain } from './displace';
 import { placeProp, commitProps, type PropId } from './props';
@@ -19,7 +21,7 @@ import { placeProp, commitProps, type PropId } from './props';
 // Footprint: x ∈ [-48, -18], z ∈ [12, 36]; entrance on the east at z ≈ 29.5,
 // on the axis of the surviving vault.
 
-const rand = rng(31415);
+let rand = rng(31415);
 const R = (a: number, b: number) => a + (b - a) * rand();
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -34,6 +36,7 @@ const BAYS = [19, 29];      // bay centres (z)
 export const BATHS_SPOT = { x: -20.6, z: 29.5, yaw: Math.PI / 2 };
 
 export function buildBaths(b: Builder, scene: THREE.Scene): void {
+  rand = rng(31415);
   platform(b);
   frigidarium(b);
   natatio(b, scene);
@@ -60,21 +63,29 @@ function platform(b: Builder) {
   b.box('rubble', 1.8, FL, 4.8, -20.5, 0, 32.9);
   b.box('rubble', 2.6, FL, 0.9, -22.7, 0, 35.0);
   hypocaust(b, -24, -21.4, 30.6, 34.6, 0.62);
-  // Entrance steps from the lane.
-  for (let i = 0; i < 5; i++) {
-    const h = (i + 1) * (FL / 5);
-    b.box('marble', 0.42, h, 4.0 - i * 0.07, -18.2 - i * 0.36, 0, 29.5 + R(-0.05, 0.05), R(-0.02, 0.02));
-  }
+  // Paved throats to the hot room, spanning both sides of its drum.
+  b.box('slab', 3.22, FL-.036, 4.11, -22.43, 0, 22.04);
+  b.box('slab', 1.72, FL-.036, 3.26, -25.62, 0, 17.67);
+  bathSteps(b, FL);
 }
 
 /** Rows of short brick stacks (pilae) that once carried the hot floor. */
 function hypocaust(b: Builder, x0: number, x1: number, z0: number, z1: number, step: number) {
-  for (let x = x0 + step / 2; x < x1; x += step) for (let z = z0 + step / 2; z < z1; z += step) {
-    if (rand() < 0.12) continue;
-    const h = rand() < 0.25 ? R(0.3, 0.9) : FL - 0.12;
-    b.box('brick', 0.24, h, 0.24, x + R(-0.03, 0.03), 0, z + R(-0.03, 0.03), R(-0.08, 0.08), h > 0.8);
-    if (h > 1.1 && rand() < 0.5) b.box('brick', 0.5, 0.06, 0.5, x, h, z, R(0, 1), false);
-  }
+  // Chamfer each pila in a single batch. The little stacks used to be
+  // subdivided more finely than the pillars holding up the whole hall.
+  const stacks = new Acc();
+  withStream(141, () => {
+    for (let x = x0 + step / 2; x < x1; x += step) for (let z = z0 + step / 2; z < z1; z += step) {
+      if (rand() < 0.12) continue;
+      const h = rand() < 0.25 ? R(0.3, 0.9) : FL - 0.12;
+      const u = x + R(-.03,.03), v = z + R(-.03,.03), t = R(-.08,.08);
+      const f = Frame.facade(u, v, Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t));
+      if (b.mode !== 'render' && h > .8) b.collideShape(new THREE.BoxGeometry(.24,h,.24).translate(u,h/2,v),'brick');
+      box(stacks, 'brick', f, 0, (h-.13)/2, 0, .126, (h+.13)/2, .122, .009);
+      if (h > 1.1 && rand() < .5) box(stacks, 'brick', f, 0, h+.025, 0, .246, .04, .246, .008);
+    }
+  });
+  stacks.flush(b);
 }
 
 // ------------------------------------------------------------------ vaults
@@ -86,7 +97,7 @@ function hypocaust(b: Builder, x0: number, x1: number, z0: number, z1: number, s
  * masonry's thickness shows wherever the vault has fallen.
  */
 function shell(nu: number, nv: number, inner: (u: number, v: number) => THREE.Vector3, off: (u: number, v: number) => THREE.Vector3,
-  keep: (i: number, j: number) => boolean, towards: (p: THREE.Vector3) => THREE.Vector3) {
+  keep: (i: number, j: number) => boolean, towards: (p: THREE.Vector3) => THREE.Vector3, domeShell = false) {
   const pos: number[] = [];
   const idx: number[] = [];
   const P: THREE.Vector3[][] = [], Q: THREE.Vector3[][] = [];
@@ -109,7 +120,25 @@ function shell(nu: number, nv: number, inner: (u: number, v: number) => THREE.Ve
   const quad = (a: THREE.Vector3, b2: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, want: THREE.Vector3) => {
     tri(a, b2, c, want); tri(a, c, d, want);
   };
-  const k = (i: number, j: number) => i >= 0 && j >= 0 && i < nu && j < nv && keep(i, j);
+  // Keep only four-connected courses seated on the springing. A single
+  // surviving cell at the tip of a noisy break used to float in mid-air.
+  const held = new Uint8Array(nu * nv), stack: number[] = [];
+  const visit = (i:number,j:number) => {
+    const at = j*nu+i;
+    if (i<0 || j<0 || i>=nu || j>=nv || held[at] || !keep(i,j)) return;
+    held[at]=1;
+    stack.push(at);
+  };
+  if (domeShell) {
+    for (let i = 0; i < nu; i++) visit(i,0);
+  } else {
+    for (const i of [0,nu-1]) for (const j of [0,nv-1]) visit(i,j);
+  }
+  while(stack.length) {
+    const at=stack.pop()!, i=at%nu, j=Math.floor(at/nu);
+    visit(i-1,j); visit(i+1,j); visit(i,j-1); visit(i,j+1);
+  }
+  const k = (i: number, j: number) => i >= 0 && j >= 0 && i < nu && j < nv && held[j*nu+i];
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     if (!k(i, j)) continue;
     const c = P[j][i].clone().add(P[j + 1][i + 1]).multiplyScalar(0.5);
@@ -213,47 +242,8 @@ function dome(b: Builder, cx: number, cz: number, r: number, spring: number, thi
     const az = s * Math.PI * 2, el = t * Math.PI / 2 * 0.97;
     return v3(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)).multiplyScalar(thick);
   };
-  const geo = shell(nu, nv, inner, off, (i, j) => keep((i + 0.5) / nu * Math.PI * 2, (j + 0.5) / nv), (p) => v3(cx, spring, cz).sub(p));
+  const geo = shell(nu, nv, inner, off, (i, j) => keep((i + 0.5) / nu * Math.PI * 2, (j + 0.5) / nv), (p) => v3(cx, spring, cz).sub(p), true);
   b.add(geo, 'brick', undefined, false, true);
-}
-
-// ------------------------------------------------------------------ thermal windows
-
-/**
- * A lunette wall under a vault arch (radius r, centred at local x=0, base y=0)
- * pierced by a thermal window: a semicircle split in three lights by two
- * mullions. Built along local x, extruded `depth` along z.
- */
-function lunetteGeo(r: number, depth: number, broken = 0) {
-  const s = new THREE.Shape();
-  const seg = 28;
-  s.moveTo(-r, 0);
-  for (let i = 0; i <= seg; i++) {
-    const a = Math.PI - (i / seg) * Math.PI;
-    let rr = r;
-    if (broken > 0 && a < Math.PI * broken) rr = r * (0.55 + 0.25 * n2(i * 0.7, 3, 5));
-    s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-  }
-  s.lineTo(-r, 0);
-  const ri = r - 0.55, sill = 0.45, mw = 0.22;
-  const xs = [-ri, -ri / 3 - mw, -ri / 3 + mw, ri / 3 - mw, ri / 3 + mw, ri];
-  for (let k = 0; k < 3; k++) {
-    const xa = xs[k * 2], xb = xs[k * 2 + 1];
-    if (broken > 0 && k === 2) continue;
-    const h = new THREE.Path();
-    h.moveTo(xa, sill);
-    h.lineTo(xb, sill);
-    const steps = 10;
-    for (let i = 0; i <= steps; i++) {
-      const x = xb + (xa - xb) * (i / steps);
-      h.lineTo(x, Math.max(sill + 0.2, Math.sqrt(Math.max(0, ri * ri - x * x))));
-    }
-    h.lineTo(xa, sill);
-    s.holes.push(h);
-  }
-  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 8 });
-  g.translate(0, 0, -depth / 2);
-  return g;
 }
 
 // ------------------------------------------------------------------ frigidarium
@@ -265,23 +255,20 @@ function frigidarium(b: Builder) {
   // marble column on the inner face; some columns are gone, one lies broken.
   for (const x of [HX0, HX1]) for (const z of zs) {
     const tall = !(z === 14 && x === HX1);
-    const h = tall ? SPRING : R(6, 8.5);
-    if (tall) b.box('brick', PIER, h - FL, PIER, x, FL, z, R(-0.015, 0.015));
-    else ruin(b, 'brick', PIER, h - FL, PIER, x, FL, z, 0.1, 0.4);
+    const h = tall ? SPRING : 10.8;
+    if (tall) b.box('brick', PIER, h + .15, PIER, x, -.15, z, R(-0.015, 0.015));
+    else ruin(b, 'brick', PIER, h + .15, PIER, x, -.15, z, 0.1, 0.21);
     if (tall) b.box('marble', PIER + 0.5, 0.55, PIER + 0.5, x, SPRING - 0.55, z, 0.01);
-    // Patches of the old marble skin, with clamp holes where the rest was prised off.
-    for (let k = 0; k < 3; k++) {
-      const side = rand() < 0.5 ? -1 : 1;
-      const py = R(FL + 0.6, h - 2);
-      b.box('marble', 0.06, R(0.6, 1.6), R(0.6, 1.4), x + side * (PIER / 2 + 0.02), py, z + R(-0.6, 0.6), 0, false);
-      for (let c = 0; c < 4; c++) b.box('iron', 0.05, 0.07, 0.07, x + side * (PIER / 2 + 0.02), R(FL + 0.5, h - 1), z + R(-1.1, 1.1), 0, false);
-    }
+    // The stone skin was stripped. Only a low plinth and a ledge
+    // survive, tied into the pier rather than scattered high on its face.
+    b.box('stone', PIER + .36, .54, PIER + .36, x, FL - .12, z, .016, false);
+    if (tall) b.box('stone', PIER + .28, .29, PIER + .28, x, SPRING - .79, z, -.01, false);
     const inward = x === HX0 ? 1 : -1;
     const cx = x + inward * (PIER / 2 + 0.55);
     const roll = rand();
     if (z === 14 && x === HX0) continue; // column carted off
     const m: MatName = roll < 0.5 ? 'stone' : 'marble';
-    if (z === 24 && x === HX1) column(b, cx, FL, z, 10.4, 0.62, 0.35, m);
+    if (!tall || z === 24 && x === HX1) column(b, cx, FL, z, 10.4, 0.62, 0.35, m);
     else column(b, cx, FL, z, SPRING - FL - 0.15, 0.62, 0, m);
   }
   // The north bay's vault survives, holed on its east side; of the south bay
@@ -291,6 +278,8 @@ function frigidarium(b: Builder) {
     return hole > 0.42;
   });
   groinVault(b, (HX0 + HX1) / 2, BAYS[0], A, SPRING, 0.9, (u, v) => {
+    // The robbed-out pier below the east corner cannot carry a springer.
+    if (u > 0 && v < 0) return false;
     const corner = Math.min(Math.hypot(u - 1, v - 1), Math.hypot(u + 1, v - 1), Math.hypot(u - 1, v + 1), Math.hypot(u + 1, v + 1));
     return corner + (n2(u * 5, v * 5, 2) - 0.5) * 0.3 < (v > 0 ? 0.62 : 0.4);
   });
@@ -299,21 +288,19 @@ function frigidarium(b: Builder) {
   // windows in their lunettes.
   for (const [i, zc] of BAYS.entries()) {
     for (const x of [HX0, HX1]) {
-      const ry = Math.PI / 2;
-      const openW = 5.2, spring = 5.6;
-      const L = 10 - 2.6 + 0.4;
-      if (!(i === 0 && x === HX1)) b.geo('brick', arcadeGeo(L, SPRING - FL, 1.4, 1, openW, spring), x, FL, zc, ry);
-      else b.geo('brick', ruinGeo(L, SPRING - FL - 3, 1.4, 0.5, openW, spring), x, FL, zc, ry);
-      const brokenL = i === 0 ? 0.55 : x === HX1 ? 0.3 : 0;
-      if (!(i === 0 && x === HX1)) b.geo('brick', lunetteGeo(A, 1.3, brokenL), x, SPRING, zc, ry, false);
+      const damaged = i === 0 && x === HX1;
+      const frame = Frame.facade(x, zc, 0, -1, 1, 0);
+      bathArch(b, frame, 4.12, 6.8, 2.6, damaged ? 11.1 : SPRING, 1.54, 120+x+zc, damaged);
+      if (!damaged) thermalWindow(b, Frame.facade(x, zc, 0,-1,1,0,SPRING-.06),
+        A, 1.3, i === 0 ? .55 : x === HX1 ? .3 : 0);
     }
   }
   // North end: a solid wall with the lunette window and a statue niche.
-  b.box('brick', 7.6, SPRING - FL, 1.6, (HX0 + HX1) / 2, FL, 34.6);
-  b.geo('brick', lunetteGeo(A, 1.6, 0), (HX0 + HX1) / 2, SPRING, 34.6, 0, false);
+  b.box('brick', 7.95, SPRING + .15, 1.6, -31, -.15, 34.6);
+  thermalWindow(b, Frame.facade(-31,34.6,1,0,0,1,SPRING-.06), A, 1.6, 0);
   niche(b, (HX0 + HX1) / 2 + 0.4, 33.8);
   // South end: the façade wall broke away; a jagged fragment with half an arch.
-  b.geo('brick', ruinGeo(8.2, SPRING - FL - 1, 1.6, 0.6, 4.8, 4.6), (HX0 + HX1) / 2 - 0.3, FL, 13.4, 0.02);
+  bathArch(b, Frame.facade(-31,13.4,1,0,0,-1), 4.2, 5.9, 2.38, 10.5, 1.6, 184, true);
 }
 
 /** A statue niche with a headless draped torso, three lamps and an offering. */
@@ -348,56 +335,71 @@ function niche(b: Builder, x: number, z: number) {
 function natatio(b: Builder, scene: THREE.Scene) {
   const x0 = -47.4, x1 = -37.6, z0 = 14.6, z1 = 33.4;
   // Marble lining on the pool's inner faces, cracked and missing in places.
+  const panels = new Acc();
   const lining = (x: number, z: number, w: number, d: number) => {
     const n = Math.ceil(Math.max(w, d) / 1.2);
     for (let i = 0; i < n; i++) {
       if (rand() < 0.22) continue;
       const t = (i + 0.5) / n - 0.5;
-      b.box('marble', w > d ? w / n - 0.04 : 0.08, FL - R(0, 0.35), d > w ? d / n - 0.04 : 0.08, x + (w > d ? t * w : 0), 0, z + (d > w ? t * d : 0), R(-0.02, 0.02), false);
+      const h = FL - R(0,.35), wide = w>d;
+      const f = Frame.facade(x + (wide ? t*w : 0), z + (wide ? 0 : t*d), 1,0,0,1);
+      box(panels, 'marble', f, 0, h/2, 0, wide?w/n*.5-.016:.046, h/2, wide?.046:d/n*.5-.016, .018);
     }
   };
-  lining((x0 + x1) / 2, z0 + 0.04, x1 - x0, 0.1);
-  lining((x0 + x1) / 2, z1 - 0.04, x1 - x0, 0.1);
-  lining(x1 - 0.04, (z0 + z1) / 2, 0.1, z1 - z0);
-  // Steps down into the water at the north end.
-  for (let i = 0; i < 4; i++) {
-    const h = FL - (i + 1) * (FL / 5);
-    b.box('marble', x1 - x0 - 0.2, h, 0.45, (x0 + x1) / 2, 0, z1 - 0.25 - i * 0.45, R(-0.01, 0.01));
-  }
+  withStream(921, () => {
+    lining((x0 + x1) / 2, z0 + 0.04, x1 - x0, 0.1);
+    lining((x0 + x1) / 2, z1 - 0.04, x1 - x0, 0.1);
+    lining(x1 - 0.04, (z0 + z1) / 2, 0.1, z1 - z0);
+  });
+  panels.flush(b);
+  // The corner is pinched by the hall pier. Give swimmers direct
+  // access from the arcade as well as the broad flight at the end.
+  bathSteps(b, FL, 'end');
+  bathSteps(b, FL, 'side');
   // A column fell across the pool and lies there, one end on the edge.
   b.geo('marble', new THREE.CylinderGeometry(0.55, 0.6, 10.5, 16, 6), -42.6, 1.0, 22.5, 0.35, true, 0, Math.PI / 2 + 0.12);
   // West wall of the court: high, broken, its niches empty.
   ruin(b, 'brick', 19.2, 9.5, 1.6, x0 - 0.8, 0, 24, Math.PI / 2, 0.55);
-  for (const z of [18, 24.5, 30]) b.box('iron', 0.3, 2.0, 1.1, x0 + 0.05, 2.4, z, 0, false);
-  // Black, still water with leaves and a floating plank.
+  for (const z of [18, 24, 30]) {
+    bathArch(b, Frame.facade(x0-.08,z,0,1,1,0),2.65,3.62,1.51,6.16,.98,z+24,true,true);
+  }
+  // Black, still water with a drift of fallen leaves.
   const ty = terrain((x0 + x1) / 2, (z0 + z1) / 2);
-  const wg = new THREE.PlaneGeometry(x1 - x0, z1 - z0 - 2.0, 40, 70).rotateX(-Math.PI / 2);
+  const wg = new THREE.PlaneGeometry(x1 - x0 + .18, z1 - z0 + .18, 16, 24).rotateX(-Math.PI / 2);
   const water = new THREE.Mesh(wg, waterMaterial());
-  water.position.set((x0 + x1) / 2, ty + 0.62, (z0 + z1) / 2 - 1.0);
+  water.position.set((x0 + x1) / 2, ty + 0.62, (z0 + z1) / 2);
   water.renderOrder = 1;
   scene.add(water);
+  const drift = new Acc();
   for (let i = 0; i < 22; i++) {
-    const x = R(x0 + 0.5, x1 - 0.5), z = R(z0 + 0.5, z1 - 2.5);
-    b.box(rand() < 0.15 ? 'wood' : 'roof', rand() < 0.15 ? R(0.6, 1.4) : R(0.06, 0.14), 0.02, R(0.06, 0.25), x, 0.6, z, R(0, 3), false);
+    const x = R(x0 + .83, x1 - 2.75), z = R(z0 + .5,z1 - 3.25), t = R(0, Math.PI*2);
+    const f = Frame.facade(x,z,Math.cos(t),Math.sin(t),-Math.sin(t),Math.cos(t),.623);
+    const length = R(.08,.15), width = R(.036,.075), m = rand()<.35 ? 'wood':'roof';
+    const inside = f.p(0,-.06,0);
+    // Shallow curls at the margins. Sink both ends through the water
+    // and skip the architectural displacement field on this flat surface.
+    for (const side of [-1,1]) {
+      for (let j=0; j<6; j++) {
+        const u = j/3 - 1, v = u+1/3;
+        const middle = (q:number) => f.p(q*length,.006-.014*q*q,0);
+        const margin = (q:number) => f.p(q*length,.014-.017*q*q+.007*Math.sin(7*q+t),
+          side*width*(1-q*q)*(.9+.14*Math.sin(q*13+side)));
+        drift.quad(m,middle(u),margin(u),margin(v),middle(v),inside);
+      }
+    }
   }
+  drift.flush(b,false,true);
   brazier(b, -37.2, 31.2, FL);
 }
 
 // ------------------------------------------------------------------ caldarium
 
 function caldarium(b: Builder) {
-  const cx = -22.0, cz = 17.2, r = 3.5, H = 8.4, T = 1.1;
-  // Ring wall of brick piers, open to the west towards the frigidarium.
-  const n = 22;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    if (Math.cos(a) < -0.86) continue; // doorway
-    const h = Math.sin(a) > 0.3 && Math.cos(a) > 0.2 ? H * R(0.45, 0.7) : H - R(0, 0.6);
-    b.box('brick', 1.15, h, T, cx + Math.cos(a) * (r + T / 2), 0, cz + Math.sin(a) * (r + T / 2), Math.PI / 2 - a);
-  }
+  const cx = -22.0, cz = 17.2, r = 3.5, H = 8.4;
+  hotDrum(b,cx,cz,r,H);
   // Half the dome has fallen in; a ragged lip remains on the south.
   dome(b, cx, cz, r + 0.2, H - 0.2, 0.75, (az, el) => {
-    const north = Math.sin(az) < 0.15 + (n2(az * 3, el * 4, 7) - 0.5) * 0.7;
+    const north = az > Math.PI + .55 && Math.sin(az) < .04 + (n2(az * 3, el * 4, 7) - 0.5) * .2;
     return north && el < 0.85 - (n2(az * 5, 1, 9)) * 0.35;
   });
   // Raised floor around the edge; the middle collapsed into the hypocaust.
@@ -417,8 +419,6 @@ function caldarium(b: Builder) {
   // Praefurnium: the low stoking arch outside, still black with soot.
   b.geo('brick', arcadeGeo(1.8, 1.7, 1.2, 1, 0.8, 0.7), cx + r + 0.9, 0, cz - 0.6, Math.PI / 2, true);
   b.box('iron', 0.9, 0.9, 0.5, cx + r + 0.3, 0, cz - 0.6, Math.PI / 2, false);
-  // Bath tub (alveus) in the south apse niche, its marble cracked.
-  b.box('marble', 2.2, 0.9, 1.0, cx - 0.4, FL, cz + 2.7, 0.08);
 }
 
 // ------------------------------------------------------------------ tepidarium & vestibule
@@ -427,12 +427,9 @@ function tepidarium(b: Builder) {
   // The caldarium court (south-east): its walls up to where the vaults sprang.
   ruin(b, 'brick', 8.2, 7.5, 1.0, -22.4, 0, 12.5, 0.01, 0.5);
   ruin(b, 'brick', 11.0, 8.8, 1.1, -18.5, 0, 18.0, Math.PI / 2, 0.45);
-  // Vestibule east wall, either side of the entrance arch.
-  b.box('brick', 1.2, 9.6, 3.6, -18.5, 0, 25.5);
-  b.geo('brick', arcadeGeo(5.4, 9.2, 1.2, 1, 4.0, 4.4), -18.5, 0, 29.5, Math.PI / 2);
-  b.box('brick', 1.2, 7.8, 3.6, -18.5, 0, 33.8, 0.02);
+  bathEntrance(b);
   // Wall between vestibule and caldarium court.
-  ruin(b, 'brick', 7.2, 6.4, 0.9, -22.4, 0, 23.7, 0.02, 0.4);
+  bathArch(b, Frame.facade(-22.4,23.7,1,0,0,1), 3.94, 4.7, 1.48, 8.6, 1.13, 126, true);
 }
 
 // ------------------------------------------------------------------ outer walls
@@ -457,11 +454,13 @@ function debris(b: Builder) {
   // tilted and broken on the mosaic, and a heap of rubble.
   for (let i = 0; i < 9; i++) {
     const x = R(HX0 + 1.6, HX1 - 1.6), z = R(15.5, 22.5);
-    b.box('brick', R(1.2, 3.2), R(0.5, 1.0), R(1.0, 2.4), x, FL - 0.2, z, R(0, 3), true, R(-0.4, 0.4), R(-0.4, 0.4));
+    const g = slump(R(1.04,1.98),R(.49,1.14));
+    g.scale(1,.94,.74);
+    b.geo('brick',g,x,FL,z,R(0,3),true,0,0,true);
   }
   for (let i = 0; i < 4; i++) {
     const g = slump(R(1.4, 2.4), R(0.8, 1.6));
-    b.geo('rubble', g, R(HX0 + 1.5, HX1 - 1.5), FL, R(15, 22), R(0, 3), true, R(-0.1, 0.1), R(-0.1, 0.1));
+    b.geo('rubble', g, R(HX0 + 1.5, HX1 - 1.5), FL, R(15, 22), R(0, 3), true, 0, 0, true);
   }
   // Column drums rolled about.
   fallenDrumAt(b, -29.6, FL, 21.4, 0.6, 1.4, 0.4);

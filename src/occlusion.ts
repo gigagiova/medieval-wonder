@@ -43,8 +43,11 @@ function indexLots(lots: Iterable<LotData>) {
   edgeIndex = new Map();
   let id = 0;
   for (const l of lots) {
-    for (let k = 0; k < 4; k++) {
-      const [ax, az] = l.c[k], [bx, bz] = l.c[(k + 1) % 4];
+    // Every footprint can share an edge with a four-sided occluder.
+    // Register its real perimeter, including triangular corner lots.
+    const nEdges = l.c.length;
+    for (let k = 0; k < nEdges; k++) {
+      const [ax, az] = l.c[k], [bx, bz] = l.c[(k + 1) % nEdges];
       const e = data.length / 5;
       data.push(ax, az, bx, bz, id);
       // Register under every bucket the edge passes through (edges are short).

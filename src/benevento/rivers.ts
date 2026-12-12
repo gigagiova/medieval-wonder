@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { shared } from '../materials';
 import { noiseGLSL, atmosGLSL } from '../shaders';
 import { RIVERS, DATUM } from './geo';
-import { fastTerrain, groundBump } from '../displace';
+import { fastTerrain } from '../displace';
 import type { Builder } from '../builder';
 
 // The Calore and the Sabato: ribbons of water following the surveyed courses
@@ -67,13 +67,11 @@ export function buildRivers(scene: THREE.Scene, collision?: Builder) {
       const y = r.level[k] - DATUM;
       // A high river wets more of the floodplain. Extend *each* side into
       // its own bank, with margin for the lower-detail ground triangles.
-      const high = r.name === 'Calor' && P[k][0] > -630;
       const shore = (sign:number) => {
         let d = r.w / 2 + 2.5;
-        if (!high) return d;
-        for (; d < 45; d++) {
+        for (; d < 85; d++) {
           const x=P[k][0]+nx*d*sign, z=P[k][1]+nz*d*sign;
-          if(fastTerrain(x,z)+groundBump(x,z)>y+.66) break;
+          if(fastTerrain(x,z)>y+.66) break;
         }
         return d+1.7;
       };
@@ -90,12 +88,12 @@ export function buildRivers(scene: THREE.Scene, collision?: Builder) {
       const a = k * (ACROSS + 1) + i, b = a + 1, c = a + ACROSS + 1, d = c + 1;
       idx.push(a, b, c, b, d, c); // counter-clockwise seen from above (the other way round they faced down and were culled)
     }
-    // The controller has no swimming state. Give the higher reach a
+    // The controller has no swimming state. Give both rivers a
     // submerged wading surface so the camera cannot pass underneath
     // the water and look up at the backs of the waves.
-    if (collision && r.name === 'Calor') {
+    if (collision) {
       const bed = new THREE.BufferGeometry(), bank:number[]=[];
-      for (let k=0; k<n-1 && P[k][0]>-630; k++) {
+      for (let k=0; k<n-1; k++) {
         const a=k*(ACROSS+1), b=a+ACROSS, c=a+ACROSS+1, d=c+ACROSS;
         bank.push(a,b,c,b,d,c);
       }

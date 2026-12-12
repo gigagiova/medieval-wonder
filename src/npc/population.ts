@@ -1,3 +1,6 @@
+import { fastTerrain, field } from '../displace';
+import { modestoFrame, siteToWorld, SITES } from '../benevento/sites';
+import { modestoDatum } from '../benevento/san-modesto';
 import { FARMS } from '../benevento/farmsteads';
 import { laneCosts } from './navigation';
 import * as THREE from 'three';
@@ -459,6 +462,20 @@ interface Station {
   floor?: number;
 }
 const farmNames: Record<string, string> = { appia: 'Felix', latina: 'Ursus', rufina: 'Leo' };
+function brother(id:string, u:number, v:number, lookU:number, lookV:number):Station {
+  const point=(x:number,z:number)=>'p:'+siteToWorld(modestoFrame,x,z).join(',');
+  return {id,at:point(u,v),face:point(lookU,lookV),floor:modestoDatum(),kind:'post',who:['monachus']};
+}
+function sister(id:string,x:number,z:number,u:number,v:number,h:number):Station {
+  const site=SITES.sanctusPetrus;
+  const point=(a:number,b:number)=>'p:'+siteToWorld(site,a,b).join(',');
+  const [wx,wz]=siteToWorld(site,x,z);
+  const floor=fastTerrain(wx,wz)+field(wx,0,wz,'ground',new THREE.Vector3()).y+h;
+  return {id,at:point(x,z),face:point(u,v),floor,kind:'post',who:['sanctimonialis']};
+}
+const siteY=(s:{x:number;z:number})=>fastTerrain(s.x,s.z);
+const aquaeY=siteY(SITES.castellumAquae);
+const orchard=SITES.hortusSophiae;
 const STATIONS: Station[] = [
   ...FARMS.map(({id, yard: [x, z], nx, nz}): Station => ({
     id: 'farm-' + id, at: `p:${x},${z}`, face: `p:${x+nx},${z+nz}`,
@@ -468,7 +485,7 @@ const STATIONS: Station[] = [
   { id: 'aureaGuard', names: {1: 'Ansprand'}, at: 'g:aurea', kind: 'guard', who: ['arimannus', 'arimannus'] },
   { id: 'aureaPilgrims', at: 'g:aurea', off: [-14, 5], kind: 'group', who: ['peregrinus', 'peregrinus', 'negotiator'] },
   // The priest stands in the second bay, outside the low chancel screen.
-  { id: 'hilariusPriest', at: 'p:431.45,-286.43', face: 'p:428.04,-284.87', floor: 34.3724, kind: 'post', who: ['presbyter'] },
+  { id: 'hilariusPriest', at: 'p:431.45,-286.43', face: 'p:428.04,-284.87', floor: siteY(SITES.sanctusHilarius)+.425972, kind: 'post', who: ['presbyter'] },
   { id: 'hilarius', at: 't:Sanctus Hilarius', off: [3.55, 1.62], kind: 'kneel', who: ['peregrinus'], face: 'l:Sanctus Hilarius ad Portam Auream', street: false },
   { id: 'hilariusGreeks', at: 't:Sanctus Hilarius', off: [-1, -5], kind: 'group', who: ['graeca', 'graecus'], street: false },
   { id: 'fabrica', at: 'x:fabricaAurea', kind: 'work', who: ['faber', 'puer'], prop: 'anvil' },
@@ -476,8 +493,8 @@ const STATIONS: Station[] = [
   // Two indoor hosts on opposite sides of the court gate. The duke stands
   // on the floor panel at the foot of the dais. Vitalis greets arrivals
   // along the north side of the nave, clear of the route to the altar.
-  { id: 'gisulf', at: 'p:513.2135,-147.2411', face: 'p:511.35,-147.974', floor: 44.808, kind: 'post', who: ['gastaldius'] },
-  { id: 'caballumPriest', at: 'p:508.12,-106.25', face: 'p:505.18,-105', floor: 47.312, kind: 'post', who: ['presbyter'] },
+  { id: 'gisulf', at: 'p:513.2135,-147.2411', face: 'p:511.35,-147.974', floor: siteY(SITES.curtis)+.052, kind: 'post', who: ['gastaldius'] },
+  { id: 'caballumPriest', at: 'p:508.12,-106.25', face: 'p:505.18,-105', floor: siteY(SITES.caballus)+.130337, kind: 'post', who: ['presbyter'] },
   // The curtis: palace guards, the duke's men, his gastald at the granary, the Lombard quarter.
   { id: 'palatium', at: 'l:Palatium', kind: 'guard', who: ['arimannus', 'arimannus'] },
   { id: 'curtisNobles', at: 'l:Curtis Ducis', off: [-30, 18], kind: 'group', who: ['gasindus', 'gasindus', 'langobarda'] },
@@ -517,11 +534,23 @@ const STATIONS: Station[] = [
   { id: 'lavandariae', at: 'r:Sabbatus@-700,-20', kind: 'kneel', who: ['lavandaria', 'lavandaria'], prop: 'laundry' },
   { id: 'quadraginta', at: 't:Porticus Romanae', off: [2, 4], kind: 'post', who: ['monachus'], street: false, face: 't:Porticus Romanae' },
   // Outside the walls: the nuns, the Lombard graves, the walnut stump, the Iseum.
-  { id: 'sanctusPetrus', at: 't:Sanctus Petrus', off: [2.5, 2.5], kind: 'group', who: ['sanctimonialis', 'sanctimonialis'], street: false },
   { id: 'coemeterium', at: 'l:Coemeterium Langobardorum', off: [3, 12], kind: 'kneel', who: ['langobarda'], face: 'l:Coemeterium Langobardorum', street: false },
   { id: 'coemeterium2', at: 'l:Coemeterium Langobardorum', off: [-4, 16], kind: 'post', who: ['senexLangobardus'], face: 'l:Coemeterium Langobardorum', street: false },
   { id: 'nux', at: 'l:Nux Sacra', off: [5, 7], kind: 'post', who: ['anus'], face: 'l:Nux Sacra', street: false },
   { id: 'iseum', at: 'l:Iseum', off: [6, 14], kind: 'post', who: ['puer'], face: 'l:Iseum', street: false },
+  brother('modestoCantor',5,-1.8,2,.15),
+  brother('modestoPorter',1,5.1,-4,6.15),
+  brother('modestoGarden',11.5,12,8.25,13),
+  brother('modestoScribe',3.2,19.6,2.7,20.77),
+  brother('modestoCellar',15.4,8,14.4,10.2),
+  sister('petrusGuest',-30.5,-34,-26,-31,0),
+  sister('petrusAbbess',-35,-57.08,-37,-54,.074),
+  sister('petrusWell',-39.2,-49.5,-37,-49,0),
+  sister('petrusVigil',-14.3,-46.7,-17,-51,.074),
+  {id:'aquaePorter',at:'p:628.406,155.244',face:'p:635,148',floor:aquaeY+.13,kind:'post',who:['arimannus']},
+  {id:'aquaeWatch',at:'p:622.693,164.144',face:'p:625,161',floor:aquaeY+6.7,kind:'post',who:['arimannus']},
+  {id:'orchardKeeper',at:'p:'+siteToWorld(orchard,-2.3,3.05).join(','),face:'p:'+siteToWorld(orchard,0,5.25).join(','),
+    floor:fastTerrain(orchard.x,orchard.z)+.115,kind:'post',who:['aldius']},
 ];
 
 // ------------------------------------------------------------------ the director
@@ -540,9 +569,6 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
   popDebug.cap = CAP;
   let T: TownApi;
   const live = new Map<string, Live>();
-  // Reserve station capacity when approaching from a crowded neighbouring
-  // quarter. Walkers may use the slots elsewhere until the hosts are loaded.
-  const hosts = STATIONS.reduce((n, st) => n + (st.floor !== undefined ? st.who.length : 0), 0);
   const walkers: { p: Person; origin: THREE.Vector3; travel: Travel }[] = [];
   const blocks = new Map<THREE.Object3D, THREE.Box3>();
   const samples: { x: number; z: number; st: number; s: number }[] = [];
@@ -745,16 +771,26 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       // Stations: open the near ones (nearest first), close the far ones.
       const want = centres.map((q) => ({ ...q, d: Math.hypot(q.c.x - px, q.c.z - pz) })).sort((a, b) => a.d - b.d);
       for (const q of want) if (live.has(q.st.id) && q.d > OFF) closeStation(q.st.id);
-      let budget = CAP - 3 - hosts; // leave room for walkers
-      for (const l of live.values()) if (l.st.floor === undefined) budget -= l.st.who.length;
-      for (const q of want) {
-        if (q.d <= ON && q.st.floor !== undefined && !live.has(q.st.id)) openStation(q.st);
+      // Budget for the current neighbourhood only. Charging every indoor
+      // host in the city left almost no room for people in the street.
+      let budget = CAP - 3;
+      for (const {st,d} of want) {
+        if(st.floor===undefined || (d>ON && !live.has(st.id))) continue;
+        budget-=st.who.length;
+        if(!live.has(st.id)) openStation(st);
       }
-      for (const q of want) {
-        if (q.d > ON || live.has(q.st.id)) continue;
-        if (q.st.who.length > budget) break;
-        budget -= q.st.who.length;
-        openStation(q.st);
+      for (const l of live.values()) if(l.st.floor===undefined) budget-=l.st.who.length;
+      if (budget<0) for(let i=want.length-1;i>=0 && budget<0;i--) {
+        const {st,d}=want[i];
+        if(st.floor===undefined && d>35 && live.has(st.id)) {
+          closeStation(st.id);
+          budget+=st.who.length;
+        }
+      }
+      for (const {st,d} of want) {
+        if(d>ON || live.has(st.id) || st.who.length>budget) continue;
+        budget-=st.who.length;
+        openStation(st);
       }
       // Walkers: away beyond W_OFF, or when stations need the room.
       for (let i = walkers.length - 1; i >= 0; i--) {

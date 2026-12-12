@@ -47,7 +47,7 @@ Primary and scholarly (consulted directly or through the encyclopaedic syntheses
 | S. Sofia (Arechis II, 758–760) and its nunnery | 758–768 | **no** — its site is the dukes' orchard |
 | Civitas nova of Arechis II (theatre, baths recovered) | after 758, by 774 | **no** — theatre and baths outside |
 | Sacrum Palatium of Arechis II | 758–787 | **no** — the older curtis stands |
-| S. Modesto (old Via Episcopio site) | conflicting c.649 tradition / 758–774 parish history | modest AD700 precursor reconstructed; see MISSING-CHURCHES.md |
+| S. Modesto (old Via Episcopio site) | conflicting c.649 tradition / 758–774 parish history | AD 700 monastic precinct extrapolated from later evidence, see [SAN-MODESTO.md](SAN-MODESTO.md) |
 | Ss. Lupolo e Zosimo, other churches of the Civitas nova | 758+ | **no** |
 | Porta Somma at the Rocca (east annex) | by 926 | **no** — the old gate is ~150 m further west |
 | Cathedral rebuilt by Bishop David / Sico; its crypt frescoes | 782–832 | **no** |
@@ -58,15 +58,8 @@ Primary and scholarly (consulted directly or through the encyclopaedic syntheses
 
 ## 3. Scale and registration
 
-- World frame: metres, x east, z south; origin 41.1305 N, 14.7745 E (equirectangular). Heights from
-  EU-DEM 25 m, smoothed, with the river channels carved to their water level (Calore 114.5 → 107.8 m,
-  Sabato 117.6 → 109.7 m asl, falling downstream); the game works 100 m below sea level.
-- The plan was registered by **7 control points** (plan pixel ↔ OSM position): Arch of Trajan, Arch of
-  Sacramento, Roman theatre (centre of the cavea), Rocca dei Rettori, NE wall corner (Torre del Santo
-  Panaro), the road to Ponte Vanvitelli at the north wall, the west tip at Port'Arsa.
-  **Affine fit: RMS 14.9 m; residuals 4.8 / 7.1 / 15.6 / 19.1 / 18.2 / 21.8 / 8.7 m.**
-  Scale 0.989 × 0.978 m per plan pixel; the plan is turned 9.0° from north.
-  A thin-plate spline through the same points (exact at them) maps the plan onto the ground.
+The current [registration and measurements](REGISTRATION.md) supersede the early estimates below.
+The origin is 41.1305° N, 14.7745° E. X increases east, Z south. Heights use [the 5 m regional terrain model](TERRAIN.md) with 100 m subtracted for rendering. The historical plan is registered by an eleven-point spline followed by a fit to mapped wall remains.
 - **Is the plan's internal geometry exact?** No. A test that fitted modern OSM street centrelines to the
   plan's corridors (see `tools/benevento/streetfit.py`, `brute.py`) found no transformation that puts
   them in the plan's streets better than chance (line-overlap 0.23 vs 0.27 random). The plan is
@@ -74,14 +67,13 @@ Primary and scholarly (consulted directly or through the encyclopaedic syntheses
   blocks and open spaces), placed on the real ground through the spline; OSM/DEM provide scale,
   orientation, the wall circuit, rivers, heights and landmark positions. With the spline the cathedral
   falls on the plan's long block and S. Sofia beside the plan's square cloister.
-- Distances: Arch of Trajan to Arch of Sacramento 493 m; the later medieval town (the plan's outline)
-  1.2 km east–west; the circuit of 700 is **2.83 km** long and encloses **30.6 ha** (Bertelli: 2750.5 m).
+- The reconstructed circuit is 3.066 km long and encloses 32.44 ha. Its overall span is 1,114 × 609 m.
 
 ## 4. The walls and gates in 700
 
 The late-antique circuit, rebuilt by the Lombards around 600 with stones from the amphitheatre and
 Roman tombs (opus incertum with spoil, ~12 m high, square and round towers), drawn as the plan's outline
-minus the Civitas nova (the plan's shaded area 1) and minus the small east annex finished by 926. Its
+minus the Civitas nova (the plan's shaded area 1) with the uncertain eastern enclosure retained. Its
 inner west line runs from the NW corner past the remains still standing (OSM ways 373786220,
 373759266) to the Arch of Sacramento and on to Porta Rufina.
 
@@ -90,7 +82,7 @@ the forum, reused as a gate), **Porta Sancti Laurentii** (NW, where the decumanu
 Appia and the Calore), **Porta Gloriosa** (north, at the bridge of S. Onofrio), **Porta Rectoris**
 and a **postern** on the north side, **Porta Rufina** (south; the older one, displaced later), and the
 east gate at the end of the decumanus (**Porta Summa**, in its older position). Uncertain: the exact
-line of the east side before the 926 annex (I cut it ~85–150 m west of the Rocca), and the old
+line of the east side before the 926 annex, and the old
 position of Porta Rufina.
 
 ## 5. Places (position; what survives; how it is shown in 700)
@@ -108,7 +100,7 @@ World coordinates in metres (x, z).
 - **Arch of Trajan / Porta Aurea** (389, −224): complete then as now (AD 114); part of the walls.
 - **Arch of Sacramento** (−76, −61) with the late-antique pentagonal tower beside it (OSM "Torre
   tardoantica"): stripped of marble, a gate.
-- **Roman theatre** (−229, −8): Hadrianic, ~90 m across, cavea on vaulted substructures behind an
+- **Roman theatre** (−234.92, −26.18): Hadrianic, ~90 m across, cavea on vaulted substructures behind an
   outer arcade of 25 arches per order; outside the walls in 700; houses in its arches (reuse certain
   from archaeology), huts on the upper seats, the stage wall broken. The cavea is built block by block
   (`theatrum.ts`): 12 rows of the ima cavea, a walkway (praecinctio) and a parapet wall (balteus), 10
@@ -119,7 +111,13 @@ World coordinates in metres (x, z).
   the upper arcade gone over them), single blocks missing, shifted and tipped, earth and weeds in the
   joints.
 - **Thermae** (−419, −140): the baths between Porta S. Lorenzo and Port'Arsa (Meomartini), outside the
-  circuit; shown with the ruined-baths module (pool, mosaics, collapsed vaults).
+  circuit. The broad location is historical. The extent, surviving height and
+  arrangement in 700 are **hypothetical**. The reconstruction uses a Roman
+  public bath plan with a vaulted cold hall, large tripartite windows, a
+  swimming basin and a round hot room. Compare the [Baths of Caracalla](https://soprintendenzaspecialeroma.it/luoghi/terme-di-caracalla/)
+  in Rome for the architectural type and Vitruvius, *De architectura* V.10
+  for the suspended heated floor. The octopus panel is an invented marine
+  mosaic. Its story comes from Pliny, *Natural History* IX.92.
 - **Amphitheatre** (−593, −214): abandoned since the late antique ruralisation of the west; quarried
   for the walls (blocks in their footings) and burnt for lime ("Porta delle Calcare"): stumps of radial
   walls, a few standing bays, spoil heaps, a lime kiln.
@@ -150,17 +148,17 @@ World coordinates in metres (x, z).
   | roadway | level over the bridge | 7.0 m above the water | **6.4 m** above the water (crown extrados + 0.35 m of fill and paving) |
   | approach, town side | walls of bossed blocks ~62 m long, the road falling steeply, then gently, then level | 45 m at 9–10 % | 62 m, 55 % of the fall in the first 22 m, the rest by 50 m, level after |
   | approach, far side | not known | 51 m walled ramp at 10 % | the same fall; bossed walls only to 12 m past the abutment, then an earth bank (agger) |
-  | ground under the bridge | (1889: the river pushed to the left bank by the mills, three arches silted) | the 1889 state: three arches silted to 0.4–0.6 m *above* their springing | a gravel bed at 12.75 (water 12.5) under all five arches (see below) |
+  | ground under the bridge | (1889: the river pushed to the left bank by the mills, three arches silted) | the 1889 state: three arches silted to 0.4–0.6 m *above* their springing | the unmodified regional 5 m terrain grid below the spans |
 
   So the arch module was right (and the world scale is: equirectangular metres from OSM, checked); what made
   the bridge read as "way too big" was the way it sat in the land: the modern (DEM) ground, raised by the
   silt the mills caused after 1077, buried the three northern arches above their springing, so from the
   meadow one saw a solid wall ~5.5 m high and ~170 m long (ramp foot to ramp foot) with only the tops of
   the openings showing; the deck was 0.6 m too high (arch centre on the wrong line of the band); the far
-  ramp was walled in bossed blocks for its whole invented length. Now the ground under the bridge is cut
-  down to the Sabato's own gravel bed of 700 (`sites.ts`, a "cut" terrace that only lowers the DEM), so the
-  five arches stand open on their piers as Roman bridges do, the river in the southern two; the deck is at
-  the surveyed height; only the town approach has its attested walls. Why the real bridge looks smaller
+  ramp was walled in bossed blocks for its whole invented length. The December revision retires the artificial
+  gravel shelf. The regional survey now supplies the ground across all five openings and a winter
+  stage estimate determines how far water covers the bars. Only the town approach has its attested walls.
+  Why the real bridge looks smaller
   today: only one Roman pier and parts of two Roman arches survive, both narrowed (to ~8 m and 4.55 m) and
   hidden by the mills; the other three openings are Nauclerio's lower segmental brick arches of 8.30–8.36 m
   (1712); the platea and the banks have risen. Other features after Meomartini: the arches spring from the
@@ -172,11 +170,18 @@ World coordinates in metres (x, z).
   lane from the town run to the ramp feet; trees are kept off the bridge, the ramps and the meadow upstream
   on the town bank (the view from the lane). **Pons S. Onuphrii** (−86, −372) over the
   Calore at Porta Gloriosa (today's Ponte Vanvitelli, medieval core).
-- **S. Pietro extra muros** (−858, −6): Theodorada's nunnery across the Sabato on the Appia.
+- **S. Pietro extra muros** (−858, −6). [Paul the Deacon, *Historia Langobardorum* VI.1](https://www.thelatinlibrary.com/pauldeacon.html)
+  records Theuderada's foundation outside Benevento and a community of women there.
+  The game places the house across the Sabato on the Appia. Its precise footprint and the
+  state of the church in AD 700 remain uncertain. The four covered walks around a cistern,
+  sleeping cells, common table, burial ground and gate are a **hypothetical** reconstruction
+  of the community's daily life. The sisters and the madder-dyed linen story are fictional.
+  See [People](PEOPLE.md) for the historical sources and [Piazza Pacca](PIAZZA-PACCA.md)
+  for the separate in-town church.
 - **Iseum** (−33, −73): Domitian's temple of Isis (AD 88/89), its remains in the square before the
   bishop's church. The temple itself has never been found; the evidence: (1) one obelisk was standing
   in front of the cathedral by 1597 (now Piazza Papiniano; its twin is in the Museo del Sannio; both name
-  Domitian and the dedicant Rutilius Lupus); (2) H. W. Müller (*Der Isiskult im antiken Benevent*, 1969;
+  Domitian and a patron often identified as Rutilius Lupus); (2) H. W. Müller (*Der Isiskult im antiken Benevent*, 1969;
   Ital. tr. 1971) put the temple near the cathedral; (3) a red-granite sphinx was found in the
   Superintendency's excavations in the cathedral area in 2009 (Pirelli, "The Imperial Iseum in Benevento
   and its Zoomorphic Gods", 2023, n. 42); (4) most of the ~50 Isiac pieces came out in 1903 (Meomartini,
@@ -184,11 +189,22 @@ World coordinates in metres (x, z).
   spolia, so their findspot does not give the temple's site — Meomartini himself preferred the
   north-east near the Arch of Trajan, others the theatre. Since the temple stood inside the Roman town
   and its spolia are in the walls of the 4th–7th c. circuit, the most defensible place is the centre,
-  by the cathedral. **Hypothesis.** In the game a later dwelling occupies part of a broken
-  cella. A stair climbs the podium towards the surviving corner of the portico. The eastern
-  side has fallen. The plan, stair, height of standing masonry in 700, reuse of the precinct
-  and disposition of fallen sculpture are artistic reconstructions. The exact location remains
-  disputed. The scans listed in the [sculpture credits](../../public/models/spolia/CREDITS.md)
+  by the cathedral. **Hypothesis.** The location remains disputed. The [pair of red granite
+  obelisks](https://it.wikipedia.org/wiki/Obelischi_egizi_di_Benevento) was just over three
+  metres tall, with a thicker foot and a single column of signs on each of four faces.
+  The same four texts occur on both monuments. See Müller (1971), pp. 14–15, 76–78,
+  [plate II](https://commons.wikimedia.org/wiki/File:Muller_-_Il_culto_di_Iside_-_Tav_II.jpg)
+  and Erman, *Obelisken roemischer Zeit* (1893), pp. 210–218. The signs here are a
+  hand-drawn abbreviation. The surviving second obelisk is incomplete. The date of
+  the break is unknown, so both still rise over the stair in this interpretation.
+  Their later Christian fittings are absent.
+
+  A four-column porch, sphinxes on the approach and a hall of columns beyond
+  take their cues from [proposed reconstructions of the complex](https://it.wikipedia.org/wiki/Tempio_di_Iside_(Benevento))
+  (Pirelli, *Il culto di Iside a Benevento*, 2006, pp. 131–133 and fig. 8).
+  The new roofless hall retains one high corner, with the east side quarried down.
+  Its elevation, papyrus capitals, winged disks, the exact pedestals, oil lamps and
+  distribution of statuary in 700 are artistic choices. No surviving plan fixes them. The scans listed in the [sculpture credits](../../public/models/spolia/CREDITS.md)
   provide analogues. The seated king, for example, is based on an Oxford object. The new
   backs and undersides fill unrecorded areas of the digital models.
 - **Ad Caballum** (499, −108; teleport "Ad Caballum"): the little square before the curtis gate.
@@ -231,19 +247,14 @@ World coordinates in metres (x, z).
 - **Hortus Curtis / site of S. Sofia** (566, −16): S. Sofia was founded c. 760 by Gisulf II and
   Arechis II (Chronicon S. Sophiae), the Lombards' national church: a star-shaped wall round a ring of
   eight pillars and a central hexagon of six Roman columns. No earlier church is attested on the site,
-  so in 700 it is the dukes' orchard with a Roman cistern under it (the cistern is invented) and, as a
-  foreshadowing, six Roman columns stacked in a rough ring, two carrying a vine (reconstruction; a
+  so the game imagines a ducal orchard, a fortified court and an underground cistern here. Both the court and cistern are conjectural, distinct from Castellum Aquae (see [CISTERNA.md](CISTERNA.md)). As a
+  foreshadowing, six Roman columns are stacked in a rough ring, two carrying a vine (reconstruction; a
   readable tells what will rise here). Teleports "Hortus Curtis" and "Sancta Sophia".
-- **Castellum Aquae** (622, 160): the height where the Rocca dei Rettori stands (1321), just outside
-  the circuit of 700 beyond Porta Summa (the annex that takes it in is 10th-c.). Excavations of 1998
-  found a Samnite rampart and necropolis and a Roman bath building / castellum aquae of the aqueduct from
-  the Serino; the Lombard Torrione is of 871/875, a Benedictine nunnery here is 8th-c. (later than 700),
-  the papal Rocca from 1321 (Rete museale della Provincia di Benevento, "Rocca dei Rettori"; it/en
-  Wikipedia). Shown as the Roman water-castle: a brick hall of two barrel vaults over a cistern (enter
-  by the broken arch; water still stands in it), the distribution tank on the roof (climb the stair of
-  reused blocks), the last arches of the aqueduct from the east-south-east (two fallen), tombs on the
-  slope, and a Lombard timber watch platform over the Via Summa (**inferred**). Readables: the
-  water-castle, and what the height will carry (Torrione, castrum, Rocca).
+- **Castellum Aquae** (622, 160). At the later Rocca dei Rettori site, the
+  Roman waterworks join the fortified circuit by Porta Summa. The two guards,
+  wall walk and arrangement of the reservoir in AD 700 are interpretations.
+  See [CASTELLUM-AQUAE.md](CASTELLUM-AQUAE.md) for the archaeology and dates
+  of the later fortifications.
 
 ## 6. The town in 700
 
@@ -400,14 +411,10 @@ upstream half, the parapets are broken, the road's paving robbed for building, w
 the piers. "Fratto" is the later name; the game calls it Pons Maior, with the modern name in the
 teleport. Dimensions, damage and repair are inferences; the two readables there are invented.
 
-**How it is built.** The bridge lies 160 m north of the edge of the baked map (z < -800), so
-`src/benevento/cellarulo.ts` supplies the ground there: EU-DEM 25 m from OpenTopoData sampled every
-12.5 m, blended into the map's last row over 30 m, with the Calore's real course carved the way
-`gen_geo.py` carves the rivers; `geo.ts` `baseHeight()` defers to it north of the map.
-`pontefratto.ts` draws that ground and its collision, the water along the real course (trimming the baked
-course's shortcut beyond the map edge), the bridge, the road remnants and a wood along the banks (a second
-`buildForest` call bounded to the patch, kept off the bridge and roads). Teleport "Pons Maior (Ponte
-Fratto)"; region name "Pons Maior"; map landmark.
+**How it is built.** The Regione Campania sheet covers the bridge and the
+whole Cellarulo extension. The northern approach uses the same elevation
+sampler as the main city. The reconstructed bridge, remnants of the road,
+river and woods are visible from the Pons Maior travel point.
 
 ## 10. Spolia: Roman sculpture in the walls and the ruins
 
@@ -637,12 +644,12 @@ represented, avoiding a duplicate monastery or confusion with extra-muros
 San Pietro.
 
 Pacca's reported tombs were discovered in 2023 inside the city. Their exact
-date remains uncertain. The four cists, reused room and west-frontage stair
-by lot 873 are reconstructed. The 3.3 m floor depth serves gameplay. The
-reported discovery lay about 2 m below the modern street. No connected catacomb network is inferred. The church approach crosses
-a small stone bridge over the stair. The original Triggio chamber remains
-a distinct reconstruction at its existing location.
-
+date remains uncertain. The four cists, reused room and rear aisle stair
+at San Pietro are reconstructed. The 3.3 m floor depth serves gameplay. The
+reported discovery lay about 2 m below the modern street. At Triggio a separate
+oratory occupies the front of a traced building parcel. The two indoor
+stairs are interpretive choices. The finds establish neither the shape of
+these churches nor such entrances in AD 700. Each chamber is independent.
 
 ## Porta Aurea and the continuous curtain — 28 October 2026
 
@@ -660,7 +667,7 @@ alternatives and the explicit tradeoff. No recessed gate pocket is retained.
 
 ## Terrain source revision — 28 October 2026
 
-The primary terrain is now INGV TINITALY1.1 (2023), a10m bare-ground DTM,
+The October build used INGV TINITALY 1.1 (2023), a10m bare-ground DTM,
 retrieved as a georeferenced WCS crop and reprojected from EPSG:32632 into
 our geographic frame. This supersedes the EU-DEM25m primary-terrain description
 in §3. Existing river levels/channel carving and landmark terraces remain
@@ -672,6 +679,14 @@ https://doi.org/10.13127/tinitaly/1.1 (CC BY4.0).
 This changes elevation only. It does not substitute modern streets for the
 owner's plan or complete its outstanding footprint tracing and registration.
 
+## Urban ridge — 12 December 2026
+
+**Attested modern evidence.** The Regione Campania 2020 survey records
+a descent of about 11.6 m over 248 m northward from the turn outside
+Porta Summa. Sheet 432064 of the regional 5 m DTM supplies the entire
+elevation grid. **Inferred for AD 700.** The broad ridge and descent
+likely predate the medieval city. Individual street elevations remain
+uncertain. See the [terrain audit](TERRAIN.md) for data and slope checks.
 
 ## Wall tower inventory — 28 October 2026
 
@@ -684,6 +699,19 @@ height and top/masonry are reconstructed; a modern mapped footprint alone does
 not establish the survival of every elevation in700. Other projections still
 need registration against the curtain. See [TOWERS.md](TOWERS.md) for completed
 and outstanding work, Civitas Nova exclusions and source attribution.
+
+### The Panaro stone (reported motif, conjectural setting)
+
+[The Italian description of the walls](https://it.wikipedia.org/wiki/Mura_di_Benevento)
+identifies the namesake relief on the circular Torre del Santo Panaro as
+a man holding a basket. This is a secondary description of the motif.
+[Benevento Turismo](https://beneventoturismo.it/mura-benevento/) describes
+the reuse of stone from public buildings in the circuit. We lack a measured
+record of this carving or a date of insertion in the tower. The arched niche,
+drapery, fruit, Roman treatment and outward placement are artistic choices
+for AD 700. The sitter remains unidentified. The relief is one carved surface
+bedded in the drum. Run `npx tsx tools/check-panaro-relief.ts` after changes
+to the tower or ground displacement.
 
 ## The plan traced cell by cell — 28 October 2026
 
@@ -704,7 +732,7 @@ and the generated houses; details and rules in [PLAN-TRACE.md](PLAN-TRACE.md).
   including the east end and the Rocca drawing that the earlier circuit cut off. The
   opening drawn in the east line by the Rocca is taken as Porta Summa (hypothesis: it
   replaces the earlier "150 m further west" position, for which the drawing has no wall).
-  The Castellum Aquae landmark now stands inside the circuit.
+  The reservoir fort joins the circuit beside Porta Summa.
 - **Registration v2 (inferred).** Porta Aurea and the Arch of Sacramento are matched where
   the plan's edges pass under their marker triangles, and four surviving towers mapped in
   OSM (Biffa, ways 1016982302, 480303640, 1015674809) to the projections drawn on the outer
@@ -1100,12 +1128,21 @@ arches belong to the twentieth-century replacement.
 **Reconstruction.** The game uses six unequal round vaults on the existing
 axis with a crowned road, dressed stone rings, brick intrados and tapered
 cutwaters. The dimensions and masonry details are interpretive. The
-winter Calore stands 1.30 m above the game's usual stage at the crossing
-(114.74 m in the model datum), easing back downstream before Cellarulo.
-This models a full river confined by local banks. There is no measured
-AD 700 water mark behind that figure. The OSM course, Sabato, Cellarulo
-and the confluence retain their previous geometry. See [terrain sources](TERRAIN.md).
+Calore and Sabato use the same [regional DTM](TERRAIN.md) as the
+adjacent land. Nine samples across the mapped width locate the lower
+part of each channel. We take the second lowest to limit the effect of
+isolated pits and add 1.30 m for the winter scene. A non-increasing
+least-squares fit and a nine-section mean keep the water falling
+downstream. The modelled winter water surface is approximately 111.55 m
+above sea level at Sant’Onofrio and 111.57 m near Ponte Leproso. These
+are scene estimates. No AD 700 gauge readings are known.
 
+The river mesh reaches into each bank independently until the surveyed
+ground emerges. At the confluence the last part of the Sabato overlaps
+the Calore just below its surface. The two visible Calore reaches follow
+the mapped courses either side of the off-map bend. The northern reach
+uses OSM way 838750109 at Ponte Fratto. The riverbed elevations in the
+DTM remain unchanged.
 
 ## Churches and burial grounds in the winter scene
 
@@ -1132,7 +1169,7 @@ conjectural, as are the individual markers and the number of graves.
 projection and an OpenStreetMap extract (© OpenStreetMap contributors,
 ODbL, consulted 12 December 2026). The arch centre is within 0.5 m of the
 [registration control](../../tools/benevento/registration.json) and the
-San Modesto parcel centre is 2.6 m from the vertex mean of the
+San Modesto parcel centre is 2.5 m from the vertex mean of the
 [old cloister ruins](https://www.openstreetmap.org/way/423501738). The two
 in-game centres are 86 m apart. These checks support retaining the overall
 scale and both positions. The schematic plan has larger uncertainties
@@ -1149,22 +1186,21 @@ descends farther south by steps. The [parish history](https://sanmodestobn.wixsi
 places the former church on Via Episcopio. See [the conflicting dates](MISSING-CHURCHES.md)
 for the uncertainty over its status in 700.
 
-**Reconstruction.** The 10 m [modern elevation grid](TERRAIN.md) and
-the former 7 m level footing produced only 28 cm of fall in the first
-20 m along that axis. Surface undulations could entirely obscure this.
-The revised local terrace takes its crest from the cathedral precinct,
-0.58 m lower than that precinct's floor datum. It drops immediately
-outside the piers and returns to the grid by 28 m. The exact height,
-profile and the beaten path along the hillside to the reconstructed
-chapel are hypotheses. The modern road geometry supplies directional
-evidence only. No seventh-century street levels have been established.
-
-| Distance from arch centre, outward | Previous model elevation | Revised model elevation |
-|---|---|---|
-| 0 m | 124.25 m | 127.00 m |
-| 10 m | 124.22 m | 126.41 m |
-| 20 m | 123.98 m | 124.69 m |
-| 30 m | 123.82 m | 123.82 m |
-
-These are model terrain heights before ground wear. Run
+**Vertical alignment.** The first ground model smoothed out the break
+of slope here. A subsequent hand-shaped approach imposed an elevation
+difference at this particular gate. The terrain now comes from [the regional
+height model](TERRAIN.md) across this whole road. An eyewitness description
+of a 5–10 m descent provides a comparison point for the model.
+No seventh-century street levels have been established. Run
 `npx tsx tools/check-sacramenti.ts` to sample the profile and walk the route.
+
+## The walk above the Lombard curtain
+
+The game connects the registered towers by a raised walk along the
+[traced perimeter](PLAN-TRACE.md). Inside the walls the garrison can
+climb stone stairs, cross the gateways and enter upper watch rooms.
+The staircase sites, the particular height profile and the continuous
+passage over the ancient arches are interpretive. The model assumes a
+serviceable circuit for AD 700. The surviving tower footprints alone
+cannot establish this degree of continuity. See [TOWERS.md](TOWERS.md)
+for the inventory and tests.

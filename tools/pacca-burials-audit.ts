@@ -1,9 +1,10 @@
+import {churchFooting} from '../src/benevento/burial-aisle';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {Builder} from '../src/builder';
 import {setSite,fastTerrain} from '../src/displace';
 import {SITES,siteToWorld} from '../src/benevento/sites';
-import {buildPaccaBurials as buildTriggioBurials,PACCA as C,paccaHole as triggioBurialHole,paccaDatum as triggioBurialDatum,PACCA_SITE} from '../src/benevento/pacca-burials';
+import {buildPaccaBurials as buildTriggioBurials,PACCA as C,paccaDatum as triggioBurialDatum,PACCA_SITE} from '../src/benevento/pacca-burials';
 import {layoutTown} from '../src/benevento/layout';
 import {makeChunks,buildChunk} from '../src/benevento/fabric';
 import {shared,texturesReady} from '../src/materials';
@@ -16,11 +17,11 @@ const datum=triggioBurialDatum(),point=(x:number,y:number,z:number)=>{const [wx,
 const before=new THREE.Group(),after=new THREE.Group();scene.add(before,after);
 const layout=layoutTown();let collider:THREE.Mesh;const lamps:THREE.PointLight[]=[];
 for(const [group,enabled] of [[before,false],[after,true]] as const){
- const b=new Builder(),holes=enabled?[{pts:triggioBurialHole().map(([x,z])=>siteToWorld(PACCA_SITE,x,z))}]:[];
+ const b=new Builder(),holes=enabled?[{pts:churchFooting().map(([x,z])=>siteToWorld(PACCA_SITE,x,z))}]:[];
  const chunks=makeChunks(layout,holes);
  const near = new Map([...chunks].filter(([,it])=>Math.abs(it.i-Math.floor(PACCA_SITE.x/32))<=1&&Math.abs(it.j-Math.floor(PACCA_SITE.z/32))<=1));
  for(const it of near.values())buildChunk(b,it);
- // Use the production terrain collider and its 0.5m opening grid.
+ // Use the production terrain collider and its exact floor cut.
  groundCollider(b,near,holes);
  if(enabled){setSite(PACCA_SITE);buildTriggioBurials(b);setSite(null);}
  const result=b.build(group as unknown as THREE.Scene);

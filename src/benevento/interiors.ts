@@ -19,7 +19,7 @@ import { buildUrbanChurch, urbanChurchLayout } from './urban-church';
 // interiorAnchors(), which the main thread also uses to register it.
 
 const V = (x: number, z: number) => new THREE.Vector2(x, z);
-export interface IFrame { a: THREE.Vector2; e: THREE.Vector2; inn: THREE.Vector2; L: number; D: number; ry: number; door: number; dw: number; H1: number; T: number }
+export interface IFrame { burial?: boolean; a: THREE.Vector2; e: THREE.Vector2; inn: THREE.Vector2; L: number; D: number; ry: number; door: number; dw: number; H1: number; T: number }
 export function interiorFrame(l: LotData): IFrame {
   const a = V(...l.front!.a), b = V(...l.front!.b);
   const L = a.distanceTo(b);
@@ -28,6 +28,8 @@ export function interiorFrame(l: LotData): IFrame {
   const D = Math.min(Math.hypot(l.c[3][0] - l.c[0][0], l.c[3][1] - l.c[0][1]), Math.hypot(l.c[2][0] - l.c[1][0], l.c[2][1] - l.c[1][1]));
   const rand = rng(l.seed + 99);
   const dw = 1.15, door = THREE.MathUtils.clamp(L * (0.3 + rand() * 0.4), 1.0 + dw / 2, L - 1.0 - dw / 2);
+  const burial = l.explore?.id === 'sanctusPetrusForum' || l.explore?.id === 'triggioOratory';
+  if (burial) return { a,e,inn,L,D,ry:Math.atan2(-e.y,e.x),door:4.57,dw:1.39,H1:3.5,T:.55,burial };
   return { a, e, inn, L, D, ry: Math.atan2(-e.y, e.x), door, dw, H1: 3.5, T: 0.55 };
 }
 /** World x/z at (u along the front, w into the house). */
@@ -60,7 +62,7 @@ export function interiorCollider(b: Builder, l: LotData) {
   // The ceiling stops anyone climbing out through the roof.
   { const [x, z] = at(f, L / 2, D / 2); b.box('wood', L, 0.2, D, x, H1, z, ry); }
   if (l.explore?.kind === 'synagoga') buildSynagogue(b, f, true);
-  if (l.explore?.kind === 'ecclesia') buildUrbanChurch(b, f, true);
+  if (l.explore?.kind === 'ecclesia' && !f.burial) buildUrbanChurch(b, f, true);
   if (l.explore && l.explore.kind !== 'synagoga' && l.explore.kind !== 'ecclesia') {
     const { jars, ...pieces } = roomPlan(f, l.explore.kind);
     for (const item of [...Object.values(pieces), ...jars]) {
@@ -130,7 +132,11 @@ export function buildInterior(b: Builder, l: LotData) {
   box('window', 0.22, 0.6, T + 0.04, Math.min(L - 0.5, dr + 0.5), 1.5, T / 2);
 
   if (kind === 'ecclesia') {
-    buildUrbanChurch(b, f);
+    if (f.burial) {
+      // The continuous sanctuary and its altar belong to the burial mesh.
+      box('stone',.082,.55,.106,f.door,2.47,-.038);
+      box('stone',.364,.089,.11,f.door,2.786,-.04);
+    } else buildUrbanChurch(b, f);
     return; // Worship room, without a domestic hearth, bed or workshop fixtures.
   }
 

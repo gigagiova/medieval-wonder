@@ -57,6 +57,31 @@ function inspect(it:ChunkItems,g: BufferGeometry, skirt:boolean, mid:boolean, cu
       corners.set(key,(corners.get(key)??0)+1);
     }
   }
+  if(cuts && !skirt && it.holes.length) {
+    // Clipping a quad can emit an odd number of triangles. For these few
+    // patches measure connectivity directly, independent of vertex order.
+    const byCorner = new Map<number,number[]>(), seen = new Set<number>();
+    const key=(j:number)=>xz(pos[j],pos[j+2]);
+    for(let j=0;j<pos.length;j+=3) {
+      const k=key(j);
+      if(!byCorner.has(k)) byCorner.set(k,[]);
+      byCorner.get(k)!.push(j-j%9);
+    }
+    for(let i=0;i<pos.length;i+=9) {
+      if(seen.has(i)) continue;
+      const group=new Set([i]), keys=new Set<number>();
+      for(const t of group) {
+        seen.add(t);
+        for(let j=t;j<t+9;j+=3) {
+          const k=key(j);
+          keys.add(k);
+          for(const n of byCorner.get(k)!) group.add(n);
+        }
+      }
+      if(group.size<=2 && !sharedAcrossSeam(it,keys))flag('islands',pos[i],pos[i+2]);
+    }
+    return;
+  }
   if(cuts&&!skirt) for(let i=0;i<pos.length;i+=18) {
     // The two-triangle quad is an island if it shares no vertices with
     // the rest of the sheet. Border candidates can touch the next chunk.

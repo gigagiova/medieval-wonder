@@ -25,7 +25,7 @@ export function clusterShown(mask: number, c: number) {
 }
 const bits = Array.from({ length: NCL }, (_, i) => 2 ** i);
 
-export interface Sorted { pos: Float32Array; nor: Int8Array | Float32Array; ids?: Uint8Array; start: Uint32Array; count: Uint32Array; box: Float32Array }
+export interface Sorted { pos: Float32Array; nor: Int8Array | Float32Array; ids?: Uint8Array; uv?: Float32Array; start: Uint32Array; count: Uint32Array; box: Float32Array }
 
 /**
  * Sort a triangle soup by cluster (centroid on a CL×CL grid over the square
@@ -33,7 +33,7 @@ export interface Sorted { pos: Float32Array; nor: Int8Array | Float32Array; ids?
  * sorted arrays, each cluster's first vertex and vertex count, and its box
  * (6 floats per cluster: min xyz, max xyz; empty clusters get an inverted box).
  */
-export function sortByCluster(pos: Float32Array, nor: Int8Array | Float32Array, x0: number, z0: number, size: number, ids?: Uint8Array): Sorted {
+export function sortByCluster(pos: Float32Array, nor: Int8Array | Float32Array, x0: number, z0: number, size: number, ids?: Uint8Array, uv?: Float32Array): Sorted {
   const nt = pos.length / 9;
   const cl = new Uint8Array(nt);
   const cnt = new Uint32Array(NCL);
@@ -51,6 +51,7 @@ export function sortByCluster(pos: Float32Array, nor: Int8Array | Float32Array, 
   const P = new Float32Array(pos.length);
   const N = new (nor.constructor as Int8ArrayConstructor | Float32ArrayConstructor)(nor.length);
   const I = ids ? new Uint8Array(ids.length) : undefined;
+  const U = uv ? new Float32Array(uv.length) : undefined;
   const at = new Uint32Array(NCL);
   for (let c = 0; c < NCL; c++) at[c] = start[c] / 3;
   const box = new Float32Array(NCL * 6);
@@ -60,6 +61,7 @@ export function sortByCluster(pos: Float32Array, nor: Int8Array | Float32Array, 
     P.set(pos.subarray(t * 9, t * 9 + 9), d * 9);
     N.set(nor.subarray(t * 9, t * 9 + 9), d * 9);
     if (I) I.set(ids!.subarray(t * 3, t * 3 + 3), d * 3);
+    if (U) U.set(uv!.subarray(t * 6, t * 6 + 6), d * 6);
     const b = c * 6;
     for (let v = 0; v < 3; v++) {
       const o = t * 9 + v * 3;
@@ -70,7 +72,7 @@ export function sortByCluster(pos: Float32Array, nor: Int8Array | Float32Array, 
       }
     }
   }
-  return { pos: P, nor: N, ids: I, start, count, box };
+  return { pos: P, nor: N, ids: I, uv: U, start, count, box };
 }
 
 /** One mesh of a clustered cell: where each cluster's vertices are. */

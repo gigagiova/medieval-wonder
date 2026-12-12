@@ -1,3 +1,4 @@
+import { cutGround } from './ground-cut';
 import * as THREE from 'three';
 import type { MatName } from '../materials';
 import type { FireSource } from '../fire';
@@ -308,7 +309,6 @@ export class FabricStream {
     const Y = (x: number, z: number) => { field(x, 0, z, 'ground', fv); return fv.y + fastTerrain(x, z) - 0.03; };
     const H: number[] = [];
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H.push(Y(x0 + i * ST, z0 + j * ST));
-    const inHole = (x: number, z: number) => s.holes.some((h) => inPoly2(x, z, h.pts, 3));
     const isReady = (x: number, z: number) => {
       const ci = Math.floor(x / CHUNK), cj = Math.floor(z / CHUNK);
       return readyRect.some(([a, b]) => a === ci && b === cj);
@@ -319,7 +319,6 @@ export class FabricStream {
       // within the fog of a walker near the edge, the ground used to stop in a cliff of nothing.)
       if (x + ST <= BOUNDS.x0 - 96 || x >= BOUNDS.x1 + 96 || z + ST <= BOUNDS.z0 - 96 || z >= BOUNDS.z1 + 96) continue;
       if (isReady(x + ST / 2, z + ST / 2)) continue;
-      if (inHole(x + ST / 2, z + ST / 2)) continue;
       const a = H[j * (N + 1) + i], b = H[j * (N + 1) + i + 1], c = H[(j + 1) * (N + 1) + i], d = H[(j + 1) * (N + 1) + i + 1];
       gp.push(x, a, z, x, c, z + ST, x + ST, b, z, x + ST, b, z, x, c, z + ST, x + ST, d, z + ST);
       // A skirt (see ground() in fabric.ts) where a chunk drawn in detail
@@ -337,6 +336,7 @@ export class FabricStream {
       if (!pos.length) return;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      if (m === 'ground') cutGround(g, s.holes);
       g.computeVertexNormals();
       const N = g.attributes.normal.array as Float32Array, nor = new Int8Array(N.length);
       for (let i = 0; i < N.length; i++) nor[i] = Math.max(-127, Math.min(127, Math.round(N[i] * 127)));
@@ -360,11 +360,4 @@ function rectDist(it: ChunkItems, x: number, z: number) {
   const x0 = it.i * CHUNK, z0 = it.j * CHUNK;
   const dx = Math.max(x0 - x, 0, x - (x0 + CHUNK)), dz = Math.max(z0 - z, 0, z - (z0 + CHUNK));
   return Math.hypot(dx, dz);
-}
-function inPoly2(x: number, z: number, P: [number, number][], m: number) {
-  let c = false;
-  for (let a = 0, q = P.length - 1; a < P.length; q = a++) if ((P[a][1] > z) !== (P[q][1] > z) && x < ((P[q][0] - P[a][0]) * (z - P[a][1])) / (P[q][1] - P[a][1]) + P[a][0]) c = !c;
-  if (c) return true;
-  for (const [px, pz] of P) if (Math.hypot(px - x, pz - z) < m) return true;
-  return false;
 }

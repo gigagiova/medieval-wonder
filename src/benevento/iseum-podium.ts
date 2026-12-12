@@ -2,6 +2,7 @@ import { Vector3 as V } from 'three';
 import { Acc } from '../arch/kit';
 import type { Builder } from '../builder';
 import { fastTerrain, toWorldXZ } from '../displace';
+import { SITES, siteToWorld } from './sites';
 
 function ground(x:number,z:number) {
   const p:number[]=[];
@@ -9,11 +10,11 @@ function ground(x:number,z:number) {
   return fastTerrain(p[0],p[1]);
 }
 
-// The street drops nearly three metres between the house and the pronaos.
+// The street drops nearly three metres between the naos and the pronaos.
 // Keep the masonry on one building datum, with its foot buried all round.
 // This is a reconstruction within the reserved Iseum footprint, not a
 // measured surviving platform (HISTORY.md §5).
-export const iseumDatum = () => ground(-19,-23.5)-.8;
+export const iseumDatum = () => fastTerrain(...siteToWorld(SITES.iseum,-19,-23.5))-.8;
 
 export function iseumPodium(b:Builder) {
   const stone=new Acc(), stairs=new Acc();

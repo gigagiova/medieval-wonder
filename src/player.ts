@@ -87,13 +87,13 @@ export class Player {
     f += this.joy.y + pad.y;
     s += this.joy.x + pad.x;
     const mag = Math.min(1, Math.hypot(f, s));
-    const speed = mag * (run ? 6.0 : 2.9);
+    const speed = mag * (run ? 6.0 : 4.35);
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
     // A planted foot brakes to an actual stop. In air, retain momentum.
-    const accel = this.onGround ? (mag ? 14 : 26) : 2;
+    const accel = this.onGround ? (mag ? 14 : (run ? 26 : 58)) : 2;
     const dx = wish.x - this.vel.x, dz = wish.z - this.vel.z;
     const response = this.onGround && !mag
       ? Math.min(1, accel * dt / (Math.hypot(dx, dz) || 1))

@@ -52,8 +52,8 @@ for (const l of L.lots) if (l.explore) {
   out.push(check('door ' + l.explore.id, a.outside));
 }
 for (const id of ['caballus', 'forum'] as const) out.push(check('site ' + id, [SITES[id].x, SITES[id].z]));
-out.push(check('Triggio stair', siteToWorld(SITES.triggioBurials, -1.25, -6.4)));
-out.push(check('Pacca stair', siteToWorld(PACCA_SITE, -1.25, -6.4)));
+out.push(check('Triggio church approach', siteToWorld(SITES.triggioBurials, 4.6, -.32)));
+out.push(check('Pacca church approach', siteToWorld(PACCA_SITE, 4.6, -.32)));
 void PLOT;
 console.log(JSON.stringify({ mainLaneCells: size, failures: out.filter((o) => !o.ok), checked: out.length }, null, 2));
 if (out.some((o) => !o.ok)) process.exitCode = 1;

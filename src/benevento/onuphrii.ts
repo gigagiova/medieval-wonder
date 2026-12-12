@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Acc } from '../arch/kit';
 import { Builder, rng } from '../builder';
-import { fastTerrain, groundBump } from '../displace';
+import { fastTerrain } from '../displace';
 import type { MatName } from '../materials';
 
 // The old crossing by Porta Gloriosa. The pre-modern account gives six
@@ -9,7 +9,7 @@ import type { MatName } from '../materials';
 // s follows the highway out of town, u points upstream (east).
 const L = Math.hypot(27, 98), X = -27 / L, Z = -98 / L;
 const at = (s: number, u: number): [number,number] => [-73 + s * X - u * Z, -326 + s * Z + u * X];
-const ground = (s: number) => fastTerrain(...at(s, 0)) + groundBump(...at(s, 0));
+const ground = (s: number) => fastTerrain(...at(s, 0));
 const apertures = [[10,17], [20.4,30.4], [34,45.6], [49.4,60.6], [64.2,73.4], [76.6,83.2]];
 export const ONUPHRII = { length:L, at, apertures };
 
@@ -19,7 +19,7 @@ export function ponsOnuphrii(b: Builder) {
   b.absY = 0;
   try {
     const mass = new Acc(), carving = new Acc();
-    const near = ground(0) - .16, far = ground(L) - .17, crest = near + 1.26;
+    const near = ground(0) - .16, far = ground(L) - .17, crest = Math.max(near,far) + 3.35;
     const smooth = THREE.MathUtils.smoothstep;
     const deck = (s: number) => near + (crest-near) * smooth(s,0,39)
       + (far-crest) * smooth(s,45,L) + .047 * Math.sin(.47*s) + .032 * Math.sin(1.13*s);

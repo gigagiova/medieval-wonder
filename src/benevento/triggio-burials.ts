@@ -1,3 +1,4 @@
+import { burialAisle } from './burial-aisle';
 import * as THREE from 'three';
 import { Builder } from '../builder';
 import { Acc, Frame, box, masonry, voussoirs, withStream, R } from '../arch/kit';
@@ -9,7 +10,7 @@ import type { P2 } from './geo';
 
 // A compact reuse of masonry chambers, inspired by the Triggio burial evidence.
 // The footprint, access and AD 700 use are authored reconstruction (see HISTORY).
-// Local +x goes under a traced house; the stair follows its street facade.
+// Local +x runs beneath the nave of the small funerary oratory.
 export const TRIGGIO_BURIALS = {
   stairX: -1.25, stairWidth: 1.6, top: -5.2, bottom: 2.0, floor: -5.2,
   hole: { x0: -2.12, x1: -0.38, z0: -5.35, z1: 3.45 },
@@ -25,7 +26,7 @@ export function triggioBurialHole(): P2[] {
 /** One horizontal masonry datum; the stair mouth meets the original terrain. */
 export function triggioBurialDatum() {
   const C = TRIGGIO_BURIALS;
-  const [x, z] = siteToWorld(SITES.triggioBurials, C.stairX, C.top);
+  const [x, z] = siteToWorld(SITES.triggioBurials, 2.9, -.32);
   return fastTerrain(x, z);
 }
 
@@ -316,6 +317,7 @@ export function buildTriggioBurials(b: Builder) {
   try {
     withStream(7505,()=>{
       const a = new Acc();
+      burialAisle(b, false);
       descent(b,a);
       chamber(b,a);
       graves(b,a);

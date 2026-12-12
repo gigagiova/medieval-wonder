@@ -1,16 +1,17 @@
+import { CELLARULO_COURSE } from './cellarulo';
+import { planPoint } from './plan-registration';
 import RAW from './geo.json';
-import { cellaruloHeight } from './cellarulo';
 import { CORRECTED_WALL700 } from './aurea-perimeter';
 export { RAW_WALL700 } from './aurea-perimeter';
 
-// Benevento reconstructed c. AD 700: INGV TINITALY 1.1 bare-ground elevations
-// at 10m, with adapted river channels and an EU-DEM boundary blend. See
-// docs/benevento/TERRAIN.md and public/licenses/tinitaly.txt. Rivers come from
+// Regione Campania, CTR 2020 bare-earth DTM. Metric grid with 5 m spacing.
+// The same source extends over the city, river valleys and Cellarulo. See
+// docs/benevento/TERRAIN.md for the original coordinates and licence. Rivers come from
 // OpenStreetMap, and the user's urban plan (docs/benevento) vectorised into
 // building footprints, courtyards, open spaces and lanes, registered onto the real
-// ground through control points (thin-plate spline, registration v2). The circuit
+// ground through control points (PLAN-TRACE.md and REGISTRATION.md). The circuit
 // of 700 is the plan's drawn outer line minus the Civitas nova of Arechis II
-// (the grey area 1): ~3.06 km (2750 m in Bertelli 1992, without the east annex
+// (the grey area 1): ~3.07 km (2750 m in Bertelli 1992, without the east annex
 // the plan draws). See docs/benevento/PLAN-TRACE.md.
 // Frame: metres, x east, z south; origin lat 41.1305 N, lon 14.7745 E.
 
@@ -34,7 +35,7 @@ export interface GeoTower { id: string; name: string | null; x: number; z: numbe
 export interface GeoArea { hole: boolean; pts: P2[] }
 interface Raw {
   bounds: [number, number, number, number];
-  terrain: { x0: number; z0: number; step: number; nx: number; nz: number; dm: string };
+  terrain: { x0: number; z0: number; step: number; nx: number; nz: number; unitsPerMetre: number; dm: string };
   rivers: River[];
   wall: P2[];
   civitasNova: P2[];
@@ -50,24 +51,22 @@ const G = RAW as unknown as Raw;
 /** Heights are stored above sea level; the game works DATUM metres lower (better float precision). */
 export const DATUM = 100;
 export const BOUNDS = { x0: G.bounds[0], z0: G.bounds[1], x1: G.bounds[2], z1: G.bounds[3] };
-// A fuller winter Calore along the north wall. Ease back to the surveyed
-// game's levels before the separately modelled Cellarulo bend. The 1.3 m
-// stage is an interpretation, not a measured seventh-century water mark.
-export const RIVERS = G.rivers.map(r => r.name === 'Calor' ? {
-  ...r, level:r.level.map((h,i) => {
-    const downstream = Math.max(0,Math.min(1,(-r.pts[i][0]-134)/480));
-    return h + 1.30 * (1-downstream*downstream*(3-2*downstream));
-  }),
-} : r);
 export const WALL700 = CORRECTED_WALL700;
-export const CIVITAS_NOVA = G.civitasNova;
-export const MEDIEVAL_OUTLINE = G.medievalOutline;
-export const GEO_STREETS = G.streets;
-export const GEO_PARCELS = G.parcels;
-export const GEO_STREET_AREAS = G.streetAreas;
-export const GEO_TOWERS = G.towers;
-/** The decumanus maximus (platea publica maior): one lane across the town, through the plan's corridors along the line of the later Via Magistrale. */
-export const DECUMANUS = G.decumanus;
+// Register the whole tracing as one sheet. Every copy of an edge gets
+// exactly the same displacement, including the raster used for collision.
+function register<T extends {pts:P2[]}>(f:T):T {
+  return {...f,pts:f.pts.map(planPoint)};
+}
+export const CIVITAS_NOVA = G.civitasNova.map(planPoint);
+export const MEDIEVAL_OUTLINE = G.medievalOutline.map(planPoint);
+export const GEO_STREETS = G.streets.map(register);
+export const GEO_PARCELS = G.parcels.map(register);
+export const GEO_STREET_AREAS = G.streetAreas.map(register);
+export const GEO_TOWERS = G.towers.map(t=>{
+  const [x,z]=t.osm?[t.x,t.z]:planPoint([t.x,t.z]);
+  return {...t,x,z,wall:planPoint(t.wall)};
+});
+export const DECUMANUS = G.decumanus.map(planPoint);
 
 const TT = G.terrain;
 const H = (() => {
@@ -76,36 +75,73 @@ const H = (() => {
   for (let i = 0; i < a.length; i++) {
     let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
     if (v & 0x8000) v -= 0x10000;
-    a[i] = v / 10 - DATUM;
+    a[i] = v / TT.unitsPerMetre - DATUM;
   }
   return a;
 })();
 
 const hAt = (i: number, j: number) => H[Math.min(TT.nz - 1, Math.max(0, j)) * TT.nx + Math.min(TT.nx - 1, Math.max(0, i))];
-/** Catmull-Rom weights. */
-function cr(t: number, w: number[]) {
-  const t2 = t * t, t3 = t2 * t;
-  w[0] = -0.5 * t3 + t2 - 0.5 * t;
-  w[1] = 1.5 * t3 - 2.5 * t2 + 1;
-  w[2] = -1.5 * t3 + 2 * t2 + 0.5 * t;
-  w[3] = 0.5 * t3 - 0.5 * t2;
-}
-const wx = [0, 0, 0, 0], wz = [0, 0, 0, 0];
-/** Natural ground (game units) from the DEM, bicubic so slopes shade smoothly. */
+/** Bilinear interpolation has no overshoot between measured heights.
+ * The one-metre collision cache divides the five-metre grid exactly. */
 export function baseHeight(x: number, z: number) {
   const fx = (x - TT.x0) / TT.step, fz = (z - TT.z0) / TT.step;
-  const i = Math.floor(fx), j = Math.floor(fz);
-  cr(fx - i, wx); cr(fz - j, wz);
-  let s = 0;
-  for (let b = 0; b < 4; b++) {
-    let r = 0;
-    for (let a = 0; a < 4; a++) r += wx[a] * hAt(i - 1 + a, j - 1 + b);
-    s += wz[b] * r;
-  }
-  // North of the baked map: the Cellarulo plain (Ponte Fratto), see cellarulo.ts.
-  if (z < TT.z0) { const c = cellaruloHeight(x, z, s + DATUM); if (c !== null) return c - DATUM; }
-  return s;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  return (1-v)*((1-u)*hAt(i,j)+u*hAt(i+1,j)) + v*((1-u)*hAt(i,j+1)+u*hAt(i+1,j+1));
 }
+
+// The old raster joined the two off-map ends of the Calore across a ridge.
+// Keep two reaches where it leaves and re-enters the surveyed play area.
+// Use the same DTM for both rivers. Each transverse sounding represents
+// the lower part of a channel, excluding a single anomalous minimum.
+function winterReach(source: River, pts: P2[]): River {
+  const samples = pts.map(([x,z],i) => {
+    const a=pts[Math.max(i-1,0)], b=pts[Math.min(i+1,pts.length-1)];
+    const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz);
+    const heights=[];
+    for (let k=-4;k<=4;k++) {
+      const offset=k*source.w/(8*len);
+      heights.push(baseHeight(x-dz*offset,z+dx*offset));
+    }
+    return heights.sort((a,b)=>a-b)[1] + DATUM + 1.30;
+  });
+  // Pool adjacent uphill runs. This is a least-squares non-increasing
+  // profile. Average the fitted waterline over a short reach to avoid
+  // abrupt drops from one section to the next. The land stays untouched.
+  const pools: {sum:number,count:number}[]=[];
+  for (const h of samples) {
+    const p={sum:h,count:1};
+    while (pools.length) {
+      const prev=pools[pools.length-1];
+      if (prev.sum/prev.count>=p.sum/p.count) break;
+      p.sum+=prev.sum; p.count+=prev.count; pools.pop();
+    }
+    pools.push(p);
+  }
+  const fit=pools.flatMap(p=>Array<number>(p.count).fill(p.sum/p.count));
+  const level=fit.map((_,i)=>{
+    let s=0;
+    for(let k=-4;k<=4;k++) s+=fit[Math.max(0,Math.min(fit.length-1,i+k))];
+    return s/9;
+  });
+  return {...source,pts,level};
+}
+export const RIVERS = (() => {
+  const [cal,sab]=G.rivers;
+  const upper=winterReach(cal,cal.pts.slice(0,236));
+  const lower=winterReach(cal,[...CELLARULO_COURSE,...cal.pts.slice(287)]);
+  const tributary=winterReach(sab,sab.pts);
+  // Join the Sabato to the receiving stage without a step at the mouth.
+  const [x,z]=sab.pts[sab.pts.length-1];
+  const distances=lower.pts.map(([u,v])=>Math.hypot(x-u,z-v));
+  const join=lower.level[distances.indexOf(Math.min(...distances))];
+  // The channels already overlap for the last ~80 m of the meander.
+  // Run the submerged end 6 cm below the receiving reach so the two
+  // sheets meet without a raised lip or coplanar reflections.
+  const n=tributary.level.length-1, end=n-7, start=end-8;
+  const drop=tributary.level[start]-join+.06;
+  for(let i=start+1;i<=n;i++) tributary.level[i]=join-.06+drop*Math.max(0,(end-i)/(end-start));
+  return [upper,tributary,lower];
+})();
 
 /** Point in polygon (even-odd). */
 export function inPoly(x: number, z: number, poly: P2[]) {

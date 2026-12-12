@@ -39,7 +39,7 @@ for (const fps of [20, 60, 120]) {
       assert.ok(p.onGround, 'feet stay on ramp');
     }
     const walked = p.pos.distanceTo(home);
-    assert.ok(walked > 5.45 && walked < 5.8, `${walked} m walked on ${degrees}° at ${fps} Hz`);
+    assert.ok(walked > 8.17 && walked < 8.7, `${walked} m walked on ${degrees}° at ${fps} Hz`);
     const stop = p.pos.clone();
     p.keys.clear();
     for (let i = 0; i < fps; i++) p.update(1 / fps);
@@ -57,7 +57,7 @@ const stairs = walker(
 );
 for (const key of ['KeyD', 'KeyA']) {
   stairs.keys.add(key);
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 34; i++) {
     stairs.update(1 / 60);
     assert.ok(stairs.onGround, 'continuous stair support');
   }

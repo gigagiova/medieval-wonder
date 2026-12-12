@@ -1,3 +1,4 @@
+import { burialAisle } from './burial-aisle';
 import * as THREE from 'three';
 import type { Builder } from '../builder';
 import { fastTerrain } from '../displace';
@@ -9,14 +10,13 @@ import { siteToWorld, type SiteDef } from './sites';
 
 // Reused Roman masonry and intramural burials in the Pacca/S. Pietro quarter.
 // Exact AD700 plan, access and depth are reconstruction; see PIAZZA-PACCA.md.
-// No cleared parcels: the stair follows the street front of the San Pietro house
-// (frame from tools/benevento/anchor_burials.ts; footbridge before the church door).
+// The stair is inside San Pietro. Its local +z follows the back aisle.
 export const PACCA_SITE: SiteDef = {id:'paccaBurials',name:'Sepulcra Sancti Petri',
-  x:-102.979,z:-125.375,rot:2.660187};
+  x:-107.091935,z:-123.980953,rot:-.481406};
 export const PACCA = {floor:-3.3,top:-5.2,bottom:2,stairX:-1.25,width:1.6,
   entry:{x:-1.25,z:-6.4},chamber:{x:3.7,z:2.05}} as const;
 export const paccaHole = (): P2[] => [[-2.12,-5.35],[-.38,-5.35],[-.38,3.45],[-2.12,3.45]];
-export function paccaDatum(){const [x,z]=siteToWorld(PACCA_SITE,PACCA.stairX,PACCA.top);return fastTerrain(x,z);}
+export function paccaDatum(){const [x,z]=siteToWorld(PACCA_SITE,2.9,-.32);return fastTerrain(x,z);}
 
 const C = PACCA, f = C.floor;
 const room = Frame.facade(0, 0, 1, 0, 0, 1, f);
@@ -62,11 +62,10 @@ function stair(a: Acc) {
       last = next;
     }
   }
-  // Street edge. Break the coping at the crossing and drop it down at
-  // the mouth to retain the full approach from the lane.
+  // Continuous parapets return into the landing.
   for (const side of [-1,1]) {
     const wall = Frame.facade(C.stairX+side*1.01,0,0,1,-side,0);
-    for (const [start,end] of [[-5.29,-.55],[1.05,3.59]]) {
+    for (const [start,end] of [[-5.29,3.59]]) {
       let z = start;
       while (z < end) {
         let next = z + R(.48,.95);
@@ -78,8 +77,8 @@ function stair(a: Acc) {
       }
     }
   }
-  for (let i=0;i<4;i++)
-    box(a,'slab',room,-1,.0-f,.2423+(i-1.5)*.35,1.28,.115,.183,.007);
+  box(a,'rubble',room,-1.25,3.44,3.55,.94,.31,.14,.015);
+  for (const x of [-1.84,-1.24,-.64]) box(a,'block',room,x,3.79,3.55,.31,.08,.18,.012);
 }
 
 // A shallow segmental barrel on the two surviving long walls. A brick
@@ -223,9 +222,7 @@ export function buildPaccaBurials(b: Builder) {
         -2.05,.04,C.top-.2,-2.05,f+.04,C.bottom,-.45,f+.04,C.bottom],3));
       b.collide(ramp);
       ramp.dispose();
-      const bridge=new THREE.BoxGeometry(2.55,.217,1.4).translate(-1,0,.2423);
-      b.collideShape(bridge,'slab');
-      bridge.dispose();
+      burialAisle(b, true);
       stair(a);
       barrel(a);
       const rear=Frame.facade(0,-2.33,1,0,0,1,f);

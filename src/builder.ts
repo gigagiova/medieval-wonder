@@ -353,8 +353,8 @@ export class Builder {
         b.delete(m);
       }
       for (const [m, geos] of b) {
-        // Shading is all in world space: no texture coordinates are needed.
-        for (const g of geos) g.deleteAttribute('uv');
+        // Only the incised granite signs have an image-space height field.
+        if (m !== 'granite') for (const g of geos) g.deleteAttribute('uv');
         const merged = mergeGeometries(geos, false)!;
         geos.length = 0;
         merged.computeBoundingSphere();
@@ -366,7 +366,9 @@ export class Builder {
           merged.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true));
         }
         // Triangles sorted by cluster, drawn only where in view (see clusters.ts).
-        const srt = sortByCluster(merged.attributes.position.array as Float32Array, merged.attributes.normal.array as Int8Array, ci * CELL_SIZE, cj * CELL_SIZE, CELL_SIZE, merged.attributes.matId?.array as Uint8Array | undefined);
+        const srt = sortByCluster(merged.attributes.position.array as Float32Array, merged.attributes.normal.array as Int8Array, ci * CELL_SIZE, cj * CELL_SIZE, CELL_SIZE, merged.attributes.matId?.array as Uint8Array | undefined,
+          merged.attributes.uv?.array as Float32Array | undefined);
+        if (srt.uv) merged.setAttribute('uv', new THREE.BufferAttribute(srt.uv, 2));
         merged.setAttribute('position', new THREE.BufferAttribute(srt.pos, 3));
         merged.setAttribute('normal', new THREE.BufferAttribute(srt.nor, 3, true));
         if (srt.ids) merged.setAttribute('matId', new THREE.BufferAttribute(srt.ids, 1));

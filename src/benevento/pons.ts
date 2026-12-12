@@ -21,10 +21,9 @@ import type { P2 } from './geo';
 // Restored under Valentinian, Valens and Gratian (367-375): their names were
 // on the parapet. The four southern arches are Nauclerio's rebuild of 1712,
 // and the mills and the widened pier date from after 1077, so none of that is
-// here. In 700 the Sabato runs under the two southern arches and spreads
-// over a gravel bed under the rest at flood (the river was pushed off the
-// town bank only by the mills of 1077); sites.ts cuts the modern, silted
-// ground down to that bed. Dimensions are Meomartini's own measurements
+// here. Before the mills of 1077 the Sabato probably spread farther
+// across the gravel bed during floods. The winter surface intersects
+// the regional DTM directly. Dimensions are Meomartini's own measurements
 // (pp. 277-283); the in-game sizes are checked against them in
 // docs/benevento/HISTORY.md §5.
 //
@@ -53,8 +52,7 @@ const HW = 3.75;
 const S0 = 20, S1 = S0 + 5 * SPAN + 4 * PIER;
 /**
  * Arch centre = springing = bottom of the impost band; roadway (extrados of the crown plus the
- * road's fill and paving); foundations; the gravel bed under the bridge in 700 (absolute heights,
- * game metres; the Sabato runs at 12.5 here).
+ * road's fill and paving) and foundations in absolute game metres.
  */
 const YS = 13.0, YD = YS + RAD + RING + 0.35, YF = 8.6, CORN = 0.6;
 /**

@@ -414,6 +414,8 @@ function glyphs(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
   mark('Porta Aurea', arch, 'Porta Aurea', 0, -1.6);
   mark('Arcus Sacramenti', arch, 'Arcus', 0, -1.6);
   mark('Turris Catenae', tower);
+  mark('Castellum Aquae', tower, 'Castellum Aquae');
+  mark('Hortus Curtis', tower, 'Hortus Curtis');
   mark('Porticus Romanae', (x, y) => {
     // The two blind returns open off the north side of the 60 m gallery.
     ctx.save(); ctx.translate(x, y); ctx.rotate(.38); ctx.scale(k, k);
@@ -652,19 +654,20 @@ const places: Record<string,string> = {
   'Casa Leonis':'Leo’s farm below Porta Rufina',
   'Nux Sacra':'The legendary walnut · Examine the stump',
   'Ad Caballum':'The old horse and a double-domed church',
-  'Hortus Curtis':'The duke’s orchard',
+  'Hortus Curtis':'Fortified court and orchard',
   'Sancta Sophia':'Orchard on the site of the future church',
-  Cisterna:'Beneath the orchard · Search the plaster',
+  'Gradus Muri':'Stairs to the wall walk',
+  Cisterna:'Below the fortified court · Search the plaster',
   Iseum:'Find the serpent on a stone of Isis',
-  'Castellum Aquae':'The Roman water reservoir',
+  'Castellum Aquae':'Waterworks on the wall by Porta Summa',
   'Coemeterium Langobardorum':'Lombard burial ground',
   Molendinum:'Watermill on the Sabato',
   'Sanctus Hilarius':'A chapel outside the gate',
   'Sanctus Petrus':'Women’s monastery outside the walls',
-  'Sanctus Modestus':'Chapel in the Triggio',
+  'Sanctus Modestus':'Church and cloister in the Triggio',
   'Sanctus Petrus ad Forum':'Church by the old forum',
-  'Ad Sepulcra':'Stairs down to the Triggio graves',
-  'Ad Sepulcra Sancti Petri':'Steps down to the burials',
+  'Ad Sepulcra':'Inside the Triggio oratory',
+  'Ad Sepulcra Sancti Petri':'Inside San Pietro ad Forum',
   'Pons Leprosus':'The Via Appia across the Sabato',
   'Pons Sancti Onuphrii':'Crossing of the Calore',
   'Pons Maior (Ponte Fratto)':'The great bridge beyond the city',

@@ -8,8 +8,8 @@ import { placeProp } from '../props';
 import { buildForest } from '../forest';
 import { markReadableWorld } from './readables';
 import { LORE } from './lore';
-import { DATUM, type P2 } from './geo';
-import { CALORE_REAL, CALORE_W } from './cellarulo';
+import { DATUM, RIVERS, type P2 } from './geo';
+const CALORE_REAL=RIVERS[2], CALORE_W=CALORE_REAL.w;
 
 // Ponte Fratto: the Roman bridge of the Via Latina (the branch from Telesia)
 // over the Calore at Cellarulo, upstream of the Sabato's mouth (Meomartini
@@ -22,8 +22,8 @@ import { CALORE_REAL, CALORE_W } from './cellarulo';
 // The state in 700 is a reconstruction: see docs/benevento/HISTORY.md.
 //
 // The bridge lies just north of the map baked in geo.json, so this module also
-// lays the ground there (heights from cellarulo.ts), its collision, the
-// Calore's water along its real course, and the wood along the banks.
+// lays the ground there (regional heights from geo.ts), its collision, the
+// wood along the banks. The main river mesh continues through this reach.
 
 const rand = rng(17001);
 const R = (a: number, b: number) => a + (b - a) * rand();
@@ -116,64 +116,6 @@ function ground(b: Builder) {
   const c = new THREE.BufferGeometry();
   c.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3));
   b.collideWorld(c);
-}
-
-/**
- * The Calore along its real course through the patch, with the same ribbon
- * as rivers.ts (borrowing its material), and the stray stretch of the baked
- * course beyond the map's edge trimmed away.
- */
-function water(scene: THREE.Scene) {
-  let mat: THREE.Material | null = null;
-  const rivers: THREE.Mesh[] = [];
-  scene.traverse((o) => { if (o.userData.river) rivers.push(o as THREE.Mesh); });
-  for (const m of rivers) {
-    mat = m.material as THREE.Material;
-    const g = m.geometry, P = g.attributes.position.array as ArrayLike<number>, I = g.index;
-    if (!I) continue;
-    const src = I.array, keep: number[] = [];
-    let cut = 0;
-    for (let t = 0; t < src.length; t += 3) {
-      let cx = 0, cz = 0;
-      for (let q = 0; q < 3; q++) { cx += P[src[t + q] * 3] / 3; cz += P[src[t + q] * 3 + 2] / 3; }
-      if (cz < -801.6 && cx < -1100 && cx > -1520) { cut++; continue; }
-      keep.push(src[t], src[t + 1], src[t + 2]);
-    }
-    if (cut) g.setIndex(keep);
-  }
-  if (!mat) return;
-  const Pt = CALORE_REAL.pts, n = Pt.length, ACROSS = 6;
-  const pos: number[] = [], flow: number[] = [], edge: number[] = [], idx: number[] = [];
-  for (let k = 0; k < n; k++) {
-    const a = Pt[Math.max(0, k - 1)], c = Pt[Math.min(n - 1, k + 1)];
-    let dx = c[0] - a[0], dz = c[1] - a[1];
-    // Meet the baked ribbon on its own across-line at the map's edge.
-    if (k === n - 1) { dx = 1.1; dz = 24; }
-    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    const nx = -dz, nz = dx, y = CALORE_REAL.level[k] - DATUM, hw = CALORE_W / 2 + 2.5;
-    for (let i = 0; i <= ACROSS; i++) {
-      const t = (i / ACROSS) * 2 - 1;
-      pos.push(Pt[k][0] + nx * hw * t, y, Pt[k][1] + nz * hw * t);
-      flow.push(dx, dz);
-      edge.push(Math.abs(t));
-    }
-  }
-  for (let k = 0; k < n - 1; k++) for (let i = 0; i < ACROSS; i++) {
-    const a = k * (ACROSS + 1) + i, b2 = a + 1, c = a + ACROSS + 1, d = c + 1;
-    idx.push(a, b2, c, b2, d, c); // facing up (see rivers.ts)
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2));
-  g.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.matrixAutoUpdate = false;
-  mesh.renderOrder = 1;
-  mesh.userData.river = true;
-  scene.add(mesh);
 }
 
 // ---------------------------------------------------------------- the bridge
@@ -430,7 +372,6 @@ function wood(scene: THREE.Scene, b: Builder) {
 /** Everything at Ponte Fratto. Call while the world's landmark Builder is open (before its build), then commit props. */
 export function buildPonteFratto(scene: THREE.Scene, b: Builder) {
   ground(b);
-  water(scene);
   bridge(b);
   timber(b);
   road(b);

@@ -1,3 +1,4 @@
+import { planPoint } from './plan-registration';
 import RAW from './geo.json';
 
 type Point = [number, number];
@@ -9,4 +10,4 @@ export const RAW_WALL700 = RAW.wall as Point[];
 // centroid (way 122652341), about 2 m from the curtain line, and no local correction of
 // the curtain is needed (the former AUREA-ALIGNMENT repair is superseded).
 export const AUREA_CENTER: Point = [389.26, -225.58];
-export const CORRECTED_WALL700: Point[] = RAW_WALL700.map((p) => [p[0], p[1]] as Point);
+export const CORRECTED_WALL700: Point[] = RAW_WALL700.map(planPoint);

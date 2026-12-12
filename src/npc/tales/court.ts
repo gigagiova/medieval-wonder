@@ -4,6 +4,26 @@ import type { Tales } from './types';
 // and material culture notes in PEOPLE.md. The runner and her family are
 // invented. Each witness remembers only their own part of the siege story.
 export const court: Tales = {
+  'aquaePorter.0': [
+    { ask:'What did this place hold?',la:'Aquam. Romani eam per arcus ducebant, deinde per fistulas dividebant.',
+      en:'Water. The Romans brought it over the arches and divided it among pipes.' },
+    { ask:'Who keeps watch above?',la:'Sigo. Quaere ab eo cur lapidem in sinu teneat.',
+      en:'Sigo. Ask him why he carries a stone in his tunic.',gives:'wall-stone' },
+  ],
+  'aquaeWatch.0': [
+    { ask:'Which way to the gate?',la:'Sequere murum. Porta Summa prope est.',en:'Follow the wall. Porta Summa is close.' },
+    { ask:'What can you hear up here?',la:'Sub pedibus meis aqua stillat. Nocte singulas guttas numero.',
+      en:'Water dripping under my feet. At night I count the drops.' },
+    { ask:'Why carry a stone?',needs:'wall-stone',la:'Testa est. Filius meus navem in ea pinxit. Videsne velum?',
+      en:'It’s a potsherd. My son drew a ship on it. See the sail?' },
+  ],
+  'orchardKeeper.0': [
+    { ask:'What is down there?',la:'Duae testudines. In sinistra pariete signum serpentis quaere.',
+      en:'Two vaults. Take the left one and look for the serpent on the wall.' },
+    { ask:'Where are the old waterworks?',la:'Iuxta portam Summam. Ibi milites nunc excubant.',
+      en:'By Porta Summa. Soldiers stand watch there now.' },
+  ],
+
   'aureaGuard.1': [
     {
       ask: 'Who kept this gate before you?',

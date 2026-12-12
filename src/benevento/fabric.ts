@@ -1,3 +1,5 @@
+import { registerWalk, walkCuts, wallWalk, watchRoom, type Walk, type Gallery } from './wall-walk';
+import { cutGround } from './ground-cut';
 import { removeCollapsedFaces } from './face-cleanup';
 import { gardenBeds } from '../arch/garden';
 import * as THREE from 'three';
@@ -6,16 +8,17 @@ import { Builder, rng, DETAIL, type Lamp } from '../builder';
 import { MAT, SMALL, type MatName } from '../materials';
 import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
-import { dressGate, gateSkin, gateSize, wallCrown } from '../arch/city-gate';
+import { dressGate, gateSkin, gateSize } from '../arch/city-gate';
 import { curtainRepairs } from '../arch/patina';
 import { reseedKit } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
-import { reseedShapes, arcadeGeo, quoinBox, wellHead } from '../shapes';
+import { reseedShapes, arcadeGeo, wellHead } from '../shapes';
 import { fastTerrain, GROUND_STEP } from '../displace';
 import { torch, brazier } from '../lights';
 import { WALL700, BOUNDS, insideness, GEO_TOWERS, type P2 } from './geo';
 import { GATES, SITES, siteToWorld } from './sites';
 import { REGISTERED_WALL_TOWERS } from './tower-sites';
+import { panaroRelief } from './panaro';
 import type { Layout } from './layout';
 import { planPlot, PLANNED, type PlotInput } from './plotfill';
 import { buildPlan } from './plotbuild';
@@ -85,8 +88,8 @@ export function lotForm(c: P2[], front: boolean, seed: number): { form?: 'tower'
   if (!front && area > 12 && u > 0.965) return { form: 'ruin', h: 1.8 + v * 2.6 };
   return {};
 }
-export interface WallPiece { a: P2; b: P2; out: P2; h: number; seed: number }
-export interface TowerSpec { id?: string; name?: string; radius?: number; visit?: P2; x: number; z: number; ox: number; oz: number; kind: 0 | 1 | 2; h: number; seed: number; roof: boolean; torch: boolean }
+export interface WallPiece { walk?:Walk; a: P2; b: P2; out: P2; h: number; seed: number }
+export interface TowerSpec { gallery?:Gallery; id?: string; name?: string; radius?: number; visit?: P2; x: number; z: number; ox: number; oz: number; kind: 0 | 1 | 2; h: number; seed: number; roof: boolean; torch: boolean }
 export interface GateSpec { id: string; x: number; z: number; dx: number; dz: number; main: boolean; seed: number }
 export type PlotData = PlotInput;
 export interface Hole { pts: P2[] }
@@ -152,29 +155,6 @@ export function wallPlan() {
     gates.push({ id: g.id, x: q.p[0], z: q.p[1], dx: q.d[0], dz: q.d[1], main: g.main, seed: Math.floor(rand() * 1e9) });
   }
   const inGap = (s: number, m = 0) => gaps.some((g) => Math.abs(((s - g.s + perim / 2) % perim + perim) % perim - perim / 2) < g.half + m);
-  // The curtain in pieces of up to ten metres, split at the traced vertices so it follows
-  // every turn of the drawn outer line.
-  const STEP = 10;
-  for (let s = 0; s < perim; s += STEP) {
-    const end = Math.min(s + STEP, perim);
-    const h = R(8.6, 11.2);
-    const seed = Math.floor(rand() * 1e9);
-    let ranges: [number, number][] = [[s, end]];
-    for (const g of gaps) for (const wrap of [-perim, 0, perim]) {
-      const a = g.s - g.half + wrap, b = g.s + g.half + wrap;
-      ranges = ranges.flatMap(([lo, hi]): [number, number][] => hi <= a || lo >= b ? [[lo, hi]] :
-        [...(lo < a ? [[lo, a] as [number, number]] : []), ...(hi > b ? [[b, hi] as [number, number]] : [])]);
-    }
-    ranges = ranges.flatMap(([lo, hi]) => {
-      const cuts = [lo, ...cum.filter(v => v > lo && v < hi), hi];
-      return cuts.slice(0, -1).map((v, i): [number, number] => [v, cuts[i + 1]]);
-    });
-    for (const [s0, s1] of ranges) {
-      if (s1 - s0 < 0.05) continue;
-      const A = at(s0 + 1e-6), B = at(s1 - 1e-6);
-      pieces.push({ a: A.p, b: B.p, out: outward(A.p, A.d), h, seed });
-    }
-  }
   // Towers: only those traced from the plan's projections (docs/benevento/TOWERS.md). Each
   // stands where its projection is drawn (or where the mapped surviving tower stands), its
   // body set into the curtain: never detached from it, never moved along it.
@@ -192,6 +172,33 @@ export function wallPlan() {
     towers.push({ id: g.id, name: g.name ?? undefined, x: q.p[0] + o[0] * (off - 2.4), z: q.p[1] + o[1] * (off - 2.4), ox: o[0], oz: o[1],
       kind: round ? 1 : 0, h: 12 + trnd() * 3, seed: Math.floor(trnd() * 1e9), roof: trnd() < 0.45, torch: trnd() < 0.3, radius: round ? 3.6 : undefined });
   }
+  const stations:P2[]=[];
+  const walk=walkCuts(nearestS,towers,at,gaps);
+  // The curtain in pieces of up to ten metres, split at the traced vertices so it follows
+  // every turn of the drawn outer line.
+  const STEP = 10;
+  for (let s = 0; s < perim; s += STEP) {
+    const end = Math.min(s + STEP, perim);
+    const h = R(8.6, 11.2);
+    const seed = Math.floor(rand() * 1e9);
+    let ranges: [number, number][] = [[s, end]];
+    for (const g of gaps) for (const wrap of [-perim, 0, perim]) {
+      const a = g.s - g.half + wrap, b = g.s + g.half + wrap;
+      ranges = ranges.flatMap(([lo, hi]): [number, number][] => hi <= a || lo >= b ? [[lo, hi]] :
+        [...(lo < a ? [[lo, a] as [number, number]] : []), ...(hi > b ? [[b, hi] as [number, number]] : [])]);
+    }
+    ranges = ranges.flatMap(([lo, hi]) => {
+      const cuts = [lo, ...cum.filter(v => v > lo && v < hi), ...walk.openings.filter(v => v > lo+.05 && v < hi-.05), hi].sort((a,b)=>a-b);
+      return cuts.slice(0, -1).map((v, i): [number, number] => [v, cuts[i + 1]]);
+    });
+    for (const [s0, s1] of ranges) {
+      if (s1 - s0 < .0001) continue;
+      const A = at(s0), B = at(s1);
+      stations.push([s0,s1]);
+      pieces.push({ a: A.p, b: B.p, out: outward(A.p, at((s0+s1)/2).d), h, seed });
+    }
+  }
+  registerWalk(pieces,stations,towers,gaps,gates,at,nearestS,perim,walk);
   return { pieces, towers, gates, perim };
 }
 
@@ -205,12 +212,8 @@ function curtain(b: Builder, w: WallPiece) {
   const T = 2.5;
   // Opus incertum of river stone and Roman rubble, refaced above; big spoil
   // blocks from the amphitheatre and the old tombs in the footing.
-  if (b.mode !== 'render') {
-    const proxy = new THREE.BoxGeometry(L+.5,w.h*.965,T);
-    b.collideShape(proxy.rotateY(ry).translate(mx, w.h*.965/2-1.2, mz),'rubble');
-  }
+  wallWalk(b,w);
   if (b.mode === 'collide') return;
-  b.geo('rubble', wallCrown(L+.5,T,w.h,w.seed), mx,-1.2,mz,ry,false,0,0,true);
   const ox = w.out[0], oz = w.out[1];
   rand(); // Former footing height, replayed by wallDressing in spolia.ts.
   // Spolia set into the outer face: a marble block, an inscribed slab, a column drum.
@@ -227,41 +230,13 @@ function tower(b: Builder, t: TowerSpec) {
   reseedShapes(t.seed); reseedKit(t.seed + 1);
   const rand = rng(t.seed + 2);
   const cx = t.x + t.ox * 2.4, cz = t.z + t.oz * 2.4;
-  const ry = Math.atan2(t.ox, t.oz);
-  if (t.kind === 0) {
-    const w = 5.6 + rand(), d = 5.6 + rand();
-    b.box('rubble', w, t.h, d, cx, -1.2, cz, ry);
-    if (b.mode === 'collide') return;
-    quoinBox(b, 'block', w, t.h * 0.85, d, cx, -1.2, cz, ry);
-    for (const y of [3.5, 7.5, 11]) if (y < t.h - 1) b.box('iron', 0.35, 1.0, d + 0.1, cx, y, cz, ry, false);
-    if (t.roof) {
-      // The old square roof stayed on the world axes even on rotated,
-      // oblong towers, leaving two of the corners exposed.
-      const cap = new THREE.ConeGeometry(Math.SQRT1_2, 1.8, 4, 3)
-        .rotateY(Math.PI/4).scale(w+.72,1,d+.72);
-      b.geo('roof', cap, cx, t.h-.39, cz, ry, false);
-    }
-    else b.geo('rubble', wallCrown(w-.09,d-.09,1.21,t.seed),cx,t.h-1.35,cz,ry,false,0,0,true);
-  } else if (t.kind === 1) {
-    const r = t.radius ?? (3.2 + rand() * 0.8);
-    b.geo('rubble', new THREE.CylinderGeometry(r, r * 1.06, t.h, 28, 1), cx, t.h / 2 - 1.2, cz);
-    if (b.mode === 'collide') return;
-    b.geo('bigstone', new THREE.CylinderGeometry(r * 1.08, r * 1.1, 1.6, 28, 1), cx, -0.4, cz, 0, false);
-    // Carry the circular masonry up around the parapet, chipped away
-    // in bays. The wall returns into its own drum at both rims.
-    const rim = new THREE.LatheGeometry([[r-.67,-.16],[r-.67,.69],[r-.57,.81],
-      [r-.13,.83],[r-.025,.71],[r-.025,-.16]].reverse().map(([x,y])=>new THREE.Vector2(x,y)),28);
-    const vertices = rim.getAttribute('position');
-    for (let i=0;i<vertices.count;i++) {
-      const a = Math.atan2(vertices.getX(i),vertices.getZ(i));
-      if(vertices.getY(i)>0) vertices.setY(i,vertices.getY(i)*(.86+.46*Math.sin(3*a+ry)+.23*Math.cos(8*a)));
-    }
-    rim.computeVertexNormals();
-    b.geo('rubble', rim, cx, t.h-1.2, cz, ry, false, 0, 0, true);
-  } else {
-    b.geo('rubble', new THREE.CylinderGeometry(3.5, 3.9, 3.5, 22, 1), cx, 0.55, cz);
+  const w=5.6+rand(), d=5.6+rand();
+  watchRoom(b,t,w,d);
+  if (t.id === 'panaro' && b.mode!=='collide') panaroRelief(b, t);
+  if (t.torch && b.mode !== 'collide') {
+    const inset=t.radius ? t.radius*1.04-.085 : d/2-.07;
+    torch(b,cx-t.ox*inset,3,cz-t.oz*inset,Math.atan2(-t.ox,-t.oz));
   }
-  if (t.torch && b.mode !== 'collide') torch(b, t.x - t.ox * 1.6, 3.0, t.z - t.oz * 1.6, Math.atan2(-t.ox, -t.oz));
 }
 
 function gateway(b: Builder, g: GateSpec) {
@@ -394,7 +369,7 @@ export function ground(b: Builder, it: ChunkItems) {
   const idx: number[] = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const cx = x0 + (i + 0.5) * st, cz = z0 + (j + 0.5) * st;
-    if (inHole(cx, cz) || inWell(cx, cz) || masked(cx, cz)) continue;
+    if (inWell(cx, cz) || masked(cx, cz)) continue;
     const a = j * (n + 1) + i, c = a + 1, d = a + n + 1, e = d + 1;
     idx.push(a, d, c, c, d, e);
   }
@@ -443,12 +418,17 @@ export function ground(b: Builder, it: ChunkItems) {
   // Snap the edge of each well's hole onto a circle hidden in its masonry.
   for (let k = 0; k < pos.length; k += 3) for (const w of wells) {
     const dx = pos[k] - w.x, dz = pos[k + 2] - w.z, d = Math.hypot(dx, dz);
-    if (d < w.r && d > 1e-4) { pos[k] = w.x + (dx / d) * w.r; pos[k + 2] = w.z + (dz / d) * w.r; }
+    if (d < w.r && d > 1e-4) {
+      // Keep snapped corners within a third of a cell so displacement cannot fold a triangle.
+      const radius = Math.min(w.r, d + .31 * st);
+      pos[k] = w.x + dx * radius / d; pos[k + 2] = w.z + dz * radius / d;
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setIndex(idx);
+  const first = b.parts.get('ground')?.length ?? 0;
   b.add(g, 'ground', undefined, false, true);
   if (skirt.length) {
     const sg = new THREE.BufferGeometry();
@@ -459,6 +439,9 @@ export function ground(b: Builder, it: ChunkItems) {
     sg.setIndex(skirt);
     b.add(sg, 'ground', undefined, false, true);
   }
+  // The horizontal displacement is large enough to push even a cut
+  // vertex back through a stair wall. Cut last, including the seams.
+  if (it.holes.length) for (const mesh of b.parts.get('ground')!.slice(first)) cutGround(mesh, it.holes);
 }
 
 /** Sides of a prism over a polygon as a bare triangle soup (collision proxies). */

@@ -16,18 +16,17 @@ import { initLayout, groundCollider, getTeleports } from '../src/world';
 const site = SITES.arcusSacramenti, church = SITES.sanctusModestus;
 const section = (s:number) => siteToWorld(site,0,s);
 const ground = (p:P2) => fastTerrain(...p)+field(p[0],0,p[1],'ground',new THREE.Vector3()).y;
-const oldHeight = (d:number) => {
-  const origin = baseHeight(site.x,site.z);
-  return origin + THREE.MathUtils.smoothstep(d,7,16)*(baseHeight(...section(d))-origin);
-};
 const round = (n:number) => +n.toFixed(2);
 const profile = [0,3,5,10,15,20,25,30].map(d => ({
-  d, original:round(oldHeight(d)), revised:round(fastTerrain(...section(d))),
+  d, source:round(baseHeight(...section(d))), adjusted:round(fastTerrain(...section(d))),
   surface:round(ground(section(d))),
 }));
 console.table(profile);
-assert(profile[0].surface-profile[5].surface > 1.7,'descent hidden by ground noise');
-for(let i=3;i<profile.length;i++) assert(profile[i].revised < profile[i-1].revised);
+// The same elevation grid governs this street and the rest of the city.
+for(let d=0;d<=30;d++){
+  const p=section(d);
+  assert(Math.abs(fastTerrain(...p)-baseHeight(...p))<.1,'unexpected street height override at '+d);
+}
 assert(Math.hypot(site.x+75.7,site.z+60.6)<.51);
 assert(Math.hypot(church.x+21.69,church.z-8.99)<3);
 const { lay, holes } = initLayout();
