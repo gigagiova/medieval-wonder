@@ -70,16 +70,11 @@ function vertexHooks(sh: THREE.WebGLProgramParametersWithUniforms, leaf: boolean
         float h = max(transformed.y, 0.0);
         float t = uTime;
         vec2 sw = vec2(sin(t * 0.61 + ph) + 0.4 * sin(t * 1.37 + ph * 2.3), sin(t * 0.47 + ph * 1.7) + 0.4 * sin(t * 1.13 + ph)) * h * h * 0.00022 * uWind;
-        // One twisting spine for both bark and leaf cards. Keep the
-        // root planted. Ease off in the distance before the impostor.
-        float bend = smoothstep(.18,4.1,h)*(1.-smoothstep(24.,54.,distance(cameraPosition,ip)));
-        float twist = bend*(.24*sin(h*.92+ph)+.12*sin(h*1.83-ph));
-        mat2 turn = mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
+        // The same rooted leader for bark, ivy and twigs. Previous height
+        // bands rotated successive growth rings apart on long branches.
         vec2 lean = vec2(sin(ph),cos(ph));
-        transformed.xz = turn*position.xz * (1.+bend*.085) + sw
-          + lean*(.17*h+.51*sin(h*1.16+ph))*bend;
-        transformed.y+=.165*bend*dot(position.xz,lean);
-        ${leaf ? 'transformed += vec3(sin(t * 3.1 + dot(position, vec3(2.1, 1.7, 2.9))), sin(t * 2.3 + dot(position, vec3(1.3, 2.9, 1.1))) * 0.6, sin(t * 2.7 + dot(position, vec3(2.7, 1.1, 1.9)))) * 0.035 * clamp(h * 0.15, 0.0, 1.0) * uWind;' : ''}
+        transformed.xz += sw + lean*(.0018*h*h+.045*sin(.49*h)*smoothstep(.1,3.,h));
+        ${leaf ? 'if(aKind<1.5) transformed += vec3(sin(t * 3.1 + dot(position, vec3(2.1, 1.7, 2.9))), sin(t * 2.3 + dot(position, vec3(1.3, 2.9, 1.1))) * 0.6, sin(t * 2.7 + dot(position, vec3(2.7, 1.1, 1.9)))) * 0.035 * clamp(h * 0.15, 0.0, 1.0) * uWind;' : ''}
       }`)
     .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       {
@@ -99,9 +94,10 @@ function fragmentCommon(sh: THREE.WebGLProgramParametersWithUniforms) {
     .replace('#include <opaque_fragment>', `
       vec3 branchNormal=inverseTransformDirection(normal,viewMatrix);
       float autumn=smoothstep(-.23,.37,dot(branchNormal,uMoonDir)+branchNormal.y*.38);
+      if(vKind>1.5) autumn=mix(.36,autumn,.54);
       float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
       outgoingLight*=mix(vec3(.51,.84,1.22),vec3(1.49,1.14,.79),autumn);
-      outgoingLight+=vec3(.032,.096,.131)*rim*autumn;
+      outgoingLight+=vec3(.016,.033,.047)*rim*autumn;
       #include <opaque_fragment>`)
     .replace('#include <fog_fragment>', `
       #if BAKE == 0
@@ -179,6 +175,59 @@ export function leafMaterial(p: TreePack, bake = 0): THREE.MeshStandardMaterial 
         #if BAKE == 0
           if (!lodKeep(vTint.b, vDist)) discard;
         #endif
+        float leafValue=vUvT.x;
+        if (vKind > 1.5) {
+          // Curved, opaque blades in winter greens, stems and haws.
+          vec3 hue = vKind<2.5 ? vec3(.041,.091,.054) :
+                     vKind<3.5 ? vec3(.092,.144,.044) :
+                     vKind<4.5 ? vec3(.084,.057,.036) :
+                     vKind<5.5 ? vec3(.224,.024,.012) :
+                     vKind<6.5 ? vec3(.081,.123,.052) :
+                     vKind<7.5 ? vec3(.078,.105,.052) : vec3(.148,.105,.058);
+          if(vKind<2.5) {
+            vec2 uv=vec2(abs(vUvT.y),mod(vUvT.x,2.)-.25);
+            float pigment=floor(vUvT.x*.5)*.05;
+            float outward=length(uv);
+            vec4 mottling=texture2D(uNoise,vec2(vUvT.y,uv.y)*1.37+pigment*2.3);
+            float dapple=.76+.32*mottling.r+.19*mottling.g;
+            leafValue=(.45+.43*pigment)*(.56+.63*outward)*dapple;
+            // A central vein and two oblique pairs. Fade the fine detail
+            // once its footprint shrinks below the width of a pixel.
+            uv.x=abs(uv.x+(.5-mottling.r)*.028);
+            float rib=min(uv.x,min(abs(dot(uv,vec2(-.17,1.))),abs(dot(uv,vec2(-.62,.78)))));
+            float veinlets=abs(fract(6.*(outward-.53*rib)+.18*mottling.g)-.5);
+            float footprint=max(.003,max(fwidth(uv.x),fwidth(uv.y)));
+            float width=mix(.016,.002,smoothstep(.0,.95,outward));
+            float ink=(1.-smoothstep(.0,width+.45*footprint,rib))*(1.-smoothstep(.045,.19,footprint));
+            hue=mix(vec3(.024,.062,.041),vec3(.067,.124,.056),smoothstep(.42,1.2,pigment));
+            // Shadow beside the veins, small subsidiary forks and worn tips.
+            float detail=1.-smoothstep(.017,.07,footprint);
+            hue*=.8+.22*smoothstep(.0,.11,rib)+.13*mottling.b;
+            hue+=vec3(.022,.026,.011)*detail*(1.-smoothstep(.012,.108,veinlets));
+            hue=mix(hue,vec3(.126,.105,.037),.53*smoothstep(1.22,1.68,outward+mottling.a*.76));
+            hue+=vec3(.065,.078,.044)*ink*(1.-smoothstep(.6,1.,outward));
+          }
+          diffuseColor.rgb = hueTint(hue, vTint.r*leafValue, fract(vTint.g));
+          // Occlusion in the folded bases, fine lateral veins on broad leaves,
+          // and cool weathered edges. Filter by footprint to avoid sparkling.
+          bool blade=(vKind>2.5 && vKind<3.5) || abs(vKind-6.)<.5 || vKind>8.5;
+          float x=abs(vUvT.y);
+          float d=max(.012,fwidth(vUvT.y));
+          float vein=1.-smoothstep(.002,.03+.57*d,x);
+          float rib=abs(fract(vUvT.x*12.-x*1.56+.5)-.5);
+          float line=1.-smoothstep(.012,.095,rib);
+          float nearRib=(1.-smoothstep(.035,.21,d))*(blade?1.:0.);
+          float edge=smoothstep(.51,.95,x);
+          diffuseColor.rgb*=mix(1.,.83+edge*.23+.12*line,nearRib);
+          float stipple=texture2D(uNoise,vWPosV.xz*.87+vWPosV.y*.61).r;
+          diffuseColor.rgb *= .72+.5*stipple;
+          if(vKind<2.5){
+            float bladeTone=smoothstep(.22,.95,leafValue);
+            diffuseColor.rgb*=mix(vec3(.76,.86,1.02),vec3(1.09,1.02,.74),bladeTone);
+          }
+          diffuseColor.rgb += vec3(.047,.048,.013)*vein*nearRib;
+          diffuseColor.rgb *= mix(vec3(.82,.84,.98),vec3(1.26,1.09,.87),smoothstep(.39,1.,leafValue));
+        } else {
         float season = floor(vTint.g);
         vec4 lc;
         vec2 ts;
@@ -186,7 +235,7 @@ export function leafMaterial(p: TreePack, bake = 0): THREE.MeshStandardMaterial 
         else if (season > 0.5 && season < 1.5) { lc = texture(tLeafB, vUvT * vec2(0.5, 1.0)); ts = vec2(textureSize(tLeafB, 0)) * vec2(0.5, 1.0); }
         else { lc = texture(tLeafA, vUvT); ts = vec2(textureSize(tLeafA, 0)); }
         // Bare: keep the twigs, drop the yellow leaves.
-        if (season > 1.5 && vKind < 0.5 && lc.r - lc.b > 0.09) lc.a = 0.0;
+        if (season > 1.5 && (vKind > 0.5 ? lc.g > lc.r*1.08 : lc.r - lc.b > 0.09)) lc.a = 0.0;
         // Alpha keeps its coverage down the mip chain (otherwise far crowns thin out to nothing).
         vec2 tdx = dFdx(vUvT * ts), tdy = dFdy(vUvT * ts);
         float mip = max(0.0, 0.5 * log2(max(dot(tdx, tdx), dot(tdy, tdy))));
@@ -195,10 +244,12 @@ export function leafMaterial(p: TreePack, bake = 0): THREE.MeshStandardMaterial 
         vec3 alb = lc.rgb * 0.8;
         // Poplar cards are summer green: turn them to November's yellow-brown.
         if (vKind > 0.5) { float l = dot(alb, vec3(0.3, 0.55, 0.15)); alb = mix(vec3(l), vec3(l) * vec3(1.45, 1.05, 0.42), 0.85); }
-        diffuseColor.rgb = hueTint(alb, vTint.r, fract(vTint.g));`)
+        diffuseColor.rgb = hueTint(alb, vTint.r, fract(vTint.g));
+        }`)
       .replace('#include <normal_fragment_maps>', `
         // Cards: bend the normal toward up so a crown is lit as a mass, not as flat planes.
-        normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.45));
+        float soft = vKind<1.5 ? .45 : (vKind>5.5 || vKind<3.5) ? .32 : .0;
+        normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, soft));
         #if BAKE == 1
           gl_FragColor = vec4(diffuseColor.rgb, 1.0); return;
         #elif BAKE == 2
@@ -207,6 +258,16 @@ export function leafMaterial(p: TreePack, bake = 0): THREE.MeshStandardMaterial 
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.9;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.directSpecular *= 0.2; reflectedLight.indirectSpecular *= 0.2;
+        if(vKind>1.5) {
+          // Wrap cool sky light around folded leaves. The lower stems
+          // carry deep earth tones, the exposed tips catch the sunset.
+          float wrap=.42+.48*clamp(leafValue,0.,1.);
+          float cavity=smoothstep(.23,.87,leafValue);
+          reflectedLight.indirectDiffuse*=.46+.51*cavity;
+          reflectedLight.directDiffuse*=.69+.25*cavity;
+          reflectedLight.indirectDiffuse += diffuseColor.rgb*vec3(.096,.13,.18)*wrap;
+          reflectedLight.directSpecular *= .12;
+        }
         // a little light through the leaves
         reflectedLight.indirectDiffuse *= 1.15;`);
   };

@@ -14,7 +14,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const V = (x:number,y:number,z:number) => new T.Vector3(x,y,z);
 const PI = Math.PI;
-const lathe = (profile: number[][], n = 14) => new T.LatheGeometry(profile.map(([r,h]) => new T.Vector2(r,h)),n);
 function rod(a:T.Vector3, b:T.Vector3, radius:number) {
   const dir = b.clone().sub(a);
   return new T.CylinderGeometry(radius,radius,dir.length(),7)
@@ -27,51 +26,96 @@ export function marketStall(b:Builder, x:number,z:number,yaw:number, i:number) {
   const [wx,wz] = toWorldXZ(x,z,[0,0]);
   const datum = b.absY;
   b.absY = fastTerrain(wx,wz);
-  const add = (m:MatName,g:T.BufferGeometry,solid=false) =>
-    b.add(g.rotateY(yaw).translate(x,0,z), m, undefined, solid,true,true);
   const a=new Acc(), c=Math.cos(yaw),sn=Math.sin(yaw);
   const f=Frame.facade(x,z,c,-sn,sn,c);
   // The collision volumes stay inside the bowed frame.
   b.collide(new T.BoxGeometry(2.22,.88,.86).rotateY(yaw).translate(x,.44,z));
   for(const sign of [-1,1])b.collide(new T.CylinderGeometry(.075,.085,2.47,6).translate(...f.p(sign*1.07,1.2,.26).toArray()));
-  marketFrame(a,f,i);
-  const pot=(u:number,q:number,h:number,r:number)=>jar(a,f,u,q,h,r,rand,.891);
-  for(let j=0;j<3;j++) pot((j-1)*.49+.04, .19, .28+rand()*.25,.13+rand()*.063);
+  const hanger=marketFrame(a,f,i);
+  // Follow the rim into the bowl. Acc drops the collapsed half of every
+  // quad at the poles. A little twist breaks the line of the wickerwork.
+  function turned(m:MatName,u:number,y:number,w:number,profile:number[][],n:number) {
+    const rings=profile.map(([r,h],k)=>Array.from({length:n},(_,j)=>{
+      const t=2*PI*j/n+.061*k;
+      const d=r*(1+.038*Math.cos(t*3+i+2*w)+.018*Math.sin(t*5+h));
+      return f.p(u+d*Math.cos(t),y+h+d*.024*Math.cos(t*2+u),w+d*Math.sin(t));
+    }));
+    for(let k=1;k<rings.length;k++) for(let j=0;j<n;j++){
+      const l=(j+1)%n,lo=rings[k-1],hi=rings[k];
+      a.quad(m,lo[j],hi[j],hi[l],lo[l]);
+    }
+  }
+  const pot=(u:number,q:number,h:number,r:number)=>jar(a,f,u,q,h,r,rand,.89);
+  for(let j=0;j<3;j++) pot((j-1)*.52+.03,.252,.27+rand()*.24,.116+rand()*.044);
   if(i%2) {
-    for(let j=0;j<5;j++) pot((j-2)*.36,-.18,.16+rand()*.14,.1+rand()*.05);
+    for(let j=0;j<5;j++) pot((j-2)*.337,-.181,.16+rand()*.14,.096+rand()*.038);
   } else {
-    for(const u of [-.43,.43]) {
-      add('straw', lathe([[.19,0],[.28,.12],[.3,.16],[.26,.18],[.22,.14],[0,.13]],16).translate(u,.89,-.14));
-      for(let n=0;n<4;n++) add('wood',new T.TorusGeometry(.23+n*.019,.008,4,16).rotateX(PI/2).translate(u,.95+n*.034,-.14));
-      for(let n=0;n<14;n++) {
-        const a=n*2.4, r=.053*Math.sqrt(n);
+    for(const u of [-.415,.415]) {
+      const w=-.182;
+      turned('straw',u,.891,w,[[.154,0],[.212,.046],[.25,.124],[.265,.145],[.254,.16],[.232,.154],[.206,.103],[0,.102]],16);
+      for(const [h,r] of [[.065,.224],[.132,.256]]){
+        turned('wood',u,.891,w,[[r-.012,h-.013],[r+.008,h],[r,h+.009]],16);
+      }
+      // Apples and the last winter pears. Raised middle layer rests on the
+      // inner ring instead of a grid of intersecting polyhedra.
+      for(let j=0;j<12;j++) {
+        const t=j*PI*.25+(j<8?0:.34),r=j<8?.17:.076;
+        const q=u+r*Math.cos(t),v=w+r*Math.sin(t);
+        const h=j<8 ? .992 : 1.059;
         if(i===0 || i===4) {
-          const pos=V(u+r*Math.cos(a),1.078-r*.34,-.14+r*Math.sin(a)).applyAxisAngle(V(0,1,0),yaw);
-          const [gx,gz]=toWorldXZ(x+pos.x,z+pos.z,[0,0]);
-          if(placeProp(null,'food_apple_01',x+pos.x,pos.y+b.absY-fastTerrain(gx,gz),z+pos.z,a,1.14,{raw:true})) continue;
+          const pos=f.p(q,h,v),[gx,gz]=toWorldXZ(pos.x,pos.z,[0,0]);
+          if(placeProp(null,'food_apple_01',pos.x,h+b.absY-fastTerrain(gx,gz),pos.z,t,1.14,{raw:true})) continue;
         }
-        add(i===2?'leaf':'straw',new T.IcosahedronGeometry(.055+rand()*.01,0).scale(1,.69,1.21).rotateY(a)
-          .translate(u+r*Math.cos(a),1.12-r*.34,-.14+r*Math.sin(a)));
+        const pear=i===2||i===6;
+        const profile=pear
+          ? [[0,0],[.044,.009],[.058,.042],[.05,.071],[.029,.096],[.022,.118],[0,.121]]
+          : [[0,0],[.045,.012],[.057,.044],[.054,.078],[.032,.095],[0,.09]];
+        turned(pear?'leek':'beet',q,h,v,profile,8);
+        if(j>=8) stroke(a,'wood',[f.p(q,h+.085,v),f.p(q-.015,h+(pear ? .14 : .109),v+.009)],.006,.004,4);
       }
     }
   }
-  // Tied bundles hung at one end, heavy jars at the feet and a folded
-  // cloth over the counter. The market has room at both ends of each stand.
   const side=i%2?1:-1;
-  for(let k=0;k<4;k++){
-    const u=side*(.98-.152*k), len=.29+rand()*.28;
-    stroke(a,'wood',[f.p(u,2.3,.26),f.p(u,2.17,.26)],.012);
-    for(let j=-1;j<=1;j++)
-      stroke(a,i%3?'straw':'leaf',[f.p(u,2.18,.26),f.p(u+.024*j,2.09,.26),f.p(u+j*.063,2.17-len+.073*rand(),.27+j*.034)],.014,.051,4);
+  if(i===2 || i===5) {
+    // A small equal-arm balance. A bronze weight holds one pan lower.
+    const u=-.48, v=.26;
+    stroke(a,'straw',[hanger(u),f.p(u,1.994,v)],.009);
+    stroke(a,'bronze',[f.p(u-.292,1.964,v),f.p(u,1.998,v),f.p(u+.292,2.032,v)],.015,.012);
+    for(const sign of [-1,1]){
+      const x=u+sign*.266,y=1.61+sign*.031;
+      for(let j=0;j<3;j++){
+        const t=j*PI*2/3;
+        stroke(a,'straw',[f.p(x,y+.383,v),f.p(x+.131*Math.cos(t),y+.048,v+.131*Math.sin(t))],.005,.004,4);
+      }
+      turned('bronze',x,y,v,[[0,0],[.083,.009],[.129,.036],[.14,.052],[.131,.055],[.082,.015],[0,.008]],12);
+      if(sign<0)turned('iron',x,y+.008,v,[[.034,0],[.044,.023],[.032,.044],[0,.048]],8);
+    }
+  } else {
+    // Tie the drying herb bundles directly to the beam.
+    for(let k=0;k<3;k++){
+      const u=side*(.81-.188*k), tie=hanger(u),y=tie.y-.18-.14*rand();
+      stroke(a,'straw',[tie,f.p(u,y,.26)],.01,.014);
+      for(let j=-1;j<=1;j++){
+        const length=.186+.099*rand();
+        stroke(a,i%3?'straw':'leek',[f.p(u,y+.033,.26),f.p(u+.015*j,y-.08,.26),
+          f.p(u+j*.056,y-length,.27+j*.036)],.009,.033,6);
+      }
+    }
   }
   for(const [u,w,h] of [[-.57,.13,.72],[.05,.12,.58],[.53,-.11,.53]]) jar(a,f,u,w,h,h*.37,rand);
   if(i%2) fuel(a,f,side*1.54,0,.78,.71,.61,rand);
   else jar(a,f,side*1.49,.08,.91,.294,rand);
+  turned('clay',.896,.888,-.271,[[.05,0],[.082,.03],[.07,.065],[.024,.074],[0,.057]],12);
+  stroke(a,'clay',[f.p(.896,.935,-.271),f.p(.896,.952,-.375)],.029,.02);
   a.flush(b,false,true);
-  // Open oil lamp, with a wick in a pinched nozzle.
-  add('clay',lathe([[.05,0],[.082,.03],[.07,.065],[.024,.074],[0,.057]]).translate(.87,.89,-.28));
-  add('clay',rod(V(.87,.94,-.28),V(.87,.957,-.38),.022));
-  b.lamp('oil',V(.87,.973,-.38).applyAxisAngle(V(0,1,0),yaw).add(V(x,0,z)));
+  if(b.mode!=='collide'){
+    // Lamps usually bend with masonry. Here the lamp and its flame
+    // share the rigid counter's site transform, down to the wick.
+    const wick=f.p(.896,.97,-.375),[lx,lz]=toWorldXZ(wick.x,wick.z,[0,0]);
+    b.lamp('oil',wick);
+    b.flames[b.flames.length-1].pos.set(lx,b.absY+wick.y,lz);
+    b.lamps[b.lamps.length-1].pos.set(lx,b.absY+wick.y+.05,lz);
+  }
   b.absY=datum;
 }
 

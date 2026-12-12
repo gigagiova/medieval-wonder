@@ -1,5 +1,7 @@
+import { FARMS } from '../benevento/farmsteads';
 import { laneCosts } from './navigation';
 import * as THREE from 'three';
+import { castSpeaker } from './tales';
 import { stories } from './stories';
 import { makePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
 import * as Props from './props';
@@ -154,6 +156,12 @@ const G: Record<GroupId, GroupDef> = {
     outfits: [['soldier', 'soldier']], title: 'Vulgar de Sepino', names: N.bulgar, skin: SKIN.bulgar,
     dress: (r) => ({ tunic: pick(r, mix(P.weld, P.madder)), over: pick(r, P.undyed), head: pick(r, P.undyed), belt: 0x24170e, kinds: ['twill', 'felt', 'tabby'] }),
     gear: () => ({ arms: true, cap: true }), beard: [0.6, 1.0], hair: [0x1c1510, 0x2a1d15], speed: 1.2,
+  },
+  agricola: {
+    belt: 'cord', outfits: [['peasantHood', 'peasant'], ['peasantCloak', 'peasant']],
+    title: 'agricola', names: N.latinM, skin: SKIN.outdoor,
+    dress: r => ({ tunic: pick(r, P.weld), over: pick(r, P.brown), head: pick(r, P.undyed), belt: 0x503827, kinds: ['twill', 'felt', 'tabby'] }),
+    gear: r => r() < .5 ? { basket: true } : { bucket: true }, beard: [.55, 1], grey: [.1,.52],
   },
   aldius: {
     belt: 'leather', buckle: 'iron',
@@ -395,6 +403,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   // Children never get the older scanned face; the old may.
   const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
   const p = makePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face });
+  castSpeaker(p, id, o.stationKey);
   return { person: p, speed: g.speed ?? (role === 'soldier' ? 1.3 : 1.15) };
 }
 const mulberry = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -449,9 +458,14 @@ interface Station {
   /** Authored indoor posts have a level floor above the underlying terrain. */
   floor?: number;
 }
+const farmNames: Record<string, string> = { appia: 'Felix', latina: 'Ursus', rufina: 'Leo' };
 const STATIONS: Station[] = [
+  ...FARMS.map(({id, yard: [x, z], nx, nz}): Station => ({
+    id: 'farm-' + id, at: `p:${x},${z}`, face: `p:${x+nx},${z+nz}`,
+    kind: 'post', street: false, who: ['agricola'], names: {0: farmNames[id]},
+  })),
   // Porta Aurea and the Via Traiana: guards, pilgrims bound for Monte Gargano, the smith inside the gate, the Greek household.
-  { id: 'aureaGuard', at: 'g:aurea', kind: 'guard', who: ['arimannus', 'arimannus'] },
+  { id: 'aureaGuard', names: {1: 'Ansprand'}, at: 'g:aurea', kind: 'guard', who: ['arimannus', 'arimannus'] },
   { id: 'aureaPilgrims', at: 'g:aurea', off: [-14, 5], kind: 'group', who: ['peregrinus', 'peregrinus', 'negotiator'] },
   { id: 'hilarius', at: 't:Sanctus Hilarius', off: [4, 1], kind: 'kneel', who: ['peregrinus'], face: 'l:Sanctus Hilarius ad Portam Auream', street: false },
   { id: 'hilariusGreeks', at: 't:Sanctus Hilarius', off: [-1, -5], kind: 'group', who: ['graeca', 'graecus'], street: false },
@@ -498,10 +512,10 @@ const STATIONS: Station[] = [
   { id: 'calcaria', at: 'l:Amphitheatrum', off: [0, -48], kind: 'work', who: ['calcarius', 'calcarius'], prop: 'kiln' },
   { id: 'catena', at: 'l:Turris Catenae', off: [-8, 4], kind: 'post', who: ['arimannus'], street: false },
   { id: 'molendinum', at: 'l:Molendinum', off: [2, -8], kind: 'work', who: ['molendinarius', 'servus'], prop: 'sacks', street: false },
-  { id: 'lavandariae', at: 'r:Sabbatus@-700,-20', kind: 'kneel', who: ['lavandaria', 'lavandaria', 'lavandaria'], prop: 'laundry' },
-  { id: 'quadraginta', at: 't:Porticus Romanae', off: [2, 4], kind: 'group', who: ['monachus', 'mendicus'], street: false },
+  { id: 'lavandariae', at: 'r:Sabbatus@-700,-20', kind: 'kneel', who: ['lavandaria', 'lavandaria'], prop: 'laundry' },
+  { id: 'quadraginta', at: 't:Porticus Romanae', off: [2, 4], kind: 'post', who: ['monachus'], street: false, face: 't:Porticus Romanae' },
   // Outside the walls: the nuns, the Lombard graves, the walnut stump, the Iseum.
-  { id: 'sanctusPetrus', at: 't:Sanctus Petrus', off: [2.5, 2.5], kind: 'group', who: ['sanctimonialis', 'sanctimonialis', 'rustica'], street: false },
+  { id: 'sanctusPetrus', at: 't:Sanctus Petrus', off: [2.5, 2.5], kind: 'group', who: ['sanctimonialis', 'sanctimonialis'], street: false },
   { id: 'coemeterium', at: 'l:Coemeterium Langobardorum', off: [3, 12], kind: 'kneel', who: ['langobarda'], face: 'l:Coemeterium Langobardorum', street: false },
   { id: 'coemeterium2', at: 'l:Coemeterium Langobardorum', off: [-4, 16], kind: 'post', who: ['senexLangobardus'], face: 'l:Coemeterium Langobardorum', street: false },
   { id: 'nux', at: 'l:Nux Sacra', off: [5, 7], kind: 'post', who: ['anus'], face: 'l:Nux Sacra', street: false },
@@ -530,7 +544,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
   const walkers: { p: Person; origin: THREE.Vector3; travel: Travel }[] = [];
   const blocks = new Map<THREE.Object3D, THREE.Box3>();
   const samples: { x: number; z: number; st: number; s: number }[] = [];
-  const cost = laneCosts(data.raster,data.codes.street,data.roads);
+  const cost = laneCosts(data.raster,data.codes.street);
   let cool = 0, t = 0, walkSeed = 1;
   let centres: { st: Station; c: ReturnType<typeof where> }[] = [];
   const queue: (() => void)[] = [];

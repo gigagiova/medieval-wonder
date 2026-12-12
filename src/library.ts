@@ -198,12 +198,14 @@ interface BookInst { v: Variant; m: THREE.Matrix4; color: THREE.Color }
 /** An open codex: two page surfaces bent up from the gutter, textured with a written spread. */
 function openBook(w: number, h: number, t: number) {
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-  const nu = 16, nv = 3;
+  const nu = 12, nv = 4;
   for (const side of [-1, 1]) {
     const base = pos.length / 3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const u = i / nu;
-      const y = t * (0.35 + 0.65 * Math.sqrt(Math.min(1, u / 0.22))) - t * 0.12 * u * u + Math.sin(u * 9 + side) * 0.0015;
+      const y = t * (0.35 + 0.65 * Math.sqrt(Math.min(1, u / 0.22))) - t * 0.12 * u * u
+        + Math.sin(u * 9 + side + 2 * j/nv) * .0016 * u
+        + (.002 + .002 * side * (2*j/nv-1)) * u ** 6;
       pos.push(side * u * w, y, -h / 2 + (h * j) / nv);
       uv.push(side < 0 ? 0.5 - 0.5 * u : 0.5 + 0.5 * u, 1 - j / nv);
     }
@@ -217,7 +219,29 @@ function openBook(w: number, h: number, t: number) {
   pages.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   pages.setIndex(idx);
   pages.computeVertexNormals();
-  const block = merge([bx(w * 0.98, t * 0.55, h * 0.99, -w / 2, t * 0.28, 0), bx(w * 0.98, t * 0.55, h * 0.99, w / 2, t * 0.28, 0)]);
+  // Follow the curled parchment right out to the cut edges. Both
+  // leaves meet at the same gutter. Each edge shares its top coordinates
+  // with the written page, so even the raised corners have solid sides.
+  const end = (nu + 1) * (nv + 1);
+  const row = (j: number) => Array.from({length:2*nu+1}, (_, i) =>
+    j*(nu+1) + (i <= nu ? nu-i : end+i-nu));
+  const edge = (offset: number) => Array.from({length:nv+1}, (_, j) => offset + j*(nu+1) + nu);
+  const skirts = [row(0), edge(end), row(nv).reverse(), edge(0).reverse()];
+  const block = merge(skirts.map(line => {
+    const xyz: number[] = [], tex: number[] = [], faces: number[] = [];
+    line.forEach((p,i) => {
+      const [x,y,z] = pos.slice(3*p,3*p+3), u = i/(line.length-1);
+      xyz.push(x, 0, z, x, y, z);
+      tex.push(u, 0, u, 1);
+      const a=i*2;
+      if (i) faces.push(a-2,a-1,a+1,a-2,a+1,a);
+    });
+    const g = new THREE.BufferGeometry().setIndex(faces);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2));
+    g.computeVertexNormals();
+    return g;
+  }));
   const boards = merge([
     bx(w + 0.012, 0.008, h + 0.014, -(w + 0.012) / 2, -0.004, 0, 0, 0, -0.025),
     bx(w + 0.012, 0.008, h + 0.014, (w + 0.012) / 2, -0.004, 0, 0, 0, 0.025),
@@ -315,7 +339,7 @@ function activate() {
 
 // ------------------------------------------------------------ the room
 
-export function buildLibrary(b: Builder, scene: THREE.Scene) {
+export function buildLibrary(b: Builder, scene: THREE.Scene, sharedAisle = false) {
   const m = materials();
   const parts = new Parts();
   const books: BookInst[] = [];
@@ -327,7 +351,7 @@ export function buildLibrary(b: Builder, scene: THREE.Scene) {
   // own base, like the walls and floor around it.
   const anchor = (x: number, y: number, z: number) => field(x, y, z, 'wood', off.set(0, 0, 0)).clone();
 
-  shell(b);
+  shell(b, sharedAisle);
 
   // --- armaria along the west wall (north of the door) and the east wall (north half)
   let z = PZ + 0.3;
@@ -410,13 +434,16 @@ function addMeshes(parts: Parts, books: BookInst[], m: ReturnType<typeof materia
 }
 
 /** Hall walls, door, windows, timber ceiling, roof, floor. */
-function shell(b: Builder) {
+function shell(b: Builder, sharedAisle: boolean) {
   const cz = (Z0 + Z1) / 2, cx = (X0 + X1) / 2, L = Z1 - Z0;
   const wx = X0 + T / 2, ex = X1 - T / 2;
-  // West wall with the arched door at z = -50.
-  b.box('rubble', T, H, -51.4 - Z0, wx, -0.3, (Z0 - 51.4) / 2, 0.004);
-  b.geo('brick', arcadeGeo(2.8, H + 0.3, T + 0.04, 1, 1.3, 2.05), wx, -0.3, -50, Math.PI / 2);
-  b.box('rubble', T, H, Z1 + 48.6, wx, -0.3, (Z1 - 48.6) / 2, -0.006);
+  // The full basilica already supplies this wall and passage. The
+  // standalone library scene needs its own west wall.
+  if (!sharedAisle) {
+    b.box('rubble', T, H, -51.4 - Z0, wx, -0.3, (Z0 - 51.4) / 2, 0.004);
+    b.geo('brick', arcadeGeo(2.8, H + 0.3, T + 0.04, 1, 1.3, 2.05), wx, -0.3, -50, Math.PI / 2);
+    b.box('rubble', T, H, Z1 + 48.6, wx, -0.3, (Z1 - 48.6) / 2, -0.006);
+  }
   b.box('rubble', T, H, L, ex, -0.3, cz, -0.004);
   b.box('rubble', X1 - X0, H, T, cx, -0.3, Z0 + T / 2, 0.005);
   b.box('rubble', X1 - X0, H, T, cx, -0.3, Z1 - T / 2, -0.004);
@@ -436,8 +463,8 @@ function shell(b: Builder) {
   b.box('plaster', 0.03, H - 0.3, -51.45 - IZ0, IX0 + 0.015, 0, (IZ0 - 51.45) / 2, 0, false);
   b.box('plaster', IX1 - IX0, H - 0.3, 0.03, cx + 0.05, 0, IZ0 + 0.015, 0, false);
   // Door leaf standing open, a worn marble threshold.
-  const s = 1.25;
-  b.box('wood', 0.07, 2.3, 1.3, IX0 + Math.sin(s) * 0.65, 0, -50.65 + Math.cos(s) * 0.65, s, false);
+  const s = sharedAisle ? 1.58 : 1.6;
+  b.box('wood', 0.07, 2.3, 1.3, IX0 + Math.sin(s) * 0.65, 0, (sharedAisle ? -50.78 : -50.67) + Math.cos(s) * 0.65, s, false);
   b.box('marble', T + 0.2, 0.08, 1.4, wx, -0.06, -50, 0.02, false);
   // Small windows: shutters inside, firelight leaking out.
   for (const wz of [-60.3, -56.9, -52.5, -48.7, -45.9]) {
@@ -446,7 +473,10 @@ function shell(b: Builder) {
     b.box('wood', 0.06, 0.62, 0.46, IX1 - 0.06, y, wz, R(-0.05, 0.05), false);
     b.box('brick', 0.12, 0.12, 0.7, IX1 - 0.04, y + 0.66, wz, 0, false);
   }
-  for (const wz of [-57.8, -46.3]) b.box('window', 0.06, 0.6, 0.4, X0 - 0.02, R(2.3, 2.5), wz, 0, false);
+  for (const wz of [-57.8, -46.3]) {
+    const sill = R(2.3, 2.5);
+    if (!sharedAisle) b.box('window', .06, .6, .4, X0 - .02, sill, wz, 0, false);
+  }
   // Timber ceiling on irregular beams; low roof of coppi above.
   b.box('wood', IX1 - IX0 + 0.1, 0.07, IZ1 - IZ0 + 0.1, cx, H - 0.37, cz, 0, false);
   for (let bz = IZ0 + R(0.6, 1); bz < IZ1 - 0.3; bz += R(1.3, 1.9)) {
@@ -656,7 +686,7 @@ function lectern(b: Builder, parts: Parts, m: ReturnType<typeof materials>, x: n
   parts.add('leather', ob.boards, om);
   // Bronze bosses on the boards of the gospel book.
   for (const s of [-1, 1]) for (const bz of [-0.17, 0.17]) {
-    parts.add('bronze', new THREE.SphereGeometry(0.014, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), om.clone().multiply(M(s * 0.5, -0.008, bz, 0, Math.PI)));
+    parts.add('bronze', new THREE.SphereGeometry(0.014, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), om.clone().multiply(M(s * .283, -.004, bz, 0, Math.PI)));
   }
   readables.push({ pos: new THREE.Vector3(0, 0.05, 0).applyMatrix4(om), text, page: 0, seed: 21, open: true });
   // Candles either side of the gospel.

@@ -54,16 +54,42 @@ Plastic is rarely specular in this game (world specular is already ~0):
 
 | Technique | Fixes | Phone cost | Status |
 |---|---|---|---|
-| Analytic height fog (closed-form integral), world-anchored density | flat grey veil; noise "slapped on" the screen | ~2 fetches | adopted (`applyAtmos`) |
-| Ray-marched shadowed in-scattering of the key light through the light field, half res | light shafts, layered depth | 12 fetches at ¼ of the pixels | adopted (`src/shafts.ts`) |
+| Analytic height fog (closed-form integral) | gentle depth cue at every distance | arithmetic only | adopted (`applyAtmos`) |
+| Shadowed scattering and drifting banks integrated along the same ray | mist in hollows, clear faces and sheltered rooms | 12 pairs of field and noise reads at ¼ of the pixels | adopted (`src/shafts.ts`) |
 | Analytic lamp halos (1/(h²+t²) integrated in closed form) | warm pools in the cold mist | per lamp ALU, skipped for dark lamps | kept |
 | Mist dimmed by sky visibility | interiors not filled with outdoor haze | 1 fetch | adopted |
 
 ### Winter streets
 
-The moving veils in `applyAtmos` reuse the height integral, both noise lookups and
-the existing sky test. Extra haze begins 3.5 m from the eye and fades under
-cover. The lamp halos and underground fog keep their original response.
+The even haze uses a closed-form integral in `applyAtmos`. The renderer and
+visibility test share its density constants. The extra winter mist moves
+through the world with the flurries. Previously the noise at the far end of
+each ray controlled all the air in front of it. A change of background
+could change the whole foreground.
+
+Now the light shaft pass samples moving banks along each ray. Each interval
+uses exponential transmittance. The light field supplies the local ground
+height and shelter under roofs. The extra mist builds up from two to nine
+metres away, thins over the roofs and fades underground. The pass stores
+opacity, integrated illumination and distance in unused channels. Four
+depth-weighted samples reconstruct the result around doorways and faces.
+The changes reuse the existing render targets and remove two material
+texture lookups. Their actual frame cost depends on overdraw and the GPU.
+
+References include Sébastien Hillaire’s [Physically-Based Volumetric Lighting
+in Frostbite](https://advances.realtimerendering.com/s2015/index.html) for
+light transport through a segment and Kopf et al., [Joint Bilateral
+Upsampling](https://johanneskopf.de/publications/jbu/) for using full-resolution
+geometry to reconstruct a lower-resolution signal.
+
+The WebGL2 shader probe below isolates the same pairs of occluders at
+eight depths. The far plane and floor use constant base colours to expose
+the atmospheric gradient. Both images use the same camera and clock.
+These are diagnostic images with no game assets or final colour grade.
+
+| Earlier | Revised |
+|---|---|
+| ![Surface samples](benevento/mist/before.png) | ![Integrated air](benevento/mist/after.png) |
 
 `makeSnow` in `src/materials.ts` replaces the outdoor dust draw with a single
 world-space point cloud. Each flake drifts at its own speed. The vertex shader

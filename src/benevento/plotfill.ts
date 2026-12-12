@@ -1,3 +1,4 @@
+import { farmPlan, type FarmId } from './farmsteads';
 import { rng } from '../builder';
 import {houseRow, type Remnant, type Shell} from './remains';
 import type { P2 } from './geo';
@@ -19,6 +20,7 @@ export type PlotKind =
   | 'pomarium' | 'casalinum' | 'calcaria' | 'coemeterium' | 'area';
 
 export interface PlotInput {
+  farm?: FarmId;
   pts: P2[]; kind: PlotKind; seed: number;
   /** Unwalled: a drawn cell or wide part of the lane spaces that the lanes run through; things keep clear of the way. */
   open?: boolean;
@@ -79,6 +81,7 @@ export function planPlot(p: PlotInput): PlotPlan {
 
 function makePlan(p: PlotInput): PlotPlan {
   const out = empty();
+  if (p.farm) return farmPlan(p.farm, out);
   if (p.kind==='verge' && p.free) {
     const [x,z,r]=p.free;
     const rand=rng(p.seed), ry=-.375+(rand()<.5?Math.PI/2:0)+.14*(rand()-.5);

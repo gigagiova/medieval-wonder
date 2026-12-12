@@ -1,3 +1,6 @@
+import { questions } from './npc/tales';
+import { dialogueChoices } from './npc/tales/choices';
+import type { Question } from './npc/tales/types';
 import { Navigation, advance, depart, stride, walkerClearance, type Journey, type WalkMap } from './npc/navigation';
 import type { MeshBVH } from 'three-mesh-bvh';
 import { Resident, facesFor, loadResidents } from './people/resident';
@@ -1602,7 +1605,7 @@ class Town {
       if (a.p.lamp) { const i = this.o.lamps.indexOf(a.p.lamp); if (i >= 0) this.o.lamps.splice(i, 1); }
     }
     this.agents = [];
-    this.ui.close();
+    this.ui.dispose();
   }
 
   private walk(a: Agent, dt: number, player: THREE.Vector3) {
@@ -1617,7 +1620,7 @@ class Town {
     const p = a.p, W = p.want;
     for (const n of ANIMS) W[n] = 0;
     if (a.mode === 'talk') {
-      const gesture = p.lines[(p.line + p.lines.length - 1) % p.lines.length].bless ? 'bless' : 'talk';
+      const gesture = this.blessing ? 'bless' : 'talk';
       const duration = p instanceof Resident ? p.gestureLength : p.gestureDuration(gesture);
       W[gesture] = 1-THREE.MathUtils.smoothstep(a.talkCycle, duration*.64, duration);
       W.idle = 1-W[gesture];
@@ -1768,9 +1771,18 @@ class Town {
     if (a.partner) { a.partner.mode = 'walk'; a.partner.partner = null; a.partner = null; }
     const p = a.p;
     const line = p.lines[p.line % p.lines.length];
-    p.startGesture(line.bless ? 'bless' : 'talk');
     p.line++;
-    this.ui.say(`${p.name} · ${p.title}`, line);
+    this.speak(a, line);
+  }
+
+  private blessing = false;
+  private speak(a: Agent, line: Line, reply?: Question) {
+    if (a !== this.talking) return;
+    const p = a.p;
+    a.talkCycle = 0;
+    this.blessing = !!line.bless;
+    p.startGesture(this.blessing ? 'bless' : 'talk');
+    this.ui.say(`${p.name} · ${p.title}`, line, questions(p, reply), q => this.speak(a, q, q));
   }
 
   private endTalk() {
@@ -1806,11 +1818,17 @@ function makeUI() {
   #talkbtn:focus-visible { outline: 2px solid #e8c88a; outline-offset: 3px; }
   #speech { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%) rotate(-0.4deg);
     bottom: max(92px, calc(env(safe-area-inset-bottom, 0px) + 84px)); width: min(560px, calc(100vw - 32px)); box-sizing: border-box;
-    padding: 14px 20px 15px; border-radius: 4px 7px 5px 6px; color: #2a1c0e; cursor: pointer;
+    padding: 14px 20px 15px; border-radius: 4px 7px 5px 6px; color: #2a1c0e; max-height: 52dvh; overflow-y: auto; touch-action: pan-y;
     background: radial-gradient(ellipse at 20% 15%, rgba(255,250,230,0.5), transparent 60%), radial-gradient(ellipse at 85% 90%, rgba(120,80,30,0.25), transparent 55%),
       linear-gradient(175deg, #e8dbb8, #d9c79d 60%, #cdb88a);
     box-shadow: 0 6px 24px rgba(0,0,0,0.6), inset 0 0 30px rgba(110,70,20,0.35); border: 1px solid rgba(80,50,20,0.55);
     font-family: 'IM Fell English', Georgia, serif; opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+  #speech .questions:not(:empty) { border-top: 1px solid #81593266; margin-top:8px; padding-top:3px; display:flex; flex-wrap:wrap; gap:0 15px; }
+  #speech .questions button { display:flex; gap:7px; align-items:center; color:#612e18; padding:5px 2px; min-height:34px; text-align:left; font:16px 'IM Fell English',Georgia,serif; }
+  #speech .questions button::before { content:attr(data-number); font:14px Georgia,serif; color:#85532b; }
+  #speech .questions button.clue { color:#8a261c; }
+  #speech .questions button:is(:hover,:focus-visible), body.locked #speech .questions [aria-current] { text-decoration:underline; text-underline-offset:4px; }
+  body.touch #speech .questions button { min-height:42px; }
   #speech.open { opacity: 1; pointer-events: auto; }
   #speech .who { font-family: 'UnifrakturMaguntia', serif; font-size: 18px; color: #6e2412; margin-bottom: 6px; }
   #speech .la { margin: 0 0 8px; font-size: 19px; font-style: italic; line-height: 1.35; }
@@ -1821,11 +1839,11 @@ function makeUI() {
   @media (orientation: portrait) and (min-height: 521px) {
     body.touch #speech {
       top: calc(var(--top, 18px) + 56px); bottom: auto;
-      max-height: 29vh; max-height: 29dvh; overflow-y: auto; touch-action: pan-y;
+      max-height: 36vh; max-height: 36dvh; overflow-y: auto; touch-action: pan-y;
     }
   }
   /* Short screens (landscape phones, small windows): up top, out of the speaker's way. */
-  @media (max-height: 520px) { #speech, body.touch #speech { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); width: min(520px, calc(100vw - 180px)); padding: 9px 14px 10px; }
+  @media (max-height: 520px) { #speech, body.touch #speech { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); width: min(520px, calc(100vw - 135px)); max-height: 62dvh; padding: 9px 14px 10px; }
     #speech .who { font-size: 15px; margin-bottom: 3px; } #speech .la { font-size: 15px; margin-bottom: 4px; } #speech .en { font-size: 13px; } }`;
   document.head.appendChild(style);
   const btn = document.createElement('button');
@@ -1840,6 +1858,7 @@ function makeUI() {
   panel.setAttribute('aria-live', 'polite');
   panel.innerHTML = `<div class="who"></div><p class="la" lang="la"></p><p class="en"></p>`;
   document.body.append(btn, panel);
+  const choices = dialogueChoices(panel);
   const ui = {
     onActivate: () => {},
     show(v: boolean, text: string, who: string) {
@@ -1849,18 +1868,20 @@ function makeUI() {
       small.textContent = who;
       btn.setAttribute('aria-label', text === 'Goodbye' ? 'Say farewell' : `Speak with ${who}`);
     },
-    say(who: string, l: Line) {
+    say(who: string, l: Line, items: Question[], answer: (q: Question) => void) {
+      choices.set(items, answer);
       panel.querySelector('.who')!.textContent = who;
       panel.querySelector('.la')!.textContent = `“${l.la}”`;
       panel.querySelector('.en')!.textContent = l.en;
       panel.scrollTop = 0;
       panel.classList.add('open');
     },
-    close() { panel.classList.remove('open'); },
+    close() { panel.classList.remove('open'); choices.set([], () => {}); },
+    dispose() { choices.dispose(); btn.remove(); panel.remove(); style.remove(); },
   };
   const go = (e: Event) => { e.stopPropagation(); ui.onActivate(); };
   btn.addEventListener('click', go);
-  panel.addEventListener('click', go);
+
   for (const el of [btn, panel]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
   return ui;
 }

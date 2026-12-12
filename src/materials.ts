@@ -1,4 +1,5 @@
 import { stock, paperGLSL } from './people/paper';
+import { FOG } from './fogcull';
 import { eveningSky } from './atmosphere';
 import * as THREE from 'three';
 import { NLAMP, noiseGLSL, atmosGLSL, surfaceGLSL } from './shaders';
@@ -59,7 +60,7 @@ export const shared = {
   // Light field (see lightfield.ts): baked sun shadow height + mean town heights.
   uLF: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
   uLFBox: { value: new THREE.Vector4(0, 0, 1, 0) },
-  uFogK: { value: new THREE.Vector4(0.0085, 0.015, 0.143, 38) },
+  uFogK: { value: new THREE.Vector4(FOG.haze, FOG.dens, FOG.b, FOG.sky) },
 };
 
 

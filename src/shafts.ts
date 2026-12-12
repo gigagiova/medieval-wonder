@@ -2,16 +2,10 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { shared } from './materials';
 
-// Light in the mist. The materials fog every surface with an evenly lit
-// mist; this pass adds what the key light (the bright west) scatters towards
-// the eye from the parts of the mist it actually reaches. The town's shadow
-// volume comes from the light field (one fetch per step), so the mist over a
-// shaded alley stays dark while the air over roofs, squares and through gaps
-// glows: shafts and layered depth instead of a flat grey veil.
-//
-// Cost: one march of 12 steps at half resolution (a quarter of the pixels),
-// then a full-resolution composite that also does the NaN guard the bloom
-// needs (so it replaces a pass rather than adding one).
+// Integrate drifting banks in the same quarter-pixel-count march used for
+// scattered western light. Reuse the colour target: R sunlit air, G bank
+// opacity, B sky illumination in that bank, A distance to the first surface.
+// No additional render targets or transparent geometry.
 
 const march = /* glsl */ `
   uniform sampler2D tDepth;
@@ -19,16 +13,9 @@ const march = /* glsl */ `
   uniform vec3 uCam;
   uniform sampler2D uLF; uniform vec4 uLFBox;
   uniform vec4 uFogK; uniform float uFogBase; uniform float uUnder;
-  uniform vec2 uRes;
+  uniform sampler2D uNoise;
+  uniform float uTime;
   varying vec2 vUv;
-  float litAt(vec3 p){
-    vec2 uv = (p.xz - uLFBox.xy) * uLFBox.z;
-    vec2 e = min(uv, 1.0 - uv);
-    float inside = smoothstep(0.0, 0.1, min(e.x, e.y));
-    uv.y = 1.0 - uv.y;
-    float S = texture2D(uLF, uv).r;
-    return mix(0.75, smoothstep(S - 0.3, S + 1.5, p.y), inside * uLFBox.w);
-  }
   void main(){
     float d = texture2D(tDepth, vUv).r;
     vec4 ndc = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
@@ -37,50 +24,88 @@ const march = /* glsl */ `
     vec3 rd = wp - uCam; float L = length(rd); rd /= L;
     if (d >= 1.0) L = 140.0;
     float tMax = min(L, 90.0);
-    // Fixed (not animated) interleaved offset: no crawling noise; the
-    // composite's blur dissolves the pattern.
+    // Fixed interleaved offsets stratify samples without changing the
+    // path length. Each step covers its entire interval, including the last.
     float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    float T = 1.0, acc = 0.0;
+    float T = 1.0, acc = 0.0, bankT = 1.0, glow = 0.0;
     float t0 = 0.0;
+    vec2 breeze = vec2(.008,.005)*sin(.091*uTime);
     const int N = 12;
     for (int i = 1; i <= N; i++) {
-      // steps grow with distance: more of them near the eye
-      float f = (float(i) - 1.0 + j) / float(N);
+      float f = float(i) / float(N);
       float t1 = tMax * f * f;
-      float tm = 0.5 * (t0 + t1), dt = t1 - t0; t0 = t1;
+      float tm = mix(t0,t1,.17+.66*j), dt = t1 - t0;
+      t0 = t1;
       vec3 p = uCam + rd * tm;
+      vec2 uv = (p.xz - uLFBox.xy) * uLFBox.z;
+      vec2 e = min(uv, 1.0 - uv);
+      float inside = smoothstep(0.0, 0.12, min(e.x, e.y)) * uLFBox.w;
+      vec3 h = texture2D(uLF, vec2(uv.x,1.-uv.y)).rgb;
+      float sun = mix(.75, smoothstep(h.r - .3, h.r + 1.5, p.y), inside);
+      // The same height sample excludes sheltered interiors and cools
+      // the mist lying in narrow lanes. Street level follows the slope.
+      float openSky = 1. - inside*smoothstep(.4,2.2,h.g-p.y);
+      float sky = 1. - .65*inside*smoothstep(.1,6.,h.b-p.y);
+      float base = mix(uFogBase + 1., clamp(h.g,uFogBase-6.,uFogBase+7.), inside);
+      // Offset the three octaves with height. The broad rolls move with
+      // the snow and the thinner filaments shear across their tops.
+      float height = p.y - base;
+      vec2 wind = p.xz - vec2(.29,.13)*uTime;
+      // Swell and sink through the flow instead of extruding it
+      // vertically. The broad curl is constant over each ray.
+      vec2 q = wind * .0087 + p.y * vec2(.018,-.024) + breeze*height;
+      vec3 n = textureLod(uNoise,q,0.).rgb;
+      float roll = smoothstep(.414,.606,dot(n,vec3(.56,.29,.15)));
+      float pool = exp(-.58*max(0.,height - 1.8*roll));
+      float bank = openSky * pool * (.002 + .039*roll) * smoothstep(2.,9.,tm);
       float sig = uFogK.x + uFogK.y * exp(-uFogK.z * (p.y - uFogBase));
-      acc += T * sig * dt * litAt(p);
-      T *= exp(-sig * dt);
+      // Exact transmittance over each constant-density segment keeps a
+      // thick pocket from emitting more light than reaches it.
+      float through = exp(-bank * dt);
+      float total = through * exp(-sig * dt);
+      glow += bankT * (1.-through) * sky;
+      bankT *= through;
+      acc += T * (1.-total) * sun;
+      T *= total;
     }
-    // Beyond the march: evenly lit mist out to the surface (or the sky).
-    float sigF = uFogK.x + uFogK.y * exp(-uFogK.z * max(uCam.y + rd.y * tMax - uFogBase, 0.0));
-    acc += T * (1.0 - exp(-sigF * max(L - tMax, 0.0))) * 0.7;
-    gl_FragColor = vec4(acc * (1.0 - uUnder), 0.0, 0.0, 1.0);
+    acc += T * (1. - exp(-uFogK.x * max(L-tMax,0.))) * .7;
+    gl_FragColor = vec4(vec3(acc, 1. - bankT, glow) * (1. - uUnder), tMax);
   }`;
 
 const composite = /* glsl */ `
-  uniform sampler2D tDiffuse; uniform sampler2D tShaft;
-  uniform vec2 uTexel; uniform vec3 uKey; uniform vec3 uSunDir; uniform vec3 uCam;
+  uniform sampler2D tDiffuse, tShaft, tDepth; uniform vec3 uMist;
+  uniform vec2 uTexel; uniform vec3 uKey; uniform vec3 uSunDir;
   uniform mat4 uProjInv, uCamWorld;
   varying vec2 vUv;
   void main(){
     vec4 c = texture2D(tDiffuse, vUv);
     if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
     c.rgb = min(c.rgb, vec3(64.0));
-    // Four bilinear taps (a 4x4 tent over the half-res march).
-    float s = texture2D(tShaft, vUv + uTexel * vec2(-0.75, -0.75)).r
-            + texture2D(tShaft, vUv + uTexel * vec2(0.75, -0.75)).r
-            + texture2D(tShaft, vUv + uTexel * vec2(-0.75, 0.75)).r
-            + texture2D(tShaft, vUv + uTexel * vec2(0.75, 0.75)).r;
-    s *= 0.25;
-    vec4 vp = uProjInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0); vp /= vp.w;
-    vec3 rd = normalize((uCamWorld * vec4(vp.xyz, 1.0)).xyz - uCam);
+    // Depth-aware upsampling. Keep distant banks behind rooflines,
+    // faces and the edges of open doors rather than blurring across them.
+    float depth = texture2D(tDepth,vUv).r;
+    vec4 vp = uProjInv * vec4(vUv * 2.0 - 1.0, depth*2.-1., 1.0);
+    float L = min(length(vp.xyz) / max(vp.w, 1.e-6), 90.);
+    vec3 rd = mat3(uCamWorld) * normalize(vp.xyz);
+    vec2 xy = vUv / uTexel - .5, f = fract(xy);
+    vec3 air = vec3(0.);
+    float sum = 0.;
+    for (int i = 0; i < 4; ++i) {
+      vec2 corner = vec2(i & 1,i >> 1);
+      vec4 tap = texture2D(tShaft, (floor(xy) + corner + .5) * uTexel);
+      vec2 w = mix(1.-f,f,corner);
+      float dz = (tap.a - L) / (.6 + .08 * L);
+      float weight = (w.x*w.y+.075) / (1. + dz*dz);
+      air += tap.rgb * weight;
+      sum += weight;
+    }
+    air /= max(sum,.01);
     float md = dot(rd, uSunDir);
     // Henyey-Greenstein, g = 0.55, plus an isotropic floor.
     float g = 0.55, hg = (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*md, 1.5) / 12.566;
     float phase = 0.03 + hg;
-    c.rgb += uKey * phase * s;
+    vec3 mist = uMist * mix(vec3(1.72,1.31,1.08),vec3(4.8,1.25,.73),pow(max(md,0.),4.));
+    c.rgb = c.rgb * (1.-air.g) + mist * air.b + uKey * phase * air.r;
     gl_FragColor = vec4(c.rgb, c.a);
   }`;
 
@@ -96,7 +121,7 @@ export class ShaftPass extends Pass {
     this.mq = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: {
         tDepth: { value: null }, uProjInv: { value: camera.projectionMatrixInverse }, uCamWorld: { value: camera.matrixWorld },
-        uCam: { value: new THREE.Vector3() }, uRes: { value: new THREE.Vector2() },
+        uCam: { value: new THREE.Vector3() }, uNoise: shared.uNoise, uTime: shared.uTime,
         uLF: shared.uLF, uLFBox: shared.uLFBox, uFogK: shared.uFogK, uFogBase: shared.uFogBase, uUnder: shared.uUnder,
       },
       vertexShader: vs, fragmentShader: march, depthTest: false, depthWrite: false,
@@ -104,7 +129,7 @@ export class ShaftPass extends Pass {
     this.cq = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null }, tShaft: { value: this.rt.texture }, uTexel: { value: new THREE.Vector2() },
-        uKey: { value: new THREE.Vector3() }, uSunDir: shared.uMoonDir, uCam: { value: new THREE.Vector3() },
+        uKey: { value: new THREE.Vector3() }, uSunDir: shared.uMoonDir, uMist: shared.uFogCol, tDepth: { value: null },
         uProjInv: { value: camera.projectionMatrixInverse }, uCamWorld: { value: camera.matrixWorld },
       },
       vertexShader: vs, fragmentShader: composite, depthTest: false, depthWrite: false,
@@ -116,9 +141,8 @@ export class ShaftPass extends Pass {
   }
   render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget) {
     const m = (this.mq.material as THREE.ShaderMaterial).uniforms, c = (this.cq.material as THREE.ShaderMaterial).uniforms;
-    m.tDepth.value = this.depth();
+    c.tDepth.value = m.tDepth.value = this.depth();
     m.uCam.value.setFromMatrixPosition(this.camera.matrixWorld);
-    c.uCam.value.copy(m.uCam.value);
     const k = this.key;
     c.uKey.value.set(k.color.r, k.color.g, k.color.b).multiplyScalar(k.intensity * this.strength);
     renderer.setRenderTarget(this.rt);

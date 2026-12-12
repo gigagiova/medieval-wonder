@@ -1,3 +1,4 @@
+import { FARMS } from './benevento/farmsteads';
 import { quadragintaRuins } from './benevento/porticus';
 export { quadragintaRuins };
 import { iseumFind } from './benevento/iseum-find';
@@ -7,6 +8,7 @@ import { houseRow, traianaRooms, type Remnant, type Shell } from './benevento/re
 import { collapse, fragment } from './arch/remains';
 import { Acc, Frame } from './arch/kit';
 import { cornice } from './arch/carve';
+import { clerestory, basilicaApse, atriumReturn } from './benevento/episcopium';
 import { sanctuary } from './benevento/furnishings';
 import { buildSanModesto, MODESTO_LOT, modestoDatum } from './benevento/san-modesto';
 import * as THREE from 'three';
@@ -212,6 +214,12 @@ export function getTeleports(): Teleport[] {
     out.push(tp(name, a.outside[0], a.outside[1], a.door[0], a.door[1]));
   }
   out.push(ponsTeleport());
+  // Approach along the farm track and face the person tending the yard.
+  const names = {appia: 'Casa Felicis', latina: 'Casa Ursi', rufina: 'Casa Leonis'};
+  for (const farm of FARMS) {
+    const [x,z] = farm.point(0,10.35);
+    out.push(tp(names[farm.id], x, z, ...farm.yard));
+  }
   return out;
 }
 
@@ -243,20 +251,22 @@ function church(b: Builder) {
   for (let z = z0 + 2.5; z < z1 - 2; z += R(3.5, 5)) b.box('iron', 1.0, 1.2, 0.45, x0, R(6.5, 7.6), z, 0, false);
   // East side: nave arcade on mismatched columns, aisle beyond.
   const n = 6, bay = L / n;
-  b.geo('brick', arcadeGeo(L, 6.4, 0.7, n, bay - 1.0, 3.9), x1, -0.3, cz, Math.PI / 2);
+  // Spring the arches from the capitals. Full-height brick piers here
+  // used to bury the carved shafts entirely.
+  b.geo('brick', arcadeGeo(L, 2.42, .7, n, bay - .9, .21), x1, 3.72, cz, Math.PI / 2);
+  for (const end of [z0, z1]) b.box('brick', .75, 4.2, .8, x1, -.3, end);
   for (let i = 1; i < n; i++) {
     const stoneMat: MatName = rand() < 0.35 ? 'stone' : 'marble';
     const plinth = R(0, 0.5);
     if (plinth > 0.1) b.box(stoneMat, 0.9, plinth, 0.9, x1, -0.3, z0 + bay * i, R(-0.2, 0.2));
     column(b, x1, -0.3 + plinth, z0 + bay * i, 4.15 - plinth, R(0.26, 0.34), 0, stoneMat);
   }
-  b.box('brick', 0.7, H - 6.1, L, x1, 6.1, cz);
-  for (let i = 0; i < n; i++) b.box('iron', 0.8, 1.2, 0.9, x1, 7.4, z0 + bay * (i + 0.5) + R(-0.4, 0.4), 0, false);
-  const ax1 = -9.8;
+  clerestory(b, x1, cz, L, Array.from({length:n}, (_,i) => z0 + bay * (i + .5) + R(-.4,.4)));
+  const ax1 = -9.85;
   // Aisle wall, with a doorway through to the library (z -51.3 .. -48.7).
   const az0w = cz - 1.5 - (L - 3) / 2, az1w = cz - 1.5 + (L - 3) / 2;
-  b.box('rubble', 0.8, 5.6, -51.3 - az0w, ax1, -0.3, (az0w - 51.3) / 2, -0.01);
-  b.box('rubble', 0.8, 5.6, az1w + 48.7, ax1, -0.3, (az1w - 48.7) / 2, -0.01);
+  b.box('rubble', .7, 5.6, -51.18 - az0w, ax1, -.3, (az0w - 51.18) / 2, .004);
+  b.box('rubble', .7, 5.6, az1w + 48.82, ax1, -.3, (az1w - 48.82) / 2, -.006);
   b.geo('brick', arcadeGeo(2.6, 5.6, 0.85, 1, 1.5, 2.1), ax1, -0.3, -50, Math.PI / 2);
   archRings(b, 'brick', ax1, -0.3, -50, Math.PI / 2, 0.85, 1.5, 2.1, 0.32, 0.075);
   leanTo(b, L - 2, 3.8, 6.5, 5.2, (x1 + ax1) / 2, cz - 1, Math.PI / 2);
@@ -269,14 +279,10 @@ function church(b: Builder) {
   quoinBox(b, 'block', x1 - x0 + 0.95, H - 0.2, 0.95, cx, -0.3, z1, 0);
   archRings(b, 'brick', cx + 0.6, 1.4, z1, 0, 0.92, 3.6, 2.4, 0.3, 0.075);
   b.box('iron', 0.6, 0.9, 1.0, cx - 0.5, 7.2, z1, 0, false);
-  b.box('brick', 1.3, 2.0, 0.2, x1 + 1.8, -0.3, z1 - 3, 0.02);
-  // Apse, askew.
-  const ar = 3.5, acx = cx + 0.5;
-  for (let i = 0; i <= 9; i++) {
-    const a = Math.PI / 2 + (i / 9) * Math.PI + 0.08;
-    b.box('brick', 1.45, 7.2, 0.8, acx + Math.sin(a) * ar, -0.3, z0 + Math.cos(a) * ar, a);
-  }
-  b.geo('roof', new THREE.ConeGeometry(ar + 0.7, 1.9, 18, 2, false, Math.PI / 2 + 0.08, Math.PI), acx, 6.9 + 0.95, z0);
+  // Return the aisle to the nave at the end of the lean-to.
+  b.geo('brick', arcadeGeo(ax1-x1+.2, 5.35, .62, 1, 1.96, 2.52), (x1+ax1)/2, -.3, z1-3);
+  const acx = cx + .5;
+  basilicaApse(b, acx, z0);
   // The nave's east wall above the apse arch, up to the roof.
   b.box('rubble', x1 - x0 + 0.9, H - 6.4, 0.8, cx, 6.6, z0 - 0.1, 0.012);
   // Two cells backed onto the west wall. Keep both doors towards the
@@ -319,13 +325,13 @@ function church(b: Builder) {
   b.box('rubble', 0.8, 4.2, az1 - az0, -9.2, -0.3, (az0 + az1) / 2, 0.05);
   for (let i = 0; i < 4; i++) column(b, -12, -0.3, az0 + 2 + i * 2.9, 3.4, R(0.2, 0.26), i === 2 ? 0.45 : 0, rand() < 0.5 ? 'marble' : 'stone');
   leanTo(b, az1 - az0, 2.9, 4.2, 3.2, -10.6, (az0 + az1) / 2, -Math.PI / 2);
-  ruin(b, 'rubble', 7, 3.8, 0.8, -22, -0.3, (az0 + az1) / 2 - 1, Math.PI / 2 + 0.07, 0.75);
-  ruin(b, 'rubble', 5, 3.2, 0.8, -20.5, -0.3, az1, 0.05, 0.6);
+  atriumReturn(b);
   for (let i = 0; i < 2; i++) column(b, -10.6 - i * 2.4, -0.3, az1 - 0.8, 3.3, 0.22, i === 1 ? 0.6 : 0);
   // The cantharus, the fountain of the atrium, long dry.
   b.geo('marble', ringGeo(1.0, 0.72, 0.72), -16.5, -0.05, -35.5);
   b.geo('marble', new THREE.CircleGeometry(0.9, 24).rotateX(-Math.PI / 2), -16.5, 0.12, -35.5, 0, false);
   brazier(b, -14.2, -32.5);
+  b.box('wood', 3.04, .16, .14, -10.61, 3.09, -38.5, -.025, false);
   hornLantern(b, -11.2, 2.4, -38.5);
 }
 
@@ -507,6 +513,10 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
   buildForest(scene, bc, {
     inside: (x, z) => insideness(x, z) > 0.35,
     keepOut,
+    groundKeepOut: (x,z) => {
+      const rv=riverAt(x,z,45);
+      return !!(rv && rv.d < rv.w/2+1) || keepOut(x,z,true);
+    },
     density: woodDensity,
     bounds: BOUNDS,
     cover: (x, z) => Math.abs(x - 50) < 760 && Math.abs(z + 80) < 480,
@@ -542,7 +552,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
     try { fn(g); } finally { setSite(null); }
   };
   await at("At the dukes' curtis", 0.2, S.curtis, (g) => buildPalace(b, g as unknown as THREE.Scene));
-  await at('In the bishop\'s church', 0.26, S.episcopium, (g) => { church(b); markReadable('calix', -17.0, 1.1, -62.4); buildLibrary(b, g as unknown as THREE.Scene); });
+  await at('In the bishop\'s church', 0.26, S.episcopium, (g) => { church(b); markReadable('calix', -17.0, 1.1, -62.4); buildLibrary(b, g as unknown as THREE.Scene, true); });
   await at('Among the Roman galleries of the Santi Quaranta', 0.32, S.quadraginta, () => quadragintaRuins(b));
   await at('Beneath the houses of Triggio', 0.36, S.triggioBurials, () => buildTriggioBurials(b));
   await at('Burials by Sanctus Petrus', 0.365, PACCA_SITE, () => buildPaccaBurials(b));
@@ -633,12 +643,13 @@ function distToPolyline(x: number, z: number, pts: P2[]) {
   }
   return best;
 }
-function keepOut(x: number, z: number) {
+function keepOut(x: number, z: number, low = false) {
+  for (const f of FARMS) if ((x-f.x)**2 + (z-f.z)**2 < 16*16) return true;
   // No trees against the outer face of the curtain (a defended wall keeps its foot clear),
   // nor on the view from a registered tower's visiting point.
   if (insideness(x, z) > 0.1) return true;
   for (const t of REGISTERED_WALL_TOWERS) if (t.visit && Math.hypot(x - t.visit[0], z - t.visit[1]) < 9) return true;
-  for (const r of ROADS) if (distToPolyline(x, z, r.pts) < r.w / 2 + 3.5) return true;
+  for (const r of ROADS) if (distToPolyline(x, z, r.pts) < r.w / 2 + (low ? 1.15 : 3.5)) return true;
   for (const s of Object.values(SITES)) {
     const r = s.flat ? s.flat[1] + 4 : s.clear ? s.clear + 6 : 14;
     if (Math.hypot(x - s.x, z - s.z) < r) return true;
@@ -769,6 +780,17 @@ function townTexture(L: Layout): THREE.DataTexture {
           if (paved && rand01(i * 0.37 + j * 1.13) < 0.55) data[o] = 200;
         }
       }
+    }
+  }
+  // A foot-worn track from each door to the road. Fade at the edges.
+  for (const f of FARMS) for (let v=2; v<15; v+=.4) {
+    const [x,z]=f.point(.37*Math.sin(v*.42),v);
+    const i=Math.floor(x-T.x0), j=Math.floor(z-T.z0);
+    for(let dz=-1;dz<=1;dz++) for(let dx=-1;dx<=1;dx++) {
+      const o=((j+dz)*T.w+i+dx)*4;
+      const wear=Math.max(0,1-Math.hypot(T.x0+i+dx+.5-x,T.z0+j+dz+.5-z)/1.43);
+      data[o+1]=Math.max(data[o+1],Math.round(245*wear));
+      data[o+2]=Math.min(data[o+2],Math.round(193*(1-wear)));
     }
   }
   // Open ground on the traced plan also includes dedicated landmark

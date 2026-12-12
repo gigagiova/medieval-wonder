@@ -144,7 +144,9 @@ export class Acc {
     const d = v3();
     for (const [m, a] of this.parts) {
       if (!a.length) continue;
-      keyOrigin(a);
+      // One origin per cache. Resetting it for each material made unrelated
+      // vertices share offsets and tore open seams between plaster and stone.
+      if (!cache.size) keyOrigin(a);
       if(!rigid) for (let i = 0; i < a.length; i += 3) {
         const k = key(a[i], a[i + 1], a[i + 2]);
         let o = cache.get(k);

@@ -1,0 +1,84 @@
+import type { GroupId } from '../lines-people';
+import type { Question, Tales } from './types';
+import { court } from './court';
+import { clergy } from './clergy';
+import { forum } from './forum';
+import { crafts } from './crafts';
+import { households } from './households';
+
+export const tales: Tales = { ...court, ...clergy, ...forum, ...crafts, ...households };
+const speakers = new WeakMap<object, Question[]>();
+const key = 'beneventum-conversations-v1';
+const heard = new Set<string>();
+try {
+  const saved = JSON.parse(localStorage.getItem(key) || '[]');
+  if (Array.isArray(saved)) for (const clue of saved) if (typeof clue === 'string') heard.add(clue);
+} catch { /* Storage may be unavailable. Keep clues for this visit. */ }
+
+export function castSpeaker(person: object, group: GroupId, station?: string) {
+  const specific = station && tales[station as keyof Tales];
+  speakers.set(person, specific || tales[group] || []);
+}
+
+export function questions(person: object, reply?: Question) {
+  const previous = heard.size;
+  if (reply?.gives) heard.add(reply.gives);
+  if (reply?.needs) heard.add('answered:' + reply.needs);
+  if (heard.size > previous) {
+    try { localStorage.setItem(key, JSON.stringify([...heard])); } catch { /* In-memory only. */ }
+  }
+  const available = (q: Question) => !q.needs || heard.has(q.needs);
+  const topics = (speakers.get(person) ?? []).filter(q => available(q) && q !== reply);
+  // A follow-up is always first. The other topics are still available,
+  // so an answer never forces a player to leave and start again.
+  return [...(reply?.next ?? []).filter(available), ...topics];
+}
+
+interface Thread {
+  title: string;
+  stages: [clue: string, place: string, note: string][];
+  ending: string;
+}
+
+// Each journal line points to an existing mark on the parchment. Earlier
+// questions can be revisited in any order without rewinding a story.
+export const threads: Thread[] = [
+  { title: 'The Hare of Beneventum', stages: [
+    ['court-hare', 'Domus Audoini', 'Ask Aio about the girl at the gate'],
+    ['court-runner', 'Curtis Ducis', 'Ask Gisulf what the runner carried'],
+    ['court-galla', 'Porta Aurea', 'Tell Ansprand her name'],
+  ], ending: 'Ansprand’s grandmother carried the message.' },
+  { title: 'The song of the forge', stages: [
+    ['forge-beat', 'Textrinum', 'Take the rhythm to Paula'],
+    ['forge-verse', 'Textrinum', 'Ask Lucia for the last line'],
+    ['forge-bread', 'Fabrica', 'Sing the last line to Radoald'],
+  ], ending: 'The hungry boy in the song was Radoald himself.' },
+  { title: 'Two blue threads', stages: [
+    ['forum.blueThreads', 'Forum', 'Ask the stallholder about the linen'],
+    ['forum.dyer', 'Forum', 'Find Natan the dyer'],
+    ['forum.tablet', 'Synagoga', 'Ask about the writing tablet'],
+    ['forum.savedStrip', 'Porta Aurea', 'Bring the news to Menas'],
+  ], ending: 'Menas leaves the cloth in the girl’s hands.' },
+  { title: 'The widow’s pear tree', stages: [
+    ['pear-cutting', 'Casa Felicis', 'Find Felix near the Roman galleries'],
+    ['pear-name', 'Casa Ursi', 'Ask Ursus about Cat’s Paw'],
+    ['pear-fruit', 'Casa Leonis', 'Ask Leo about the first fruit'],
+    ['pear-hearth', 'Domus Viduae', 'Tell the widow how Leo cooks his pears'],
+  ], ending: 'Her wedding tree lives on in the orchard of Ursus.' },
+  { title: 'A pilgrim’s shoes', stages: [
+    ['clergy-thread', 'Episcopium', 'Speak to the deacon in the atrium'],
+    ['clergy-oil', 'Porticus Romanae', 'Find the monk by the galleries'],
+    ['clergy-memory', 'Ad Caballum', 'Ask Vitalis at the church of the horse'],
+    ['clergy-paulus', 'Hospitium', 'Give Sergius a name to remember'],
+  ], ending: 'Sergius will pray for Paulus on the road to Gargano.' },
+];
+
+export function conversationNotes() {
+  return threads.flatMap(({title, stages, ending}) => {
+    const stage = [...stages].reverse().find(([clue]) => heard.has(clue));
+    if (!stage) return [];
+    const [clue, place, note] = stage;
+    const done = stage === stages[stages.length-1] && heard.has('answered:' + clue);
+    return [{title, place: done ? '' : place, note: done ? ending : note}];
+  });
+}

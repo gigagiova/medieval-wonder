@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addFarmsteads, type FarmId } from './farmsteads';
 import { traianaRooms } from './remains';
 import { fitPartyWalls } from './party-walls';
 import { rng } from '../builder';
@@ -79,7 +80,7 @@ export class Raster {
 }
 
 export interface Street { pts: V2[]; w: number; main: boolean; kind: 'lane' | 'road'; /** One of the plan's lanes. */ plan?: boolean }
-export interface Plot { pts: P2[]; kind: PlotKind; seed: number; cx: number; cz: number;
+export interface Plot { farm?: FarmId; pts: P2[]; kind: PlotKind; seed: number; cx: number; cz: number;
   /** Unwalled ground the lanes run through (a drawn cell joined to the lanes, a wide part of a lane space): things keep clear of the way. */
   open?: boolean;
   /** Free ground on a 1 m grid: x, z, clearance (see plotfill.ts). */
@@ -526,6 +527,7 @@ export function layoutTown(seed = 700): Layout {
   vergeIslands(lay,precinct);
   // 9. Roads outside the walls.
   for (const rd of ROADS) lay.streets.push({ pts: rd.pts.map(([x, z]) => V(x, z)), w: rd.w, main: false, kind: 'road' });
+  addFarmsteads(lay, lotId);
   void BOUNDS; void distPolyline;
   return lay;
 }

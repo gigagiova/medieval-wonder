@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
-import { Acc, Frame, voussoirs, reseedKit } from '../arch/kit';
+import { Acc, reseedKit } from '../arch/kit';
 import { fastTerrain } from '../displace';
 import { placeProp, type PropId } from '../props';
 import { markReadable } from './readables';
@@ -96,8 +96,12 @@ function bossed(acc: Acc, m: MatName, c: THREE.Vector3[], nrm: THREE.Vector3, bo
   ctr.multiplyScalar(0.25);
   const inside = ctr.clone().addScaledVector(nrm, -1);
   const mg = R(0.06, 0.1);
-  const I = c.map((p) => p.clone().add(ctr.clone().sub(p).normalize().multiplyScalar(mg * 1.4)).addScaledVector(nrm, 0.035));
-  const C = ctr.clone().addScaledVector(nrm, boss).add(v3(R(-0.08, 0.08), R(-0.05, 0.05), R(-0.08, 0.08)));
+  // Keep the centre and drafted edge inside the stone, even for thin
+  // closing courses over the haunch. A fixed inset folded small faces.
+  const depth = Math.min(boss, .24 * Math.min(c[0].distanceTo(c[1]), c[1].distanceTo(c[2])));
+  const I = c.map((p) => p.clone().lerp(ctr, Math.min(.43, mg * 1.4 / p.distanceTo(ctr)))
+    .addScaledVector(nrm, depth * R(.24, .54)));
+  const C = ctr.clone().lerp(c[0], R(-.12, .12)).lerp(c[1], R(-.1, .1)).addScaledVector(nrm, depth);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
     acc.quad(m, c[i], c[j], I[j], I[i], inside);
@@ -121,7 +125,11 @@ function face(acc: Acc, m: MatName, o: P2, U: P2, Nr: P2, len: number, yBot: num
   maxTop = Math.max(maxTop, top(len));
   let k = 0;
   for (let y0 = yBot; y0 < maxTop - 0.05; k++) {
-    const y1 = y0 + (k % 2 ? R(0.48, 0.58) : R(0.62, 0.78));
+    // No course can straddle the ledge where the springers widen.
+    let y1 = y0 + (k % 2 ? R(0.48, 0.58) : R(0.62, 0.78));
+    if (y0 < YS && y1 > YS - .2) y1 = YS;
+    else if (y0 < YS + CORN && y1 > YS + CORN - .2) y1 = YS + CORN;
+    if (y1 > maxTop - .18) y1 = maxTop;
     // Solid runs of this course between the holes (holes taken at the course's middle).
     const hm = holes((y0 + y1) / 2).sort((q, r2) => q.a - r2.a);
     const runs: { a: number; b: number; ea?: { a: number; b: number }; eb?: { a: number; b: number } }[] = [];
@@ -141,13 +149,17 @@ function face(acc: Acc, m: MatName, o: P2, U: P2, Nr: P2, len: number, yBot: num
       let t = R(0.3, 1.2);
       while (t < width - 0.6) { cuts.push(t); t += R(0.95, 1.9); }
       cuts.push(width);
+      // Interpolate all joints to the two actual course widths. Holding
+      // the internal cuts fixed made the last stone flip over at the crown.
+      const a0 = edgeL(y0), b0 = edgeR(y0);
+      const a1 = edgeL(y1 - 1e-6), b1 = edgeR(y1 - 1e-6);
       for (let i = 0; i < cuts.length - 1; i++) {
-        const ua0 = i === 0 ? edgeL(y0) : run.a + cuts[i], ub0 = i === cuts.length - 2 ? edgeR(y0) : run.a + cuts[i + 1];
-        const ua1 = i === 0 ? edgeL(y1) : run.a + cuts[i], ub1 = i === cuts.length - 2 ? edgeR(y1) : run.a + cuts[i + 1];
-        if (ub0 - ua0 < 0.05 && ub1 - ua1 < 0.05) continue;
+        const f = cuts[i] / width, g = cuts[i + 1] / width;
+        const ua0 = a0 + f * (b0 - a0), ub0 = a0 + g * (b0 - a0);
+        const ua1 = a1 + f * (b1 - a1), ub1 = a1 + g * (b1 - a1);
         const ta = Math.min(y1, top(ua1)), tb = Math.min(y1, top(ub1));
         if (ta <= y0 + 0.04 && tb <= y0 + 0.04) continue;
-        if (ground && y1 < Math.max(ground(ua0), ground(ub0)) - 0.35) continue;
+        if (ground && y1 < Math.min(ground(ua0), ground(ub0)) - 0.35) continue;
         bossed(acc, m, [p(ua0, y0), p(ub0, y0), p(ub1, Math.max(y0 + 0.04, tb)), p(ua1, Math.max(y0 + 0.04, ta))], nrm);
       }
     }
@@ -181,7 +193,8 @@ export function ponsLeprosus(b: Builder) {
       const c = arcCentre(i);
       let h = 0;
       if (y < YS) h = RAD;
-      else if (y < YS + RAD + RING) h = Math.sqrt(Math.max(0, (RAD + RING) ** 2 - (y - YS) ** 2));
+      // Seat the cut ends under the ring so the curved joints are closed.
+      else if (y < YS + RAD + RING - .23) h = Math.sqrt(Math.max(0, (RAD + RING - .23) ** 2 - (y - YS) ** 2));
       if (h > 0.02) out.push({ a: c - h - (RAMP_NE), b: c + h - (RAMP_NE) });
     }
     return out;
@@ -196,6 +209,17 @@ export function ponsLeprosus(b: Builder) {
       if (side > 0 && y < YS) for (let i = 0; i < 4; i++) hs.push({ a: arcCentre(i) + RAD - RAMP_NE, b: arcCentre(i) + RAD + PIER - RAMP_NE });
       return hs;
     }, (u) => gr(u + RAMP_NE, side * HW));
+  }
+  // Damp silt gathered against the ramp toes. Keep clear of the arches.
+  for (const side of [-1, 1]) for (const [start, end] of [[RAMP_NE, S0], [S1, WALL_SW]]) {
+    let prev: THREE.Vector3[] | undefined;
+    for (let s = start; s <= end; s += 1) {
+      const bank = (w: number, h: number) => at(s, side * w, Math.min(top(s) - .04, gr(s, side * w) + h));
+      const row = [bank(HW - .13, R(.15, .37)), bank(HW + R(.14, .36), R(.08, .19)), bank(HW + R(.49, .96), -.19)];
+      if (prev) for (let j = 1; j < row.length; j++)
+        acc.quad('soil', prev[j-1], prev[j], row[j], row[j-1], at(s, side * HW, YF - 2));
+      prev = row;
+    }
   }
   // Pier and abutment faces looking into the arches, below the cornice.
   for (let i = 0; i <= 5; i++) {
@@ -228,26 +252,52 @@ export function ponsLeprosus(b: Builder) {
       s = e;
     }
   }
-  // The arches: voussoirs on both faces, the barrel of wedge-stones under each.
+  // The barrel and both arch rings grow from the same springers.
+  // Keep each joint continuous from the intrados to the weathered lip.
+  // The former independent facade ornaments sagged differently from the
+  // actual opening, exposing sky between arch and spandrel.
   for (let i = 0; i < 5; i++) {
-    const c = arcCentre(i);
+    const c = arcCentre(i), n = 21, shoulder = HW - .46;
+    const q = (step: number, r: number, w: number) => {
+      const angle = Math.PI * step / n;
+      const sag = (.025 + .02 * i) * Math.sin(angle) ** 3;
+      return at(c + r * Math.cos(angle), w, YS + r * Math.sin(angle) - sag);
+    };
     for (const side of [1, -1]) {
-      const o = at(c, side * HW, 0);
-      const f = new Frame(o, v3(D[0], 0, D[1]), v3(0, 1, 0), v3(N[0] * side, 0, N[1] * side));
-      // Late-antique repair: the downstream ring of the second arch relaid in brick.
       const brick = i === 1 && side < 0;
-      voussoirs(acc, brick ? 'brick' : 'block', f, 0, YS, RAD, RAD + RING, -0.7, 0.06, 0, Math.PI, brick ? 0.22 : 0.78);
+      const count = brick ? n * 3 : n;
+      let last: THREE.Vector3[] | undefined;
+      const section = (k: number, depth: number, wear: number, outer: number) => {
+        const step = k * n / count;
+        const pt = (r: number, w: number) => q(step, r, side * w);
+        const lip = HW + depth;
+        const row = [pt(RAD + .01, shoulder - .07), pt(RAD + wear, lip - .075),
+          pt(RAD + wear + .068, lip), pt(outer - .078, lip + .012),
+          pt(outer, lip - .056), pt(outer - .045, HW - .24)];
+        if (last) {
+          const inside = pt(RAD + RING / 2, HW - .33);
+          for (let a = 1; a < row.length; a++)
+            acc.quad(brick ? 'brick' : 'block', last[a-1], last[a], row[a], row[a-1], inside);
+        }
+        last = row;
+      };
+      for (let k = 0; k < count; k++) {
+        const outer = RAD + RING + (k === (count >> 1) ? .08 : R(-.035, .039));
+        const depth = R(.16, .206), wear = R(-.034, .012);
+        section(k, .116, .018, RAD + RING - .061);
+        section(k + .115, depth, wear, outer);
+        section(k + .88, depth + R(-.021, .018), wear + .008, outer + .013);
+      }
+      section(count, .116, .018, RAD + RING - .061);
     }
-    const n = 15;
     for (let k = 0; k < n; k++) {
-      const a0 = (k / n) * Math.PI, a1 = ((k + 1) / n) * Math.PI;
-      const ws = [-HW, -HW + R(1.6, 2.8), HW - R(1.6, 2.8), HW];
-      if (k % 2) ws.splice(1, 2, -HW + R(2.6, 4.4));
-      for (let j = 0; j < ws.length - 1; j++) {
-        const q = (a: number, w: number) => at(c + Math.cos(a) * RAD, w, YS + Math.sin(a) * RAD);
-        const am = (a0 + a1) / 2;
+      const ws = k % 2 ? [-shoulder, R(-.8, .8), shoulder] :
+        [-shoulder, R(-1.5, -.8), R(.8, 1.5), shoulder];
+      for (let j = 1; j < ws.length; j++) {
+        const am = (k + .5) * Math.PI / n;
         const nr = v3(-Math.cos(am) * D[0], -Math.sin(am), -Math.cos(am) * D[1]);
-        bossed(acc, 'block', [q(a0, ws[j]), q(a0, ws[j + 1]), q(a1, ws[j + 1]), q(a1, ws[j])], nr, R(0.01, 0.04));
+        bossed(acc, 'block', [q(k, RAD, ws[j-1]), q(k, RAD, ws[j]),
+          q(k+1, RAD, ws[j]), q(k+1, RAD, ws[j-1])], nr, R(.015, .046));
       }
     }
   }
@@ -281,9 +331,15 @@ export function ponsLeprosus(b: Builder) {
 
   // ---- the roadway: earth and gravel, the Appia's basalt slabs, kerbs, the parapets
   const SW = HW - 1.0; // half-width between the kerbs
-  const below = v3(0, -100, 0);
+  const below = at(0, 0, -100);
   for (let s = RAMP_NE; s < RAMP_SW - 0.01; ) {
     const e = Math.min(RAMP_SW, s + 2.5);
+    // Carry the parapet bed right out to the dressed wall, including
+    // the gaps left by robbed stones. The old bed stopped 40 cm short.
+    for (const side of [-1, 1]) if (s < WALL_SW) {
+      const edge = (u: number, w: number) => at(u, side * w, top(u) + .023);
+      acc.quad('block', edge(s, HW-.55), edge(e, HW-.55), edge(e, HW+.035), edge(s, HW+.035), at(s, 0, 0));
+    }
     acc.quad('ground', at(s, -HW + 0.4, deck(s) - 0.1), at(e, -HW + 0.4, deck(e) - 0.1), at(e, HW - 0.4, deck(e) - 0.1), at(s, HW - 0.4, deck(s) - 0.1), below);
     s = e;
   }
@@ -307,26 +363,52 @@ export function ponsLeprosus(b: Builder) {
     }
     s = e;
   }
-  // Kerbs (crepidines) and parapets, blocks laid along the slope; gaps where blocks fell or were taken.
+  const ts = arcCentre(2);
+  // Crepidines and parapet. One continuous moulded surface along each
+  // side. Short lowered courses leave the worn bed of robbed blocks.
+  // Rolling each crown into its neighbour removes all internal end faces.
   for (const side of [1, -1]) {
-    for (let s = RAMP_NE; s < RAMP_SW - 0.01; ) {
-      const e = Math.min(RAMP_SW, s + R(1.4, 2.4));
-      const y0 = deck(s), y1 = deck(e);
-      acc.hexa('block', [at(s, side * SW, y0 - 0.15), at(e, side * SW, y1 - 0.15), at(e, side * (HW - 0.45), y1 - 0.15), at(s, side * (HW - 0.45), y0 - 0.15),
-        at(s, side * SW, y0 + 0.2), at(e, side * SW, y1 + 0.2), at(e, side * (HW - 0.45), y1 + 0.2), at(s, side * (HW - 0.45), y0 + 0.2)]);
-      s = e;
-    }
-    for (let s = RAMP_NE + 1; s < WALL_SW - 0.3; ) {
-      const e = Math.min(WALL_SW - 0.3, s + R(1.5, 2.6));
-      const gone = rand() < 0.1;
-      if (!gone) {
-        const h = rand() < 0.15 ? R(0.45, 0.75) : R(0.95, 1.1);
-        const y0 = deck(s) - 0.12, y1 = deck(e) - 0.12;
-        acc.hexa('block', [at(s, side * (HW - 0.45), y0), at(e, side * (HW - 0.45), y1), at(e, side * HW, y1), at(s, side * HW, y0),
-          at(s, side * (HW - 0.45), y0 + h), at(e, side * (HW - 0.45), y1 + h + R(-0.05, 0.05)), at(e, side * HW, y1 + h), at(s, side * HW, y0 + h + R(-0.05, 0.05))]);
+    const course = (start: number, end: number, kerb: boolean) => {
+      const inner = kerb ? SW : HW - .46, outer = kerb ? HW - .43 : HW;
+      const centre = (inner + outer) / 2;
+      let previous: THREE.Vector3[] | undefined;
+      const profile = (s: number, h: number, inset: number) => {
+        const y = deck(s);
+        const p = (w: number, rise: number) => at(s, side * w, y + rise);
+        const fall = .016 * Math.sin(s * 2.2 + side);
+        const bow = .028 * Math.sin(s * .83 + side) + fall;
+        const a = inner + bow + inset, c = outer + bow - inset;
+        const row = [p(inner, -.17), p(a, h - .085), p(a + .054, h - .018),
+          p(centre + bow, h + fall), p(c - .058, h - .028), p(c, h - .093), p(outer, -.17)];
+        if (previous) {
+          const inside = p(centre, -.12);
+          for (let j = 1; j < row.length; j++)
+            acc.quad('block', previous[j-1], previous[j], row[j], row[j-1], inside);
+        }
+        if (s === start || s === end) {
+          const inside = at(s + (s === start ? .5 : -.5), side * centre, y);
+          for (let j = 1; j + 1 < row.length; j++) acc.tri('block', row[0], row[j], row[j+1], inside);
+        }
+        previous = row;
+      };
+      let h = kerb ? .2 : .25;
+      for (let s = start; s < end;) {
+        const step = R(1.58, 2.65);
+        const e = end - s < step + .78 ? end : s + step;
+        const next = kerb ? R(.168, .208) : rand() < .21 ? R(.23, .63) : R(.78, .995);
+        profile(s, Math.min(h, next) - .03, .038);
+        profile(s + R(.075, .16), next - R(.012, .044), .001);
+        profile(e - R(.11, .24), next + R(-.024, .014), R(-.014, .019));
+        h = next;
+        s = e;
       }
-      s = e + 0.01;
-    }
+      profile(end, h - .064, .021);
+    };
+    course(RAMP_NE, RAMP_SW, true);
+    if (side > 0) {
+      course(RAMP_NE + 1, ts - 1.292, false);
+      course(ts + 1.292, WALL_SW - .3, false);
+    } else course(RAMP_NE + 1, WALL_SW - .3, false);
   }
   // Beyond the walled head of the far ramp the road runs on an earth bank (agger), its sides
   // sloping to the meadow, grassed over: the walls are attested only on the town side.
@@ -345,10 +427,49 @@ export function ponsLeprosus(b: Builder) {
     }
   }
   // The emperors' names on the parapet over the middle arch (upstream side).
-  const ts = arcCentre(2);
-  acc.hexa('marble', [at(ts - 1.3, HW - 0.47, YD - 0.1), at(ts + 1.3, HW - 0.47, YD - 0.1), at(ts + 1.3, HW + 0.02, YD - 0.1), at(ts - 1.3, HW + 0.02, YD - 0.1),
-    at(ts - 1.3, HW - 0.47, YD + 1.02), at(ts + 1.3, HW - 0.47, YD + 1.02), at(ts + 1.3, HW + 0.02, YD + 1.02), at(ts - 1.3, HW + 0.02, YD + 1.02)]);
-  acc.flush(b);
+  // A worn seat with clipped corners. The names follow pontisTitulus
+  // (Meomartini, Notizie degli Scavi 1891). Line breaks are conjectural.
+  const panel = (x: number, y: number, d = 0) => at(ts + x, HW - .5 - d, YD + y);
+  const centre = panel(0, .49, -.22);
+  const rim = [[-1.23,-.126], [1.22,-.126], [1.31,-.045], [1.31,.876],
+    [1.24,.981], [.72,1.016], [.38,.99], [-.86,1.024], [-1.2,1.002], [-1.31,.92], [-1.31,-.04]];
+  let prev: THREE.Vector3[] = [];
+  for (const [d, scale] of [[0, .948], [-.056, 1], [-.45, 1], [-.516, .94]]) {
+    const row = rim.map(([x,y]) => panel(x * scale, .49 + (y - .49) * scale, d));
+    for (let i = 0; i < row.length; i++) {
+      const j = (i + 1) % row.length;
+      if (prev.length) acc.quad('marble', prev[i], prev[j], row[j], row[i], centre);
+      if (scale < 1) acc.tri('marble', row[i], row[j], panel(0, .49, d), centre);
+    }
+    prev = row;
+  }
+  // Soot in the cutter's strokes. The split near the east corner took
+  // the last part of the dedication, so show only the surviving names.
+  const letters: Record<string, number[][]> = {
+    A: [[0,0, 3,8, 6,0], [1,3, 5,3]], E: [[6,8, 0,8, 0,0, 6,0], [0,4, 4,4]],
+    G: [[6,7, 4,8, 2,8, 0,6, 0,2, 2,0, 5,0, 6,1, 6,4, 4,4]],
+    I: [[1,8, 5,8], [3,8, 3,0], [1,0, 5,0]], L: [[0,8, 0,0, 6,0]],
+    N: [[0,0, 0,8, 6,0, 6,8]], R: [[0,0, 0,8, 4,8, 6,7, 6,5, 4,4, 0,4], [2,4, 6,0]],
+    S: [[6,7, 4,8, 2,8, 0,7, 0,5, 6,3, 6,1, 4,0, 2,0, 0,1]],
+    T: [[0,8, 6,8], [3,8, 3,0]], V: [[0,8, 3,0, 6,8]], '·': [[2,4, 4,4]],
+  };
+  for (const [row, word] of ['VALENTINIANVS', 'VALENS·ET·GRATIANVS'].entries()) {
+    const pitch = row ? .118 : .151;
+    for (let k = 0; k < word.length; k++) {
+      const x = (k - word.length * .5 + .5) * pitch, y = .682 - row * .262 + R(-.009,.009);
+      for (const path of letters[word[k]]) for (let i = 2; i < path.length; i += 2) {
+        const dx = path[i] - path[i-2], dy = path[i+1] - path[i-1];
+        const width = R(.006,.011) / Math.hypot(dx, dy);
+        const point = (j: number, sign: number) => panel(x + (path[j]-3)*pitch*.109 + sign*dy*width,
+          y + path[j+1]*.019 - sign*dx*width, .003 + sign*.001);
+        acc.quad('iron', point(i-2,-1), point(i,-1), point(i,1), point(i-2,1), centre);
+      }
+    }
+  }
+  // These coordinates are already absolute. The general wall warp would
+  // read the river elevation as 13 extra metres of wall height and pull
+  // the joints off the collision deck. Wear is built into the profiles.
+  acc.flush(b, false, true);
   {
     const p = at(ts, HW - 0.7, 0);
     markReadable('pontisTitulus', p.x, YD + 0.8, p.z, 0);

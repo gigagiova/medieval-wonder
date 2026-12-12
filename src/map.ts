@@ -1,3 +1,4 @@
+import { conversationNotes } from './npc/tales';
 import * as THREE from 'three';
 import { getMapData, type Teleport } from './world';
 import { VIPER_TRAIL, LORE } from './benevento/lore';
@@ -646,6 +647,9 @@ const places: Record<string,string> = {
   Thermae:'The old baths',
   Amphitheatrum:'The ruined arena',
   'Porticus Romanae':'Roman galleries beyond the walls',
+  'Casa Felicis':'Felix’s garden beside the Via Appia',
+  'Casa Ursi':'The orchard of Ursus off the Via Latina',
+  'Casa Leonis':'Leo’s farm below Porta Rufina',
   'Nux Sacra':'The legendary walnut · Examine the stump',
   'Ad Caballum':'The old horse and a double-domed church',
   'Hortus Curtis':'The duke’s orchard',
@@ -827,6 +831,13 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       if(next){pick(next);guide.focus()}
     });
     trail.disabled=!next;
+    for (const {title, note, place} of conversationNotes()) {
+      const stop = d.teleports.find(t => t.name === place);
+      const entry = row(title, stop ? note + ' · ' + stop.name : note, () => {
+        if (stop) { pick(stop); guide.focus(); }
+      });
+      entry.disabled = !stop;
+    }
     if(!ids.length) list.insertAdjacentHTML('beforeend','<p>Read an inscription or examine a relic to keep its words here.</p>');
     for(const id of ids.reverse()) row(LORE[id].title,'Read again',()=>{close();reread(id)});
     list.scrollTop=0;

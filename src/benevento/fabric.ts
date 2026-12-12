@@ -5,10 +5,11 @@ import { Builder, rng, DETAIL, type Lamp } from '../builder';
 import { MAT, SMALL, type MatName } from '../materials';
 import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
+import { dressGate, gateSkin, gateSize, wallCrown } from '../arch/city-gate';
 import { curtainRepairs } from '../arch/patina';
 import { reseedKit } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
-import { reseedShapes, ruin, arcadeGeo, archRings, quoinBox, pyramidRoof, wellHead } from '../shapes';
+import { reseedShapes, arcadeGeo, quoinBox, wellHead } from '../shapes';
 import { fastTerrain } from '../displace';
 import { torch, brazier } from '../lights';
 import { WALL700, BOUNDS, insideness, GEO_TOWERS, type P2 } from './geo';
@@ -203,10 +204,14 @@ function curtain(b: Builder, w: WallPiece) {
   const T = 2.5;
   // Opus incertum of river stone and Roman rubble, refaced above; big spoil
   // blocks from the amphitheatre and the old tombs in the footing.
-  ruin(b, 'rubble', L + 0.5, w.h, T, mx, -1.2, mz, ry, 0.07);
+  if (b.mode !== 'render') {
+    const proxy = new THREE.BoxGeometry(L+.5,w.h*.965,T);
+    b.collideShape(proxy.rotateY(ry).translate(mx, w.h*.965/2-1.2, mz),'rubble');
+  }
   if (b.mode === 'collide') return;
+  b.geo('rubble', wallCrown(L+.5,T,w.h,w.seed), mx,-1.2,mz,ry,false,0,0,true);
   const ox = w.out[0], oz = w.out[1];
-  b.box('bigstone', L + 0.2, 1.3 + rand() * 0.6, 0.6, mx + ox * (T / 2 + 0.1), -1.0, mz + oz * (T / 2 + 0.1), ry, false);
+  rand(); // Former footing height, replayed by wallDressing in spolia.ts.
   // Spolia set into the outer face: a marble block, an inscribed slab, a column drum.
   if (rand() < 0.45) {
     const t = rand() - 0.5, y = 1 + rand() * 4;
@@ -228,14 +233,30 @@ function tower(b: Builder, t: TowerSpec) {
     if (b.mode === 'collide') return;
     quoinBox(b, 'block', w, t.h * 0.85, d, cx, -1.2, cz, ry);
     for (const y of [3.5, 7.5, 11]) if (y < t.h - 1) b.box('iron', 0.35, 1.0, d + 0.1, cx, y, cz, ry, false);
-    if (t.roof) pyramidRoof(b, w + 0.6, 1.8, cx, t.h - 1.25, cz);
-    else ruin(b, 'rubble', w, 1.6, d, cx, t.h - 1.25, cz, ry, 0.8);
+    if (t.roof) {
+      // The old square roof stayed on the world axes even on rotated,
+      // oblong towers, leaving two of the corners exposed.
+      const cap = new THREE.ConeGeometry(Math.SQRT1_2, 1.8, 4, 3)
+        .rotateY(Math.PI/4).scale(w+.72,1,d+.72);
+      b.geo('roof', cap, cx, t.h-.39, cz, ry, false);
+    }
+    else b.geo('rubble', wallCrown(w-.09,d-.09,1.21,t.seed),cx,t.h-1.35,cz,ry,false,0,0,true);
   } else if (t.kind === 1) {
     const r = t.radius ?? (3.2 + rand() * 0.8);
     b.geo('rubble', new THREE.CylinderGeometry(r, r * 1.06, t.h, 28, 1), cx, t.h / 2 - 1.2, cz);
     if (b.mode === 'collide') return;
     b.geo('bigstone', new THREE.CylinderGeometry(r * 1.08, r * 1.1, 1.6, 28, 1), cx, -0.4, cz, 0, false);
-    ruin(b, 'rubble', r * 1.5, 1.8, r * 1.5, cx, t.h - 1.3, cz, ry, 0.85);
+    // Carry the circular masonry up around the parapet, chipped away
+    // in bays. The wall returns into its own drum at both rims.
+    const rim = new THREE.LatheGeometry([[r-.67,-.16],[r-.67,.69],[r-.57,.81],
+      [r-.13,.83],[r-.025,.71],[r-.025,-.16]].reverse().map(([x,y])=>new THREE.Vector2(x,y)),28);
+    const vertices = rim.getAttribute('position');
+    for (let i=0;i<vertices.count;i++) {
+      const a = Math.atan2(vertices.getX(i),vertices.getZ(i));
+      if(vertices.getY(i)>0) vertices.setY(i,vertices.getY(i)*(.86+.46*Math.sin(3*a+ry)+.23*Math.cos(8*a)));
+    }
+    rim.computeVertexNormals();
+    b.geo('rubble', rim, cx, t.h-1.2, cz, ry, false, 0, 0, true);
   } else {
     b.geo('rubble', new THREE.CylinderGeometry(3.5, 3.9, 3.5, 22, 1), cx, 0.55, cz);
   }
@@ -244,15 +265,15 @@ function tower(b: Builder, t: TowerSpec) {
 
 function gateway(b: Builder, g: GateSpec) {
   reseedShapes(g.seed); reseedKit(g.seed + 1);
-  const span = g.main ? 4.6 : 3.4, open = g.main ? 3.4 : 2.4, spring = g.main ? 3.4 : 2.5;
-  const ry = Math.atan2(-g.dz, g.dx);
-  b.geo('rubble', arcadeGeo(span + 2.4, g.main ? 10 : 7.5, 3.0, 1, open, spring), g.x, -0.8, g.z, ry);
+  const { half, top, radius, spring } = gateSize(g.main);
+  if (b.mode !== 'render') {
+    const shape = arcadeGeo(2*half, top+.8, 3, 1, 2*radius, spring+.8);
+    b.collideShape(shape.rotateY(Math.atan2(-g.dz, g.dx)).translate(g.x,-.8,g.z),'rubble');
+  }
   if (b.mode === 'collide') return;
-  archRings(b, g.main ? 'bigstone' : 'block', g.x, -0.8, g.z, ry, 3.0, open, spring, g.main ? 0.6 : 0.45, g.main ? 0.34 : 0.26);
-  // Iron-strapped leaves stand open against the reveal.
+  dressGate(b, g);
   const nx = -g.dz, nz = g.dx;
-  b.box('wood', 0.12, spring + 0.6, open / 2, g.x + nx * 1.2 + g.dx * (open / 2 - 0.05), -0.2, g.z + nz * 1.2 + g.dz * (open / 2 - 0.05), ry + Math.PI / 2 + 0.4, false);
-  torch(b, g.x + nx * 1.9 + g.dx * (span / 2 + 0.4), 3.0, g.z + nz * 1.9 + g.dz * (span / 2 + 0.4), Math.atan2(nx, nz));
+  torch(b, g.x + nx * 1.9 + g.dx * (half - .8), 3.0, g.z + nz * 1.9 + g.dz * (half - .8), Math.atan2(nx, nz));
   if (g.main) brazier(b, g.x - nx * 4.5 + g.dx * 2.2, g.z - nz * 4.5 + g.dz * 2.2);
 }
 
@@ -533,7 +554,7 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
     });
   }
   for (const br of lay.bridges) get(br.x, br.z).bridges.push({ ...br, seed: 50000 + seed++ * 104729 });
-  for (const p of lay.plots) get(p.cx, p.cz).plots.push({ pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
+  for (const p of lay.plots) get(p.cx, p.cz).plots.push({ farm: p.farm, pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
   for (const w of lay.wells) get(w.x, w.z).wells.push({ x: w.x, z: w.z, seed: 70000 + seed++ * 31 });
   const wp = wallPlan();
   for (const p of wp.pieces) get((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2).walls.push(p);
@@ -661,14 +682,22 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
     const [ax, az] = w.a, [bx, bz] = w.b, T = 1.25;
     inside = [(ax + bx) / 2, fastTerrain((ax + bx) / 2, (az + bz) / 2) + w.h * 0.4, (az + bz) / 2];
     const nx = w.out[0] * T, nz = w.out[1] * T;
+    const crest = w.h * .965 - 1.2;
     const q = [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]];
     for (let k = 0; k < 4; k++) {
       const [x0, z0] = q[k], [x1, z1] = q[(k + 1) % 4];
-      const A0 = Y(x0, z0, -1), B0 = Y(x1, z1, -1), A1 = Y(x0, z0, w.h), B1 = Y(x1, z1, w.h);
+      const A0 = Y(x0, z0, -1), B0 = Y(x1, z1, -1), A1 = Y(x0, z0, crest), B1 = Y(x1, z1, crest);
       tri(walls, A0, B0, B1); tri(walls, A0, B1, A1);
     }
-    tri(walls, Y(q[0][0], q[0][1], w.h), Y(q[1][0], q[1][1], w.h), Y(q[2][0], q[2][1], w.h));
-    tri(walls, Y(q[0][0], q[0][1], w.h), Y(q[2][0], q[2][1], w.h), Y(q[3][0], q[3][1], w.h));
+    tri(walls, Y(q[0][0], q[0][1], crest), Y(q[1][0], q[1][1], crest), Y(q[2][0], q[2][1], crest));
+    tri(walls, Y(q[0][0], q[0][1], crest), Y(q[2][0], q[2][1], crest), Y(q[3][0], q[3][1], crest));
+  }
+  for (const g of it.gates) {
+    const lift = (p:THREE.Vector3)=>Y(p.x,p.z,p.y);
+    gateSkin(g,true,(_m,a,b,c,d)=>{
+      const A=lift(a), B=lift(b), C=lift(c), D=lift(d);
+      walls.push(...A,...B,...C,...A,...C,...D);
+    });
   }
   for (const t of it.towers) {
     const cx = t.x + t.ox * 2.4, cz = t.z + t.oz * 2.4, r = t.radius ?? 3.2, n = 8, h = t.kind === 2 ? 2.3 : t.h - 1.2;

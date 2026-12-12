@@ -15,7 +15,7 @@ import type { Line } from './lines';
 
 export type GroupId =
   | 'gasindus' | 'gastaldius' | 'sculdahis' | 'arimannus' | 'langobarda' | 'senexLangobardus' | 'bulgarus'
-  | 'aldius' | 'rustica' | 'servus' | 'mulier' | 'anus' | 'puer' | 'puella' | 'mendicus'
+  | 'agricola' | 'aldius' | 'rustica' | 'servus' | 'mulier' | 'anus' | 'puer' | 'puella' | 'mendicus'
   | 'faber' | 'aurifex' | 'figulus' | 'pistor' | 'molendinarius' | 'calcarius' | 'lavandaria' | 'textrix'
   | 'negotiator' | 'notarius' | 'medicus'
   | 'presbyter' | 'diaconus' | 'monachus' | 'sanctimonialis' | 'peregrinus'
@@ -74,6 +74,11 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Alzeco non dux sed gastaldius vocatur hic. Langobardi nomina mutant, sicut vestimenta.', en: 'Here Alzeco is called not duke but gastald. The Lombards change names as they change clothes.' },
   ],
   // ------------------------------------------------------------ townsfolk and country people
+  agricola: [
+    { la: 'Hunc saccum noli tangere. Semen est.', en: 'Leave that sack tied. It is seed grain.' },
+    { la: 'Cum gelat, aquam bis die porto. Etiam boves sitiunt.', en: 'When it freezes I carry water twice a day. Even the oxen get thirsty.' },
+    { la: 'Vides lutum in limine? Filius meus iam domi est.', en: 'See the mud on the sill? My son is home already.' },
+  ],
   aldius: [
     { la: 'Aldius sum: nec servus nec liber. Terram domini colo, et pro me sexaginta solidi, si quis me occidat.', en: 'I am an aldius: neither slave nor free. I till my lord’s land, and sixty solidi are owed for me if someone kills me.' },
     { la: 'Porci mei in gahagio ducis glandes comedunt. Gastaldius numerat eos melius quam filios meos.', en: 'My pigs eat acorns in the duke’s fenced wood. The gastald counts them better than he counts my children.' },

@@ -92,14 +92,9 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   float k = b * rd.y * L;
   float g0 = dG * exp(-b * (ro.y - ground));
   float odG = abs(k) > 1e-3 ? g0 * (1.0 - exp(-k)) / (b * rd.y) : g0 * L;
-  // Slow drifting banks of mist, anchored in the world: the density is read
-  // where the ray meets the surface (or 70 m out), at 15-60 m scales.
-  vec3 mp = ro + rd * min(L, 70.0);
-  vec2 drift = vec2(uTime * 0.0011, uTime * 0.0006);
-  float n = texture2D(uNoise, mp.xz * 0.0042 + drift).r * 0.6
-          + texture2D(uNoise, mp.zx * 0.0115 - drift * 1.7 + mp.y * 0.004).g * 0.4;
-  n = smoothstep(0.2, 0.8, n);
-  float od = haze * L + odG * mix(0.45, 1.55, n);
+  // Only the uniform background extinction belongs to the surface.
+  // Cold pockets between viewer and surface are integrated in ShaftPass.
+  float od = haze * L + odG;
   // Hide the final LOD cut in distant mist, including on upward slopes.
   od += 4.6 * smoothstep(68.,116.,L);
   // Colour of the mist: lit by the overcast from above, brighter towards the
@@ -120,12 +115,6 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
     float cq = smoothstep(0.8, 3.0, hq.x - q.y);
     float oq = 5.0 / (5.0 + max(hq.y - q.y, 0.0) * 1.6);
     fogC *= (0.35 + 0.65 * oq) * (1.0 - 0.7 * cq);
-    // Drifting veils in open air. Use the existing height integral and
-    // sky test, letting the path ahead and the warm interiors stay clear.
-    float openAir = (1.0-cq)*(1.0-uUnder)*smoothstep(3.5,16.0,L);
-    float bank = smoothstep(.2,.86,n);
-    od += odG * openAir * (.31 + .86*bank);
-    fogC *= mix(vec3(1.),vec3(1.33,1.13,1.04),openAir*(.5+.5*bank));
   }
 #endif
   fogC = mix(fogC, vec3(0.010, 0.008, 0.007), uUnder);
@@ -141,7 +130,7 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
     float a = (atan((L - t0)/h) - atan(-t0/h)) / h;
     scat += uLampCol[i] * a * exp(-dens*0.8*clamp(t0, 0.0, L));
   }
-  scat *= mix(0.012, 0.016, uUnder) * mix(0.7, 1.3, n);
+  scat *= mix(0.012, 0.016, uUnder);
   return mix(col, fogC, 1.0-exp(-od)) + scat;
 }
 `;

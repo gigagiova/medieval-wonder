@@ -27,6 +27,23 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],height:number
     for(const side of [-1,1]){
       const ox=-dz*side/L, oz=dx*side/L;
       const f=Frame.facade(from[0]+ox*1.25,from[1]+oz*1.25,dx/L,dz/L,ox,oz);
+      // Rain-washed soil builds up irregularly at the foot of the wall.
+      // Both margins overlap their hosts, even on sloping ground.
+      const apron = (u:number)=>{
+        const swell=.5+.31*Math.sin(1.7*u+seed)+.18*Math.sin(4.2*u+side);
+        const width=.45+.27*swell;
+        const h=.12+.19*swell;
+        return [f.p(u,h,-.13),f.p(u,h*.88,.15), f.p(u,h*.47,width*.69), f.p(u,-.21,width)];
+      };
+      let prev=apron(-.06);
+      const count=Math.ceil(L/.54);
+      for(let j=1;j<=count;j++){
+        const u=-.06+(L+.12)*j/count, next=apron(u);
+        const inside=f.p(u,-.5,0);
+        for(let k=1;k<prev.length;k++)
+          acc.quad('soil',prev[k-1],prev[k],next[k],next[k-1],inside);
+        prev=next;
+      }
       let y=-.27;
       for(let j=0;j<3;j++){
         const h=.34+.28*r();
@@ -34,7 +51,7 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],height:number
           const len=Math.min(L-u,.48+r()*.96);
           const material=r()<.12?'marble':r()<.65?'block':'rubble';
           if(j===0||r()>.19*j)box(acc,material,f,u+len*.5,y+h*.5,-.04,len*.49,h*.48,.12+r()*.095,.024,true);
-          if(j===0)for(let i=0;i<6;i++)chip(acc,f,r()>.36?'rubble':'brick',u+r()*len,.14+r()**2*.67,.042+.135*r(),r);
+          if(j===0)for(let i=0;i<2;i++)chip(acc,f,r()>.36?'rubble':'brick',u+r()*len,.42+r()**2*.31,.046+.119*r(),r);
           u+=len;
         }
         y+=h;

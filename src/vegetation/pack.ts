@@ -99,6 +99,19 @@ export function loadTreePack(): Promise<TreePack> {
       imp ? tex('impostor.webp', true, 1) : Promise.resolve(null), imp ? tex('impostorn.webp', false, 1) : Promise.resolve(null),
     ]);
     const bin = b64(json.bin);
+    // The original oak pack stages detail levels on separate rows, 40 m
+    // apart. Align both parts before decoding old packs. Rebuilt packs are
+    // already centred by build-trees.mjs so their offset here is zero.
+    for (const tree of json.trees) if (tree.id.startsWith('oak')) {
+      for (const lod of tree.lods) {
+        const box = json.meshes[lod[0]].bb;
+        const row = Math.round((box[2] + box[5]) / 80);
+        if (row) for (const mesh of lod) if (mesh >= 0) {
+          json.meshes[mesh].bb[2] -= row * 40;
+          json.meshes[mesh].bb[5] -= row * 40;
+        }
+      }
+    }
     const geos = json.meshes.map((m) => decodeMesh(m, bin));
     const tiles = ['oak', 'crust', 'poplar', 'dead'].map((k) => new THREE.Vector4(...(json.bark[k] as [number, number, number, number])));
     pack = {

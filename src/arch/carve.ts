@@ -361,15 +361,15 @@ export function marketFrame(a: Acc, f: Frame, seed: number) {
         [x * 0.94, 1.49, 0.29, 0.055],
         [x, 1.99, 0.246, 0.085],
         [x * 1.04, peak(s) - 0.22, 0.23, 0.061],
-        [x * 1.075, peak(s) + 0.13, 0.21, 0.029],
+        [x * 1.075, peak(s) + 0.023, 0.21, 0.029],
       ],
       7,
     );
     bough(a, f, [
       [x, 1.81, 0.25, 0.072],
       [x * 1.045, 2.03, 0.05, 0.058],
-      [x * 1.07, 2.16, -0.39, 0.044],
-      [x * 1.18, peak(s) - 0.44, -0.928, 0.031],
+      [x * 1.07, 2.08 + s * lean * 0.68, -0.39, 0.044],
+      [x * 1.18, peak(s) - 0.465, -0.928, 0.031],
     ]);
     bough(a, f, [
       [x, 1.95, 0.25, 0.073],
@@ -378,11 +378,11 @@ export function marketFrame(a: Acc, f: Frame, seed: number) {
       [x * 0.38, 2.36, 0.27, 0.03],
     ]);
     bough(a, f, [
-      [x * 1.18, peak(s) - 0.44, -0.928, 0.042],
-      [x, peak(s) - 0.11, -0.19, 0.058],
+      [x * 1.18, peak(s) - 0.465, -0.928, 0.042],
+      [x * 1.095, peak(s) - 0.155, -0.19, 0.058],
       [x * 1.03, peak(s), 0.26, 0.054],
-      [x * 1.075, peak(s) - 0.09, 0.67, 0.043],
-      [x * 1.2, peak(s) - 0.17, 0.97, 0.021],
+      [x * 1.127, peak(s) - 0.114, 0.67, 0.043],
+      [x * 1.18, peak(s) - 0.196, 0.97, 0.021],
     ]);
     for (const v of [-1, 1]) {
       bough(a, f, [
@@ -416,21 +416,24 @@ export function marketFrame(a: Acc, f: Frame, seed: number) {
       );
     }
   }
-  bough(a, f, [
-    [-1.29, peak(-1), 0.228, 0.054],
-    [-0.64, 2.41 - lean * 0.5, 0.257, 0.063],
-    [0.04, 2.32, 0.26, 0.053],
-    [0.73, 2.44 + lean * 0.5, 0.25, 0.064],
-    [1.31, peak(1), 0.26, 0.038],
-  ]);
-  cornice(a, f, 'wood', 0.739, 0, 1.165, 0.14, 0.429, seed);
+  // The roof, cords and beam use the same ridge line, even on the low side.
+  const ridge = (u: number) => 2.365 + lean * u + 0.245 * u * u;
+  bough(a, f, Array.from({ length: 9 }, (_, i) => {
+    const u = (i - 4) * 0.249;
+    return [u * 1.12, ridge(u), 0.26, 0.057 + 0.006 * sin(i)];
+  }));
+  // Two bearers under the boards. A cornice here used to poke up through the goods.
+  for (const side of [-1, 1]) {
+    bough(a, f, [-1, -0.86, -0.21, 0.3, 0.86, 1].map(u =>
+      [u * 1.125, 0.763 + 0.01 * cos(4 * u + phase), side * 0.29, 0.077]));
+  }
   // Live-edged boards. Tops remain level under the pottery.
   for (let j = -2; j <= 2; j++) {
     const w = j * 0.179;
     const rings = Array.from({ length: 6 }, (_, i) => {
       const x = (i * 0.4 - 1) * (1.093 + 0.037 * cos(j + phase)),
         z = w + 0.023 * cos(i + j + phase);
-      const y = 0.89 - 0.011 * sin(i * 1.9 + j + phase);
+      const y = 0.89 - 0.003 * sin(i * 1.9 + j + phase);
       return [
         [-0.097, -0.068],
         [-0.112, -0.021],
@@ -442,50 +445,48 @@ export function marketFrame(a: Acc, f: Frame, seed: number) {
     });
     sweep(a, 'wood', rings);
   }
+  // The market faces inward (-w). Cloth sits on the forks, sags along
+  // the ridge and rolls over the lower, customer-facing edge.
+  const depths = [0.99, 0.67, 0.43, 0.26, 0.04, -0.19, -0.43, -0.71, -0.94, -0.985, -0.97];
   const cloth = (i: number, j: number) => {
-    const u = i / 14 - 1,
-      t = j / 9,
-      q = Math.min(t, 1),
-      fall = Math.max(0, t - 1) * 4.5;
-    const pull = 1 - u * u,
-      pleat = sin(u * 17 + q * 2 + phase) + 0.49 * cos(u * 29 - q * 3);
-    const depth = q * 1.914 - 0.923;
-    const height =
-      2.677 +
-      u * lean -
-      0.4 * (1 - q) ** 2 -
-      0.218 * q ** 3 -
-      pull * (0.249 + 0.13 * sin(q * PI)) -
-      0.114 * sin(q * tau) ** 2;
-    const hem = 0.13 + 0.17 * (0.5 + 0.5 * sin(phase + 8 * u)) + 0.08 * pleat;
-    return f.p(
-      u * (1.39 - 0.157 * sin(q * PI)) + 0.023 * pleat,
-      height + 0.052 * pleat * (1 - fall) - hem * fall,
-      depth + 0.046 * pull + 0.084 * pleat * fall,
-    );
+    const u = i / 12 - 1, w = depths[j];
+    const hem = Math.max(0, j - 8) / 2;
+    const t = Math.min(1, Math.abs(w - 0.26) / (w > 0.26 ? 0.73 : 1.2));
+    const breadth = 1.12 + t * 0.185;
+    const x = u * (breadth + 0.056);
+    const v = x / breadth, pull = Math.max(0, 1 - v * v);
+    const fold = sin(u * 11 + w * 1.8 + phase) + 0.26 * cos(u * 18 - w * 2);
+    const fall = w > 0.26 ? 0.18 * t : 0.27 * t + 0.17 * t * t;
+    const h = ridge(v) + 0.068 - fall - 0.078 * pull * sin(t * PI);
+    const edge = 0.177 + 0.035 * cos(phase + u * 10) + 0.021 * fold;
+    return f.p(x + 0.015 * fold * t, h + 0.031 * t * pull * fold - edge * hem,
+      w + 0.035 * t * fold * (0.25 + hem));
   };
   const fabric = (p: V, q: V, r: V, s: V, m: MatName = 'cloth') => {
     a.quad(m, p, q, r, s);
-    a.quad(m, s, r, q, p);
+    // Both sides must use the same diagonal on a twisted patch.
+    a.quad(m, p, s, r, q);
   };
-  for (let i = 0; i < 28; i++)
-    for (let j = 0; j < 11; j++) fabric(cloth(i, j), cloth(i + 1, j), cloth(i + 1, j + 1), cloth(i, j + 1));
-  // A draped apron folds over the front plank and bunches up at its ties.
+  for (let i = 0; i < 24; i++)
+    for (let j = 0; j < depths.length - 1; j++)
+      fabric(cloth(i, j), cloth(i + 1, j), cloth(i + 1, j + 1), cloth(i, j + 1),
+        j === 8 && seed % 2 === 0 ? 'straw' : 'cloth');
+  // The seller's cloth is tucked onto the counter and held by the wares.
   const fold = (i: number, k: number) => {
-    const u = i / 12 - 1,
-      t = k * 0.25;
-    const billow = sin(u * 18 + 0.8 * t + phase) * 0.033 + 0.018 * cos(35 * u - t);
-    const drop = 0.28 + 0.228 * (1 - u * u) + 0.114 * sin(phase + 3.44 * u) + 0.026 * cos(u * 15);
+    const u = i / 10 - 1, t = Math.max(0, k - 2) / 4;
+    const billow = sin(u * 12 + 0.8 * t + phase) * 0.03 + 0.008 * cos(18 * u - t);
+    const drop = 0.28 + 0.206 * (1 - u * u) + 0.074 * sin(phase + 3.44 * u) + 0.024 * cos(u * 15);
     return f.p(
-      0.866 * u + 0.044 * t * t * sin(phase),
-      0.91 - t * drop,
-      0.496 + 0.091 * sin(PI * t) + billow * (0.45 + t),
+      0.745 * u + 0.044 * t * t * sin(phase),
+      (k === 0 ? 0.886 : k === 1 ? 0.899 : 0.894) - t * drop,
+      k === 0 ? -0.245 : k === 1 ? -0.435 : -0.505 - 0.064 * sin(PI * t) + billow * (0.4 + t),
     );
   };
   if (seed % 3 !== 1)
-    for (let i = 0; i < 24; i++)
-      for (let j = 0; j < 4; j++)
-        fabric(fold(i, j), fold(i + 1, j), fold(i + 1, j + 1), fold(i, j + 1), j === 3 ? 'straw' : 'cloth');
+    for (let i = 0; i < 20; i++)
+      for (let j = 0; j < 6; j++)
+        fabric(fold(i, j), fold(i + 1, j), fold(i + 1, j + 1), fold(i, j + 1), j === 5 ? 'straw' : 'cloth');
+  return (x: number) => f.p(x, ridge(x / 1.12), 0.26);
 }
 
 // Moulded inscription base, battered at the foot, chipped where the

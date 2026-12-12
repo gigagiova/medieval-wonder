@@ -1,5 +1,16 @@
 # Beneventum • 12 December 2026
 
+See [the latest visual comparisons and tests](benevento/life/README.md),
+[the regional woodland notes](benevento/WOODLAND.md) and
+[the viewport checks](benevento/viewport/README.md). Ground vegetation
+is generated on demand in src/vegetation/thickets.ts. A trunk and its
+climber share scale, origin, bend and yaw. Keep near leaves, their two
+distance meshes and the packed blade coordinates in the shader in sync.
+Ordinary walkers stay inside the walls. The farmers at the three outlying
+houses and the visitors at rural landmarks have assigned stations.
+Question trees live under src/npc/tales. Preserve their clue IDs for
+existing journals.
+
 See [the winter walk](benevento/winter/README.md) and [the Santi Quaranta
 gallery survey](benevento/PORTICUS.md). The single parchment view replaces
 the places list. Travel starts by selecting a label or marker. For an

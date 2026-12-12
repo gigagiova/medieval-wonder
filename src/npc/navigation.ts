@@ -1,3 +1,4 @@
+import { insideWalls } from '../benevento/geo';
 import { Box3, DoubleSide, Line3, Ray, Vector3 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 
@@ -312,24 +313,14 @@ interface LaneGrid {
   trod: Uint8Array;
 }
 
-// The plan already distinguishes the cart tracks from the grassy margins
-// of a street. Only the roads beyond the wall need separate rasterisation.
-export function laneCosts(raster: LaneGrid, street: number, roads: { pts: [number, number][]; w: number }[]): Cost {
-  const rural = new Set<number>();
-  for (const road of roads)
-    for (let i = 1; i < road.pts.length; i++) {
-      const [x, z] = road.pts[i - 1],
-        [tx, tz] = road.pts[i];
-      const n = Math.ceil(Math.hypot(tx - x, tz - z) * 2);
-      for (let j = 0; j <= n; j++)
-        for (let v = -road.w * 0.5; v <= road.w * 0.5; v += 0.5)
-          for (let u = -road.w * 0.5; u <= road.w * 0.5; u += 0.5)
-            rural.add(key(x + u + ((tx - x) * j) / n, z + v + ((tz - z) * j) / n));
-    }
+// Urban walkers use the same boundary for birthplaces, destinations and
+// every step between them. Beyond the gates only placed households and
+// travellers are present. A road by itself never attracts an urban crowd.
+export function laneCosts(raster: LaneGrid, street: number): Cost {
   return (x, z) => {
+    if (!insideWalls(x, z)) return 0;
     const k = raster.idx(x, z);
-    if (raster.grid[k] === street) return raster.trod[k] ? 1 : 2;
-    return rural.has(key(x, z)) ? 1 : 0;
+    return raster.grid[k] === street ? (raster.trod[k] ? 1 : 2) : 0;
   };
 }
 

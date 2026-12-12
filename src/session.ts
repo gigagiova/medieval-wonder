@@ -53,7 +53,9 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     (!(e as PointerEvent).pointerType && !document.body.classList.contains('touch'));
   canvas.addEventListener('click', e => {
     if (!active() || !mouse(e)) return;
-    if (locked() && action && !action.hidden) action.click();
+    const reply = document.querySelector<HTMLButtonElement>('#speech.open .questions [aria-current]');
+    if (locked() && reply) reply.click();
+    else if (locked() && action && !action.hidden) action.click();
     else capture();
   });
   start.addEventListener('click', e => { enter(); if (mouse(e)) capture(); });

@@ -135,6 +135,9 @@ export function buildHouse(b: Builder, lot: Lot) {
   // (then the floor is at its landing), woodpiles, benches, jars, a cart.
   const fp = front ? planFront(front, lot.street ?? 2, h, seed) : null;
   if (fp?.stair) h1 = Math.min(h - 1.6, fp.stair.hL);
+  // Too little height for a second wall course. Continue the ground
+  // floor to the eaves so the sides and rear close against the roof.
+  if (h <= h1 + .5) { h1 = h; upper = lower; }
   // One plain prism is the whole house as far as collision goes. The street
   // front is a separate thick panel with real openings (see facade()).
   // Back buildings are seen across yards and over roofs, never at arm's length: a coarser grid.

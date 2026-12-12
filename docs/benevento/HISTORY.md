@@ -1056,3 +1056,33 @@ in Matthew 25:8. The quoted words are from the Vulgate.
   *Edict on Maximum Prices* VI (301) and the later *Capitulare de villis*
   70 (ca. 800). The weather evokes a winter evening and makes no claim
   about a recorded snowfall.
+
+### Farmsteads beside the roads
+
+**Hypothesis.** Three fictional households cultivate small plots along the
+Appia, Latina and Rufina. The early eighth-century settlement along the
+Via Traiana discussed above offers a local parallel for houses beside roads.
+The garden produce follows the comparisons in the winter reconstruction.
+The orchard, sheds, cart tracks and the households themselves are imagined.
+The locations follow low-gradient ground in the model, beyond the city
+plan and clear of mapped monuments, riverbanks and the roads themselves.
+
+### The winter woods and the five stories
+
+**Inference.** [Local habitat records](WOODLAND.md) guide the river trees,
+slope woods, evergreen climbers and thorn scrub. These are modern analogues.
+The precise extent of woodland, the plants around each farm and the weather
+on this winter evening are hypothetical.
+
+**Attested setting.** Paul the Deacon, *Historia Langobardorum* V.7–8,
+recounts the siege of 663 and the fate of the messenger Sesuald. Gisulf I
+ruled as duke in the game's year. See the sources above for the Roman
+bridge, the reuse of the theatre and the episcopal complex.
+
+**Fiction.** The girl at the gate, the strip of dyed linen, the song at
+the forge, the widow’s pear and the pilgrim's shoes are original stories.
+The characters' memories, spoken Latin and English translations are game
+dialogue. The names of the three farmsteads on the map refer to their
+invented occupants. Exact damage to the gates and walls, the distribution
+of mud and rubble, the carved layout of the names on the bridge, and the
+market stalls and their wares are also reconstructions.

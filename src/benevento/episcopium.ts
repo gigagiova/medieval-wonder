@@ -1,0 +1,104 @@
+import * as THREE from 'three';
+import { Acc } from '../arch/kit';
+import type { Builder } from '../builder';
+
+// Reconstruction of the masonry above the nave arcade. Small, deep openings
+// give the side aisle glimpses of the sky through the old upper wall.
+export function clerestory(b: Builder, x: number, z: number, length: number, lights: number[]) {
+  const wall = new Acc(), step = length/lights.length;
+  const p = (s:number, u:number, y:number) => new THREE.Vector3(x+s*.35, y, z+u);
+  // Build short strips around each opening. Triangulating a 23 m wall
+  // in one go made slivers across the openings when the wall leaned.
+  const strip = (a:number, c:number, lo:number, hi:number, left=lo, right=hi) => {
+    for (const s of [-1,1])
+      wall.quad('brick', p(s,a,lo), p(s,a,hi), p(s,c,right), p(s,c,left), p(0,a,lo));
+  };
+  const cap = (a:number, y:number, c:number, h:number, towards:number) => {
+    wall.quad('brick',p(-1,a,y),p(1,a,y),p(1,c,h),p(-1,c,h),p(0,a,y-towards));
+  };
+  for (const [i, centre] of lights.entries()) {
+    const u = centre-z, r = .34 + .036*Math.cos(i*3.4);
+    const lower = -length/2+i*step, upper=lower+step;
+    const sill=7.31, spring=8.29;
+    const xs=[lower,u-r,u+r,upper];
+    for(let j=0;j<3;j++){
+      const a=xs[j], c=xs[j+1];
+      strip(a,c,6.02,sill);
+      cap(a,6.02,c,6.02,-1);
+      if(j===1) continue;
+      strip(a,c,sill,spring);
+      strip(a,c,spring,9.2);
+      strip(a,c,9.2,10.28);
+      cap(a,10.28,c,10.28,1);
+    }
+    cap(u-r,sill,u+r,sill,1);
+    for(const sign of [-1,1]){
+      const a = u+sign*r;
+      wall.quad('brick',p(1,a,sill),p(-1,a,sill),p(-1,a,spring),p(1,a,spring),p(0,a+sign,sill));
+    }
+    for(let j=0;j<10;j++){
+      const t=j*Math.PI/10, w=(j+1)*Math.PI/10;
+      const a=u-r*Math.cos(t), c=u-r*Math.cos(w);
+      const h=spring+r*Math.sin(t), k=spring+r*Math.sin(w);
+      cap(a,h,c,k,-1);
+      strip(a,c,h,9.2,k,9.2);
+      strip(a,c,9.2,10.28);
+      cap(a,10.28,c,10.28,1);
+    }
+    b.geo('slab',new THREE.BoxGeometry(.91,.115,2*r+.22),x,sill-.02,centre,0,false,.027*Math.cos(i));
+  }
+  for(const sign of [-1,1]){
+    const u=length*.5*sign;
+    const ys=[6.02,7.31,8.29,9.2,10.28];
+    for(let j=1;j<ys.length;j++)
+      wall.quad('brick',p(1,u,ys[j-1]),p(-1,u,ys[j-1]),p(-1,u,ys[j]),p(1,u,ys[j]),p(0,u-sign,ys[j]));
+  }
+  wall.flush(b,true);
+}
+
+// One bent wall with a projecting brick cornice. The legs continue just
+// inside the nave masonry, so neither end leaves an open slit at the joint.
+export function basilicaApse(b: Builder, x: number, z: number) {
+  const course = [[3.95,-.4],[3.92,1.1],[3.9,2.7],[3.85,4.1],[3.84,5.8],
+    [3.85,6.39],[3.93,6.47],[3.93,6.55],[4.01,6.65],[4.015,6.76],[3.91,6.8],[3.91,6.98],
+    [3,6.98],[3,6.48],[2.9,6.42],[2.9,6.32],[3.04,6.22],[3.06,4.7],[3.08,3.2],[3.1,1.5],[3.08,-.4]];
+  const shell = new THREE.LatheGeometry(course.map(([r,h]) => new THREE.Vector2(r,h)), 26, Math.PI/2-.16, Math.PI+.32);
+  b.geo('brick', shell, x, 0, z, 0, true, 0, 0, true);
+  b.geo('roof', new THREE.ConeGeometry(4.23, 1.9, 26, 2, false, Math.PI/2-.045, Math.PI+.09), x, 7.81, z);
+}
+
+// The broken west walk of the atrium survives as a single curved return.
+// A swept, rounded crest sheds water down into a bank of soil at its foot.
+export function atriumReturn(b:Builder) {
+  const line = new THREE.CatmullRomCurve3([
+    [-22.28,.32,-39.26],[-22.19,1.19,-38.28],[-22.11,1.48,-36.8],
+    [-21.95,1.35,-35.7],[-22.02,2.43,-33.4],[-21.9,2.63,-31.2],
+    [-21.5,2.38,-30.05],[-20.45,1.61,-29.55],[-19.3,1.39,-29.48],
+    [-18.57,.77,-29.5],[-18.05,.23,-29.58]
+  ].map(([x,y,z])=>new THREE.Vector3(x,y,z)));
+  const a=new Acc();
+  for(const m of ['rubble','soil'] as const){
+    let prev:THREE.Vector3[]=[];
+    const n=36;
+    for(let i=0;i<=n;i++){
+      const t=i/n, c=line.getPoint(t), d=line.getTangent(t);
+      const side=new THREE.Vector3(d.z,0,-d.x).normalize();
+      const r=(.415+.022*Math.sin(i*1.36))*Math.min(1,.34+Math.min(i,n-i)*.33);
+      const h=m==='soil' ? .19+.084*Math.sin(i*.9)+.034*Math.sin(i*2.4):c.y+.037*Math.sin(i*2);
+      const profile=m==='soil'?
+        [[-2,-.29],[-1.58,h*.44],[-.7,h],[.7,h],[1.42,h*.53],[1.96,-.29]]:
+        [[-1.18,-.58],[-1.04,h*.39],[-1,h*.71],[-.92,h-Math.min(.1,h*.21)],[-.71,h-.021],[-.29,h+.046],
+        [.32,h+.053],[.71,h-.008],[.92,h-Math.min(.083,h*.2)],[.98,h*.71],[1.08,h*.39],[1.16,-.58]];
+      const next=profile.map(([u,y])=>new THREE.Vector3(c.x,y,c.z).addScaledVector(side,u*r));
+      const centre=new THREE.Vector3(c.x,h*.28,c.z);
+      for(let j=0;j<next.length;j++){
+        const k=(j+1)%next.length;
+        if(i)a.quad(m,prev[j],next[j],next[k],prev[k]);
+        if(i===0)a.tri(m,centre,next[j],next[k]);
+        if(i===n)a.tri(m,centre,next[k],next[j]);
+      }
+      prev=next;
+    }
+    a.flush(b,m==='rubble');
+  }
+}

@@ -52,75 +52,96 @@ export function arcade(b: Builder, m: MatName, L: number, h: number, depth: numb
   b.geo(m, arcadeGeo(L, h, depth, n, openW, spring), x, y, z, ry);
 }
 
-/** Wall with a broken, jagged top: ruins and roofless shells. */
-let lastTops: { tops: number[]; n: number; offsets: THREE.Vector3[] } | null = null;
-/** Solid wall block with a jagged top as indexed grids (cheap to bend). */
-function jaggedWall(L: number, h: number, depth: number, jag: number) {
+/** Crown erosion is shared with the broken masonry over passages. The
+ * short binomial kernel removes one-stone spires without straightening
+ * long changes in level. Keep the original random stream per site. */
+function crownHeights(h: number, jag: number, n: number) {
+  let y = h * R(1 - jag, 1);
+  const samples = Array.from({ length: n + 1 }, () => {
+    y = THREE.MathUtils.clamp(y + R(-0.9, 0.9) * h * 0.15, h * (1 - jag), h);
+    return y;
+  });
+  const sample = (i: number) => samples[Math.max(0, Math.min(n, i))];
+  return samples.map((v, i) => (sample(i - 2) + 4 * sample(i - 1) + 6 * v + 4 * sample(i + 1) + sample(i + 2)) / 16);
+}
+
+function erodedWall(L: number, h: number, depth: number, jag: number, offsets?: THREE.Vector3[]) {
   const step = 0.8;
   const n = Math.max(3, Math.round(L / step));
-  const tops: number[] = [];
-  let y = h * R(1 - jag, 1);
+  const tops = crownHeights(h, jag, n);
+  const phase = tops[0] * 12.3 + L, wear = THREE.MathUtils.smoothstep(jag, 0.1, 0.45);
   for (let i = 0; i <= n; i++) {
-    y = THREE.MathUtils.clamp(y + R(-0.9, 0.9) * h * 0.15, h * (1 - jag), h);
-    tops.push(y);
+    const t = i / n;
+    const fall = Math.abs(t * 2 - 1) ** 3 * (0.18 + 0.1 * Math.sin(5 * t + phase));
+    tops[i] *= 1 - wear * (fall + 0.036 * Math.sin(i * 1.23 + phase));
   }
-  // Rough broken ends recede in steps. Stable phase comes from the
-  // existing crown samples so a decoration cannot move the next wall.
-  const phase=tops[0]*12.3+L, wear=THREE.MathUtils.smoothstep(jag,.1,.45);
-  for(let i=0;i<=n;i++){
-    const t=i/n;
-    const fall=Math.pow(Math.abs(t*2-1),3)*(.25+.19*Math.sin(5*t+phase));
-    tops[i]*=1-wear*(fall+.073*Math.sin(i*3.7+phase));
-  }
+  const radius = tops.map((v, i) => Math.min(depth * 0.25, v * 0.28, 0.17 + 0.031 * Math.sin(i * 1.7 + phase)));
   const nv = Math.max(1, Math.ceil(h / step));
   const pos: number[] = [], idx: number[] = [];
-  const quadGrid = (pt: (i: number, j: number) => [number, number, number], ni: number, nj: number, flip: boolean) => {
-    const base = pos.length / 3;
-    for (let j = 0; j <= nj; j++) for (let i = 0; i <= ni; i++) pos.push(...pt(i, j));
-    for (let j = 0; j < nj; j++) for (let i = 0; i < ni; i++) {
-      const a = base + j * (ni + 1) + i, b = a + 1, c = a + ni + 1, d = c + 1;
-      if (flip) idx.push(a, d, b, a, c, d); else idx.push(a, b, d, a, d, c);
+  const row = n + 1;
+  const X = (i: number) => L * (i / n - 0.5);
+  // One skin running up the street face, rolling over the top and back
+  // down to the ground. Adjacent strips share indices and smooth normals.
+  const rows = 2 * nv + 3;
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= n; i++) {
+      const side = j <= nv + 1 ? 1 : -1;
+      const level = Math.min(j, rows - j);
+      const top = level > nv;
+      const y = top ? tops[i] : (tops[i] - radius[i]) * level / nv;
+      pos.push(X(i), y, side * (depth / 2 - (top ? radius[i] : 0)));
+      if (j && i) {
+        const d = j * row + i, a = d - row - 1;
+        idx.push(a, a + 1, d, a, d, d - 1);
+      }
     }
-  };
-  const X = (i: number) => -L / 2 + (i / n) * L;
-
-  for (const [zz, flip] of [[depth / 2, false], [-depth / 2, true]] as const) {
-    quadGrid((i, j) => [X(i), (tops[i] * j) / nv, zz], n, nv, flip);
   }
-  // Its bed: a ruin may stand on a terrace or a vault, seen from below
-  // (the theatre's upper walls from the passages under the cavea).
-  quadGrid((i, j) => [X(i), 0, -depth / 2 + depth * j], n, 1, false);
-  // Broken top, then the two ends.
-  quadGrid((i, j) => [X(i), tops[i], depth / 2 - depth * j], n, 1, false);
-  quadGrid((i, j) => [-L / 2, (tops[0] * j) / nv, -depth / 2 + depth * i], 1, nv, false);
-  quadGrid((i, j) => [L / 2, (tops[n] * j) / nv, -depth / 2 + depth * i], 1, nv, true);
+  // Copy vertices so the two broken ends and underside retain their
+  // own normals. These are visible from lower terraces and vaults.
+  const copy = (v: number) => pos.push(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]) / 3 - 1;
+  for (const i of [0, n]) {
+    let left = copy(i), right = copy(rows * row + i);
+    for (let j = 1; j <= nv + 1; j++) {
+      const l = copy(j * row + i), r = copy((rows - j) * row + i);
+      if (i) idx.push(left, right, r, left, r, l);
+      else idx.push(right, left, l, right, l, r);
+      left = l;
+      right = r;
+    }
+  }
+  let front = copy(0), back = copy(rows * row);
+  for (let i = 1; i <= n; i++) {
+    const f = copy(i), b = copy(rows * row + i);
+    idx.push(back, b, f, back, f, front);
+    front = f;
+    back = b;
+  }
   // Belly, batter and a scalloped fracture along each exposed arris.
   // Evaluate in local space so shared corners stay coincident.
   const deform = (pos:number[], i:number) => {
     const x=pos[i],y=pos[i+1],z=pos[i+2], t=Math.min(1,y/h);
-    const ripple=Math.sin(x*5.4+phase+y*3.3);
-    const setback=.34*t*t+.093*t*ripple-.043*Math.cos(y*6+phase);
+    const ripple=Math.sin(x*2.5+phase+y*1.7);
+    const setback=.22*t*t+.043*t*ripple-.021*Math.cos(y*3+phase);
     pos[i]-=x*wear*Math.min(1,2.7/L)*setback;
-    pos[i+1]+=wear*t*.108*Math.sin(x*4.4+phase+2*z);
-    pos[i+2]+=wear*(.113*Math.sin(1.63*x+y+phase)+z*(.16*ripple+.17-.32*t));
+    pos[i+1]+=wear*t*.057*Math.sin(x*2.4+phase+1.3*z);
+    pos[i+2]+=wear*(.087*Math.sin(1.63*x+y+phase)+Math.min(1,depth)/depth*z*(.103*ripple+.12-.22*t));
   };
   if(wear) for(let i=0;i<pos.length;i+=3) deform(pos,i);
-  const offsets=tops.map((v,i)=>{
-    const point=[X(i),v,0];
-    deform(point,0);
-    return new THREE.Vector3(...point);
-  });
-  lastTops = {tops,n,offsets};
+  if (offsets) for (let i = 0; i <= n; i++) {
+    const point = [X(i), tops[i], 0];
+    deform(point, 0);
+    offsets.push(new THREE.Vector3(...point));
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
   g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }
 
 export function ruinGeo(L: number, h: number, depth: number, jag = 0.5, openW = 0, spring = 0) {
-  if (openW <= 0) return jaggedWall(L, h, depth, jag);
+  if (openW <= 0) return erodedWall(L, h, depth, jag);
   const s = new THREE.Shape();
   s.moveTo(-L / 2, 0);
   if (openW > 0) {
@@ -130,11 +151,11 @@ export function ruinGeo(L: number, h: number, depth: number, jag = 0.5, openW = 
   }
   s.lineTo(L / 2, 0);
   const n = Math.max(3, Math.round(L / 0.8));
-  let y = h * R(1 - jag, 1);
+  const tops = crownHeights(h, jag, n);
   for (let i = 0; i <= n; i++) {
     const x = L / 2 - (i / n) * L;
-    y = THREE.MathUtils.clamp(y + R(-0.9, 0.9) * h * 0.15, h * (1 - jag), h);
-    if (openW > 0 && Math.abs(x) < openW / 2 + 0.4) y = Math.max(y, spring + openW / 2 + 0.6);
+    const distance = Math.max(0, Math.abs(x) - openW / 2 - 0.4);
+    const y = Math.max(tops[i], spring + openW / 2 + 0.6 - 1.15 * distance);
     s.lineTo(x, y);
   }
   s.closePath();
@@ -145,27 +166,31 @@ export function ruinGeo(L: number, h: number, depth: number, jag = 0.5, openW = 
 export function ruin(b: Builder, m: MatName, L: number, h: number, depth: number, x: number, y: number, z: number, ry: number, jag = 0.5, openW = 0, spring = 0) {
   const proxy = openW <= 0 ? new THREE.BoxGeometry(L, h * (1 - jag / 2), depth).translate(0, (h * (1 - jag / 2)) / 2, 0) : undefined;
   if (b.mode === 'collide' && proxy) { b.geo(m, proxy, x, y, z, ry, true, 0, 0, true); return; }
-  lastTops = null;
-  b.geo(m, ruinGeo(L, h, depth, jag, openW, spring), x, y, z, ry, true, 0, 0, openW <= 0, proxy);
-  if (!lastTops || jag < 0.05) return;
+  const offsets: THREE.Vector3[] = [];
+  const g = openW > 0 ? ruinGeo(L, h, depth, jag, openW, spring) : erodedWall(L, h, depth, jag, offsets);
+  b.geo(m, g, x, y, z, ry, true, 0, 0, openW <= 0, proxy);
+  if (!offsets.length || jag < 0.05) return;
   // The broken top is not a clean line: loose blocks sit on it, some half
   // fallen, and the fallen ones lie at the foot of the wall.
-  const { offsets, n } = lastTops as { offsets: THREE.Vector3[]; n: number };
+  const n = offsets.length - 1;
   const c = Math.cos(ry), s = Math.sin(ry);
   const acc = new Acc();
   const blockM: MatName = m === 'brick' ? (rand() < 0.5 ? 'brick' : 'rubble') : m;
   for (let i = 0; i <= n; i++) {
     if (rand() > 0.55) continue;
-    const lx = offsets[i].x + R(-.09,.09), lz = offsets[i].z + R(-.16,.16)*depth;
-    const f = new Frame(new THREE.Vector3(x + lx * c + lz * s, y + offsets[i].y - 0.11, z - lx * s + lz * c),
+    // Bed the last block into the shoulder rather than balancing it on the corner.
+    const seat = i === 0 ? 0.17 : i === n ? -0.17 : 0;
+    const lx = offsets[i].x + seat + R(-.055,.055), lz = offsets[i].z + R(-.12,.12)*depth;
+    const f = new Frame(new THREE.Vector3(x + lx * c + lz * s, y + offsets[i].y - 0.157, z - lx * s + lz * c),
       new THREE.Vector3(Math.cos(ry + R(-0.4, 0.4)), R(-0.12, 0.12), -Math.sin(ry + R(-0.4, 0.4))).normalize(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)));
-    kbox(acc, blockM, f, 0, R(0.08, 0.16), 0, R(0.16, 0.32), R(0.08, 0.15), R(0.12, 0.25), 0.04);
+    kbox(acc, blockM, f, 0, R(0.062, 0.107), 0, R(0.17, 0.32), R(0.09, 0.138), R(0.12, 0.21), 0.013);
   }
   for (let i = 0; i < L / 1.6; i++) {
     if (rand() > 0.6) continue;
     const lx = R(-L / 2, L / 2), lz = (rand() < 0.5 ? -1 : 1) * (depth / 2 + R(0.2, 1.4));
+    const turn = R(0, 6), tilt = R(-0.11, 0.11);
     const f = new Frame(new THREE.Vector3(x + lx * c + lz * s, y > 1 ? 0 : y, z - lx * s + lz * c),
-      new THREE.Vector3(Math.cos(R(0, 6)), 0, Math.sin(R(0, 6))), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1));
+      new THREE.Vector3(Math.cos(turn), tilt, -Math.sin(turn)), new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn)));
     kbox(acc, blockM, f, 0, 0.08, 0, R(0.15, 0.35), R(0.08, 0.16), R(0.12, 0.28), 0.05);
   }
   acc.flush(b);

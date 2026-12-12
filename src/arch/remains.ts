@@ -45,7 +45,7 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
   const curve = (u: number) => {
     const t = u / L + 0.5;
     const breakage = bell((t - centre) / wave);
-    if (profile === 'gable') return h + 0.42 * (width - Math.abs(u)) - 0.27 * breakage;
+    if (profile === 'gable') return h + 0.42 * (width - Math.hypot(u, 0.18)) - 0.155 * breakage;
     if (profile === 'return') return h + (w.end! - h) * t - slump * breakage * h * 0.47;
     if (profile === 'front') return w.lintel ? h - 0.21 * breakage : h * (1 - 0.64 * breakage);
     if (profile === 'boundary')
@@ -55,77 +55,86 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
       );
     return h * (0.86 - slump * 0.79 * breakage + 0.13 * Math.sin(t * 7 + phase));
   };
-  const rubble = rng(seedOf(x, z) + 23475);
-  const section = (lo: number, hi: number, bottom = -0.31, sill = false) => {
-    const count = Math.max(2, Math.ceil((hi - lo) / (DETAIL.mid ? 0.78 : 0.425)));
-    let prev: T.Vector3[] = [];
-    const patch = r() * 0.42 + 0.31;
-    for (let i = 0; i <= count; i++) {
-      const t = (i + (i && i < count ? (r() - 0.5) * 0.56 : 0)) / count;
-      const u = lo + (hi - lo) * t;
-      const v = u / L + 0.5;
-      const min = window || w.lintel ? bearing + 0.22 : 0.39;
-      const missing = profile === 'boundary' || (!w.lintel && profile === 'front') || profile === 'return';
-      const chip = missing && rubble() < 0.31 ? 0.1 + rubble() * 0.29 : 0;
-      const crest = sill
-        ? 1.17 + 0.055 * r()
-        : Math.max(min, curve(u) - chip + (r() - 0.56) * Math.min(0.48, h * 0.37));
-      const crown = Math.max(bottom + 0.12, crest - 0.12 - r() * 0.09);
-      const d = (0.44 + 0.12 * r()) * thick;
-      const drift = 0.055 * Math.sin(1.48 * u + phase) + 0.04 * Math.sin(3.07 * u + phase);
-      const split = bottom + (crown - bottom) * (0.4 + 0.28 * Math.sin(2.2 * v + phase) + 0.18 * r());
-      const dx = Math.min(0.154, ((hi - lo) / count) * 0.32) * (r() - 0.5) * 2;
-      const point = (side: number) => {
-        const base = f.p(u, bottom, drift * 0.65 + side * (d + 0.044));
-        const belly = f.p(u + dx * 0.45, split, drift + lean * 0.43 + side * (d + 0.022));
-        const rim = f.p(u + dx, crown, drift + lean + side * d);
-        const top = f.p(u + dx * 0.92, crest + r() * 0.085, drift + lean + side * d * (0.48 + 0.3 * r()));
-        return DETAIL.mid ? [base, rim, top] : [base, belly, rim, top];
-      };
-      const p = [...point(1), ...point(-1).reverse()];
-      const n = p.length;
-      const inward = f.p(u + (i === 0 ? 0.25 : -0.25), (crest + bottom) * 0.5, drift);
-      if (i === 0 || i === count)
-        for (let j = 0; j < n / 2 - 1; j++) a.quad(m, p[j], p[j + 1], p[n - 2 - j], p[n - 1 - j], inward);
-      if (i) {
-        const fractured = !DETAIL.mid && !sill && missing && rubble() < 0.54;
-        // Frame is right-handed. Run along +u, then up the outside face.
-        for (let j = 0; j < n - 1; j++) {
-          if (fractured && j === n / 2 - 1) continue;
-          const lip = Math.abs(j + 1 - n / 2) <= 1;
-          const plaster = !DETAIL.mid && !sill && h > 2.1 && (j === 1 || j === n - 3) && Math.abs(t - patch) < 0.23;
-          const material = lip && r() < 0.66 ? 'rubble' : plaster ? 'plaster' : m;
-          a.quad(material, prev[j], p[j], p[j + 1], prev[j + 1]);
-        }
-        if (fractured) {
-          // Cracked binding course. Reuse the four cap vertices and split
-          // along a diagonal. No hidden underside or internal stone faces.
-          const mid = n / 2;
-          const foot = [prev[mid - 1], p[mid - 1], p[mid], prev[mid]];
-          const core = foot.reduce((v, q) => v.addScaledVector(q, 0.25), new T.Vector3());
-          const tip = core.clone().addScaledVector(f.x, (rubble() - 0.5) * 0.17);
-          tip.y += 0.067 + 0.19 * rubble();
-          const material = rubble() < 0.29 ? 'brick' : 'rubble';
-          for (let j = 0; j < 4; j++) {
-            const q = foot[j],
-              next = foot[(j + 1) % 4];
-            const towards = core.clone();
-            towards.y -= 0.37;
-            a.tri(material, q, next, tip, towards);
-          }
-        }
-        if (bottom > 0) a.quad(m, prev[n - 1], p[n - 1], p[0], prev[0]);
+  // A single sweep through the entire building, including the reveals.
+  // The two sides of a window used to be independent random sections,
+  // leaving cracks where sill and lintel should have keyed into the wall.
+  // Pairs run from the outside of the masonry to the inside.
+  type Pair = [T.Vector3, T.Vector3];
+  const header = window || w.lintel;
+  const toe = !DETAIL.mid;
+  const jambStart = window ? (toe ? 2 : 1) : 0;
+  const jambEnd = header ? (toe ? 1 : 0) + (window ? 2 : 1) : Infinity;
+  const limewashed = header && r() < 0.49;
+  const slices = (u: number) => {
+    const t = u / L + 0.5;
+    // Collapse follows the unsupported spans. Erosion acts over several
+    // stones at a time. No independent pyramids along the broken course.
+    const wave = Math.sin(2.8 * u + phase);
+    const wear = 0.062 * wave + 0.033 * Math.sin(5.7 * u - phase);
+    const crest = Math.max(header ? bearing + 0.39 : 0.42, curve(u) + wear);
+    const depth = thick * (0.494 + 0.029 * Math.sin(2.5 * u - phase) + wear * 0.23);
+    const drift = 0.053 * Math.sin(1.48 * u + phase) + 0.023 * Math.sin(3.07 * u + phase);
+    const edgeWear = (bell((u + width) / 0.52) - bell((u - width) / 0.52)) * Math.min(0.13, width * 0.08);
+    const dx = 0.044 * Math.sin(3.24 * u + phase) * Math.sin(t * Math.PI) + edgeWear;
+    const course = (y: number, edge: number, tilt = 0, round = 0): Pair => {
+      const k = Math.max(0, y / crest);
+      const mid = drift * (0.65 + 0.35 * k) + lean * k;
+      const along = u + dx * k + edgeWear * round;
+      return [f.p(along, y + tilt, mid + edge), f.p(along, y - tilt, mid - edge)];
+    };
+    const p = [course(-0.31, depth + 0.085)];
+    if (toe) {
+      // Earth banked against the foot, interrupted by the threshold.
+      p.push(course(0.092 + 0.049 * Math.sin(2 * u + phase) + 0.025 * wave, depth + 0.026, wear * 0.23));
+    }
+    if (window) p.push(course(1.21 + 0.019 * wave, depth + 0.018));
+    if (header) p.push(course(bearing + 0.105 + 0.023 * wave, depth + 0.007));
+    const radius = Math.min(0.158 + 0.033 * wave, 0.33 * crest, depth * 0.6);
+    p.push(course(crest - radius, depth - 0.012, 0.026 * wave));
+    p.push(course(crest, depth - radius * 0.91, 0.025 * Math.sin(3 * u + phase), 0.69));
+    return p;
+  };
+
+  type Section = ReturnType<typeof slices>;
+  function cap(p: Section, left: boolean, from = 0, to = Infinity) {
+    for (let j = from; j < Math.min(to, p.length - 1); j++) {
+      const [lo, hi] = left ? [1, 0] : [0, 1];
+      a.quad(j === 0 && toe ? 'soil' : m, p[j][lo], p[j][hi], p[j+1][hi], p[j+1][lo]);
+    }
+  }
+  function span(lo: number, hi: number, start: Section, opening = false) {
+    // Both LODs include the exact same section every second sample.
+    const n = Math.max(1, Math.ceil((hi - lo) / 1.07)) * (DETAIL.mid ? 1 : 2);
+    let prev = start;
+    for (let i = 1; i <= n; i++) {
+      const u = lo + (hi - lo) * i / n;
+      const p = slices(u);
+      const last = p.length - 1;
+      for (let j = 0; j < last; j++) {
+        if (opening && j >= jambStart && j < jambEnd) continue;
+        const plaster = limewashed && j < last - 1;
+        const course = j === 0 && toe ? 'soil' : plaster ? 'plaster' : m;
+        a.quad(course, prev[j][0], p[j][0], p[j+1][0], prev[j+1][0]);
+        a.quad(course, p[j][1], prev[j][1], prev[j+1][1], p[j+1][1]);
       }
+      if (!opening || header) a.quad(m, prev[last][0], p[last][0], p[last][1], prev[last][1]);
+      if (opening && window) a.quad(m, prev[jambStart][0], p[jambStart][0], p[jambStart][1], prev[jambStart][1]);
+      if (opening && header) a.quad(m, prev[jambEnd][1], p[jambEnd][1], p[jambEnd][0], prev[jambEnd][0]);
       prev = p;
     }
-  };
-  if (!hole) section(-width, width);
+    return prev;
+  }
+
+  const start = slices(-width);
+  cap(start, true);
+  if (!hole) cap(span(-width, width, start), false);
   else {
-    section(-width, -hole);
-    section(hole, width);
-    if (window) section(-hole, hole, -0.31, true);
-    if (window || w.lintel) {
-      section(-hole, hole, bearing + 0.095);
+    const left = span(-width, -hole, start);
+    cap(left, false, jambStart, jambEnd);
+    const right = header ? span(-hole, hole, left, true) : slices(hole);
+    cap(right, true, jambStart, jambEnd);
+    cap(span(hole, width, right), false);
+    if (header) {
       const ext = hole + 0.27;
       for (const side of [-1, 1]) {
         stroke(
@@ -174,8 +183,9 @@ export function collapse(a: Acc, home: Shell) {
         a1 = at(0, 1);
       for (let i = 1; i <= n; i++) {
         const t = breadth * i / n;
-        const jag = (0.52 + r() * 0.53) * (breadth < 0 ? 1.0 - 0.61 * i / n : 1);
-        const b0 = at(t, -0.04 * r()),
+        const loss = Math.sin(2.73 * x + z + t * 7.2) * 0.114 + Math.sin(12 * t - z) * 0.057;
+        const jag = 1 - (0.15 + loss) * Math.min(1, 4 * Math.abs(t)) - (breadth < 0 ? 0.5 * i / n : 0);
+        const b0 = at(t, -0.026 * Math.sin(7 * t + x)),
           b1 = at(t, jag);
         const below = at(t, 0.32, -2);
         a.quad('roof', a0, b0, b1, a1, below);
@@ -239,10 +249,13 @@ export function collapse(a: Acc, home: Shell) {
     const v = back + d * (0.16 + r() * 0.53),
       cx = u * (0.64 + r() * 0.4),
       size = 0.085 + r() * 0.23;
-    const peak = f.p(cx, size * (0.74 + r()), v);
+    const rise = size * (0.55 + r() * 0.36);
     const p = Array.from({ length: 5 }, (_, j) =>
-      f.p(cx + Math.cos(j * 1.257) * size, -0.05 + r() * 0.11, v + Math.sin(j * 1.257) * size * 1.17),
+      f.p(cx + Math.cos(j * 1.257) * size, -0.045 + r() * 0.061, v + Math.sin(j * 1.257) * size * 1.17),
     );
-    for (let j = 0; j < 5; j++) a.tri(i % 3 ? 'rubble' : 'brick', p[j], p[(j + 1) % 5], peak, f.p(cx, -0.26, v));
+    const stone = i % 3 ? 'rubble' : 'brick';
+    const cap = p.map((pt,j) => pt.clone().lerp(f.p(cx, rise * 1.8, v), 0.47 + 0.07 * Math.sin(j + i)));
+    for (let j = 0; j < 5; j++) a.quad(stone, p[j], cap[j], cap[(j+1)%5], p[(j+1)%5]);
+    for (let j = 1; j < 4; j++) a.tri(stone, cap[0], cap[j+1], cap[j]);
   }
 }

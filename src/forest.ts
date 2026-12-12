@@ -1,18 +1,15 @@
+import { thickets } from './vegetation/thickets';
 import * as THREE from 'three';
 import { Builder, rng } from './builder';
 import { field, fastTerrain } from './displace';
 import { placeProp, commitProps, propsLoaded, type PropId } from './props';
 import { riverAt } from './benevento/geo';
 import { loadTreePack, treePack } from './vegetation/pack';
+import { addUnderstory } from './vegetation/understory';
 import { TreeField } from './vegetation/field';
 
-// The wood around the town, late in the year: old deciduous oaks (Turkey and
-// downy oaks, some still holding their dead brown leaves, some nearly bare),
-// younger oaks under them, an ancient pollard here and there, twisted dead
-// trees and snags; poplars along the Sabato and the Calore. The trees are
-// professional models (see public/models/trees/CREDITS.md) drawn through
-// vegetation/field.ts: batched meshes with LODs near the eye, baked impostors
-// further out, the fog over everything. Under them: scanned ground cover.
+// Oak glades on the slopes, poplar and young white willow at the water.
+// See docs/benevento/WOODLAND.md for local records and reconstruction limits.
 
 /** Start loading the trees (call before buildForest, alongside loadProps). */
 export const loadForest = () => loadTreePack().then(() => undefined);
@@ -27,6 +24,8 @@ export const treeSpots: THREE.Vector2[] = [];
 export interface ForestOpts {
   inside: (x: number, z: number) => boolean;
   keepOut: (x: number, z: number) => boolean;
+  /** Small plants may grow closer to a verge than the canopy can. */
+  groundKeepOut?: (x: number, z: number) => boolean;
   /** How wooded the land is here (0 open fields .. 1 thick wood). */
   density?: (x: number, z: number) => number;
   bounds?: { x0: number; z0: number; x1: number; z1: number };
@@ -45,17 +44,15 @@ interface Sp {
   room: number;
   /** Leafy (season applies) or bare wood only. */
   leafy: boolean;
+  breadth: number;
 }
 const SPECIES: Record<string, Sp> = {
-  // Big old oaks: crowns 25-30 m across at full size, so scaled down a little.
-  large: { ids: ['oakL1', 'oakL2', 'oakL3'], ends: [8, 18, 42], far: 125, scale: [0.6, 0.78], room: 6.5, leafy: true },
-  big: { ids: ['oakB1', 'oakB3', 'oakB4'], ends: [6, 14, 22, 40], far: 120, scale: [0.72, 0.95], room: 5, leafy: true },
-  medium: { ids: ['oakM1', 'oakM2', 'oakM3'], ends: [6, 16, 38], far: 95, scale: [0.9, 1.3], room: 2.6, leafy: true },
-  small: { ids: ['oakS1', 'oakS2'], ends: [8, 30], far: 0, scale: [0.75, 1.3], room: 1.6, leafy: true },
-  ancient: { ids: ['ancient'], ends: [9, 22, 40], far: 100, scale: [0.95, 1.25], room: 6, leafy: false },
-  twisted: { ids: ['twisted'], ends: [8, 18, 38], far: 95, scale: [0.85, 1.2], room: 3.2, leafy: false },
-  snag: { ids: ['snag'], ends: [8, 18, 38], far: 95, scale: [0.75, 1.1], room: 2.4, leafy: false },
-  poplar: { ids: ['poplar'], ends: [5, 10, 22, 40], far: 120, scale: [0.8, 1.15], room: 4.5, leafy: true },
+  large: { ids: ['oakL1','oakL2'], ends: [6,13,31], far: 125, scale: [.61,.77], room: 6, leafy: true, breadth:.68 },
+  big: { ids: ['oakB1','oakB3'], ends: [5,11,19,32], far:120, scale: [.69,.88], room:4.4, leafy:true, breadth:.66 },
+  medium: { ids: ['oakM1','oakM2','oakM3'], ends:[5,12,29], far:95, scale:[.91,1.22], room:2.5, leafy:true, breadth:.78 },
+  small: { ids:['oakS1','oakS2'], ends:[7,24], far:0, scale:[.84,1.36], room:1.6, leafy:true, breadth:.82 },
+  poplar: { ids:['poplar'], ends:[3.5,7,14,29], far:120, scale:[.8,1.16], room:3.8, leafy:true, breadth:.62 },
+  willow: { ids:['willow'], ends:[13,47], far:0, scale:[.75,1.32], room:2, leafy:false, breadth:1 },
 };
 
 export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THREE.Object3D {
@@ -79,10 +76,17 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   const gv = new THREE.Vector3();
   const groundAt = (x: number, z: number) => field(x, 0, z, 'ground', gv).y + fastTerrain(x, z);
 
+  addUnderstory(pack);
   const trees = new TreeField(pack);
+  thickets(trees, { ...opts, keepOut: opts.groundKeepOut ?? opts.keepOut }, groundAt);
+  const ivy = new Map<number,number>();
   const kinds: Record<string, number[]> = {};
   for (const [name, sp] of Object.entries(SPECIES)) {
-    kinds[name] = sp.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: sp.ends, far: sp.far }));
+    kinds[name] = sp.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: sp.ends, far: sp.far, breadth: sp.breadth }));
+    for(const k of kinds[name]){
+      const tree = pack.byId.get('ivy-'+trees.treeDef(k).id);
+      if(tree!==undefined) ivy.set(k,trees.addKind({tree,ends:[4.2,8,16],far:0,cover:true,breadth:sp.breadth}));
+    }
   }
 
   // Trunks already planted, on a 16 m hash, for spacing.
@@ -145,23 +149,26 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     const def = trees.treeDef(k);
     const room = sp.room * s;
     if (!roomy(x, z, room)) return false;
-    if (def.crown * s > 5 && (!crownFree(x, z, Math.min(def.crown * s * 0.45, 6)) || nearWall(x, z, 12))) return false;
+    if (def.crown * s * sp.breadth > 5 && (!crownFree(x, z, Math.min(def.crown * s * sp.breadth * 0.45, 6)) || nearWall(x, z, 12))) return false;
     if (near && def.h * s > 9) return false;
     const y = groundAt(x, z) - 0.12 - 0.04 * def.trunk * s;
     // Late in the year: most oaks keep a few last leaves, many hold dead brown ones (downy oak), some are bare.
     const u = rand();
-    const season = sp.leafy ? (name === 'poplar' ? 0 : u < 0.5 ? 0 : u < 0.82 ? 1 : 2) : 0;
-    trees.add(k, x, y, z, s, R(0, Math.PI * 2), R(0.78, 1.08), season, R(0.2, 0.8));
+    const season = sp.leafy && (name === 'poplar' || u<.71) ? 2 : 1;
+    const yaw=R(0, Math.PI*2);
+    const vine = ivy.get(k);
+    if(vine!==undefined && gr()<.65) trees.add(vine,x,y,z,s,yaw,GR(.91,1.23),0,GR(.23,.78));
+    trees.add(k, x, y, z, s, yaw, R(0.78, 1.08), season, R(0.2, 0.8));
     mark(x, z, room);
-    prism(x, z, def.trunk * s * 1.05);
-    if (name === 'large' || name === 'ancient') treeSpots.push(new THREE.Vector2(x, z));
+    prism(x, z, def.trunk * s * sp.breadth * 1.05);
+    if (name === 'large' || name === 'big' || name === 'poplar') treeSpots.push(new THREE.Vector2(x, z));
     return true;
   };
 
   // Ground cover draws from its own sequence, so the trees stay where they were.
   const gr = rng(4711);
   const GR = (a: number, b2: number) => a + (b2 - a) * gr();
-  const STEP = 3.7, B = opts.bounds;
+  const STEP = 3.45, B = opts.bounds;
   for (let gz = B.z0; gz <= B.z1; gz += STEP) for (let gx = B.x0; gx <= B.x1; gx += STEP) {
     const x = gx + R(-0.48, 0.48) * STEP, z = gz + R(-0.48, 0.48) * STEP;
     const wd = opts.density(x, z);
@@ -170,9 +177,11 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     const wallNear = nearWall(x, z, 7);
     if (wallNear && rand() < 0.93) continue;
     const coverHere = opts.cover(x, z);
+    const rv = riverAt(x, z, 40);
+    const bank = rv ? rv.d - rv.w / 2 : 99;
     // Ground cover (scans) where people walk: ferns, nettles, weeds, fallen
     // branches, bark, mossy stones; the fog hides how far it goes.
-    if (coverHere) for (let g = 0; g < 3; g++) {
+    if (coverHere) for (let g = 0; g < 2; g++) {
       if (gr() > 0.8) continue;
       const gx2 = x + GR(-1.8, 1.8), gz2 = z + GR(-1.8, 1.8);
       if (opts.inside(gx2, gz2) || opts.keepOut(gx2, gz2)) continue;
@@ -186,7 +195,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
       else if (u < 0.95) scan('grass_medium_02', gx2, gz2, GR(0.7, 1.1), GR(0, 6.28), 0);
       else scan('shrub_02', gx2, gz2, GR(0.5, 0.9), GR(0, 6.28), 0);
     }
-    let dens = 0.75;
+    let dens = 0.84;
     if (nearWall(x, z, 14)) dens = 0.3;
     // Groves and glades: a slow noise modulates the density.
     dens *= 0.55 + 0.75 * (0.5 + 0.5 * Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.05 - 0.7));
@@ -200,20 +209,16 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
       else if (u < 0.47) scan((['fern_02', 'dry_branches_medium_01', 'bark_debris_01', 'root_cluster_02'] as PropId[])[Math.floor(rand() * 4)], x, z, R(0.8, 1.6), R(0, 6.28), 0);
       continue;
     }
-    // Which tree: poplars on the river banks, oaks of all ages elsewhere,
-    // the dead and the ancient among them. Too little room: try smaller.
-    const rv = riverAt(x, z, 40);
-    const bank = rv ? rv.d - rv.w / 2 : 99;
+    // Willow stools close to gravel bars. White poplars rise through the
+    // belt of riparian scrub. The oak canopy takes over on higher banks.
     const u = rand();
     let order: string[];
-    if (bank < 22 && u < 0.55) order = ['poplar', 'medium', 'small'];
-    else if (u < 0.1) order = ['large', 'big', 'medium', 'small'];
-    else if (u < 0.27) order = ['big', 'medium', 'small'];
-    else if (u < 0.31) order = ['ancient', 'big', 'medium', 'small'];
-    else if (u < 0.37) order = ['twisted', 'small'];
-    else if (u < 0.46) order = ['snag', 'small'];
-    else if (u < 0.72) order = ['medium', 'small'];
-    else order = ['small'];
+    if (bank < 11 && u < .64) order=['willow'];
+    else if(bank < 24 && u < .75) order=['poplar','willow'];
+    else if(u<.052) order=['large','big','medium','small'];
+    else if(u<.22) order=['big','medium','small'];
+    else if(u<.72) order=['medium','small'];
+    else order=['small'];
     for (const name of order) if (plant(name, x, z, wallNear)) break;
   }
 
@@ -222,7 +227,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   // Their own kinds of the middling trees, drawn as impostors out to 160 m: the town is seen
   // from its walls and towers over the roofs, and a garden's trees must not vanish at 95 m
   // like the wood's in the fog.
-  const townKinds = SPECIES.medium.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: [5, 12, 26], far: 160 }));
+  const townKinds = SPECIES.medium.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: [5, 12, 26], far: 160, breadth:.84 }));
   for (const t of opts.extra ?? []) {
     const name = 'medium', sp = SPECIES[name], list = townKinds;
     if (!list.length) continue;
@@ -233,10 +238,10 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     const sc = def.h * s > 10.5 ? 10.5 / def.h : s;
     const y = groundAt(t.x, t.z) - 0.12 - 0.04 * def.trunk * sc;
     const u = rand();
-    // Tended trees in a sheltered town keep more of their leaves than the wood outside.
-    trees.add(k, t.x, y, t.z, sc, R(0, Math.PI * 2), R(0.85, 1.08), u < 0.7 ? 0 : 1, R(0.2, 0.8));
+    // A few sheltered branches retain dry leaves.
+    trees.add(k, t.x, y, t.z, sc, R(0, Math.PI * 2), R(0.85, 1.08), u < .82 ? 2 : 1, R(0.2, 0.8));
     mark(t.x, t.z, sp.room * sc);
-    prism(t.x, t.z, def.trunk * sc * 1.05);
+    prism(t.x, t.z, def.trunk * sc * .84 * 1.05);
   }
 
   commitProps(scene);
@@ -247,6 +252,14 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     colPos.length = 0;
   }
   group.add(trees.commit());
+  // Populate before Three builds the render list. A dummy mesh callback
+  // runs after visibility has been collected, leaving a stale or empty
+  // leaf batch for the first frame after travel or a turn across a gate.
+  const previous = scene.onBeforeRender;
+  scene.onBeforeRender = function (...args) {
+    previous.apply(this, args);
+    if (group.visible && group.parent) trees.update(args[2]);
+  };
   group.userData.update = (camera: THREE.Camera) => trees.update(camera, true);
   group.userData.trees = trees;
   group.userData.stats = () => ({ ...trees.stats });

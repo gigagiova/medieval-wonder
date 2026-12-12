@@ -285,8 +285,12 @@ const OAKS = [
       const leaf = withKind(collect(root, new RegExp(`_LOD${l}_Cluster`)), 0);
       return { bark, leaf };
     });
-    const f = trunkFoot(lods[0].bark, 0.3);
-    for (const l of lods) { transform(l.bark, 1, -f.cx, -f.y, -f.cz); transform(l.leaf, 1, -f.cx, -f.y, -f.cz); }
+    // Source LODs stand on separate rows, 40 metres apart.
+    for (const l of lods) {
+      const f = trunkFoot(l.bark, 0.3);
+      transform(l.bark, 1, -f.cx, -f.y, -f.cz);
+      transform(l.leaf, 1, -f.cx, -f.y, -f.cz);
+    }
     // One more, coarser level for the bigger trees (the pack's LOD2 is still 3-10k triangles).
     const last = lods[lods.length - 1];
     if (tris(last.bark) + tris(last.leaf) > 2500) lods.push({ bark: withKind(sloppy(last.bark, Math.max(150, tris(last.bark) * 0.35)), BARK_ID.oak), leaf: withKind(thinCards(last.leaf, 0.4, 3), 0) });

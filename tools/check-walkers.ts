@@ -5,6 +5,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { depart, laneCosts, Navigation, stride, walkerClearance, type Place } from '../src/npc/navigation';
 import { layoutTown, STREET } from '../src/benevento/layout';
 import { ROADS } from '../src/benevento/sites';
+import { insideWalls } from '../src/benevento/geo';
 import { rng } from '../src/builder';
 
 const person = (x: number, z: number, yaw: number, seed: number) => ({
@@ -62,7 +63,15 @@ assert(passed.every(Boolean), 'both directions must reach the opposite end');
 console.log('Two-way passage around tall wall, stall, player and another walker passed');
 
 const { r, streets } = layoutTown(),
-  cost = laneCosts(r, STREET, ROADS);
+  cost = laneCosts(r, STREET);
+let checked = 0;
+for (const road of ROADS) for (const [x, z] of road.pts) {
+  if (insideWalls(x, z)) continue;
+  assert.equal(cost(x, z), 0);
+  checked++;
+}
+assert(checked > 0);
+console.log(checked, 'exterior road points excluded from urban journeys');
 const stops: Place[] = [];
 for (const st of streets) {
   let t = 2;

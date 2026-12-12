@@ -12,6 +12,9 @@ import { barkMaterial, leafMaterial, impostorMaterial, vegUniforms } from './mat
 export interface TreeKind {
   /** Index into pack.trees. */
   tree: number;
+  /** Crown and bole breadth relative to the source mesh, including distant views. */
+  breadth?: number;
+  cover?: boolean;
   /** Distance (m, at scale 1) where each mesh LOD ends; the last is where the impostor (if any) takes over. */
   ends: number[];
   /** Impostor draw distance (m), 0 = no impostor: the tree fades out at its last LOD end. */
@@ -22,11 +25,17 @@ const BK = 32;
 const NONE: number[] = [];
 const keyOf = (i: number, j: number) => (i + 2048) * 4096 + (j + 2048);
 
+export interface CoverPlant {
+  kind:number; x:number; y:number; z:number; yaw:number; s:number; hue:number; tint:number;
+}
+
 export class TreeField {
+  coverAt?: (x:number,z:number)=> CoverPlant[];
   readonly group = new THREE.Group();
   private kinds: TreeKind[] = [];
   // per tree
   private n = 0;
+  private undergrowth = 0;
   private kind: number[] = [];
   private pos: number[] = [];
   private scale: number[] = [];
@@ -63,6 +72,7 @@ export class TreeField {
   add(kind: number, x: number, y: number, z: number, s: number, yaw: number, tint = 1, season = 0, hue = 0.5) {
     const i = this.n++;
     this.kind.push(kind);
+    if(this.kinds[kind].cover) this.undergrowth++;
     this.pos.push(x, y, z);
     this.scale.push(s);
     this.yaw.push(yaw);
@@ -74,14 +84,14 @@ export class TreeField {
     b.push(i);
     return i;
   }
-  get count() { return this.n; }
+  get count() { return this.n-this.undergrowth; }
   /** The spot within R of (x, z) with the most trees within 20 m (debug, screenshots): [x, z, count]. */
   densest(x: number, z: number, R: number): number[] {
     let best = [x, z, 0];
     for (let gx = x - R; gx <= x + R; gx += 16) for (let gz = z - R; gz <= z + R; gz += 16) {
       let c = 0;
       for (let bi = Math.floor((gx - 20) / BK); bi <= Math.floor((gx + 20) / BK); bi++) for (let bj = Math.floor((gz - 20) / BK); bj <= Math.floor((gz + 20) / BK); bj++)
-        for (const i of this.buckets.get(keyOf(bi, bj)) ?? NONE) if (Math.hypot(this.pos[i * 3] - gx, this.pos[i * 3 + 2] - gz) < 20) c++;
+        for (const i of this.buckets.get(keyOf(bi, bj)) ?? NONE) if (!this.kinds[this.kind[i]].cover && Math.hypot(this.pos[i * 3] - gx, this.pos[i * 3 + 2] - gz) < 20) c++;
       if (c > best[2]) best = [gx, gz, c];
     }
     return best;
@@ -90,10 +100,11 @@ export class TreeField {
   nearest(x: number, z: number, minH = 0): number[] | null {
     let best: number[] | null = null, bd = Infinity;
     for (let i = 0; i < this.n; i++) {
+      if(this.kinds[this.kind[i]].cover) continue;
       const def = this.treeDef(this.kind[i]), h = def.h * this.scale[i];
       if (h < minH) continue;
       const d = Math.hypot(this.pos[i * 3] - x, this.pos[i * 3 + 2] - z);
-      if (d < bd) { bd = d; best = [this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2], h, def.trunk * this.scale[i]]; }
+      if (d < bd) { bd = d; best = [this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2], h, def.trunk * this.scale[i]*(this.kinds[this.kind[i]].breadth ?? 1)]; }
     }
     return best;
   }
@@ -101,7 +112,7 @@ export class TreeField {
 
   /** Build the GPU side. Call once after planting. */
   commit(): THREE.Group {
-    this.stats.trees = this.n;
+    this.stats.trees = this.count;
     this.lod = new Uint8Array(this.n).fill(255);
     const p = this.pack;
     // Which pack meshes are used, and how big the batches must be.
@@ -159,14 +170,6 @@ export class TreeField {
       this.imp.name = 'trees-impostors';
       this.group.add(this.imp);
     }
-    // An invisible helper that triggers the update each render; its draw range is negative, so
-    // three calls onBeforeRender but issues no draw call.
-    const tg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
-    tg.setDrawRange(0, -1); // a negative count: WebGLRenderer returns before binding or drawing anything
-    const ticker = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-    ticker.frustumCulled = false;
-    ticker.onBeforeRender = (_r, _s, camera) => this.update(camera);
-    this.group.add(ticker);
     return this.group;
   }
 
@@ -233,7 +236,8 @@ export class TreeField {
           const [bm, lm] = def.lods[l];
           const band = hasImp ? 1023 : Math.min(1023, Math.round(last));
           this.col.setRGB(this.tint[i], this.season[i], band);
-          this.m4.compose(this.v.set(x, y, z), this.q, this.sv.setScalar(s));
+          const w = s*(k.breadth ?? 1);
+          this.m4.compose(this.v.set(x, y, z), this.q, this.sv.set(w,s,w));
           if (bm >= 0 && nb < this.poolSize) {
             const id = this.barkIds[nb++];
             this.bark.setGeometryIdAt(id, this.barkGeo[bm]);
@@ -255,7 +259,7 @@ export class TreeField {
         }
         // the impostor
         else if (hasImp && im && impM && impA && impT && ni < this.impPool) {
-          const sw = im.w * s, sh = im.h * s;
+          const sw = im.w * s * (k.breadth ?? 1), sh = im.h * s;
           const o = ni * 16;
           impM.fill(0, o, o + 16);
           impM[o] = sw; impM[o + 5] = sh; impM[o + 10] = sw; impM[o + 15] = 1;
@@ -266,6 +270,31 @@ export class TreeField {
           tris += 2;
         }
       }
+    }
+    // Reuse the leaf batch and its lighting. Give all standing trees
+    // priority, then deal out just the visible part of the ground flora.
+    if(this.coverAt) for(const plant of this.coverAt(cp.x,cp.z)){
+      if(nl>=this.poolSize) break;
+      const {x,y,z,s,kind,yaw,hue,tint}=plant;
+      const k=this.kinds[kind], ends=k.ends;
+      const d2=(x-cp.x)**2+(z-cp.z)**2+(y-cp.y)**2;
+      const range=ends[ends.length-1];
+      if(d2>(range+1)**2) continue;
+      const def=p.trees[k.tree];
+      this.sph.center.set(x,y+def.h*s*.4,z);
+      this.sph.radius=def.crown*s+.35;
+      if(!this.frustum.intersectsSphere(this.sph)) continue;
+      let level=0;
+      while(level<ends.length-1 && d2>ends[level]**2) level++;
+      const lm=def.lods[level][1], id=this.leafIds[nl++];
+      this.q.setFromAxisAngle(this.up,yaw);
+      this.m4.compose(this.v.set(x,y,z),this.q,this.sv.setScalar(s));
+      this.leaf.setGeometryIdAt(id,this.leafGeo[lm]);
+      this.leaf.setMatrixAt(id,this.m4);
+      this.leaf.setColorAt(id,this.col.setRGB(tint,hue,range));
+      this.leaf.setVisibleAt(id,true);
+      const cost=p.geos[lm]!.index!.count/3;
+      tris+=cost; lodTris[level]+=cost;
     }
     for (let j = nl; j < this.leafIds.length; j++) if (this.leaf.getVisibleAt(this.leafIds[j])) this.leaf.setVisibleAt(this.leafIds[j], false);
     for (let j = nb; j < this.barkIds.length; j++) if (this.bark.getVisibleAt(this.barkIds[j])) this.bark.setVisibleAt(this.barkIds[j], false);
@@ -286,6 +315,6 @@ export class TreeField {
     this.stats.meshes = Math.max(nb, nl);
     this.stats.impostors = ni;
     this.stats.tris = tris;
-    this.stats.trees = this.n;
+    this.stats.trees = this.count;
   }
 }
