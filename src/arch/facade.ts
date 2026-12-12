@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import type { Builder } from '../builder';
 import type { MatName } from '../materials';
-import { Acc, Frame, R, chance, box, voussoirs, planks, addBent, withStream } from './kit';
+import { Acc, Frame, R, chance, box, masonry, voussoirs, planks, addBent, withStream } from './kit';
 import { tiledLeanTo } from './roof';
 import { torch, bracketLantern } from '../lights';
 import { rng, DETAIL } from '../builder';
+import { shelter, stroke } from './workshop';
 import { thresholds } from './patina';
 import { dressWall, washing, jar, type StairPlan } from './dress';
 
@@ -207,13 +208,14 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
       voussoirs(acc, brick ? 'brick' : stoneM, f, c, o.v1, r, r + ring * R(0.9, 1.1), wFace - 0.09, wFace + 0.04, 0, Math.PI, brick ? 0.075 : R(0.17, 0.24));
       // Jamb stones up the sides of doorways.
       if (isDoor && !brick) {
-        for (let v = o.v0, k = 0; v < o.v1 - 0.1; k++) {
-          const hgt = Math.min(o.v1 - v, R(0.26, 0.36));
-          for (const side of [-1, 1]) {
-            const ln = k % 2 ? R(0.22, 0.3) : R(0.34, 0.46);
-            box(acc, stoneM, f, side < 0 ? o.u0 - ln / 2 - 0.006 : o.u1 + ln / 2 + 0.006, v + hgt / 2, wFace - 0.04, ln / 2, hgt / 2 - 0.006, 0.05, 0.008);
+        for (const side of [-1,1]) {
+          const courses = [];
+          for (let y = o.v0, k = 0; y < o.v1 - .1; k++) {
+            const h = Math.min(o.v1 - y, R(.26,.36));
+            courses.push({y,h,width:k%2 ? R(.22,.3) : R(.34,.46)});
+            y+=h;
           }
-          v += hgt;
+          masonry(acc,stoneM,f,side<0?o.u0:o.u1,side,wFace,courses);
         }
       }
     } else {
@@ -346,13 +348,13 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     for (const [u, dir] of [[0, 1], [L, -1]] as const) {
       if (chance(0.25)) continue;
       const qm: MatName = chance(0.15) ? 'marble' : stoneM === 'brick' ? 'block' : stoneM;
-      let v = s.base + 0.3;
-      for (let k = 0; v < (oneMass ? s.h : lowTop) - 0.15; k++) {
-        const hgt = R(0.26, 0.38);
-        const ln = k % 2 ? R(0.24, 0.32) : R(0.42, 0.6);
-        box(acc, qm, f, u + dir * (ln / 2 - 0.02), v + hgt / 2, -0.12, ln / 2, hgt / 2 - 0.006, 0.145, 0.01);
-        v += hgt;
+      const courses = [];
+      for(let y=s.base+.3,k=0;y<(oneMass?s.h:lowTop)-.15;k++){
+        const h=R(.26,.38);
+        courses.push({y,h,width:k%2 ? R(.24,.32) : R(.42,.6)});
+        y+=h;
       }
+      masonry(acc,qm,f,u,dir,0,courses);
     }
   }
 
@@ -390,6 +392,24 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     if (chance(0.84)) bracketLantern(b, p.x, 2.2, p.z, ry);
     else torch(b, p.x, 2.4, p.z, ry);
   }
+  // Pegged outriggers over street doors. Leave clear air for balconies,
+  // raised landings and jetties. Broken brick and timber under the eaves.
+  if(s.seed!==undefined) withStream(s.seed*13+1,()=>{
+    if(!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
+      const u=du+dw/2;
+      const w=Math.min(2*u-.12,2*(L-u)-.12, R(2.32,3.47));
+      if(w>1.64) shelter(acc,f,u,Math.max(2.94,doorTop+.61),w,R(.92,1.44),s.seed!);
+    }
+    if(!DETAIL.mid && L>3.5) {
+      const v=s.h-.16;
+      stroke(acc,'wood',[f.p(.02,v,upFace+.07),f.p(.48*L,v-.064,upFace+.09),f.p(L-.02,v+.03,upFace+.1)],.105,.087);
+      for(let u=.35;u<L-.12;u+=R(.86,1.48)){
+        const y=v-R(.04,.14);
+        box(acc,'wood',f,u,y,upFace+.14,.085,.11,.26,.021);
+        if(chance(.65)) stroke(acc,'wood',[f.p(u,y-.29,upFace),f.p(u,y,upFace+.32)],.059,.041);
+      }
+    }
+  });
   // ---- decoration on its own stream, full detail only: lacing courses,
   // render patches, joist heads, washing out of an upper window.
   if (!DETAIL.mid && s.seed !== undefined) {

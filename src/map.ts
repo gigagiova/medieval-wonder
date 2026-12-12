@@ -71,6 +71,7 @@ function plots(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numb
     pomarium: 'rgba(95,135,70,0.24)', casalinum: 'rgba(150,120,85,0.22)', calcaria: 'rgba(170,165,150,0.25)', coemeterium: 'rgba(110,105,100,0.22)', area: 'rgba(170,150,90,0.18)' };
   ctx.save();
   for (const p of d.plots) {
+    if(p.kind==='verge')continue;
     ctx.beginPath();
     p.pts.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
     ctx.closePath();
@@ -257,7 +258,25 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     const tone=Math.sin(u*.031)+Math.sin(v*.039)+rnd()*.84;
     ctx.fillStyle=tone>1?'#9945218f':tone<0?'#86543460':'#b879337d';
     wobblyPath(ctx,points,rnd,1.42,true);ctx.fill();
-    wobblyPath(ctx,points,rnd,.48,true);ctx.stroke();
+    // A broken ridge parallel to the longest side. Clip the red wash and
+    // pen strokes to the traced house, including irregular corner parcels.
+    ctx.save();
+    wobblyPath(ctx,points,rnd,.48,true);ctx.stroke();ctx.clip();
+    let angle=0,L=0,x=0,y=0;
+    for(let i=0;i<points.length;i++){
+      const [a,b]=points[i], [c,d]=points[(i+1)%points.length];
+      x+=a/points.length;y+=b/points.length;
+      const len=Math.hypot(a-c,b-d);
+      if(len>L){L=len;angle=Math.atan2(d-b,c-a);}
+    }
+    ctx.translate(x,y);ctx.rotate(angle);
+    const r=L*2;
+    ctx.fillStyle='#62231859';ctx.fillRect(-r,0,r*2,r);
+    ctx.strokeStyle='#f9d08fa6';ctx.lineWidth=.59*k;
+    ctx.beginPath();ctx.moveTo(-r,-k*.35);ctx.lineTo(r,-k*.35);ctx.stroke();
+    ctx.strokeStyle='#59211478';ctx.lineWidth=.34*k;ctx.beginPath();
+    for(let j=-r;j<r;j+=2.6*k){ctx.moveTo(j,0);ctx.lineTo(j+k,r);}
+    ctx.stroke();ctx.restore();
   }
   // Short broken strokes for the surviving Roman walls. Leave actual
   // gaps in the ink for the openings, and keep the survey legible below.
@@ -276,6 +295,26 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     ctx.lineTo(...end(w.L/2));
   }
   ctx.stroke();
+  ctx.restore();
+  // Small pen-and-wash signs at their measured positions in the game.
+  ctx.save();
+  ctx.lineWidth=.61*k;ctx.strokeStyle='#4a321bca';
+  for(const plot of d.plots) {
+    for(const tree of plot.trees) {
+      const [x,y]=P(tree.x,tree.z),r=tree.s*1.9*k;
+      ctx.fillStyle='#75733eaa';ctx.beginPath();
+      ctx.moveTo(x,y);ctx.lineTo(x,y-r*1.1);
+      ctx.arc(x,y-r*1.33,r,Math.PI/2,Math.PI*2.44);ctx.fill();ctx.stroke();
+    }
+    for(const q of plot.spoil){
+      const [x,y]=P(q.x,q.z);ctx.beginPath();ctx.arc(x,y,.87*k,0,Math.PI*2);ctx.stroke();
+    }
+    for(const h of plot.huts) {
+      ctx.save();ctx.translate(...P(h.x,h.z));ctx.rotate(-h.ry);
+      ctx.fillStyle='#905129ac';ctx.fillRect(-h.w*k/2,-h.d*k/2,h.w*k,h.d*k);
+      ctx.strokeRect(-h.w*k/2,-h.d*k/2,h.w*k,h.d*k);ctx.restore();
+    }
+  }
   ctx.restore();
   // Fine pen hatching in the larger fields, clipped to their boundaries.
   ctx.lineWidth=.48;ctx.strokeStyle='#56391c8c';

@@ -1,3 +1,5 @@
+import { Acc, Frame } from './arch/kit';
+import { cornice } from './arch/carve';
 import { sanctuary } from './benevento/furnishings';
 import { buildSanModesto, MODESTO_LOT, modestoDatum } from './benevento/san-modesto';
 import * as THREE from 'three';
@@ -393,7 +395,11 @@ function temple(b: Builder) {
     column(b, x, 1.4, z, R(8.4, 9), R(0.4, 0.47), f === 1 ? 0 : f);
   });
   const [ax, az] = P(-0.9, 7.3);
-  b.box('marble', 4.6, 0.85, 1.1, ax, 10.0, az, rot + 0.02, true, 0, 0.03);
+  const beam=new Acc();
+  const f=Frame.facade(ax,az,cs,-sn,sn,cs);
+  cornice(beam,f,'marble',10.06,0,2.29,.45,.55,187);
+  cornice(beam,f,'marble',10.54,0,2.43,.18,.638,135);
+  beam.flush(b,true);
   for (let i = 0; i < 3; i++) {
     const [x, z] = P(4.6, 4 - i * 4.2);
     if (i !== 1) column(b, x, 1.4, z, 8.8, 0.44, i === 2 ? 0.4 : 0);
@@ -437,7 +443,10 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind })),
-    plots: lay.plots.map((p) => ({ pts: p.pts, kind: p.kind, ruins: planPlot(p).ruins })),
+    plots: lay.plots.map(p=>{
+      const {ruins,trees,huts,spoil}=planPlot(p);
+      return {pts:p.pts,kind:p.kind,ruins,trees,huts,spoil};
+    }),
     /** The traced building footprints, as built (the parchment inks them one by one). */
     houses: lay.lots.map((l) => l.c.map((p) => [p.x, p.y] as P2)),
     landmarks,

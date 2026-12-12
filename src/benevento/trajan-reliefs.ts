@@ -1,3 +1,4 @@
+import { addOrder } from './trajan-order';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fastTerrain, worldTerrain } from '../displace';
@@ -16,10 +17,16 @@ export async function addTrajanReliefs(group: THREE.Group): Promise<THREE.Mesh> 
   const texture = new THREE.Texture();
   const [fields] = await Promise.all([
     fetch(base + 'panels.json').then(r => { if (!r.ok) throw new Error('Trajan relief data failed to load'); return r.json() as Promise<ReliefField[]>; }),
+    addOrder(group,base),
     fillTexture(texture, base + 'reliefs', true),
   ]);
   texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 4;
   const geometries: THREE.BufferGeometry[] = [], distant: THREE.BufferGeometry[] = [];
+  // Keep each exposed face in a contiguous range. From inside the
+  // passage both exterior faces are behind masonry, and vice versa.
+  const faceOrder=(f:ReliefField)=>f.slot.startsWith('country')?0:f.slot.startsWith('passage')?1:2;
+  fields.sort((a,b)=>faceOrder(a)-faceOrder(b));
+  let country=0,passages=0;
   for (const f of fields) {
     const passage = f.slot.startsWith('passage');
     const face = f.slot.startsWith('country') ? -1 : 1;
@@ -31,6 +38,8 @@ export async function addTrajanReliefs(group: THREE.Group): Promise<THREE.Mesh> 
     const bottom = passage ? 2.1 : attic ? 12.21 : f.slot.includes('upper') ? 6.02 : 2.42;
     const cx = side * (attic ? 4.72 : 4.42);
     const grid = f.grid;
+    if(passage) passages+=6*(grid-1)**2;
+    else if(face===-1) country+=6*(grid-1)**2;
     const geometry = new THREE.PlaneGeometry(width, height, grid - 1, grid - 1);
     const pos = geometry.attributes.position, uv = geometry.attributes.uv;
     for (let i = 0; i < pos.count; i++) {
@@ -72,6 +81,13 @@ export async function addTrajanReliefs(group: THREE.Group): Promise<THREE.Mesh> 
   };
   material.customProgramCacheKey=()=> 'trajan-photographic-relief-v1';
   const mesh=new THREE.Mesh(geometry,material);mesh.name='Arch of Trajan photographic reliefs';mesh.castShadow=true;mesh.receiveShadow=true;
+  const localEye=new THREE.Vector3();
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    const z=mesh.worldToLocal(localEye.setFromMatrixPosition(camera.matrixWorld)).z;
+    const start=z < -2.94 ? 0 : country;
+    const end=z > 2.94 ? geometry.index!.count : country+passages;
+    geometry.setDrawRange(start,end-start);
+  };
   const farGeometry=mergeGeometries(distant);distant.forEach(g=>g.dispose());
   const farMesh=new THREE.Mesh(farGeometry,material);farMesh.receiveShadow=true;
   const lod=new THREE.LOD();lod.addLevel(mesh,0);lod.addLevel(farMesh,40);lod.addLevel(new THREE.Object3D(),100);group.add(lod);

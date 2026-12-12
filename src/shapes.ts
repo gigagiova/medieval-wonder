@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import type { Builder } from './builder';
 import { rng } from './builder';
 import type { MatName } from './materials';
-import { Acc, Frame, box as kbox, voussoirs } from './arch/kit';
+import { Acc, Frame, box as kbox, masonry, voussoirs } from './arch/kit';
+import { shaft } from './arch/carve';
 import { tiledGable, tiledLeanTo } from './arch/roof';
 
 // Reusable architectural pieces. Everything takes a Builder and world coordinates.
@@ -33,7 +34,7 @@ export function arcade(b: Builder, m: MatName, L: number, h: number, depth: numb
 }
 
 /** Wall with a broken, jagged top: ruins and roofless shells. */
-let lastTops: { tops: number[]; n: number; L: number } | null = null;
+let lastTops: { tops: number[]; n: number; offsets: THREE.Vector3[] } | null = null;
 /** Solid wall block with a jagged top as indexed grids (cheap to bend). */
 function jaggedWall(L: number, h: number, depth: number, jag: number) {
   const step = 0.8;
@@ -43,6 +44,14 @@ function jaggedWall(L: number, h: number, depth: number, jag: number) {
   for (let i = 0; i <= n; i++) {
     y = THREE.MathUtils.clamp(y + R(-0.9, 0.9) * h * 0.15, h * (1 - jag), h);
     tops.push(y);
+  }
+  // Rough broken ends recede in steps. Stable phase comes from the
+  // existing crown samples so a decoration cannot move the next wall.
+  const phase=tops[0]*12.3+L, wear=THREE.MathUtils.smoothstep(jag,.1,.45);
+  for(let i=0;i<=n;i++){
+    const t=i/n;
+    const fall=Math.pow(Math.abs(t*2-1),3)*(.25+.19*Math.sin(5*t+phase));
+    tops[i]*=1-wear*(fall+.073*Math.sin(i*3.7+phase));
   }
   const nv = Math.max(1, Math.ceil(h / step));
   const pos: number[] = [], idx: number[] = [];
@@ -55,7 +64,7 @@ function jaggedWall(L: number, h: number, depth: number, jag: number) {
     }
   };
   const X = (i: number) => -L / 2 + (i / n) * L;
-  lastTops = { tops, n, L };
+
   for (const [zz, flip] of [[depth / 2, false], [-depth / 2, true]] as const) {
     quadGrid((i, j) => [X(i), (tops[i] * j) / nv, zz], n, nv, flip);
   }
@@ -66,6 +75,23 @@ function jaggedWall(L: number, h: number, depth: number, jag: number) {
   quadGrid((i, j) => [X(i), tops[i], depth / 2 - depth * j], n, 1, false);
   quadGrid((i, j) => [-L / 2, (tops[0] * j) / nv, -depth / 2 + depth * i], 1, nv, false);
   quadGrid((i, j) => [L / 2, (tops[n] * j) / nv, -depth / 2 + depth * i], 1, nv, true);
+  // Belly, batter and a scalloped fracture along each exposed arris.
+  // Evaluate in local space so shared corners stay coincident.
+  const deform = (pos:number[], i:number) => {
+    const x=pos[i],y=pos[i+1],z=pos[i+2], t=Math.min(1,y/h);
+    const ripple=Math.sin(x*5.4+phase+y*3.3);
+    const setback=.34*t*t+.093*t*ripple-.043*Math.cos(y*6+phase);
+    pos[i]-=x*wear*Math.min(1,2.7/L)*setback;
+    pos[i+1]+=wear*t*.108*Math.sin(x*4.4+phase+2*z);
+    pos[i+2]+=wear*(.113*Math.sin(1.63*x+y+phase)+z*(.16*ripple+.17-.32*t));
+  };
+  if(wear) for(let i=0;i<pos.length;i+=3) deform(pos,i);
+  const offsets=tops.map((v,i)=>{
+    const point=[X(i),v,0];
+    deform(point,0);
+    return new THREE.Vector3(...point);
+  });
+  lastTops = {tops,n,offsets};
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
@@ -105,14 +131,14 @@ export function ruin(b: Builder, m: MatName, L: number, h: number, depth: number
   if (!lastTops || jag < 0.05) return;
   // The broken top is not a clean line: loose blocks sit on it, some half
   // fallen, and the fallen ones lie at the foot of the wall.
-  const { tops, n } = lastTops;
+  const { offsets, n } = lastTops as { offsets: THREE.Vector3[]; n: number };
   const c = Math.cos(ry), s = Math.sin(ry);
   const acc = new Acc();
   const blockM: MatName = m === 'brick' ? (rand() < 0.5 ? 'brick' : 'rubble') : m;
   for (let i = 0; i <= n; i++) {
     if (rand() > 0.55) continue;
-    const lx = -L / 2 + (i / n) * L + R(-0.2, 0.2), lz = R(-depth / 2 + 0.2, depth / 2 - 0.2);
-    const f = new Frame(new THREE.Vector3(x + lx * c + lz * s, y + tops[i] - 0.06, z - lx * s + lz * c),
+    const lx = offsets[i].x + R(-.09,.09), lz = offsets[i].z + R(-.16,.16)*depth;
+    const f = new Frame(new THREE.Vector3(x + lx * c + lz * s, y + offsets[i].y - 0.11, z - lx * s + lz * c),
       new THREE.Vector3(Math.cos(ry + R(-0.4, 0.4)), R(-0.12, 0.12), -Math.sin(ry + R(-0.4, 0.4))).normalize(), new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)));
     kbox(acc, blockM, f, 0, R(0.08, 0.16), 0, R(0.16, 0.32), R(0.08, 0.15), R(0.12, 0.25), 0.04);
   }
@@ -128,17 +154,13 @@ export function ruin(b: Builder, m: MatName, L: number, h: number, depth: number
 
 /** Roman column, often reused (spolia): plinth, base torus, tapering shaft, impost capital. */
 export function column(b: Builder, x: number, y: number, z: number, h: number, r: number, broken = 0, m: MatName = 'marble') {
-  b.box(m, r * 2.8, 0.22, r * 2.8, x, y, z);
-  b.geo(m, new THREE.CylinderGeometry(r * 1.3, r * 1.4, 0.22, 18), x, y + 0.33, z, 0, false);
-  const shaft = broken > 0 ? h * broken : h - 0.95;
-  b.geo(m, new THREE.CylinderGeometry(r * 0.86, r, shaft, 16, Math.max(1, Math.round(shaft / 0.6))), x, y + 0.44 + shaft / 2, z, 0, true, 0, 0, false, new THREE.CylinderGeometry(r, r, shaft, 6, 1, true));
-  if (broken > 0) {
-    // A jagged break: a short tilted stub on top.
-    b.geo(m, new THREE.CylinderGeometry(r * 0.6, r * 0.86, 0.25, 9), x + 0.05, y + 0.44 + shaft + 0.08, z, R(0, 3), true, R(-0.3, 0.3), R(-0.3, 0.3));
-    return;
-  }
-  b.geo(m, new THREE.CylinderGeometry(r * 1.05, r * 0.88, 0.12, 16), x, y + 0.44 + shaft + 0.06, z, 0, false);
-  b.geo(m, new THREE.CylinderGeometry(r * 1.75, r * 0.95, 0.4, 4), x, y + 0.44 + shaft + 0.32, z, Math.PI / 4, false);
+  const top = broken ? h * broken + .56 : h + .01;
+  if (broken) { rand(); rand(); rand(); } // keep subsequent ruins in place
+  if (b.mode !== 'render') b.collide(new THREE.CylinderGeometry(.94*r,1.22*r,top,8).translate(x,y+top/2,z));
+  if (b.mode === 'collide') return;
+  const a = new Acc();
+  shaft(a,Frame.facade(x,z,1,0,0,1,y),0,0,top,r,Math.floor(313*x+131*z),broken>0,m);
+  a.flush(b);
 }
 
 export function fallenDrum(b: Builder, x: number, z: number, r: number, len: number, ry: number) {
@@ -240,13 +262,16 @@ export function quoinBox(b: Builder, m: MatName, w: number, h: number, d: number
   const X = new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry)), Z = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
   for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     const o = new THREE.Vector3(x, y, z).addScaledVector(X, sx * w / 2).addScaledVector(Z, sz * d / 2);
-    const f = new Frame(o, X, new THREE.Vector3(0, 1, 0), Z);
-    let v = 0;
-    for (let k = 0; v < h - 0.2; k++) {
-      const hgt = R(0.32, 0.46), la = k % 2 ? R(0.35, 0.5) : R(0.65, 0.9), lb = k % 2 ? R(0.65, 0.9) : R(0.35, 0.5);
-      kbox(acc, m, f, -sx * (la / 2 - 0.03), v + hgt / 2, -sz * (lb / 2 - 0.03), la / 2, hgt / 2 - 0.008, lb / 2, 0.012);
-      v += hgt;
+    const rows=[],returns=[];
+    for(let y=0,k=0;y<h-.2;k++){
+      const step=R(.32,.46);
+      rows.push({y,h:step,width:k%2?R(.35,.5):R(.65,.9)});
+      returns.push({y,h:step,width:k%2?R(.65,.9):R(.35,.5)});
+      y+=step;
     }
+    const up = new THREE.Vector3(0,1,0);
+    masonry(acc,m,new Frame(o,X,up,Z.clone().multiplyScalar(sz)),0,-sx,0,rows);
+    masonry(acc,m,new Frame(o,Z,up,X.clone().multiplyScalar(sx)),0,-sz,0,returns);
   }
   acc.flush(b);
 }

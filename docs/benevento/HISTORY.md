@@ -943,3 +943,30 @@ fit the road network. None of these sources supplies a census for Benevento in 7
 dress details, speech and facial appearance are inventions. Natan visits from Venosa. Menas from Alexandria
 and Sergius from Antioch are speculative travellers. Their presence establishes no permanent Egyptian or
 Syrian community in Benevento. The pilgrim shares a name with the pope and is a separate fictional character.
+
+## Street margins, market and sculpture
+
+**Attested.** The two sides of Trajan’s Arch have distinct spandrel figures.
+The [city view by Bernard Gagnon](https://commons.wikimedia.org/wiki/File:Arch_of_Trajan_(Benevento)_02.jpg)
+shows winged figures. The [country view by Phil Tizzani](https://commons.wikimedia.org/wiki/File:Benevento-Arch_of_Trajan_from_North.jpg)
+shows reclining figures. The game uses these views separately for the capitals,
+procession, keystone and spandrels. The original inscription and opening remain.
+The model interprets the carving depth, colours and wear in 700.
+
+**Inferred.** The local and comparative evidence above for courtyards, urban
+cultivation, building on Roman remains and stone recovery motivated the new
+roadside groups. The 881 documents describe a vineyard and a house with an
+open plot. They show why some spaces within the walls should remain open.
+Gardens, working yards, church precincts and passageways retain distinct uses.
+
+**Hypothesis.** The distribution of rubble and domestic activity, including
+the 237 verge groups, is a visual reconstruction. A count of generated wall
+sections cannot be used to estimate the number of Roman buildings. We have
+no source for the precise layout of the eight market stands, the wares on
+their counters or the shape of each supporting branch.
+
+**Animals.** Free-ranging cats and dogs are plausible in this setting.
+See Ottoni and colleagues, [The palaeogenetics of cat dispersal in the ancient world](https://doi.org/10.1038/s41559-017-0139),
+and Bergström and colleagues, [Origins and genetic legacy of prehistoric dogs](https://doi.org/10.1126/science.aba9572).
+These studies give broad geographical and chronological context. Coats,
+numbers, individual habits and routes around Benevento are artistic choices.

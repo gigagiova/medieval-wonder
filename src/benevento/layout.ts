@@ -518,6 +518,7 @@ export function layoutTown(seed = 700): Layout {
     }
   }
 
+  vergeIslands(lay,precinct);
   // 9. Roads outside the walls.
   for (const rd of ROADS) lay.streets.push({ pts: rd.pts.map(([x, z]) => V(x, z)), w: rd.w, main: false, kind: 'road' });
   void BOUNDS; void distPolyline;
@@ -550,6 +551,7 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
     }
     return m;
   };
+  const markets=Object.values(SITES).filter(s=>s.id==='forum'||s.square);
   const freeOf = (pts: P2[], open: boolean) => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -560,7 +562,10 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
       if (open ? g !== STREET : g !== PLOT && g !== FREE) continue;
       // Off the plot's edge (its wall, or a house's door on open ground).
       let c = distPolyline(x, z, pts, true) - (open ? 1.6 : 0.6);
-      if (open) c = Math.min(c, laneClear(x, z, x0, z0, x1, z1));
+      if (open) {
+        c = Math.min(c, laneClear(x, z, x0, z0, x1, z1));
+        for(const s of markets) c=Math.min(c,Math.hypot(x-s.x,z-s.z)-(s.clear??0));
+      }
       if (c < 0.3) continue;
       out.push(x, z, Math.round(c * 10) / 10);
     }
@@ -641,5 +646,33 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
       p.well = [F[i], F[i + 1]];
       break;
     }
+  }
+}
+
+// Unworn islands between branching lanes that fell outside the drawn garden cells.
+// A distance transform on the registered half-metre raster reserves the ways, the
+// house fronts, gardens and monument grounds. Use a conservative inscribed disc.
+function vergeIslands(lay:Layout,precinct:Uint8Array) {
+  const r=lay.r, {nx,grid,trod}=r;
+  const d=new Uint8Array(grid.length);
+  for(let i=0;i<d.length;i++) if(grid[i]===STREET && !trod[i] && !precinct[i]) d[i]=255;
+  for(const p of lay.plots) if(p.open) r.fill(p.pts,i=>d[i]=0);
+  for(let i=nx+1;i<d.length-nx-1;i++) if(d[i])
+    d[i]=1+Math.min(254,d[i-1],d[i-nx-1],d[i-nx],d[i-nx+1]);
+  for(let i=d.length-nx-2;i>nx;i--) if(d[i])
+    d[i]=Math.min(d[i],1+Math.min(d[i+1],d[i+nx-1],d[i+nx],d[i+nx+1]));
+  const candidates:number[]=[];
+  for(let i=0;i<d.length;i++) if(d[i]>=4) candidates.push(i);
+  candidates.sort((a,b)=>d[b]-d[a]||hash01(a)-hash01(b));
+  for(const k of candidates) {
+    if(!d[k]) continue;
+    const x=r.x0+(k%nx+.5)*.5,z=r.z0+(Math.floor(k/nx)+.5)*.5;
+    const radius=Math.min(3.6,d[k]*.5-.87);
+    if(lay.wells.some(w=>Math.hypot(w.x-x,w.z-z)<radius+2) ||
+       GATES.some(g=>Math.hypot(g.at[0]-x,g.at[1]-z)<radius+14)) continue;
+    // No new boundary or filled land on the parchment.
+    lay.plots.push({pts:[[x,z]],cx:x,cz:z,kind:'verge',open:true,free:[x,z,radius],seed:1000000000+k});
+    const gap=Math.ceil((radius+3.8)*2);
+    for(let j=-gap;j<=gap;j++) d.fill(0,k+j*nx-gap,k+j*nx+gap+1);
   }
 }

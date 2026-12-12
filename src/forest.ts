@@ -222,7 +222,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   // Their own kinds of the middling trees, drawn as impostors out to 160 m: the town is seen
   // from its walls and towers over the roofs, and a garden's trees must not vanish at 95 m
   // like the wood's in the fog.
-  const townKinds = SPECIES.medium.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: SPECIES.medium.ends, far: 160 }));
+  const townKinds = SPECIES.medium.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: [5, 12, 26], far: 160 }));
   for (const t of opts.extra ?? []) {
     const name = 'medium', sp = SPECIES[name], list = townKinds;
     if (!list.length) continue;

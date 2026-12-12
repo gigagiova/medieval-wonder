@@ -6,6 +6,8 @@ import { noiseGLSL, atmosGLSL } from './shaders';
 import { displace } from './displace';
 import { arcadeGeo, arcade, ruin, column, gable, leanTo, pyramidRoof, wellHead } from './shapes';
 import { torch, brazier, hornLantern, bracketLantern, lucerna, candle } from './lights';
+import { Acc, Frame, box as ashlar, withStream, voussoirs } from './arch/kit';
+import { shelter, fuel, jar, stroke } from './arch/workshop';
 import { placeProp, commitProps, type PropId } from './props';
 
 // The seat of the gastald, the king's man in the city: a late-Roman house
@@ -292,6 +294,40 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   // A reused brick frame round the gate and a marble slab over it (a Roman inscription, upside down).
   b.geo('brick', arcadeGeo(4.6, 5.1, T + 0.3, 1, 3.0, 2.9), GX, Y0, -10.5, 0.021);
   b.box('marble', 1.6, 0.5, 0.12, GX - 0.2, 5.3, -10.1, 0.02, false, 0, Math.PI);
+  // The entrance was reset in a much older brick opening. Stone imposts
+  // and the deep splayed joints pick up light from the two wall brackets.
+  withStream(321803,()=>{
+    const a=new Acc(), f=Frame.facade(GX,-9.965,1,-.021,.021,1), rand=rng(581);
+    voussoirs(a,'brick',f,0,2.61,1.49,1.89,-.15,.083,0,Math.PI,.25);
+    for (const sign of [-1,1]) {
+      const u=1.73*sign;
+      for(let j=0;j<7;j++){
+        const h=j*.345+.135;
+        ashlar(a,j===1||j===5?'marble':'block',f,u,h,0,.244+.051*rand(),.17,.12,.019);
+      }
+      ashlar(a,'marble',f,u,2.481,.018,.36,.126,.21,.022);
+      ashlar(a,'slab',f,u,.187,.023,.32,.21,.2,.022);
+      for(const j of [0,1])ashlar(a,'brick',f,sign*4.33,1.11+j*.14,-.166,2.32,.059,.059,.018,true);
+      for(let j=0;j<7;j++) {
+        const x=sign*(2.76+.52*j);
+        ashlar(a,'wood',f,x,3.65,-.126,.084,.09,.24,.017);
+      }
+    }
+    // Thick planks with a hanging ring on the closed half of the door.
+    for(let i=0;i<7;i++)ashlar(a,'wood',f,-1.402+i*.211,1.39,-.902,.103,1.434,.026,.006);
+    for(const y of [.46,1.45,2.48]) {
+      ashlar(a,'iron',f,-.74,y,-.85,.723,.056,.025,.006);
+      for(let i=0;i<6;i++)ashlar(a,'bronze',f,-1.36+i*.23,y,-.815,.019,.019,.016,.002);
+    }
+    const ring=f.p(-.29,1.23,-.795);
+    b.geo('bronze',new THREE.TorusGeometry(.094,.016,5,16),ring.x,ring.y,ring.z,0,false,0,0,true);
+    ashlar(a,'iron',f,-.29,1.33,-.827,.052,.029,.067);
+    shelter(a,f,-4.48,3.61,3.19,1.48,98);
+    fuel(a,f,-4.88,.28,1.98,.88,1.24,rand);
+    for (const [u,w,h] of [[-3.41,.21,.86],[-3.78,.68,.54],[3.01,.04,.84],[3.55,.25,.69],[3.28,.61,.46]]) jar(a,f,u,w,h,h*.34,rand);
+    for(let i=0;i<6;i++) stroke(a,'wood',[f.p(4.32+i*.12,-.12,.61+rand()*.14),f.p(3.93+i*.16,1.74+rand()*.97,-.168)],.083,.057);
+    a.flush(b);
+  });
   // West outer wall, back wall, east outer wall.
   wall(b, 'rubble', 28.5, -10.4, 28.2, -36.0, 6.2, T);
   wall(b, 'brick', 28.0, -35.75, 50.95, -35.35, 7.4, T);

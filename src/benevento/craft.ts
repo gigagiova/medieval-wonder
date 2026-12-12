@@ -6,6 +6,8 @@ import { fastTerrain, toWorldXZ } from '../displace';
 import type { MatName } from '../materials';
 import { arcadeGeo, archRings } from '../shapes';
 import { Acc, Frame, box, coppo, voussoirs } from '../arch/kit';
+import { marketFrame } from '../arch/carve';
+import { jar, stroke, fuel } from '../arch/workshop';
 import { placeProp } from '../props';
 import { shared, MAT, makeSurfaceMaterial } from '../materials';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -27,38 +29,13 @@ export function marketStall(b:Builder, x:number,z:number,yaw:number, i:number) {
   b.absY = fastTerrain(wx,wz);
   const add = (m:MatName,g:T.BufferGeometry,solid=false) =>
     b.add(g.rotateY(yaw).translate(x,0,z), m, undefined, solid,true,true);
-  const plank = (w:number,h:number,d:number,u:number,v:number,q:number,solid=false) =>
-    add('wood',new T.BoxGeometry(w,h,d).translate(u,v,q),solid);
-  // The table has a single, continuous collision surface. A narrow trestle
-  // footprint keeps the passage at either end clear.
-  plank(2.18,.12,.88,0,.8,0,true);
-  for(let n=0;n<5;n++) plank(2.2+rand()*.08,.038,.176,0,.872,(n-2)*.18);
-  for(const s of [-1,1]) {
-    for(const k of [-1,1]) add('wood',rod(V(s*.9,-.2,k*.4),V(s*.9,.8,k*.25),.052),true);
-    plank(.09,.1,.84,s*.9,.54,0);
-    add('wood',rod(V(s*1.07,-.22,.26),V(s*1.07,2.39,.26),.047),true);
-    add('wood',rod(V(s*1.07,1.81,.26),V(s*1.07,2.2,-.38),.031));
-    add('wood',rod(V(s*1.07,2.08,-.73),V(s*1.07,2.48,.89),.036));
-  }
-  plank(2.35,.07,.08,0,2.28,.26);
-  // A sagging woven canopy with a folded selvedge and a scalloped hem.
-  const awning = new T.PlaneGeometry(2.55,1.8,24,10);
-  const p = awning.attributes.position;
-  for(let j=0;j<p.count;j++) {
-    const u=p.getX(j), q=p.getY(j)+.08;
-    const fold=.023*Math.sin(19*u+q+i)+.012*Math.cos(33*u-q*2);
-    const dip=Math.max(0,1-u*u/.99)*(.10+.015*i)*Math.abs(q-.26);
-    p.setXYZ(j,u,2.32+q*.245+fold-dip-(q<-.75?.15:0),q);
-  }
-  awning.computeVertexNormals();
-  add('cloth',bothSides(awning.toNonIndexed()));
-  const pot = (u:number,q:number,h:number,r:number) => {
-    const g=lathe([[.56,0],[.59,.08],[.93,.39],[1,.62],[.94,.72],[.48,.86],[.46,.94],[.56,.96],[.56,1],[.39,1],[.36,.9],[.55,.73],[0,.69]])
-      .scale(r,h,r).translate(u,.89,q);
-    add('clay',g);
-    if(h>.32) for(const side of [-1,1]) add('clay',new T.TorusGeometry(.073,.014,5,12)
-      .scale(.82,1.14,1).translate(u+side*r*.78,.89+h*.78,q));
-  };
+  const a=new Acc(), c=Math.cos(yaw),sn=Math.sin(yaw);
+  const f=Frame.facade(x,z,c,-sn,sn,c);
+  // The collision volumes stay inside the bowed frame.
+  b.collide(new T.BoxGeometry(2.22,.88,.86).rotateY(yaw).translate(x,.44,z));
+  for(const sign of [-1,1])b.collide(new T.CylinderGeometry(.075,.085,2.47,6).translate(...f.p(sign*1.07,1.2,.26).toArray()));
+  marketFrame(a,f,i);
+  const pot=(u:number,q:number,h:number,r:number)=>jar(a,f,u,q,h,r,rand,.891);
   for(let j=0;j<3;j++) pot((j-1)*.49+.04, .19, .28+rand()*.25,.13+rand()*.063);
   if(i%2) {
     for(let j=0;j<5;j++) pot((j-2)*.36,-.18,.16+rand()*.14,.1+rand()*.05);
@@ -78,6 +55,19 @@ export function marketStall(b:Builder, x:number,z:number,yaw:number, i:number) {
       }
     }
   }
+  // Tied bundles hung at one end, heavy jars at the feet and a folded
+  // cloth over the counter. The market has room at both ends of each stand.
+  const side=i%2?1:-1;
+  for(let k=0;k<4;k++){
+    const u=side*(.98-.152*k), len=.29+rand()*.28;
+    stroke(a,'wood',[f.p(u,2.3,.26),f.p(u,2.17,.26)],.012);
+    for(let j=-1;j<=1;j++)
+      stroke(a,i%3?'straw':'leaf',[f.p(u,2.18,.26),f.p(u+.024*j,2.09,.26),f.p(u+j*.063,2.17-len+.073*rand(),.27+j*.034)],.014,.051,4);
+  }
+  for(const [u,w,h] of [[-.57,.13,.72],[.05,.12,.58],[.53,-.11,.53]]) jar(a,f,u,w,h,h*.37,rand);
+  if(i%2) fuel(a,f,side*1.54,0,.78,.71,.61,rand);
+  else jar(a,f,side*1.49,.08,.91,.294,rand);
+  a.flush(b,false,true);
   // Open oil lamp, with a wick in a pinched nozzle.
   add('clay',lathe([[.05,0],[.082,.03],[.07,.065],[.024,.074],[0,.057]]).translate(.87,.89,-.28));
   add('clay',rod(V(.87,.94,-.28),V(.87,.957,-.38),.022));

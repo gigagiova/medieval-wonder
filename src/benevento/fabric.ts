@@ -784,7 +784,7 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
 }
 
 // ---------------------------------------------------------------- far LOD
-/** Plain prisms and gable roofs for the houses of a chunk, lifted onto the terrain. */
+/** Coarse broken silhouettes and pitched roofs for the houses of a chunk, lifted onto the terrain. */
 export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
   const walls: number[] = [], roofs: number[] = [];
   /** A triangle, wound so that it faces away from `inside` (x, y, z). */
@@ -803,15 +803,18 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
     inside = [lx, fastTerrain(lx, lz) + h * 0.5 - 2, lz];
     for (let k = 0; k < n; k++) {
       const [ax, az] = c[k], [bx, bz] = c[(k + 1) % n];
-      const A0 = Y(ax, az, -0.6), B0 = Y(bx, bz, -0.6), A1 = Y(ax, az, h), B1 = Y(bx, bz, h);
-      tri(walls, A0, B0, B1); tri(walls, A0, B1, A1);
+      const A0 = Y(ax, az, -.6), B0 = Y(bx, bz, -.6);
+      const crest=(x:number,z:number)=>Y(x,z,h*(.68+.24*Math.sin(2*x+z)));
+      if(l.form==='ruin') {
+        const m=crest((ax+bx)*.5,(az+bz)*.5);
+        tri(walls,A0,B0,m);tri(walls,A0,m,crest(ax,az));tri(walls,m,B0,crest(bx,bz));
+      } else {
+        const A1=Y(ax,az,h), B1=Y(bx,bz,h);
+        tri(walls,A0,B0,B1);tri(walls,A0,B1,A1);
+        if(n!==4)tri(roofs,A1,B1,Y(lx,lz,h+1.28));
+      }
     }
-    if (l.form === 'ruin') continue;
-    // Footprints drawn on the plan that are no quads: a flat cap at the eaves (it is far away).
-    if (n !== 4) {
-      for (let k = 1; k < n - 1; k++) tri(roofs, Y(c[0][0], c[0][1], h), Y(c[k][0], c[k][1], h), Y(c[k + 1][0], c[k + 1][1], h));
-      continue;
-    }
+    if (l.form === 'ruin' || n!==4) continue;
     // Ridge along the longer side.
     const e01 = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), e12 = Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1]);
     const q = e01 >= e12 ? [0, 1, 2, 3] : [1, 2, 3, 0];

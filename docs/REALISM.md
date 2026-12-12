@@ -267,3 +267,38 @@ turning edges. The shader preserves reflected light on wet stones and uses less 
 The branch and leaf shaders twist both parts of a tree together and reduce the bend before
 distant baked images take over. The three pollards at the gate use tapering branch meshes.
 The parchment map uses the same generated wall segments and openings as the yard planner.
+
+## Carved joints, borrowed stone and animal coats
+
+The façade trim uses the same sectional construction as a swept profile
+([three.js TubeGeometry](https://threejs.org/docs/#api/en/geometries/TubeGeometry)).
+The cross section changes along the jamb and over the arch. The visible lip
+rolls into the wall and out again at a joint. A single band has no hidden
+partition at a change of course. This saves geometry even after draw calls
+have already been batched. The figures in tools/check-lanes.ts compare a
+27-stone ring and an eight-course jamb to the previous 52 triangles per
+fully chamfered block. The two examples use 1,050 triangles together,
+down from 1,820. Freestanding supports still need backs and ends.
+
+Worn corners respond to the change of the geometric normal along a surface.
+See Evan Wallace’s [screen space curvature shader](https://madebyevan.com/shaders/curvature/).
+Here the normal derivative is projected onto the world position derivative,
+with distance attenuation. Concavities retain a dark wash, convex edges take
+a restrained cool or amber highlight. The material normal stays separate.
+The stone and wood grain uses the existing world-space noise texture.
+
+The [upper order sources and terms](../public/models/trajan/CREDITS.md) cover
+the curved relief above the passage. The 1024 × 512 texture serves both sides.
+Its two halves have separate photo registration. Geometry carries the broader
+undercuts and the texture supplies fine carved detail. A far version uses
+one quarter of the triangles. Each draw selects the exposed elevation.
+
+The lane animals are continuous implicit surfaces baked in tools/animals.py.
+See VTK [Flying Edges](https://vtk.org/doc/nightly/html/classvtkFlyingEdges3D.html)
+and [quadric decimation](https://vtk.org/doc/nightly/html/classvtkQuadricDecimation.html).
+Eyelids and muzzle lines follow intersections with the reduced surface.
+The coat shader uses undeformed coordinates. The walk uses distance travelled
+to drive four phase offsets, with wrist and hock bends during the swing.
+Local steering follows the principle of [Reynolds’ wander](https://www.red3d.com/cwr/steer/Wander.html)
+with short ground probes and a home radius. Three animals at most are active.
+The six coat variants share two materials. See the [street comparisons](benevento/lanes/README.md).

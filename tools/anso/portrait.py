@@ -473,7 +473,7 @@ def curls():
     }[actor]
     edge = PchipInterpolator(
         [0, 12, 26, 35, 42, 48, 54, 59, 64, 71, 76, 82, 91, 100, 106, 113, 125, 145, 164, 180],
-        [*front, 12, -15, -20, 3, 15, 19, 16, 7, -24, -49, -62, -72, -69],
+        [*front, 12, -15, -20, -9, -3, -1, -4, -8, -24, -49, -62, -72, -69],
     )
     rows, cols = 31, 112
     pts, faces = [], []
@@ -499,7 +499,9 @@ def curls():
             hit = skull.ray_cast(d * 210, -d)[0]
             radius = hit.length if hit else 81
             if 74 < b < 106 and d.y < 0.35:
-                radius = min(radius, 73 if not female else 67)
+                # Tuck the root behind the helix without following the outer
+                # ear on the ray back out. Leave the lobe and concha clear.
+                radius = min(radius, 74 if not female else 69)
             wave = (
                 sin(9 * theta - 3 * phi)
                 + 0.51 * sin(17 * theta + 5 * phi)

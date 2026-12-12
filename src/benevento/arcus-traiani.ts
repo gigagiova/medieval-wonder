@@ -22,26 +22,48 @@ export function arcusTraiani(b: Builder) {
     rotation.setFromEuler(new THREE.Euler(rx, ry, rz));
     matrix.compose(new THREE.Vector3(x, y, z), rotation, new THREE.Vector3(1, 1, 1));
     if (panelFrame) matrix.premultiply(panelFrame);
-    // Ashlar courses and carved orders remain straight; organic world bending
-    // would turn the monument's mouldings into soft, mismatched strips.
+
     b.add(g, m, matrix, collide, true, true);
     g.dispose();
   };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, collide = false, rz = 0, ry = 0, m: MatName = 'carvedMarble') => add(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, 0, ry, rz, m, collide);
-  const ellipsoid = (x: number, y: number, z: number, sx: number, sy: number, sz: number, rz = 0) => {
-    const g = new THREE.SphereGeometry(1, 6, 4); g.scale(sx, sy, sz); add(g, x, y, z, 0, 0, rz);
+  // Sheet of carved marble. Consecutive profiles share the vertices of
+  // their joint, with the hidden back left open against the core.
+  type Point=[number,number,number];
+  const sheet=(nx:number,ny:number,point:(i:number,j:number)=>Point,reverse=false)=>{
+    const xyz:number[]=[],idx:number[]=[];
+    for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+      const [x,y,z]=point(i,j);
+      const wear=.009*Math.sin(6*x+2*y+z)+.006*Math.sin(13*y+3*x+z);
+      xyz.push(x+.012*Math.sin(y*2.3+x),y+wear,z+.013*Math.cos(3*x+y*2.4));
+      if(!i||!j)continue;
+      const d=j*(nx+1)+i,a=d-nx-2,b=a+1,c=d-1;
+      if(reverse)idx.push(a,d,b,a,c,d);else idx.push(a,b,d,a,d,c);
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    add(g,0,0,0);
+  };
+  const mould=(cx:number,z:number,face:number,profile:number[][],steps:number)=>{
+    sheet(steps,profile.length-1,(i,j)=>{
+      const [y,w,d]=profile[j],t=2*i/steps-1, q=Math.max(0,Math.abs(t)-.83)/.17;
+      return [cx+w*t,y,z+face*(d-(d+.078)*q*q*q)];
+    },face<0);
   };
   add(arcadeGeo(W, 10.65, D, 1, OW, SP), 0, 0, 0, 0, 0, 0, 'carvedMarble', true);
 
   // Panel borders surround recessed fields; the licensed photographic relief
   // attachment supplies narrative scenes without primitive figure stand-ins.
   const panel = (cx: number, y: number, z: number, w: number, h: number, face: number) => {
-    box(w, h, 0.035, cx, y, z, false);
-    for (const x of [cx - w / 2, cx + w / 2]) box(0.09, h + 0.12, 0.13, x, y - 0.06, z + face * 0.055);
-    for (const yy of [y - 0.06, y + h]) box(w + 0.08, 0.09, 0.13, cx, yy, z + face * 0.055);
-    // Narrative sculpture is supplied by the single photographic relief
-    // attachment; keep these authored architectural frames in the world batch.
-
+    // Return the inner lip into the edge of the photographic field.
+    const profile=[[.082,-.091],[.055,.052],[.012,.12],[-.041,.103],[-.058,.038]];
+    sheet(24,profile.length-1,(i,j)=>{
+      const [d,depth]=profile[j],angle=i*Math.PI/12;
+      const curve=(v:number)=>Math.abs(v)<1e-6?0:Math.sign(v)*Math.pow(Math.abs(v),.17);
+      return [cx+(w/2+d)*curve(Math.cos(angle)),y+(h/2+d)*curve(Math.sin(angle)),z+face*depth];
+    },face<0);
   };
 
   for (const face of [-1, 1]) {
@@ -49,41 +71,39 @@ export function arcusTraiani(b: Builder) {
     for (const side of [-1, 1]) {
       const cx = side * 4.42;
       // Broad continuous plinth below the narrative registers.
-      box(3.65, 0.22, 0.5, cx, 0.04, z);
-      box(3.45, 1.65, 0.32, cx, 0.26, z);
-      box(3.72, 0.18, 0.56, cx, 1.91, z);
+      mould(cx,z,face,[[.01,1.83,.19],[.14,1.84,.25],[.23,1.79,.214],[.32,1.74,.147],
+        [.94,1.731,.154],[1.8,1.72,.147],[1.93,1.78,.182],[1.98,1.83,.255],
+        [2.052,1.84,.25],[2.09,1.85,-.057]],16);
       panel(cx, 2.42, z + face * 0.08, 2.24, 2.58, face);
       panel(cx, 6.02, z + face * 0.08, 2.24, 2.65, face);
       // Narrow intermediate register aligns with the impost of the arch.
+      box(2.24,.48,.12,cx,5.23,z+face*.078);
       panel(cx, 5.23, z + face * 0.08, 2.24, 0.48, face);
       for (const x of [side * 2.96, side * 5.89]) {
-        box(0.68, 0.16, 0.48, x, 2.08, z);
-        box(0.57, 6.76, 0.25, x, 2.24, z + face * 0.06);
-        // Flat fluted pilaster shafts with longitudinal arrises.
-        for (const dx of [-0.20, -0.10, 0, 0.10, 0.20]) box(0.025, 6.55, 0.045, x + dx, 2.35, z + face * 0.20);
-        box(0.70, 0.14, 0.40, x, 8.98, z);
-        box(0.85, 0.13, 0.48, x, 9.80, z);
-        // Two tiers of acanthus-shaped lobes, and corner volutes.
-        for (const row of [0, 1]) for (const dx of [-0.22, 0, 0.22]) {
-          ellipsoid(x + dx, 9.20 + row * 0.25, z + face * (0.20 + row * 0.025), 0.125, 0.21, 0.045, dx * 0.8);
-        }
-        for (const dx of [-0.30, 0.30]) ellipsoid(x + dx, 9.67, z + face * 0.25, 0.14, 0.11, 0.09);
+        // A fluted face with a small entasis, worn shoulders and one foot.
+        const shaft=[[2.046,.352,.18],[2.12,.357,.258],[2.195,.318,.235],[2.25,.296,.184],
+          [2.42,.284,.176],[4.48,.309,.171],[6.59,.281,.173],[8.72,.273,.16],[8.856,.31,.208],[8.93,.338,.19]];
+        sheet(22,shaft.length-1,(i,j)=>{
+          const [h,r,d]=shaft[j],u=i/11-1;
+          const groove=j>2&&j<8?.024*Math.cos(i*Math.PI*.5):0;
+          return [x+u*r,h,z+face*(i===0||i===22?-.079:d+groove-.034*u*u)];
+        },face<0);
       }
     }
-    // Continuous moulded archivolt; no exaggerated independent rubble blocks.
-    for (const [radius, tube, off] of [[OW / 2 + 0.08, 0.08, 0.1], [OW / 2 + 0.24, 0.09, 0.06], [OW / 2 + 0.41, 0.065, 0.02]]) {
-      const g = new THREE.TorusGeometry(radius, tube, 5, 36, Math.PI);
-      add(g, 0, SP, z + face * off);
-    }
+    // One profiled, hand-worn archivolt with an inset groove.
+    const roll=[[0,-.056],[.018,.124],[.059,.178],[.11,.117],[.139,.099],[.19,.124],[.245,.094],
+      [.289,.121],[.32,.06],[.367,.101],[.444,-.066]];
+    sheet(48,roll.length-1,(i,j)=>{
+      const t=i*Math.PI/48,[offset,depth]=roll[j];
+      const r=OW/2+offset+.026*Math.sin(7*t+face)*Math.sin(t);
+      return [r*Math.cos(t),SP+r*Math.sin(t),z+face*depth];
+    },face>0);
     for (const side of [-1, 1]) {
       box(0.48, SP, 0.17, side * (OW / 2 + 0.24), 0, z + face * 0.04);
       box(0.74, 0.17, 0.35, side * (OW / 2 + 0.28), SP - 0.16, z + face * 0.08);
-      // Winged spandrel figures, subordinate to the arch's architecture.
-      ellipsoid(side * 1.78, 9.18, z + face * 0.11, 0.19, 0.48, 0.09, side * 0.65);
-      ellipsoid(side * 1.57, 9.65, z + face * 0.11, 0.13, 0.15, 0.10);
-      ellipsoid(side * 2.05, 9.51, z + face * 0.09, 0.51, 0.16, 0.08, side * -0.5);
     }
-    box(0.45, 0.58, 0.25, 0, SP + OW / 2 - 0.10, z + face * 0.10);
+    // Spandrels, capitals, procession and keystone share a continuous
+    // photo-derived surface, attached by addTrajanReliefs.
     // Attic: broad central inscription flanked by narrative reliefs.
     panel(-4.72, 12.21, z - face * 0.06, 2.20, 2.65, face);
     panel(4.72, 12.21, z - face * 0.06, 2.20, 2.65, face);
@@ -93,18 +113,19 @@ export function arcusTraiani(b: Builder) {
   }
 
   // Architrave, low processional frieze and strongly projecting cornice.
-  for (const [w, h, d, y] of [[12.84, 0.22, 6.28, 9.95], [12.96, 0.18, 6.36, 10.17], [12.76, 0.75, 6.20, 10.35], [13.03, 0.16, 6.42, 11.10], [13.40, 0.28, 6.70, 11.26], [13.16, 0.17, 6.52, 11.54]]) box(w, h, d, 0, y, 0);
-  box(12.54, 3.40, 5.82, 0, 11.71, 0, true);
-  box(12.87, 0.15, 6.08, 0, 15.11, 0);
-  box(13.26, 0.23, 6.44, 0, 15.26, 0);
-  box(13.40, 0.11, 6.56, 0, 15.49, 0);
-  for (const face of [-1, 1]) for (let i = 0; i < 39; i++) {
-    const x = -6.1 + i * 12.2 / 38;
-    box(0.14, 0.14, 0.15, x, 11.06, face * 3.24);
-    // Rhythmic small figures along the triumphal procession frieze.
-    ellipsoid(x, 10.77, face * 3.13, 0.055, 0.065, 0.045);
-    box(0.10, 0.26, 0.07, x, 10.44, face * 3.13);
-  }
+  // Single exterior profile from cornice to attic. The relief band
+  // and upper ledge meet at 11.25 m. No internal horizontal partitions.
+  const course=[[9.92,6.31,3.01],[10.26,6.32,3.04],[11.12,6.29,3.024],[11.248,6.38,3.16],
+    [11.32,6.56,3.33],[11.51,6.68,3.351],[11.56,6.65,3.32],[11.71,6.26,2.912],
+    [13.43,6.288,2.908],[15.1,6.267,2.91],[15.17,6.41,3.04],[15.293,6.51,3.097],
+    [15.362,6.614,3.212],[15.511,6.698,3.278],[15.6,6.65,3.24]];
+  sheet(40,course.length-1,(i,j)=>{
+    const [y,w,d]=course[j];
+    const side=Math.floor(i/10)%4,t=(i%10)/5-1;
+    return [w*[t,1,-t,-1][side],y,d*[1,-t,-1,t][side]];
+  });
+  sheet(10,4,(i,j)=>[(i-5)*1.33,15.6,(2-j)*1.62]);
+  b.collide(new THREE.BoxGeometry(12.54,5.4,5.82).translate(0,12.9,0));
 
   // Barrel-vault coffers: moulded rims follow the actual curved intrados.
   // The two large passage-wall relief fields are part of the monument too.
@@ -117,12 +138,14 @@ export function arcusTraiani(b: Builder) {
   const radius = OW / 2 - 0.025;
   for (let j = 0; j < 5; j++) for (let i = 0; i < 9; i++) {
     const a = (i + 0.5) * Math.PI / 9, z = -2.40 + j * 1.20;
-    const cx = Math.cos(a) * radius, cy = SP + Math.sin(a) * radius;
-    const tx = -Math.sin(a), ty = Math.cos(a), angle = a + Math.PI / 2;
-    for (const t of [-0.34, 0.34]) {
-      const g = new THREE.BoxGeometry(0.055, 0.08, 0.91); add(g, cx + tx * t, cy + ty * t, z, 0, 0, angle);
-    }
-    for (const dz of [-0.46, 0.46]) add(new THREE.BoxGeometry(0.73, 0.08, 0.055), cx, cy, z + dz, 0, 0, angle);
+    const profile=[[1,.042],[.92,-.055],[.74,-.094],[.65,-.068],[.58,-.028],[.38,-.013],[.19,-.059],[0,-.089]];
+    sheet(12,profile.length-1,(k,l)=>{
+      const [extent,step]=profile[l],q=k*Math.PI/6;
+      const edge=(v:number)=>Math.sign(v)*Math.pow(Math.abs(v),.36);
+      const angle=a+extent*.151*edge(Math.cos(q));
+      const r=radius+step+(l>=4?.017*Math.cos(6*q):0);
+      return [r*Math.cos(angle),SP+r*Math.sin(angle),z+.557*extent*edge(Math.sin(q))];
+    },true);
   }
 
   // The extant dedication (CIL IX1558), shared across the two attic faces.

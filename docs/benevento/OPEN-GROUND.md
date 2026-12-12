@@ -93,7 +93,7 @@ Contents (all low; nothing in an open cell is taller than a one-storey hut or a 
 - *pratum* / *area*: grass, hay, a threshing floor ringed with stones, trees.
 
 Garden, vineyard, orchard, meadow and cemetery walls are dry-stone walls 1.25-1.55 m high
-(one sees over them); yards, pens and ruins keep walls of 2.0-2.6 m. No animals (no models).
+(one sees over them); yards, pens and ruins keep walls of 2.0-2.6 m. Free-ranging cats and dogs use the lanes. The pens have no livestock models.
 
 Counts (`npx tsx tools/benevento/open_ground_stats.ts`):
 

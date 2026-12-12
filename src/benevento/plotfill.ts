@@ -14,7 +14,7 @@ import type { P2 } from './geo';
 // see the same plan.
 
 export type PlotKind =
-  | 'orto' | 'vinea' | 'pratum' | 'ruina' | 'stabulum' | 'cortis' | 'hortulus'
+  | 'verge' | 'orto' | 'vinea' | 'pratum' | 'ruina' | 'stabulum' | 'cortis' | 'hortulus'
   | 'pomarium' | 'casalinum' | 'calcaria' | 'coemeterium' | 'area';
 
 export interface PlotInput {
@@ -62,7 +62,7 @@ export interface PlotPlan {
 const empty = (): PlotPlan => ({ huts: [], beds: [], vines: [], trees: [], pens: [], stacks: [], graves: [], ruins: [], middens: [], woodpiles: [], spoil: [], props: [], tufts: [] });
 
 /** The kinds that are given a plan here (courtyards and the small street gardens keep their own fill). */
-export const PLANNED: ReadonlySet<PlotKind> = new Set<PlotKind>(['orto', 'vinea', 'pratum', 'ruina', 'stabulum', 'pomarium', 'casalinum', 'calcaria', 'coemeterium', 'area']);
+export const PLANNED: ReadonlySet<PlotKind> = new Set<PlotKind>(['verge', 'orto', 'vinea', 'pratum', 'ruina', 'stabulum', 'pomarium', 'casalinum', 'calcaria', 'coemeterium', 'area']);
 
 const cache = new Map<number, PlotPlan>();
 export function planPlot(p: PlotInput): PlotPlan {
@@ -77,6 +77,18 @@ export function planPlot(p: PlotInput): PlotPlan {
 
 function makePlan(p: PlotInput): PlotPlan {
   const out = empty();
+  if (p.kind==='verge' && p.free) {
+    const [x,z,r]=p.free;
+    const rand=rng(p.seed), ry=-.375+(rand()<.5?Math.PI/2:0)+.14*(rand()-.5);
+    if(r>1.55 && rand()<.71) {
+      const open=r>2.2?1.61:0;
+      out.ruins.push({x,z,L:r*1.75,h:open?4.5:1.4+rand()*1.65,ry,brick:rand()<.52,open});
+    } else if(rand()<.37) out.trees.push({x,z,s:.89+rand()*.28});
+    else if(rand()<.57) out.spoil.push({x,z,ry});
+    else out.woodpiles.push({x,z,ry});
+    for(let i=0;i<9;i++) out.tufts.push(x+(rand()-.5)*r,z+(rand()-.5)*r,1+rand());
+    return out;
+  }
   if (!PLANNED.has(p.kind) || !p.free || p.free.length < 9) return out;
   const rand = rng(p.seed * 13 + 7);
   const R = (a: number, b: number) => a + (b - a) * rand();
@@ -234,7 +246,7 @@ function makePlan(p: PlotInput): PlotPlan {
   // laying out the beds, trees or huts. F already excludes roads and doors.
   const working = p.kind !== 'coemeterium' && p.kind !== 'ruina' && p.kind !== 'calcaria';
   if (working && area > 35) {
-    const count = Math.min(5, Math.ceil(area / 310));
+    const count = Math.min(16, Math.ceil(area / 128));
     const ry = -Math.atan2(lz, lx);
     for (let i = 0; i < count; i++) {
       const radius = R(1.8, 3.65);
@@ -242,8 +254,8 @@ function makePlan(p: PlotInput): PlotPlan {
       if (!q) break;
       const a = Math.min(radius, clearAt(q.x,q.z) - .18);
       const b = a * .66;
-      const tall = a > 2.45 && rand() < .37;
-      const height = tall ? R(3.2, 4.5) : R(1.05, 2.48);
+      const tall = a > 2.18 && rand() < .74;
+      const height = tall ? R(3.65, 5.8) : R(1.45, 3.4);
       const brick = rand() < .52;
       const sign = rand() < .5 ? -1 : 1;
       out.ruins.push({x:q.x, z:q.z, L:a*1.76, ry, h:height, open:tall ? R(1.46,1.93) : 0, brick});
@@ -421,10 +433,34 @@ function makePlan(p: PlotInput): PlotPlan {
       break;
     }
   }
+  // Use the largest surviving gaps first. Breaking a tall Roman wall down
+  // leaves stubs, column drums and work piles even in narrow parcels.
+  if (working && !out.beds.length && !out.vines.length) {
+    for (let i=0;i<Math.ceil(area/74);i++) {
+      const q=pick(1.32,'centre',55);
+      if(!q) break;
+      const {x,z}=q;
+      const a=Math.min(3.1,clearAt(x,z)-.18), ry=-Math.atan2(lz,lx)+(rand()<.5?Math.PI/2:0);
+      if(a>2.25 && rand()<.52) {
+        out.ruins.push({x,z,ry,L:a*1.7,h:R(3.7,5.2),open:1.68,brick:rand()<.5});
+      } else if(rand()<.42) out.trees.push({x,z,s:R(.7,1.05)});
+      else if(rand()<.43) out.ruins.push({x,z,ry,L:a*1.74,h:R(1.32,2.7),open:0,brick:rand()<.5});
+      else out.spoil.push({x,z,ry});
+      take(x,z,a);
+    }
+    if(!taken.length) {
+      let k=0;
+      for(let i=3;i<F.length;i+=3) if(F[i+2]>F[k+2]) k=i;
+      if(F[k+2]>=.78) {
+        out.woodpiles.push({x:F[k],z:F[k+1],ry:-Math.atan2(lz,lx)});
+        take(F[k],F[k+1],.86);
+      }
+    }
+  }
   // Remaining pockets take sorted stone, split fuel and small groups
   // of domestic objects. Keep the churchyards and planted rows intact.
   if (working && !out.beds.length && !out.vines.length) {
-    for (let i = 0; i < Math.min(8, Math.ceil(area / 110)); i++) {
+    for (let i = 0; i < Math.min(16, Math.ceil(area / 63)); i++) {
       const q = pick(1.05, 'wall', 48);
       if (!q) break;
       const e = edge(q.x, q.z);

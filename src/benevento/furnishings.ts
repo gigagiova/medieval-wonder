@@ -86,6 +86,19 @@ export function household(b:Builder,f:IFrame,seed:number,kind:string){
         }
       }
     }
+    if(kind==='fabrica'&&!DETAIL.mid) {
+      // Patched brick courses, a crumbling hearth lip and lumps of charcoal.
+      const x=L*.35,z=D*.5;
+      for(let j=0;j<5;j++) for(const sign of [-1,1]) {
+        for(let i=0;i<4;i++) rail(j===1?'block':'brick',x+(i-1.5)*.303,.09+j*.18,z+sign*.494,.295,.168,.137);
+        for(let i=0;i<3;i++) rail('brick',x+sign*.577,.09+j*.18,z+(i-1)*.278,.176,.174,.273);
+      }
+      for(let i=0;i<17;i++){
+        const u=i*2*pi/17;
+        piece(i%4?'rock':'ember',new T.DodecahedronGeometry(.064+r()*.052),x+.43*Math.sin(u),.964,z+.34*Math.cos(u),u);
+      }
+      for(let i=0;i<4;i++) rail('brick',x-.617,.92+i*.18,z,.195,.17,.874-.11*i);
+    }
     if(kind==='figulina')for(let i=0;i<8;i++)vessel(L*.7+r()*.42-.21,0,th+.45+i*.33,.116+r()*.079,.25+r()*.25);
     if(kind==='medicus')for(const y of [.9,1.4,1.9])for(let i=0;i<6;i++)
       vessel(L-th-.18,y+.04,th+.6+i*((D-2*th-1.2)/5),.056+r()*.041,.123+r()*.096);

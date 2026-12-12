@@ -220,6 +220,17 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
           body *= vec3(1.25,1.025,.88);
         #endif
         vec3 glint = vec3(.075,.173,.28)*edge*sAO*(1.-uUnder);
+        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21
+          // Signed normal change per metre, before the fine material normal.
+          // Rubbed ridges catch local amber light. Concavities hold the wash.
+          vec3 dx=dFdx(vWPos),dy=dFdy(vWPos);
+          float area=dot(dx,dx)+dot(dy,dy);
+          float bend=(dot(dx,dFdx(nW))+dot(dy,dFdy(nW)))/max(.000001,area);
+          float roll=bend/(3.5+abs(bend))*(1.-smoothstep(.004,.026,area));
+          body *= 1.+.36*min(roll,0.)+.15*max(roll,0.);
+          glint += mix(vec3(.029,.055,.087),vec3(.173,.093,.032),warm)
+                  *max(0.,roll)*(.24+.76*plane)*sAO*(1.-uUnder);
+        #endif
         outgoingLight = mix(body+glint,outgoingLight,S.wet*.85);
         outgoingLight = onPaper(outgoingLight,vWPos*.117,facing,.15*(1.-S.wet));
         #include <opaque_fragment>`)

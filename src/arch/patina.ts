@@ -1,3 +1,4 @@
+import { stroke, shelter } from './workshop';
 import { Acc, box, Frame, withStream } from './kit';
 import { Builder, DETAIL, rng } from '../builder';
 import type { MatName } from '../materials';
@@ -32,7 +33,7 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],height:number
         for(let u=r()*.18;u<L-.21;){
           const len=Math.min(L-u,.48+r()*.96);
           const material=r()<.12?'marble':r()<.65?'block':'rubble';
-          if(j===0||r()>.19*j)box(acc,material,f,u+len*.5,y+h*.5,-.04,len*.49,h*.48,.12+r()*.095,.024);
+          if(j===0||r()>.19*j)box(acc,material,f,u+len*.5,y+h*.5,-.04,len*.49,h*.48,.12+r()*.095,.024,true);
           if(j===0)for(let i=0;i<6;i++)chip(acc,f,r()>.36?'rubble':'brick',u+r()*len,.14+r()**2*.67,.042+.135*r(),r);
           u+=len;
         }
@@ -103,6 +104,13 @@ export function openLeaves(b:Builder,f:Frame,L:number,u:number,w:number,seed:num
         box(acc,'iron',leaf,0,y,.01,.036,.101,.052,.004);
         for(let i=0;i<3;i++)box(acc,'iron',leaf,.05+i*.14,y,.087,.013,.016,.01,.003);
       }
+    }
+    if(L>3.4) shelter(acc,f,u,2.98,Math.min(3.2,2*u-.06,2*(L-u)-.06),1.23,seed);
+    for(const side of [-1,1]) {
+      const x=u+side*(w*.5+.11);
+      for(let j=0;j<5;j++) box(acc,j===0||j===4?'block':'brick',f,x,.16+j*.29,-.025,.152,.139,.15,.012);
+      box(acc,'slab',f,x,1.45,.023,.229,.077,.191,.009);
+      stroke(acc,'wood',[f.p(x+side*.29,2.19,.015),f.p(x+side*.29,2.76,.66)],.047);
     }
     thresholds(acc,f,L,seed,[u-w*.5,u+w*.5]);
     acc.flush(b);

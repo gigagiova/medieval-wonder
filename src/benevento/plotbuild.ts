@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { rng, DETAIL, type Builder } from '../builder';
 import type { MatName } from '../materials';
-import { Acc, reseedKit } from '../arch/kit';
+import { breachedBay, shaft } from '../arch/carve';
+import { fuel } from '../arch/workshop';
+import { Acc, Frame, reseedKit } from '../arch/kit';
 import { tiledGable, tiledLeanTo } from '../arch/roof';
 import { ruin, reseedShapes } from '../shapes';
 import type { P2 } from './geo';
@@ -22,10 +24,18 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   const coll = b.mode === 'collide';
   const fol = new Foliage(r);
   for (const h of plan.huts) hut(b, h);
+  const arches=new Acc();
   for (const w of plan.ruins) {
     reseedShapes(Math.floor(w.x * 131 + w.z * 17));
-    ruin(b, w.brick ? 'brick' : 'rubble', w.L, w.h, 0.62, w.x, -0.3, w.z, w.ry, 0.55, w.open, w.open ? 1.5 : 0);
+    if(w.open) {
+      const c=Math.cos(w.ry),s=Math.sin(w.ry);
+      breachedBay(arches,Frame.facade(w.x,w.z,c,-s,s,c,-.3),w.brick?'brick':'rubble',
+        w.L,w.h,.71,2.17,w.open/2,Math.floor(w.x*131+w.z*17),coll);
+      continue;
+    }
+    ruin(b, w.brick ? 'brick' : 'rubble', w.L, w.h, 0.62, w.x, -0.3, w.z, w.ry, 0.55);
   }
+  arches.flush(b,true);
   for (const s of plan.stacks) {
     // A haystack round a pole: a bulging drum of straw under a pointed top, ragged at the edges.
     if (coll) { b.geo('straw', new THREE.CylinderGeometry(s.r, s.r, s.h * 0.6, 8, 1), s.x, s.h * 0.3 - 0.1, s.z, 0, true, 0, 0, true); continue; }
@@ -74,7 +84,7 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   // Tussocks of grass and weeds on the unworked ground.
   if (!DETAIL.mid) for (let i = 0; i < plan.tufts.length; i += 3) {
     const s = plan.tufts[i + 2];
-    fol.tuft(plan.tufts[i], plan.tufts[i + 1], 0.3 * s, 5 + Math.floor(r() * 3));
+    fol.tuft(plan.tufts[i], plan.tufts[i + 1], 0.21 * s, 5 + Math.floor(r() * 3));
   }
   fol.flush(b);
   for (const g of plan.graves) {
@@ -100,8 +110,13 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     b.geo('ground', g, m.x, -0.1, m.z, R(0, 3), false, 0, 0, true);
     for (let i = 0; i < 3; i++) flat(b, 'wood', 0.05, 0.05, R(0.5, 1.0), m.x + R(-0.5, 0.5), 0.2, m.z + R(-0.5, 0.5), R(0, 3), false, R(-0.4, 0.4));
   }
+  const trim=new Acc();
   for (const w of plan.woodpiles) {
     const c = Math.cos(w.ry), s = Math.sin(w.ry);
+    if(!DETAIL.mid) {
+      fuel(trim,Frame.facade(w.x,w.z,c,-s,s,c),0,0,1.05,.94,.77,r);
+      continue;
+    }
     for (let i = 0; i < 10; i++) {
       const row = Math.floor(i / 4), col = i % 4;
       if (row === 2 && col === 3) continue;
@@ -109,26 +124,36 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
       flat(b, 'wood', 0.13, 0.13, R(0.9, 1.1), w.x + c * u, -0.12 + row * 0.13, w.z - s * u, w.ry + R(-0.06, 0.06));
     }
   }
+  trim.flush(b);
+  const spoil=new Acc();
+  // Broken blocks are sections of split rock, buried at their feet.
+  const remnant=(m:MatName,x:number,z:number,base:number,w:number,h:number,d:number,angle:number)=>{
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const f=Frame.facade(x,z,c,-s,s,c,base);
+    const n=5, inside=f.p(0,h*.4,0);
+    const rim=(top:boolean)=>Array.from({length:n},(_,i)=>{
+      const t=i*2*Math.PI/n+(top?.14:0);
+      const k=top?.39+.12*Math.sin(i+x):.63;
+      return f.p(Math.cos(t)*w*k,top?h*(.88+.25*Math.sin(7*t+x)):0,Math.sin(t)*d*k);
+    });
+    const lower=rim(false),upper=rim(true);
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      spoil.quad(m,lower[i],lower[j],upper[j],upper[i],inside);
+      spoil.tri(m,upper[i],upper[j],f.p(.08*w,h*1.14,0),inside);
+    }
+  };
   for (const sp of plan.spoil) {
     // A sawn drum with a torus or a shaft broken across the flutes.
     // Lower courses sink into the soil. Keep the centre of the pile clear
     // of loose blocks where the shaft stands.
     if (Math.sin(sp.x*3.2 + sp.z*1.3) > -.28) {
       const ry = sp.ry, h = R(.55,1.26), lean = R(-.15,.15);
-      const n = DETAIL.mid ? 7 : 12;
-      flat(b,'block',.92,.29,.92,sp.x,-.12,sp.z,ry);
-      b.geo('marble',new THREE.CylinderGeometry(.37,.38,.16,n),sp.x,.23,sp.z,ry,false,0,0,true);
-      const g = new THREE.CylinderGeometry(.26,.31,h,n);
-      const a = g.attributes.position;
-      for (let i=0;i<a.count;i++) {
-        const y = a.getY(i);
-        if (y>0) a.setY(i,y+a.getX(i)*.67+.06*Math.sin(a.getZ(i)*16));
-      }
-      g.computeVertexNormals();
-      b.geo('marble',g,sp.x,.29+h*.5,sp.z,ry,false,lean,0,true);
+      shaft(spoil,Frame.facade(sp.x,sp.z,Math.cos(ry),-Math.sin(ry),Math.sin(ry),Math.cos(ry),-.08),
+        0,0,h+.46,.283,Math.floor(142*sp.x+lean*200),true);
       for (let j=0;j<4;j++) {
         const t = j*1.68+ry;
-        flat(b,j%2?'brick':'marble',.31,.18,.27,sp.x+.72*Math.cos(t),-.06,sp.z+.72*Math.sin(t),t,false,.21);
+        remnant(j%2?'brick':'marble',sp.x+.72*Math.cos(t),sp.z+.72*Math.sin(t),-.06,.31,.19,.27,t);
       }
       continue;
     }
@@ -136,9 +161,10 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     const c = Math.cos(sp.ry), s = Math.sin(sp.ry);
     for (let i = 0; i < 6; i++) {
       const u = R(-0.7, 0.7), v = R(-0.5, 0.5), m: MatName = r() < 0.4 ? 'marble' : 'block';
-      flat(b, m, R(0.35, 0.7), R(0.2, 0.35), R(0.3, 0.5), sp.x + c * u + s * v, -0.05 + (i > 3 ? 0.3 : 0), sp.z - s * u + c * v, R(0, 3));
+      remnant(m,sp.x+c*u+s*v,sp.z-s*u+c*v,-.06,R(.35,.74),R(.21,.49),R(.31,.52),R(0,3));
     }
   }
+  spoil.flush(b);
 }
 
 /**
@@ -151,21 +177,18 @@ class Foliage {
   private nor: number[] = [];
   constructor(private r: () => number) {}
   private tri(a: number[], b: number[], c: number[]) {
-    // both faces; a soft, mostly upward normal
+    // Builder adds the back face of every leaf. Store only the front.
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    for (const sd of [1, -1]) {
-      const mx = nx * sd * 0.45, my = Math.abs(ny) * 0.45 + 0.75, mz = nz * sd * 0.45, ml = Math.hypot(mx, my, mz);
-      const q = sd > 0 ? [a, b, c] : [a, c, b];
-      for (const v of q) { this.pos.push(v[0], v[1], v[2]); this.nor.push(mx / ml, my / ml, mz / ml); }
-    }
+    const mx=nx*.45, my=Math.abs(ny)*.45+.75, mz=nz*.45, ml=Math.hypot(mx,my,mz);
+    for(const v of [a,b,c]) {this.pos.push(...v);this.nor.push(mx/ml,my/ml,mz/ml);}
   }
   /** A tussock: n blades fanning out from one root, up to h tall. */
   tuft(x: number, z: number, h: number, n: number) {
     const r = this.r;
     for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2, lean = 0.15 + r() * 0.45, hh = h * (0.55 + 0.45 * r()), w = 0.025 + r() * 0.03;
+      const a = r() * Math.PI * 2, lean = 0.24 + r() * 0.81, hh = h * (0.55 + 0.45 * r()), w = 0.012 + r() * 0.018;
       const bx = x + Math.cos(a) * 0.05, bz = z + Math.sin(a) * 0.05;
       const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
       this.tri([bx - px, -0.03, bz - pz], [bx + px, -0.03, bz + pz], [bx + Math.cos(a) * hh * lean, hh, bz + Math.sin(a) * hh * lean]);
@@ -200,7 +223,7 @@ class Foliage {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    b.geo('leaf', g, 0, 0, 0, 0, false, 0, 0, true);
+    b.add(g,'leaf',undefined,false,true,true);
     this.pos = []; this.nor = [];
   }
 }

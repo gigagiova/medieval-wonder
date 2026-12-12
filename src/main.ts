@@ -25,6 +25,7 @@ import { loadProps } from './props';
 import { loadForest } from './forest';
 import { updateLibrary, pushOutOfSecretDoor } from './library';
 import { isReading } from './codex';
+import { laneAnimals } from './animals/lanes';
 import { loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
 import { registerPopulationOutfits, populationDirector, popDebug } from './npc/population';
 Object.assign(window, { __npc: npcDebug });
@@ -51,6 +52,7 @@ document.body.appendChild(renderer.domElement);
 setKtx2Renderer(renderer);
 
 const scene = new THREE.Scene();
+let animals: ReturnType<typeof laneAnimals> | undefined;
 setPoolTarget(renderer, scene);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 900);
 const sky = makeSky();
@@ -331,6 +333,19 @@ const summonTownsfolk = () => setTimeout(async () => {
       return false;
     };
     spawnTownsfolk(scene, { visibleFrom, streets: md.streets, ground, standable, lamps, places: md.landmarks, director: populationDirector(scene, md), showDist: phoneLike ? 45 : 60 });
+    animals = laneAnimals(scene, {
+      streets: md.streets, ground, visible:visibleFrom,
+      safe(x,z) {
+        const g = ground(x,z);
+        if (npcDebug.people.some(p => p.visible && (p.pos.x-x)**2+(p.pos.z-z)**2<.53)) return false;
+        for (const [dx,dz] of [[0,0],[.21,0],[-.21,0],[0,.21],[0,-.21]]) {
+          const y = top(x+dx,z+dz,g);
+          if (y === null || Math.abs(y-g) > .18) return false;
+        }
+        return true;
+      },
+    });
+    if (params.has('debug')) Object.assign(window,{__animals:animals});
     say(`The townsfolk are about (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
     Object.assign(window, { __pop: popDebug, __npcDebug: npcDebug, __player: player });
   } catch (e) {
@@ -725,6 +740,7 @@ function frame() {
   pushOutOfTownsfolk(player.pos);
   perfAdd('player', pt); pt = perfT();
   updateTownsfolk(dt, camera, player);
+  animals?.update(dt,camera);
   perfAdd('npc', pt); pt = perfT();
 
   const camY = camera.position.y;

@@ -5,6 +5,7 @@ const totals: Record<string, number> = {};
 let empty = 0;
 for (const p of plots) {
   const plan = planPlot(p);
+  totals.archways = (totals.archways ?? 0) + plan.ruins.filter(w => w.open).length;
   for (const [name, values] of Object.entries(plan)) {
     if (Array.isArray(values)) totals[name] = (totals[name] ?? 0) + (name === 'tufts' ? values.length / 3 : values.length);
   }

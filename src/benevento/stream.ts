@@ -22,7 +22,7 @@ import { CHUNK, lodChunk, type Baked, type ChunkItems, type ChunkResult, type Ho
 // chunk while that one is drawn and comes back the moment it is dropped, so
 // neither swap rebuilds anything; its super-chunk leaves out its blocks.
 
-export const R_IN = 40, R_OUT = 56;
+export const R_IN = 30, R_OUT = 42;
 /** Middle detail is built within R_MID and forgotten beyond R_MID_OUT. */
 export const R_MID = 80, R_MID_OUT = 96;
 const SUPER = 4; // chunks per super-chunk side
@@ -79,9 +79,10 @@ export class FabricStream {
     for (const s of this.supers.values()) this.rebuildSuper(s);
   }
 
-  /** Resolve once every chunk within r of (x, z) is built; prog gets 0..1. */
+  /** Wait for the near street and one belt of middle-detail silhouettes.
+   * Callers continue pumping update until the requested meshes arrive. */
   ready(x: number, z: number, r: number, prog?: (f: number) => void) {
-    return new Promise<void>((res) => { this.waiters.push({ x, z, r, res, prog }); this.checkWaiters(); });
+    return new Promise<void>((res) => { this.waiters.push({ x, z, r: Math.min(r, R_IN), res, prog }); this.checkWaiters(); });
   }
   /** The chunks' items within r of (x, z) (for occlusion: their houses). */
   itemsNear(x: number, z: number, r: number) { return this.near(x, z, r).map((c) => c.it); }
@@ -96,8 +97,9 @@ export class FabricStream {
   }
   private checkWaiters() {
     this.waiters = this.waiters.filter((w) => {
-      const list = this.near(w.x, w.z, w.r);
-      const done = list.filter((c) => c.status === 'ready'||c.status==='fallback').length;
+      const list = this.near(w.x, w.z, w.r+14);
+      const done = list.filter(c => c.status==='ready' || c.status==='fallback' ||
+        (rectDist(c.it,w.x,w.z)>=w.r && (c.midStatus==='ready'||c.midStatus==='fallback'))).length;
       w.prog?.(list.length ? done / list.length : 1);
       if (done === list.length) { w.res(); return false; }
       return true;
@@ -130,7 +132,13 @@ export class FabricStream {
     // there the moment they are dropped), forgotten beyond R_MID_OUT.
     for (const c of this.near(cam.x, cam.z, R_MID)) if (c.midStatus === 'none') { c.midStatus = 'queued'; this.midQueue.push(c.it.key); }
     if (this.midQueue.length) {
-      this.midQueue.sort((a, b) => rectDist(this.chunks.get(a)!.it, cam.x, cam.z) - rectDist(this.chunks.get(b)!.it, cam.x, cam.z));
+      // Spend the first middle-detail jobs on visible streets. A copy
+      // underneath a full house is only useful when the player leaves.
+      const priority = (k:number) => {
+        const c=this.chunks.get(k)!;
+        return rectDist(c.it,cam.x,cam.z)+(c.status==='lod' || c.status==='fallback'?0:R_MID);
+      };
+      this.midQueue.sort((a,b)=>priority(a)-priority(b));
       this.midQueue = this.midQueue.filter((k) => {
         const c = this.chunks.get(k)!;
         if (rectDist(c.it, cam.x, cam.z) > R_MID_OUT) { c.midStatus = 'none'; return false; }
@@ -222,6 +230,7 @@ export class FabricStream {
     this.stats.mid++;
     // Shown by its super-chunk's next rebuild (which drops the blocks it replaces).
     if (c.status !== 'ready') this.markSuper(c);
+    this.checkWaiters();
   }
   /** A chunk's geometry, into the town's shared buffers (see pool.ts); its clusters' boxes for the culling. */
   private makeCell(key: string, baked: Baked[]): Cell {

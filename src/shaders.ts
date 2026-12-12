@@ -287,7 +287,22 @@ void weather(inout Surf s, vec3 p, vec3 n, float mossAmt){
   vec4 nz2 = texture2D(uNoise, vec2(p.x + p.z, p.y)*0.07);
   // Tone and roughness drift at several scales: no two metres of wall alike.
   float stain = smoothstep(.28,.73,nz.r*.67+nz2.b*.33);
-  s.alb *= mix(vec3(.65,.69,.75),vec3(1.17,1.09,.94),stain);
+  s.alb *= mix(vec3(.56,.50,.55),vec3(1.25,1.04,.78),stain);
+  #if MAT == 3 || MAT == 0 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 9
+    // Scoured grain. Advect broad strokes over the surface, using the same
+    // swirls for colour, wear and normals across every joint in a course.
+    vec3 phase = p + (nz2.gbr-.5)*.14;
+    #if MAT == 3
+      vec2 gouge = vec2(dot(phase.xz,vec2(.81,.66)),phase.y)*vec2(.74,.065);
+    #else
+      vec2 gouge = vec2(dot(phase.xz,vec2(.69,.52)),phase.y+.2*phase.z)*vec2(.115,.29);
+    #endif
+    vec3 grain = texture2D(uNoise,gouge).gbr-.5;
+    s.nrm = normalize(s.nrm + .36*(grain-n*dot(grain,n)));
+    float rub=smoothstep(.34,.8,s.h+.45*grain.x+.17*grain.y);
+    s.alb *= mix(vec3(.72,.68,.7),vec3(1.24,1.17,1.09),rub);
+    s.rough = max(.58,s.rough-.085*rub);
+  #endif
   #if MAT == 13
     // Surviving lime mortar, eroded first on protruding crowns.
     float lime = smoothstep(.52,.69,nz.r*.64+nz2.g*.36+.22*(.5-s.h));
@@ -352,8 +367,10 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     float yarn=texture2D(uNoise,uv*vec2(2.,4.)).b;
     float dye=texture2D(uNoise,p.xz*.012).r;
     float stripe=1.-smoothstep(.008,.021,abs(fract((uv.x+.03*yarn)*1.75)-.5));
-    vec3 cloth=mix(vec3(.35,.225,.116),vec3(.255,.059,.024),smoothstep(.36,.62,dye));
+    vec3 cloth=mix(vec3(.35,.225,.116),vec3(.34,.047,.018),smoothstep(.36,.62,dye));
     s.alb=mix(cloth,vec3(.53,.43,.28),stripe*.55)*(.58+.72*yarn);
+    vec3 nap=vec3(yarn-.5,.28-yarn*.56,.5-yarn);
+    s.nrm=normalize(n+.29*(nap-n*dot(n,nap)));
     s.rough=.98;
   } else if (id == 15) {
     // The recessed fuel bed supplies subdued heat beneath the charcoal.
@@ -370,7 +387,11 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     s.emi = vec3(1.0,0.48,0.14)*(0.4+0.8*m)*fl*1.6;
     s.rough = 0.6;
   } else if (id == 17) {
-    s.alb = vec3(0.24,0.12,0.07)*(0.7+0.4*vnoise(p*30.)); s.rough = 0.9;
+    // Uneven fired slip. Throwing lines die away before they shimmer.
+    float fired = texture2D(uNoise,p.xz*.36+p.y*.15).r;
+    float bands=sin(341.*p.y+3.*fired)*(1.-smoothstep(.004,.017,fwidth(p.y)));
+    s.alb=mix(vec3(.172,.042,.025),vec3(.53,.19,.062),fired)*(.86+.22*vnoise(p*24.)+.09*bands);
+    s.rough=.71+.07*bands;
   } else if (id == 18) {
     s.alb = mix(vec3(0.09,0.06,0.03), vec3(0.06,0.09,0.07), smoothstep(0.4,0.7,vnoise(p*12.)));
     s.rough = 0.7;
@@ -382,10 +403,11 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     // Foliage seen at a few metres in the dusk: leaf-sized mottling between a dark winter
     // green and dry brown, darker in the depths of a clump (no texture, no gloss).
     float g = vnoise(p*9.), f = vnoise(p*31.), dry = smoothstep(0.35, 0.75, vnoise(p*0.7 + 3.1));
-    vec3 green = vec3(0.06,0.09,0.035), brown = vec3(0.12,0.09,0.05);
+    vec3 green = vec3(.15,.161,.061), brown = vec3(.23,.146,.069);
     s.alb = mix(green, brown, dry * 0.8) * (0.6 + 0.55*g) * (0.8 + 0.35*f);
     s.rough = 1.0;
-    s.ao = 0.6 + 0.4*f;
+    s.nrm=normalize(vec3(n.x,abs(n.y)+.6,n.z));
+    s.ao = 0.78 + 0.22*f;
   } else if (id == 24) {
     // Weathered straw: stalks running down the stack (streaks long in y), greyed and darker
     // where the rain has got in.
@@ -508,7 +530,10 @@ Surf surface(vec3 p, vec3 n){
     a += c.a*w; nn += c.n*w; m += c.m*w; wsum += w;
   }
   a /= wsum; nn /= wsum; m /= wsum;
-  s.alb = a * mix(.86,1.18,nz.b);
+  // Dark damp umber between the patches of exposed stone. Break up the
+  // broad blue sky reflection in places where the mud has dried.
+  float soil=smoothstep(.24,.66,nz.b*.57+nz.a*.43);
+  s.alb=a*mix(vec3(.51,.36,.31),vec3(1.03,.92,.77),soil);
   s.ao = m.r;
   s.h = m.b;
   s.rough = POROUS(m.g);
@@ -543,7 +568,7 @@ Surf surface(vec3 p, vec3 n){
     vec3 r=reflect(-vd,normalize(mix(s.nrm,n,wet*.72)));
     float fresnel=.025+.69*pow(1.-max(0.,vd.y),5.);
     float sky=worldLight(p,n).y;
-    s.emi += vec3(.10,.147,.197)*wet*wet*fresnel*sky*sky*(.65+.35*r.y);
+    s.emi += vec3(.072,.083,.114)*wet*wet*fresnel*sky*sky*(.65+.35*r.y);
   }
   s.rough = mix(s.rough, 0.22, wet);
   s.nrm = normalize(mix(s.nrm, n, smoothstep(0.5, 1.0, wet) * 0.8));

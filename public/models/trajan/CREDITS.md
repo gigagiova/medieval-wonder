@@ -51,3 +51,15 @@ Individual sources retain their listed licences. Changes: perspective rectificat
 Offline inference: Depth Anything V2 Small (Apache2.0); https://depth-anything-v2.github.io/ ; ONNX conversion https://huggingface.co/onnx-community/depth-anything-v2-small . No model weights or inference runtime ship with the game.
 
 See docs/benevento/TRAJAN-RELIEF-ASSETS.md for source verification and reconstruction limits.
+
+## Additional upper order
+
+The texture order.webp and the approximate surface heights in order.json
+are adapted from the following sources, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The script tools/bake-trajan-order.mjs registers the two views separately,
+rectifies the sculpted bands along the curve of the arch, adjusts luminance
+and samples a smoothed field for the shallow relief. The surface heights
+are artistic estimates.
+
+* City face by Bernard Gagnon, [Arch of Trajan (Benevento) 02](https://commons.wikimedia.org/wiki/File:Arch_of_Trajan_(Benevento)_02.jpg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+* Country face by Phil Tizzani, [Benevento-Arch of Trajan from North](https://commons.wikimedia.org/wiki/File:Benevento-Arch_of_Trajan_from_North.jpg), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).

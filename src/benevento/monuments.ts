@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
 import { arcadeGeo, archRings, ruin, column, fallenDrum, pyramidRoof, quoinBox, gable, ringGeo, wellHead } from '../shapes';
-import { Acc } from '../arch/kit';
+import { Acc, Frame } from '../arch/kit';
+import { dedication } from '../arch/carve';
 import { tiledGable } from '../arch/roof';
 import { torch, brazier, lucerna, candle, hornLantern, bracketLantern } from '../lights';
 import { fastTerrain, toWorldXZ, toLocalXZ, SITE } from '../displace';
@@ -417,7 +418,10 @@ export function forumMarket(b: Builder) {
     for(let k=0;k<21;k++) rand();
   }
   brazier(b, 0, 0);
-  b.box('marble', 1.0, 1.3, 1.0, 4.5, -0.2, -3.5, 0.3);
+  const pedestal=new Acc();
+  dedication(pedestal,Frame.facade(4.5,-3.5,Math.cos(.3),-Math.sin(.3),Math.sin(.3),Math.cos(.3)));
+  pedestal.flush(b);
+  b.collide(new THREE.BoxGeometry(1,1.3,1).rotateY(.3).translate(4.5,.45,-3.5));
   markReadable('genius', 4.5, 1.2, -2.9);
 }
 

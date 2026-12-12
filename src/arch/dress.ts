@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Builder } from '../builder';
-import { rng } from '../builder';
+import { jar, fuel, stroke } from './workshop';
+export { jar } from './workshop';
+import { rng, DETAIL } from '../builder';
 import type { MatName } from '../materials';
 import { Acc, Frame, box } from './kit';
 
@@ -177,26 +179,14 @@ export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, stoneM: MatNam
   for (const it of p.items) {
     const u0 = it.u, u1 = it.u + it.len, D = it.depth;
     if (it.kind === 'wood') {
-      // Split logs stacked against the wall, under a few boards.
-      // The stack (one block), the cut ends of the logs on its face.
-      box(acc, 'wood', f, (u0 + u1) / 2, it.h / 2, D / 2 - 0.03, (u1 - u0) / 2, it.h / 2, D / 2 - 0.03, 0.02);
-      const rows = Math.max(2, Math.round(it.h / 0.15));
-      const back = f.p((u0 + u1) / 2, it.h / 2, -1);
-      for (let k = 0; k < rows; k++) {
-        const y = k * (it.h / rows) + 0.01;
-        for (let u = u0 + R(0, 0.06); u < u1 - 0.08; u += R(0.12, 0.17)) {
-          const rr = R(0.05, 0.075), w = D - 0.06 + R(-0.01, 0.04), j = R(-0.01, 0.01);
-          // Fresh-cut ends are pale against the grey bark.
-          acc.quad(r() < 0.7 ? 'marble' : 'wood', f.p(u, y + j, w), f.p(u + 2 * rr, y, w), f.p(u + 2 * rr + j, y + 2 * rr, w), f.p(u, y + 2 * rr, w), back);
-        }
-      }
-      box(acc, 'wood', f, (u0 + u1) / 2, it.h + 0.03, D / 2 + 0.05, (u1 - u0) / 2 + 0.1, 0.02, D / 2 + 0.12, 0.02);
+      if (!DETAIL.mid) fuel(acc,f,(u0+u1)/2,D/2,it.len,D,it.h,r);
+      else box(acc,'wood',f,(u0+u1)/2,it.h/2,D/2,it.len/2,it.h/2,D/2,.02);
     } else if (it.kind === 'bench') {
       // A slab on two rough stones (or a reused column drum).
       box(acc, 'slab', f, (u0 + u1) / 2, 0.4, D / 2, (u1 - u0) / 2, 0.05, D / 2, 0.01);
       for (const u of [u0 + 0.2, u1 - 0.2]) box(acc, r() < 0.2 ? 'marble' : 'block', f, u, 0.17, D / 2 - 0.02, 0.14, 0.2, D / 2 - 0.05, 0.02);
     } else if (it.kind === 'jars') {
-      // Storage jars and a basket: octagonal pots of clay.
+      // Handled storage jars.
       for (let u = u0 + 0.2; u < u1; u += R(0.3, 0.42)) jar(acc, f, u, D / 2 + R(-0.05, 0.05), R(0.42, 0.72), R(0.14, 0.2), r);
     } else if (it.kind === 'cart') {
       // The scanned cart is placed with the town's props (world.ts townProps).
@@ -223,37 +213,6 @@ export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, stoneM: MatNam
   }
 }
 
-/** An octagonal storage jar standing at (u, w) in a frame. */
-export function jar(acc: Acc, f: Frame, u: number, w: number, h: number, rad: number, r: () => number, y0 = 0) {
-  const seg = 7;
-  const prof = [[0, 0.55], [0.12, 0.9], [0.45, 1.0], [0.8, 0.75], [0.92, 0.42], [1.0, 0.48]];
-  const rings = prof.map(([t, k]) => {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i < seg; i++) {
-      const a = (i / seg) * Math.PI * 2 + r() * 0.05;
-      pts.push(f.p(u + Math.cos(a) * rad * k, y0 + t * h, w + Math.sin(a) * rad * k));
-    }
-    return pts;
-  });
-  const ctr = f.p(u, y0 + h * 0.5, w);
-  for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < seg; i++) {
-    const a = rings[j][i], b = rings[j][(i + 1) % seg], c = rings[j + 1][(i + 1) % seg], d = rings[j + 1][i];
-    acc.quad('roof', a, b, c, d, ctr); // terracotta (the coppi's own material: no extra draw call)
-  }
-  // The mouth is open: a lip, the inside of the neck going down into the
-  // dark, and a floor, so one looks into the jar, not through it (a lathe of
-  // one-sided faces has no inside: docs/HOLES-AUDIT.md). Faces point inwards.
-  const top = f.p(u, y0 + h, w), axis = (t: number) => f.p(u, y0 + t * h, w), drop = axis(0.62).sub(top);
-  const lip = rings[5].map((q) => top.clone().lerp(q, 0.72)), deep = lip.map((q) => q.clone().add(drop));
-  for (let i = 0; i < seg; i++) {
-    const i1 = (i + 1) % seg;
-    acc.quad('roof', rings[5][i], rings[5][i1], lip[i1], lip[i], axis(0.5)); // the lip faces up and out
-    const m = lip[i].clone().add(deep[i1]).multiplyScalar(0.5), beyond = m.clone().multiplyScalar(2).sub(axis(0.81)); // past the wall: faces turn in
-    acc.quad('roof', lip[i], lip[i1], deep[i1], deep[i], beyond);
-    acc.tri('roof', deep[i], deep[i1], axis(0.62), axis(0.0));
-  }
-}
-
 /** A two-wheeled handcart with its shafts down, parked along the wall. */
 export function cart(acc: Acc, f: Frame, u: number, w: number, r: () => number) {
   const L = 1.25, W = 0.85, yB = 0.52;
@@ -267,21 +226,25 @@ export function cart(acc: Acc, f: Frame, u: number, w: number, r: () => number) 
     const a = v3(0, 0.05, 0), b = v3(0, 0, 0.05);
     acc.hexa('wood', [p0, p1, p1.clone().add(b), p0.clone().add(b), p0.clone().add(a), p1.clone().add(a), p1.clone().add(a).add(b), p0.clone().add(a).add(b)]);
   }
-  // Wheels: 8-sided discs with a hub.
+  // Hub, tapered spokes and sectional felloes, with an iron tyre.
+  stroke(acc,'wood',[f.p(u,.42,w-.59),f.p(u,.42,w+.59)],.061,.061,8);
   for (const s of [-1, 1]) {
-    const cw = w + s * (W / 2 + 0.06), R0 = 0.42, n = 10, th = 0.05;
+    const cw = w + s * (W / 2 + 0.06), R0 = 0.42, n = 16, th = 0.039;
     const ctr = f.p(u, R0, cw);
     for (let i = 0; i < n; i++) {
       const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
       const q = (a: number, rr: number, dw: number) => f.p(u + Math.cos(a) * rr, R0 + Math.sin(a) * rr, cw + dw);
       // Felloe segment.
       acc.hexa('wood', [q(a0, R0 - 0.06, -th), q(a1, R0 - 0.06, -th), q(a1, R0, -th), q(a0, R0, -th), q(a0, R0 - 0.06, th), q(a1, R0 - 0.06, th), q(a1, R0, th), q(a0, R0, th)]);
-      void ctr;
+      acc.quad('iron',q(a0,R0+.005,-th),q(a1,R0+.005,-th),q(a1,R0+.005,th),q(a0,R0+.005,th),ctr);
+      if(i%2===0)stroke(acc,'wood',[ctr,q(a0,R0-.043,0)],.033,.019);
     }
-    for (const a of [0, Math.PI / 2]) box(acc, 'wood', f, u, R0, cw, Math.abs(Math.cos(a)) * (R0 - 0.05) + 0.02, Math.abs(Math.sin(a)) * (R0 - 0.05) + 0.02, 0.02);
-    box(acc, 'wood', f, u, R0, cw, 0.06, 0.06, 0.07);
+    stroke(acc,'wood',[f.p(u,R0,cw-.087),f.p(u,R0,cw+.087)],.09,.09,8);
+    for(let i=0;i<6;i++) {
+      const y=.78+r()*.06;
+      stroke(acc,'wood',[f.p(u-.581+i*.23,.52,cw-s*.054),f.p(u-.581+i*.23,y,cw-s*.049)],.027);
+    }
   }
-  void r;
 }
 
 /** Wall dressing on a front: lacing courses of brick, render patches, joist heads. */

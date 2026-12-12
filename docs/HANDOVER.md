@@ -1,5 +1,7 @@
 # Beneventum • 12 December 2026
 
+See [street, arch, hair and animal comparisons](benevento/lanes/README.md). Run `npx tsx tools/check-lanes.ts` for masonry, lane clearance and animal movement checks.
+
 See the [street and character comparisons](benevento/evening/README.md) and
 [art direction notes](REALISM.md#carved-forms-and-evening-light).
 Run `npx tsx tools/count-yards.ts` to count the generated remains in yard plans

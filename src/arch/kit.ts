@@ -139,13 +139,13 @@ export class Acc {
    * the world field here, once per distinct corner (blocks share many), and
    * keep flat facets so every block reads as a block.
    */
-  flush(b: Builder) {
+  flush(b: Builder, solid=false, rigid=false) {
     const cache = new Map<number, THREE.Vector3>();
     const d = v3();
     for (const [m, a] of this.parts) {
       if (!a.length) continue;
       keyOrigin(a);
-      for (let i = 0; i < a.length; i += 3) {
+      if(!rigid) for (let i = 0; i < a.length; i += 3) {
         const k = key(a[i], a[i + 1], a[i + 2]);
         let o = cache.get(k);
         if (!o) { field(a[i], a[i + 1], a[i + 2], 'stone', d); o = d.clone(); cache.set(k, o); }
@@ -157,7 +157,7 @@ export class Acc {
       const sm = toCreasedNormals(g, (50 * Math.PI) / 180);
       g.setAttribute('normal', sm.attributes.normal);
       g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((a.length / 3) * 2), 2));
-      b.add(g, m, undefined, false, true, true);
+      b.add(g, m, undefined, solid, true, true);
     }
     this.parts.clear();
   }
@@ -187,33 +187,69 @@ export function box(acc: Acc, m: MatName, f: Frame, u: number, v: number, w: num
   acc.hexa(m, c, false, flat);
 }
 
-/**
- * Voussoirs: an arch of individual wedge-shaped blocks around (cu, cv) in the
- * façade plane, from angle a0 to a1 (0 = right, π = left), between radii r0 and
- * r1, from depth w0 to w1. Irregular joints, uneven extrados, a bigger keystone.
- */
+// A masonry strip is one open-backed skin. Each row turns from the reveal
+// onto the face and returns into the wall. Adjacent courses share a recessed
+// seam. No duplicated end caps or backs buried in the parent masonry.
+type Course = { outline: V3[]; inside: V3 };
+function skin(acc: Acc, m: MatName, rows: Course[]) {
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i];
+    const inside = a.inside.clone().lerp(b.inside, .5);
+    for (let j = 1; j < a.outline.length; j++)
+      acc.quad(m, a.outline[j-1], a.outline[j], b.outline[j], b.outline[j-1], inside);
+  }
+}
+
+/** Relief edging for a doorway or a quoin, cut as one piece along the wall. */
+export function masonry(acc: Acc, m: MatName, f: Frame, x: number, dir: number, front: number,
+  rows: {y: number; h: number; width: number}[]) {
+  const strip: Course[] = [];
+  const section = (y: number, w: number, d: number) => {
+    const bow = .024 * Math.sin(1.72*y+x);
+    const p = (u: number,z: number) => f.p(x+dir*(u+bow),y+.028*Math.sin(y*4+u*3+x),front+z);
+    const pts = DETAIL.mid ? [p(-.007,-.084),p(.012,d),p(w,d-.01),p(w+.02,-.063)] :
+      [p(-.015,-.124),p(-.009,d-.032),p(.032,d),p(w*.76,d+.009),p(w,d-.017),p(w+.038,-.073)];
+    strip.push({outline:pts,inside:p(w*.49,-.158)});
+  };
+  rows.forEach(({y,h,width},i)=>{
+    const joint = (width+(rows[i-1]?.width??width))*.46;
+    const depth = .043+.017*Math.cos(y*6+x);
+    section(y,joint,i===0?-.038:.004);
+    if(!DETAIL.mid) {
+      section(y+.043,width,depth);
+      section(y+h-.039,width*(1+.08*Math.cos(y*3)),depth*.85);
+    }
+    if(i===rows.length-1)section(y+h,width*.85,-.048);
+  });
+  skin(acc,m,strip);
+}
+
+/** A continuous band of voussoirs. The small grooves are valleys in
+ * the surface, not daylight between a row of unrelated solid wedges. */
 export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number, r0: number, r1: number, w0: number, w1: number,
   a0 = 0, a1 = Math.PI, blk = 0.2) {
   const span = (a1 - a0) * (r0 + r1) / 2;
   const n = Math.max(5, Math.round(span / blk) | 1);
-  const gap = 0.012 / ((r0 + r1) / 2);
-  const archSag = R(0.02, 0.06), archLean = R(-0.02, 0.02);
-  for (let i = 0; i < n; i++) {
-    const t0 = a0 + ((a1 - a0) * i) / n + gap, t1 = a0 + ((a1 - a0) * (i + 1)) / n - gap;
-    const key = i === (n >> 1);
-    const ro = r1 + (key ? 0.07 : 0) + R(-0.07, 0.06);
-    const pr = R(0.02, 0.06);
-    // Centuries of settling: the crown has dropped a little and the arch leans.
-    const sag = (a: number) => 1 - archSag * Math.sin(a) ** 4 + archLean * Math.cos(a);
-    const ri0 = r0 + R(-0.025, 0.025), ri1 = r0 + R(-0.025, 0.025);
-    const c: V3[] = [];
-    for (const w of [w0 - 0.01 + R(-0.01, 0.01), w1 + pr]) {
-      for (const [a, r] of [[t0, ri0], [t1, ri1], [t1, ro], [t0, ro + R(-0.03, 0.03)]] as const) {
-        c.push(f.p(cu + Math.cos(a) * r * sag(a), cv + Math.sin(a) * r * sag(a), w));
-      }
+  const sag=R(.025,.067),lean=R(-.034,.034), strip:Course[]=[];
+  const section=(i:number,ri:number,ro:number,d:number)=>{
+    const t=a0+(a1-a0)*i/n;
+    const shape=1-sag*Math.sin(t)**4+lean*Math.cos(t)+.009*Math.sin(5*t+cu);
+    const p=(r:number,w:number)=>f.p(cu+Math.cos(t)*r*shape,cv+Math.sin(t)*r*shape,w);
+    const a=DETAIL.mid?[p(ri,w0),p(ri,d),p(ro,d),p(ro,w0)]:
+      [p(ri+.01,w0),p(ri,d-.027),p(ri+.034,d),p(ro-.042,d+.01),p(ro,d-.024),p(ro+.013,w0)];
+    strip.push({outline:a,inside:p((ri+ro)*.5,(w0+d)*.5)});
+  };
+  for(let i=0;i<n;i++){
+    const ro=r1+(i===(n>>1)?.084:0)+R(-.043,.048), d=w1+R(.017,.062);
+    const ri=r0+R(-.017,.016);
+    section(i,r0+.005,r1-.036,i===0?w1-.046:w1+.004);
+    if(!DETAIL.mid) {
+      section(i+.13,ri,ro,d);
+      section(i+.871,ri+.009*Math.sin(i*8),ro+.018*Math.cos(i*5),d-.007);
     }
-    acc.hexa(m, [c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]]);
   }
+  section(n,r0,r1-.02,w1-.046);
+  skin(acc,m,strip);
 }
 
 /** Planks side by side in a frame, from u0 to u1, height given per plank (arched tops allowed). */
