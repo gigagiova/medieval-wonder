@@ -28,7 +28,7 @@ with sync_playwright() as pw:
             if args.case == "offline" and len(backup) == 1:
                 return route.abort()
         elif args.case == "transient":
-            if "/eric.json" in url:
+            if "/m_mid.json" in url:
                 attempts.append(url)
                 if len(attempts) == 1:
                     return route.abort()

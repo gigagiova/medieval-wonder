@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stories } from './stories';
 import { makePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
 import * as Props from './props';
 import { makeApron, makeBuckle, makeFibula, makeScrip, makeWorkProp, type WorkProp } from './population-props';
@@ -344,7 +345,7 @@ function equipExtras(list: Extra[], h: EquipHooks) {
 }
 
 /** Make one person of a group (seeded: the same seed, the same person). */
-export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { name?: string; lines?: typeof PEOPLE_LINES[GroupId]; outfit?: number; ansprand?: boolean } = {}) {
+export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { name?: string; lines?: typeof PEOPLE_LINES[GroupId]; outfit?: number; ansprand?: boolean; stationKey?: string } = {}) {
   const g = G[id];
   const r = mulberry(seed);
   // Tailoring a new outfit/body pairing takes a few tenths of a second (on first use, src/npc.ts):
@@ -379,6 +380,14 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
     gear.cap = false;
     gear.helmet = false;
   }
+  const story = o.stationKey && stories[o.stationKey];
+  if (story) {
+    const { body: index, dye, ...character } = story;
+    Object.assign(look, character);
+    body = index;
+    if (look.colors) look.colors.tunic = dye;
+    if (gear) gear.cap = false;
+  }
   // Children never get the older scanned face; the old may.
   const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
   const p = makePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face });
@@ -386,6 +395,8 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
 }
 const mulberry = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+
+export const stationSeed = (id: string, i: number) => hash(id) + i * 7919;
 
 // ------------------------------------------------------------------ who walks where
 
@@ -616,7 +627,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
     spots.forEach((s, i) => queue.push(() => {
       if (live.get(st.id) !== l || l.people.length > i) return;
       const id = st.who[i];
-      const { person, speed } = timed(() => makeOfGroup(scene, id, hash(st.id) + i * 7919, { name: st.names?.[i], ansprand: st.id === 'aureaGuard' && i === 1 }));
+      const { person, speed } = timed(() => makeOfGroup(scene, id, stationSeed(st.id, i), { stationKey: st.id + '.' + i, name: st.names?.[i], ansprand: st.id === 'aureaGuard' && i === 1 }));
       T.add({ person, kind: s.kind, at: new THREE.Vector3(s.x, 0, s.z), yaw: s.yaw, pose: s.pose, speed, groupIndex: s.gi });
       l.people.push(person);
       if (s.prop && st.prop) {

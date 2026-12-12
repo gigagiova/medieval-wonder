@@ -1,4 +1,4 @@
-import { Ansprand, loadGuard } from './ansprand';
+import { SculptedPortrait, families, loadPortraits } from './ansprand';
 import { Swing } from './performance';
 import { paint } from './paint';
 import * as T from 'three';
@@ -8,8 +8,6 @@ import type { Drape } from './drape';
 import { tailor } from './tailor';
 import { LINES, NAMES, TITLE, type Line } from '../npc/lines';
 import type { Look, Role, Gear, OutfitDef } from '../npc';
-import { refinePortrait } from './subdivide';
-import { portraitMaterial } from './portrait';
 import { residentAssets } from './assets';
 import { folds } from './pattern';
 import { withAtmos } from '../npc/rig';
@@ -17,37 +15,28 @@ import { makeStaff } from '../npc/population-props';
 import * as Props from '../npc/props';
 import type { Lamp } from '../builder';
 
-const portraits = ['nathan', 'eric', 'manuel', 'claudia', 'sophia'];
 const meshes = new Map<string, T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>>();
 const sharedGeometry = new WeakSet<T.BufferGeometry>();
 type Load = (url: string) => Promise<GLTF>;
 type Goods = Partial<Record<'jar' | 'basket' | 'bucket', T.Object3D>>;
 const goods: Goods = {};
-let atlas: T.Texture;
 export async function loadResidents(get: Load) {
   const assets = residentAssets();
   await Promise.all([
-    assets.texture('models/people/folds.webp').then(t => {
-      folds.image = t.image;
-      folds.needsUpdate = true;
-    }).catch(e => console.warn('Cloth detail unavailable', e)),
-    loadGuard(assets, sharedGeometry).catch((e) => console.warn('Using regular guard', e)),
-    assets.texture('models/people/portraits.webp').then((t) => {
-      t.flipY = false;
-      t.colorSpace = T.SRGBColorSpace;
-      t.anisotropy = 4;
-      atlas = t;
-    }),
-    ...[...portraits, 'hand', 'hand_far'].map(async (id) => {
+    assets
+      .texture('models/people/folds.webp')
+      .then((t) => {
+        folds.image = t.image;
+        folds.needsUpdate = true;
+      })
+      .catch((e) => console.warn('Cloth detail unavailable', e)),
+    loadPortraits(assets, sharedGeometry),
+    ...['hand', 'hand_far'].map(async (id) => {
       if (meshes.has(id)) return;
       const { scene } = await assets.model('models/people/' + id + '.json');
       const mesh = scene.getObjectByProperty('isMesh', true) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
       if (!mesh) throw Error('Missing portrait ' + id);
       const g = mesh.geometry;
-      if (g.attributes._beard) {
-        g.setAttribute('beard', g.attributes._beard);
-        g.setAttribute('nape', g.attributes._nape);
-      }
       sharedGeometry.add(g);
       meshes.set(id, mesh);
     }),
@@ -68,26 +57,7 @@ export async function loadResidents(get: Load) {
 
 const pick = <T>(r: () => number, values: T[]) => values[Math.floor(r() * values.length)];
 export function facesFor(sex: string) {
-  return sex === 'woman' ? portraits.slice(3) : portraits.slice(0, 3);
-}
-
-// A single palette drives both the portrait and the clothing. Build the
-// shared attributes once per scan and detail level, including PN midpoints.
-function skinPortrait(g: T.BufferGeometry, rig: Rig) {
-  if (g.hasAttribute('skinWeight')) return;
-  const { nape } = g.attributes;
-  const ids = ['Head', 'Neck', 'Spine2'].map((name) => rig.joints.indexOf(rig.bones[name]));
-  const weights = new Float32Array(nape.count * 4);
-  const indices = new Uint16Array(nape.count * 4);
-  for (let i = 0; i < nape.count; i++) {
-    const t = nape.getX(i);
-    const upper = 1 - T.MathUtils.smoothstep(t, 0.12, 0.73);
-    const lower = T.MathUtils.smoothstep(t, 0.57, 0.855);
-    weights.set([upper, 1 - upper - lower, lower, 0], i * 4);
-    indices.set(ids, i * 4);
-  }
-  g.setAttribute('skinIndex', new T.BufferAttribute(indices, 4));
-  g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4));
+  return sex === 'woman' ? families.slice(3) : families.slice(0, 3);
 }
 
 export class Resident {
@@ -106,8 +76,7 @@ export class Resident {
   readonly drape: Drape;
   simulate = true;
   readonly face: T.SkinnedMesh;
-  readonly study?: Ansprand;
-  private readonly head: T.BufferGeometry;
+  readonly study: SculptedPortrait;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
   private readonly swing?: [Swing, Swing];
@@ -117,9 +86,6 @@ export class Resident {
   private readonly jar: T.Object3D | null = null;
   private readonly grip = vec(0.025, -0.08, -0.004);
   private readonly ownMaterials: T.Material[] = [];
-  private gaze!: T.Vector2;
-  private expression!: { value: number };
-  private lid!: { value: number };
   private updateDetail: (distance: number) => void;
   private blinkTime: number;
   private elapsed = 0;
@@ -166,9 +132,9 @@ export class Resident {
       vertical ? 'up' : gear.lantern ? 'lamp' : carry ? 'down' : 'none',
       !!gear.jar,
       long,
+      persona.manner,
     );
     const c = persona.colors;
-    const hs = persona.headScale ?? 1;
     const wool = monk ? 0x402e27 : pick(rnd, [0x785234, 0x803c39, 0x2b5965, 0x80322b, 0x565a3a]);
     const tint = c?.tunic ?? wool;
     const outer = c?.over ?? (monk ? 0x282027 : pick(rnd, [0x58412d, 0x79322e, 0x263746]));
@@ -219,57 +185,43 @@ export class Resident {
       .setRGB(1.04 - 0.09 * tan, 1 - 0.105 * tan + 0.035 * (skin?.olive ?? 0), 0.985 - 0.15 * tan)
       .multiplyScalar(skin?.light ?? 1);
     this.blinkTime = 1.2 + 4 * seed;
-    if (persona.ansprand && Ansprand.ready) {
-      this.study = new Ansprand(rig);
-      this.face = this.study.face;
-      this.head = this.face.geometry;
-      this.ownMaterials.push(this.study.face.material);
-    } else {
-      const facialHair = female || monk || persona.headScale ? 0 : (persona.beard ?? 0.46);
-      const source = meshes.get(portrait)!;
-      const {
-        material: mat,
-        lid,
-        expression,
-        gaze,
-      } = portraitMaterial(
-        source.material,
-        portrait,
-        persona.grey ?? 0,
-        !!(gear.cap || gear.helmet),
-        seed,
-        facialHair,
-        atlas,
-      );
-      this.lid = lid;
-      this.gaze = gaze.value;
-      this.expression = expression;
-      mat.normalScale.set(0.39, 0.39);
-      mat.color.copy(tone);
-      const beard = new T.Color(persona.hair ?? 0x30251e).lerp(new T.Color(0x867767), persona.grey ?? 0);
-      mat.userData.uBeard = {
-        value: new T.Vector4(Math.min(0.48, facialHair * 0.45), beard.r, beard.g, beard.b),
-      };
-      this.head = source.geometry;
-      skinPortrait(this.head, rig);
-      this.face = new T.SkinnedMesh(this.head, mat);
-      this.face.frustumCulled = false;
-      this.face.scale.set(hs * (0.973 + 0.056 * seed), hs, hs);
-      this.face.position.set(0, rig.rest.Head.y - 0.026, 0.018);
-      if (persona.headScale) {
-        // A shorter lower face and rounder cheeks for the two young roles.
-        this.face.scale.y *= 0.949;
-        this.face.scale.x *= 1.053;
-      }
-      rig.root.add(this.face);
-      this.face.updateMatrix();
-      this.face.bind(rig.skeleton, this.face.matrix);
-      paint(mat, 'face');
-      this.ownMaterials.push(mat);
-    }
+    const youth = !!persona.headScale;
+    const years = persona.grey ?? (portrait === 'm_elder' ? 0.35 : 0);
+    const family = persona.ansprand
+      ? 'ansprand'
+      : monk
+        ? 'monk'
+        : youth
+          ? female
+            ? 'w_young'
+            : 'm_young'
+          : years > 0.72 && !female
+            ? 'm_elder'
+            : portrait;
+    const hair = new T.Color(persona.hair ?? [0x493027, 0x693629, 0x372522, 0x674536][Math.floor(seed * 4)])
+      .multiplyScalar(1.72)
+      .lerp(new T.Color(0xb6a696), years * 0.87);
+    const whiskers = female || youth || monk ? 0 : (persona.beard ?? (portrait === 'm_mid' ? 0.9 : 0.48));
+    this.study = new SculptedPortrait(rig, family, {
+      skin: tone,
+      hair,
+      years,
+      seed,
+      youth,
+      manner: persona.manner,
+      iris: new T.Color(seed < 0.22 ? 0x697f83 : seed < 0.6 ? 0x79513b : 0x928156),
+      beard: whiskers < 0.26 ? 4 : whiskers < 0.68 ? 5 : 6,
+      covered: !!(gear.cap || gear.helmet),
+    });
+    this.face = this.study.face;
+    this.ownMaterials.push(this.study.face.material);
     const hand = meshes.get('hand')!;
     const palm = withAtmos(
-      new T.MeshStandardMaterial({ map: hand.material.map, color: tone.clone().multiplyScalar(0.84), roughness: 0.88 }),
+      new T.MeshStandardMaterial({
+        map: hand.material.map,
+        color: tone.clone().multiplyScalar(0.84),
+        roughness: 0.88,
+      }),
       { skin: true },
     );
     paint(mesh.material, 'wool');
@@ -315,9 +267,8 @@ export class Resident {
     persona.equip?.({ person: this, m: measure, belt, fastening, rnd, on });
     if (gear.jar && goods.jar) {
       this.jar = Props.makeHeadJar(goods.jar);
-      // Rest the compressed carrying pad on the crown of the scan.
-      this.jar.position.y =
-        this.face.position.y - rig.rest.Head.y + this.face.scale.y * (portrait === 'claudia' ? 0.167 : 0.171);
+      // The carrying pad sits just under the crown of the gathered hair.
+      this.jar.position.y = 1.744 - rig.rest.Head.y;
       bones.Head.add(this.jar);
     }
     this.lamp = null;
@@ -359,14 +310,6 @@ export class Resident {
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
 
     this.updateDetail(this.dist);
-    if (!this.study) {
-      const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
-      if (this.face.geometry !== face) {
-        sharedGeometry.add(face);
-        skinPortrait(face, this.rig);
-        this.face.geometry = face;
-      }
-    }
     const geometry = meshes.get(this.dist > 7 ? 'hand_far' : 'hand')!.geometry;
     for (const hand of this.hands) hand.geometry = geometry;
     this.motion.tick(
@@ -387,13 +330,7 @@ export class Resident {
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;
     const close = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
-    if (this.study) this.study.tick(this.motion, this.dist, close);
-    else {
-      this.expression.value = this.motion.brow;
-      this.gaze.set(this.motion.gazeX, this.motion.gazeY);
-      this.lid.value = close;
-      this.face.morphTargetInfluences![0] = this.motion.mouth;
-    }
+    this.study.tick(this.motion, this.dist, close);
     this.elapsed = 0;
     for (const [i, hand] of this.hands.entries()) hand.morphTargetInfluences![0] = this.motion.fingers[i];
     return true;

@@ -266,3 +266,19 @@ sticks). See the commit notes for the measured numbers.
 - Nuns' and clerics' dress in 700 was not yet standardised; dark wool and a veil for nuns, white linen
   for clergy at the altar, are the safe minimum.
 - Paul IV 22 describes the hair of an earlier generation. The scanned hair and painted beards are artistic interpretations. The current figures omit the veils and raised hoods described in the costume notes. See the [visual reconstruction limits](HISTORY.md#portraits-and-outer-clothing).
+
+## Six fictional encounters
+
+These stories use existing positions in the town. See the [historical limits](HISTORY.md#the-people-at-the-loom-forge-gate-and-hostelry).
+
+| Place | Person | What the player can learn |
+| --- | --- | --- |
+| Loom | Lucia | Her fingers find a missing thread before her eyes do. |
+| Loom | Paula | Her sister Lucia thinks Paula just likes to sing. It helps her count. |
+| Forge near Porta Aurea | Radoald | The Lombard smith kept the first crooked nail his apprentice made. |
+| Forum | Natan | A Jewish dyer from Venosa remembers his mother singing in Greek on the Sabbath. |
+| Travellers near Porta Aurea | Menas | The Alexandrian linen seller has kept one piece woven by his sister. |
+| Hospitium | Sergius | A pilgrim from Antioch misses his old shoes on the way to Gargano. |
+
+The names, Latin and English lines, cloth dyes and expressions belong to individual station slots in
+`src/npc/stories.ts`. The animation rig reads the person's manner independently of origin or religion.

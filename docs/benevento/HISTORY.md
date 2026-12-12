@@ -927,3 +927,19 @@ building stone, broken shafts, fuel and vessels. The ruined bays, pollards, hand
 and supplies beside Porta Aurea are invented arrangements on the road margins.
 Their locations and quantities express an interpretation of daily life. Archaeology does
 not establish this level of detail. The registered urban footprint and the arch itself retain their positions.
+
+## The people at the loom, forge, gate and hostelry
+
+**Attested context.** The inhabitants of the duchy included people of Lombard and Roman background.
+See [the population sources](PEOPLE.md) for Paul the Deacon and the Lombard laws.
+The multilingual Jewish inscriptions of Venosa predate the scene. The [Benevento evidence](JEWISH-PRESENCE.md)
+is later. The account of [Sergius I](https://www.newadvent.org/cathen/13728b.htm), pope from 687 to 701,
+connects Antioch, Sicily and Rome within the period.
+
+**Inference.** A visitor from another southern Italian town and pilgrims travelling through the region
+fit the road network. None of these sources supplies a census for Benevento in 700.
+
+**Fiction.** The [six named encounters](PEOPLE.md#six-fictional-encounters), their occupations, relationships,
+dress details, speech and facial appearance are inventions. Natan visits from Venosa. Menas from Alexandria
+and Sergius from Antioch are speculative travellers. Their presence establishes no permanent Egyptian or
+Syrian community in Benevento. The pilgrim shares a name with the pope and is a separate fictional character.

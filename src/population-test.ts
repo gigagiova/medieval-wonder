@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { loadNpcAssets, npcDebug, type Person } from './npc';
 import { shared } from './materials';
 import { fabricTextures } from './npc/fabric';
-import { registerPopulationOutfits, makeOfGroup, GROUPS } from './npc/population';
+import { registerPopulationOutfits, makeOfGroup, stationSeed, GROUPS } from './npc/population';
 import { makeWorkProp, type WorkProp } from './npc/population-props';
 import type { GroupId } from './npc/lines-people';
 
@@ -39,7 +39,10 @@ const makeMs: number[] = [];
 const people: Person[] = ids.map((id, i) => {
   const tm = performance.now();
   const own = entries[i][1];
-  const p = makeOfGroup(scene, id, seed * 1000 + i * 31, { outfit: own !== undefined ? Number(own) : params.has('outfit') ? Number(params.get('outfit')) : undefined }).person;
+  const stationKey = params.get('stories')?.split(',')[i];
+  const [station, slot] = stationKey?.split('.') ?? [];
+  const personSeed = stationKey ? stationSeed(station, Number(slot)) : seed * 1000 + i * 31;
+  const p = makeOfGroup(scene, id, personSeed, { stationKey, outfit: own !== undefined ? Number(own) : params.has('outfit') ? Number(params.get('outfit')) : undefined }).person;
   makeMs.push(Math.round(performance.now() - tm));
   p.pos.set((i - (ids.length - 1) / 2) * gap, 0, 0);
   return p;

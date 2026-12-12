@@ -19,10 +19,9 @@ function residentBackup() {
       }
     }
   }
-  for (const dir of ['models/people', 'models/anso']) {
-    for (const name of readdirSync('public/' + dir).sort()) {
-      if (name !== 'study.webp' && /\.(json|webp)$/.test(name)) add(dir + '/' + name);
-    }
+  for (const name of ['hand.json', 'hand_far.json', 'folds.webp']) add('models/people/' + name);
+  for (const name of readdirSync('public/models/anso').sort()) {
+    if (name !== 'study.webp' && /\.(json|webp)$/.test(name)) add('models/anso/' + name);
   }
   return JSON.stringify(files);
 }

@@ -39,7 +39,7 @@ const ornament = /* glsl */ `
   vec2 uv=vec2(sector*repeats,vTailor.z);
   float band=uCut.y>2.5?.81:uCut.y>1.5?.59:.31;
   if(abs(zone-3.)<.1)band=uCut.y>1.5?.84:.46;
-  if(abs(zone-1.)<.1 && vFab.y>1.32)band=.69;
+  if(abs(zone-1.)<.1 && vFab.y>1.32)band=.56;
   if(abs(zone-5.)<.1)band=1.;
   uv.y/=band;
   vec2 blur=fwidth(uv);
@@ -69,14 +69,18 @@ const ornament = /* glsl */ `
       diffuseColor.rgb=mix(cloth,yarn,rule(seam,.5,aa)*(uCut.y>1.5?.98:.72));
     }
   }
+  if(abs(zone-1.)<.1 && vFab.y>1.35 && vTailor.z<.16){
+    float roll=rule(vTailor.z-.061,.062,aa*.3);
+    diffuseColor.rgb=mix(cloth*.58,cloth*.8+uThread*.15,roll);
+  }
   if(abs(zone-1.)<.1 && vFab.z>.05) {
-    float y=smoothstep(1.30,1.315,vFab.y);
+    float y=smoothstep(1.30,1.315,vFab.y)*smoothstep(.13,.26,vTailor.z);
     float opening=mix(.0009,.005,smoothstep(1.32,1.46,vFab.y));
     float slit=rule(vFab.x,opening,px);
     float facing=rule(vFab.x,opening+.007,px);
     float threadLine=rule(abs(vFab.x)-opening-.004,.00085,px)*smoothstep(-.4,.3,sin(780.*vFab.y));
     vec3 seam=mix(cloth,cloth*.64+thread*threadLine*.66,facing);
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(seam,.21*cloth,slit),y);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(seam,.21*cloth,slit),y*facing);
     if(uCut.y>.5 && uCut.y<1.5) {
       vec2 patchPos=vFab.xy-vec2(uCut.x>.5?-.107:.102,.702+uCut.x*.092);
       patchPos.x+=patchPos.y*(uCut.x-.27)*.52;
@@ -89,7 +93,10 @@ const ornament = /* glsl */ `
   }
 `;
 
-export function woven(m: T.MeshStandardMaterial, cloth: { seed: number; trim: number; finish: string; over: number }) {
+export function woven(
+  m: T.MeshStandardMaterial,
+  cloth: { seed: number; trim: number; finish: string; over: number },
+) {
   const draw = m.onBeforeCompile,
     key = m.customProgramCacheKey();
   m.onBeforeCompile = (shader, renderer) => {

@@ -23,23 +23,21 @@ the build under assets/. Only a repeated failure requests this file.
 The resident loader reads the embedded buffer directly and assumes one
 buffer per glTF as exported by tools/people/bake.py and tools/anso/portrait.py.
 
-The game uses the resident rig in src/people. The inner post at Porta Aurea
-has a separate [sculpted guard](benevento/ansprand/README.md). Use
-`?at=Ansprand` to start near him. The paper shader in src/people/paper.ts
-is shared by residents and town surfaces. See the [rendering notes](REALISM.md#ansprand-and-paper).
-For the other portraits see the
-[neck and jaw study](benevento/neck/README.md) for current captures.
-Resident portraits use the garment skeleton. Keep the Head, Neck and Spine2
-indices in the same order on every rig. The older portraits share the same
-attachment and jaw morph at both detail levels. The sculpted guard keeps
-the attachment and drops the expression keys in the distance. See [the joint setup](REALISM.md#neck-and-jaw).
-Run `python tools/people/check.py --url http://localhost:5173` with Vite
-running to verify the neckline against the moving garment and the collar
-against the spine. Inspect the nape, including the cropped tie, from behind.
-The default residents have uncovered hair under any caps or helmets. The
-[portrait and mantle notes](REALISM.md#painted-faces-and-simulated-mantles)
-cover the twelve paintings and the Blender bake. Run `python tools/people/bake.py`
-to rebuild the heads, collar weights and hands. After changing the shape of
+All current residents use the sculpted head rig in src/people. See the
+[matched views and checks](benevento/sculpt/README.md) and the
+[Blender build notes](REALISM.md#continuous-hair-and-moving-faces).
+Use `?at=Ansprand` to start at the inner post at Porta Aurea.
+Keep the Head, Neck and Spine2 indices in the same order on every rig.
+All faces drop the expression keys at street distance. The collar and
+the rolled edge of the mantle belong to their respective cloth panels.
+The current portraits live in public/models/anso, including the hair maps.
+The old painted heads under models/people are retained for archival comparisons.
+The current hands still come from tools/people/bake.py.
+The paper shader in src/people/paper.ts is shared by residents and town surfaces.
+Six [named residents](benevento/PEOPLE.md#six-fictional-encounters)
+have personal dialogue and expressions in src/npc/stories.ts.
+
+After changing the shape of
 a sleeve or tunic, use `blender -b -t 4 --python-exit-code 1 -P tools/people/mantle.py`
 to fit the wool to it. Keep the checked-in bake available for the offline exporter.
 Rebuild the walk with `node tools/people/motion.mjs`. The [acting notes](REALISM.md#acting-and-light)

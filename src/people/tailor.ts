@@ -203,10 +203,19 @@ export function tailor(rig: Rig, o: Pattern) {
     [1.374, rig.shoulder + 0.037, 0.112],
     [1.403, rig.shoulder + 0.024, 0.098],
     [1.431, 0.156, 0.085],
-    [1.445, 0.107, 0.079],
-    [1.458, 0.084, 0.073],
-    [1.466, 0.066, 0.058],
-    [1.468, 0.051, 0.044],
+    [1.444, 0.116, 0.08],
+    [1.451, 0.096, 0.075],
+    [1.455, 0.081, 0.069],
+    [1.457, 0.075, 0.066],
+    // Shallow rolled binding. The last two rows turn under the lip
+    // and continue beneath the skin to hide the raw cut during a turn.
+    [1.462, 0.073, 0.064],
+    [1.465, 0.07, 0.062],
+    [1.466, 0.067, 0.06],
+    [1.465, 0.064, 0.058],
+    [1.461, 0.061, 0.054],
+    [1.451, 0.053, 0.045],
+    [1.438, 0.036, 0.031],
   ];
   // Sample along the warp more densely where fabric is compressed.
   const insert = (grid: number[][], limit: number) => {
@@ -230,15 +239,22 @@ export function tailor(rig: Rig, o: Pattern) {
     if (i >= rows.length) {
       const [y, rx, rz] = torso[i - rows.length];
       const bake = sample('body', a, (y - 1.033) / 0.397, phase);
-      const opening = 0.017 * ease((ca - 0.62) / 0.38);
-      const fall = ease((y - 1.373) / 0.082);
+      const opening = 0.015 * ease((ca - 0.41) / 0.59);
+      const edge = rows.length + torso.length - 1 - i;
+      const binding = edge <= 7;
+      const fit = binding ? 1 : ease((y - 1.402) / 0.054);
+      const size = 1 - (female ? 0.085 : 0) * fit;
+      const grain = (0.0015 * sin(3 * a + phase) + 0.0009 * cos(5 * a)) * fit;
+      const shade = binding ? [0.24, 0.29, 0.37, 0.71, 0.96, 1, 0.89, 0.64][edge] : 1;
+      const fall = binding ? 1 : ease((y - 1.373) / 0.082);
       const front = female ? 0.009 * ease((y - 1.1) / 0.12) * ease((1.4 - y) / 0.1) : 0;
       return [
-        rx * sa + bake.x,
-        y + bake.y - (0.009 * ca + opening) * fall,
-        rz * ca + front + bake.z,
+        (rx * size + grain) * sa + bake.x * (1 - fit),
+        y + bake.y * (1 - fit) - (0.007 * ca + opening) * fall + grain,
+        (rz * size + grain) * ca + front + bake.z * (1 - fit),
         blend('Hips', 'Spine2', ease((y - 1.035) / 0.18)),
-        (1 - 0.24 * fall - 0.46 * abs(sa) ** 6 * ease((1.41 - y) / 0.12)) *
+        shade *
+          (1 - 0.21 * fall - 0.46 * abs(sa) ** 6 * ease((1.41 - y) / 0.12)) *
           clothShadow(a, y) *
           (0.53 + 0.47 * ease((y - 1.04) / 0.042)),
         bake,
@@ -279,7 +295,13 @@ export function tailor(rig: Rig, o: Pattern) {
     () => tunic,
     true,
     1,
-    (i) => (i < rows.length ? (rows[i][0] - hem) / 0.053 : (1.468 - torso[i - rows.length][0]) / 0.054),
+    (i) => {
+      if (i < rows.length) return (rows[i][0] - hem) / 0.053;
+      const edge = rows.length + torso.length - 1 - i;
+      // Measure braid across the folded surface, independent of height.
+      if (edge < 10) return [-0.3, -0.22, -0.15, -0.08, 0, 0.042, 0.09, 0.15, 0.24, 0.42][edge];
+      return 0.67 + (1.444 - torso[i - rows.length][0]) / 0.05;
+    },
   );
 
   const skirt: Panel = {
@@ -522,8 +544,19 @@ export function tailor(rig: Rig, o: Pattern) {
         w = z * 0.0001;
       const arm = ease((abs(u) - 0.078) / 0.16) * ease((1.469 - v) / 0.115);
       const fit = (rig.shoulder - 0.182) * ease((abs(u) - 0.08) / 0.165);
-      const shadow = i === 0 ? 0.62 : 1;
-      return [u + Math.sign(u) * fit, v, w, blend('Spine2', sideName(u) + 'Mantle', arm), shadow];
+      // Ease the last few centimetres of the mantle into a regular
+      // neck curve instead of folding the first simulation row back on itself.
+      const join = ease((i - warp + 5) / 5);
+      const rimY = 1.48 - 0.012 * cos(a) - 0.003 * ease((cos(a) - 0.56) / 0.44) + 0.0018 * sin(3 * a + phase);
+      const radius = (female ? 0.068 : 0.075) + 0.008 * (warp - i);
+      const shadow = i === 0 ? 0.62 : 1 - 0.17 * join;
+      return [
+        T.MathUtils.lerp(u + Math.sign(u) * fit, radius * sin(a), join),
+        T.MathUtils.lerp(v, rimY - 0.003 * (warp - i), join),
+        T.MathUtils.lerp(w, (radius - 0.007) * cos(a), join),
+        blend('Spine2', sideName(u) + 'Mantle', arm * (1 - join)),
+        shadow,
+      ];
     };
     if (o.brooch) {
       const [x, y, z] = drape(Math.round(warp * 0.37), o.brooch === 'throat' ? 0 : -0.57);
@@ -536,28 +569,37 @@ export function tailor(rig: Rig, o: Pattern) {
       samples: [0, 3, 6, 9, 12, 15, 18, 21, 24, warp],
       shoulder: true,
     });
+    // Extend the same surface over the roll, so the turned edge shares
+    // the outer cloth's normals and its weave. Only the lower rows move.
+    const turn = [1.009, 0.992, 0.956, 0.91, 0.845, 0.61];
     g.ring(
       columns,
-      falls.length,
-      drape,
+      falls.length + turn.length,
+      (i, a) => {
+        if (i <= warp) return drape(i, a);
+        const [x, y, z, w] = drape(warp, a);
+        const j = i - falls.length;
+        return [
+          x * turn[j],
+          y + [0.002, 0.005, 0.006, 0.005, 0.001, -0.009][j],
+          z * turn[j],
+          w,
+          [0.82, 1, 0.87, 0.64, 0.39, 0.2][j],
+        ];
+      },
       () => over,
       true,
       3,
-      (i, a) => (i * 0.014) / 0.029,
-    );
-    // Fold the seam allowance into the neckline.
-    g.ring(
-      columns,
-      4,
-      (i, a) => {
-        const [x, y, z, w] = drape(warp, a);
-        const k = [1, 1.006, 0.93, 0.64][i];
-        return [x * k, y + [0, 0.002, 0.004, -0.006][i], z * k, w, [1, 1, 0.86, 0.32][i]];
-      },
-      () => over,
+      (i) => (0.014 * Math.min(i, warp) + 0.004 * Math.max(0, i - warp)) / 0.029,
     );
   }
   const { mesh, updateDetail, drape } = g.finish(o.kind);
   woven(mesh.material, { seed, over: o.over, trim: o.trim, finish: o.finish });
-  return { mesh, updateDetail, drape, fastening, belt: { y: 1.022, cx: 0, cz: 0, r: (a: number) => R(a) + 0.012 } };
+  return {
+    mesh,
+    updateDetail,
+    drape,
+    fastening,
+    belt: { y: 1.022, cx: 0, cz: 0, r: (a: number) => R(a) + 0.012 },
+  };
 }

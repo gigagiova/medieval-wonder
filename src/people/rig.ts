@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Footprints } from './footprints';
 import { Follow, gait, performanceAt, phrase } from './performance';
+import type { Look } from '../npc';
 import type { ClipName } from '../npc/rig';
 
 export const clamp = T.MathUtils.clamp;
@@ -71,7 +72,14 @@ export class Rig {
     const lift = this.rest.Head.y - 0.026 - 1.533;
     return {
       bone: (s: string) => this.rest[s].clone(),
-      head: { c: vec(0, 1.608 + lift, 0.02), rx: 0.086, rz: 0.108, top: 1.722 + lift, brow: 1.619 + lift, skull: true },
+      head: {
+        c: vec(0, 1.608 + lift, 0.02),
+        rx: 0.086,
+        rz: 0.108,
+        top: 1.722 + lift,
+        brow: 1.619 + lift,
+        skull: true,
+      },
     };
   }
 }
@@ -123,9 +131,19 @@ export class Movement {
     private reach: 'none' | 'up' | 'down' | 'lamp',
     private balanced: boolean,
     private ankleLength: boolean,
+    manner?: Look['manner'],
   ) {
-    this.voice = (seed * 17.41) % 1;
-    this.carriage = (seed * 7.7) % 1;
+    // Phrasing and gesture amplitude vary even between people who share a manner.
+    const performance =
+      manner &&
+      {
+        bright: [0.76, 0.44],
+        warm: [0.33, 0.16],
+        dry: [0.62, 0.74],
+        measured: [0.14, 0.86],
+      }[manner];
+    this.voice = performance ? performance[0] + 0.1 * seed : (seed * 17.41) % 1;
+    this.carriage = performance ? performance[1] + 0.12 * seed : (seed * 7.7) % 1;
     this.speechIndex = Math.floor(seed * 3);
     this.phase = seed;
     this.time = seed * 23;
@@ -204,7 +222,8 @@ export class Movement {
     const shift = rest * (0.024 * settle + 0.022 * (style - 0.5)) + 0.01 * lead * emphasis - 0.085 * move(3);
     const sway = gaitWeight * sample('sway') + shift;
     this.brow = speech * (line.draw + 0.58 * line.lift - 0.64 * line.nod) + 0.14 * settle;
-    this.mouth = speech * line.words * clamp(0.52 + 0.33 * sin(17 * g) + 0.23 * sin(26 * g) + 0.17 * sin(9 * g), 0, 1);
+    this.mouth =
+      speech * line.words * clamp(0.52 + 0.33 * sin(17 * g) + 0.23 * sin(26 * g) + 0.17 * sin(9 * g), 0, 1);
     const glance = eye ? Math.atan2(eye.x - pos.x, eye.z - pos.z) - yaw : look;
     const angle = Math.atan2(sin(glance), cos(glance));
     const watch = eye && Math.abs(angle) < 1.67;
@@ -221,13 +240,18 @@ export class Movement {
       ),
       1 - exp(-dt * 32),
     );
-    this.gazeY = mix(this.gazeY, clamp((this.headPitch - pitch) * 7 + move(5) * 3, -1.55, 1.55), 1 - exp(-dt * 24));
+    this.gazeY = mix(
+      this.gazeY,
+      clamp((this.headPitch - pitch) * 7 + move(5) * 3, -1.55, 1.55),
+      1 - exp(-dt * 24),
+    );
     this.headYaw = mix(this.headYaw, clamp(aim, -0.88, 0.88), 1 - exp(-dt * 6));
     this.headPitch = mix(this.headPitch, clamp(pitch, -0.34, 0.38), 1 - exp(-dt * 5));
     const feet = sides.map((s, i) => {
       const cycle = (this.phase + i * 0.5) % 1;
       const stepAt = step(cycle, this.stride);
-      const forward = stepAt.z + s * (1 - walk) * (0.031 + 0.041 * style) + walk * stepAt.lift * 0.036 * this.steer * s;
+      const forward =
+        stepAt.z + s * (1 - walk) * (0.031 + 0.041 * style) + walk * stepAt.lift * 0.036 * this.steer * s;
       const lateral = (0.111 - 0.031 * walk + 0.021 * walk * stepAt.lift) * s;
       const { x, z, angle } = this.footprints.target(i, lateral, forward, cycle, pos, yaw, scale);
       let height = 0;
@@ -254,7 +278,11 @@ export class Movement {
     const roll = sample('hipRoll') * 0.46 * gaitWeight - 0.84 * shift;
     const offsets = feet.map(({ x, z }, i) => {
       const hipX = 0.091 * sides[i];
-      return { x: x - sway - hipX * cos(twist) * cos(roll), y: hipX * sin(roll), z: z + hipX * sin(twist) * cos(roll) };
+      return {
+        x: x - sway - hipX * cos(twist) * cos(roll),
+        y: hipX * sin(roll),
+        z: z + hipX * sin(twist) * cos(roll),
+      };
     });
     for (const [i, f] of feet.entries()) {
       const d = offsets[i];
@@ -300,7 +328,12 @@ export class Movement {
     b.Neck.rotation.set(-0.28 * lean + 0.024 * speech * line.nod, 0.27 * (this.headYaw - chestYaw), -0.3 * bank);
     b.Head.rotation.set(
       load *
-        (0.042 + this.headPitch + 0.05 * speech * line.nod + 0.78 * move(5) + 0.026 * sin(t * 1.48) + 0.016 * breath) -
+        (0.042 +
+          this.headPitch +
+          0.05 * speech * line.nod +
+          0.78 * move(5) +
+          0.026 * sin(t * 1.48) +
+          0.016 * breath) -
         0.59 * lean +
         0.28 * kneel,
       0.69 * (this.headYaw - chestYaw) + 0.044 * sin(t * 1.53) + 0.07 * intent + 0.61 * move(6),
@@ -378,7 +411,8 @@ export class Movement {
       arm.position.z = 0.021 * lift - 0.018 * draw + 0.009 * quiet;
       let a = 0.065 + 0.075 * style - lean * 0.7 + sweep * pitch + 0.053 * quiet + 0.022 * breath;
       let spread = 0.162 + 0.038 * style + 0.012 * breath + 0.03 * quiet + s * outward * sweep * 0.52;
-      let flex = 0.21 + 0.11 * style + 0.043 * quiet + 0.039 * sin(1.75 * t + s) + sweep * (0.132 + bendArm * 0.74);
+      let flex =
+        0.21 + 0.11 * style + 0.043 * quiet + 0.039 * sin(1.75 * t + s) + sweep * (0.132 + bendArm * 0.74);
       let spin = -s * 0.106;
       let wrist = 0.11 + 0.038 * quiet - 0.32 * bendArm * sweep;
       let palm = 0.08 + 0.05 * settle;

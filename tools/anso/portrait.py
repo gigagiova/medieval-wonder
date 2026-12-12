@@ -1,4 +1,4 @@
-"""Build the Porta Aurea guard with Blender 4.3. Run from the repository root."""
+"""Build the resident heads with Blender 4.3. Run from the repository root."""
 
 import bpy, json, base64
 import numpy as np
@@ -44,22 +44,55 @@ def sculpt(v):
     X += np.sign(x) * (5 * cheek - 7 * lower * plane) * smooth(a / 30) + nose * 1.5
     Y += cheek * 2.5 - nose * 4 + socket * np.sign(x) * smooth(a / 15) * 1.8
     Z += cheek * 4
-    # Carry the trunk under the opening. Preserve the donor's continuous
-    # mandible, throat, nape and shoulder topology.
-    shirt = smooth((-y - 105) / 73)
-    Z += shirt * (13)
-    Z += smooth((y + 111) / 68) * smooth((-Z + 42) / 98) * 10
-    X *= 1 - 0.17 * shirt
-    Z *= 1 - 0.26 * shirt
-    Y -= shirt * (4)
-    # The shoulder is hidden inside the separately draped garment. Keep
-    # the neck within its opening and flare below the facing.
-    r = np.hypot(X / 54, Z / 51)
-    margin = smooth((-Y - 110) / 57)
-    margin = np.maximum(margin, smooth((-Y - 37) / 89) * smooth((28 - Z) / 49))
-    scale = 1 + margin * (np.minimum(1.25, 1 / np.maximum(r, 0.01)) - 1)
+    # Shared eye and oral topology. Vary the bony planes before fitting hair.
+    if not guard:
+        length, hook, jaw, cheekbone, breadth = {
+            "m_young": (0, 3, 1, 2, 0.97),
+            "m_mid": (5, 10, 8, 1, 1.03),
+            "m_elder": (4, 14, -1, 4, 0.97),
+            "w_mid": (0, 4, 0, 2, 1.02),
+            "w_young": (0, -1, -2, 1, 0.99),
+        }[profile]
+        extension = lower * plane * smooth((-y - 73) / 32) * length
+        X = x * breadth + (x - np.sign(x) * eyeX) * smooth(a / 15) * 0.29 * socket
+        X += np.sign(x) * (cheekbone * cheek + jaw * lower * plane) * smooth(a / 34)
+        Y = (
+            y
+            + (0.4 if female else 0.52) * (y + 2) * socket
+            + smile * 0.46
+            - extension
+            + cheek * 2
+            - nose * hook * 0.17
+        )
+        Y += 0.82 * socket * np.sign(x) * smooth(a / 15)
+        Z = z + 93 + nose * hook + extension * 0.69 + cheek * 2
+        if female:
+            Y *= 1.045
+            Z -= 4 * plane
+            if profile == "w_mid":
+                X *= 1 + 0.036 * temple
+                Z += 4 * nose
+            else:
+                Y += 4 * lower * plane
+                X += np.sign(x) * 2.5 * cheek
+            Y -= 7
+    # Model the two sternomastoid planes and the hollow above the
+    # sternum. Blend towards the shirt opening only below the mandible.
+    back = smooth((45 - Z) / 52)
+    join = np.maximum(smooth((-Y - 112) / 39), back * smooth((-Y - 47) / 68))
+    flare = smooth((-Y - 124) / 61)
+    width = (43 if female else 49) + 10 * flare + back * 2
+    depth = (41 if female else 46) + 9 * flare
+    center = -6 + flare * 8
+    angle = np.arctan2(abs(X), Z - center)
+    tendon = np.exp(-(((angle - (1.47 - 1.05 * smooth((-Y - 72) / 104))) / 0.22) ** 2))
+    throat = np.exp(-((angle / 0.3) ** 2) - ((Y + 142) / 14) ** 2)
+    relief = 3.4 * tendon + 2.8 * throat - 2.3 * np.exp(-((angle / 0.31) ** 2)) * flare
+    r = np.hypot(X / (width + relief), (Z - center) / (depth + relief))
+    scale = 1 + join * (1 / np.maximum(r, 0.83) - 1)
     X *= scale
-    Z *= scale
+    Z = (Z - center) * scale + center
+    Y -= 4 * flare
     return np.column_stack([X, Y, Z])
 
 
@@ -72,6 +105,9 @@ def relative(p):
 
 
 def add(pos, faces, brush, keys=None, tex=None):
+    if brush[0][2] >= 2 and not merged:
+        groom.collect(pos, faces, brush, keys)
+        return
     n = len(pos)
     offset = len(points)
     points.extend(pos)
@@ -101,7 +137,7 @@ def anatomy(body, eyes):
     for side, label in [(-1, "BrowR"), (1, "BrowL")]:
         w = front * np.exp(-(((x - side * 30) / 23) ** 4) - ((y - 17) / 13) ** 2)
         delta[label] = w[:, None] * [0, 5, 1]
-    w = front * np.exp(-(((np.abs(x) - 21) / 12) ** 2) - ((y + 65) / 15) ** 2)
+    w = front * np.exp(-(((np.abs(x) - 21) / 12) ** 2) - ((y + (55 if female else 65)) / 15) ** 2)
     delta["Smile"] = np.column_stack([np.sign(x) * 3 * w, w * 4.1, w * -2])
     # MPFB oral cavity on one side plus its mirror.
     inner = np.r_[
@@ -156,10 +192,11 @@ def anatomy(body, eyes):
         tex=iris,
     )
 
-    features(form, ids, delta)
+    features(form, ids, delta, faces)
 
 
-def features(form, ids, delta):
+def features(form, ids, delta, faces):
+    tree = BVHTree.FromPolygons(form.tolist(), faces)
     # Attach the cross-sections to the skin, so the tip of a whisker
     # follows the motion of its root even where it curls away from the face.
     skin = KDTree(len(ids))
@@ -209,6 +246,108 @@ def features(form, ids, delta):
         def stroke(path, *args, **kw):
             sweep(np.array(path) * [s, 1, 1], *args, **kw)
 
+        if not guard:
+            # Sample the actual brow ridge in this face, independently
+            # on each side. The tip sits just clear of the outer orbit.
+            rise = 1.5 * s if female else -2 * s
+            y0 = -7 if female else 0
+
+            def fitted(path):
+                result = []
+                for x, y, offset in path:
+                    y += y0
+                    hit = tree.ray_cast((s * x, y, 180), (0, 0, -1))[0]
+                    result.append([x, y, (hit.z if hit else 92) + offset])
+                return result
+
+            size = 3.15 if female else 5.3 if profile == "m_elder" else 4.5
+            stroke(
+                fitted([[8, 14 + rise, 0], [18, 16 + rise, 4], [34, 25 - rise, 4], [50, 10, 3]]),
+                size,
+                3.4,
+                4,
+                0.85,
+                1,
+                13,
+                8,
+            )
+            if not female and actor != "monk":
+                # Separate regions allow a clean chin, a moustache or a
+                # short full beard without a second draw call.
+                lip = form[468, 1]
+                dz = form[468, 2]
+                arch = -2 if profile == "m_elder" else 5 if profile == "m_young" else 1
+                stroke(
+                    [
+                        [-5, lip + 7, dz + 1],
+                        [9, lip + 13, dz + 6],
+                        [28, lip + 3, dz - 3],
+                        [33, lip + arch, dz - 14],
+                    ],
+                    4.7,
+                    6.7,
+                    5,
+                    1,
+                    0.83,
+                    14,
+                    8,
+                )
+                stroke(
+                    [
+                        [-4, lip + 7, dz],
+                        [14, lip + 5, dz + 5],
+                        [25, lip + 2, dz - 5],
+                        [31, lip - 4, dz - 12],
+                    ],
+                    3.4,
+                    5,
+                    5,
+                    0.87,
+                    0.78,
+                    12,
+                    8,
+                )
+                if s == 1:
+                    sweep(
+                        [[0, -81, dz - 5], [-3, -100, dz + 6], [4, -108, dz + 3], [1, -118, dz - 5]],
+                        15,
+                        10,
+                        6,
+                        0.89,
+                        0.66,
+                        13,
+                        10,
+                    )
+                for i in range(4):
+                    x = 7 + 10 * i
+                    end = -119 + 3.6 * i + (4 if profile == "m_young" else 0)
+                    root = fitted(
+                        [[x + 5, -82 + 5 * i, 0], [x + 6, -96 + 5 * i, 6], [x, -104 + 4 * i, 9]]
+                    )
+                    stroke(
+                        [*root, [x * 0.64, end, root[2][2] + 1]],
+                        12 - i * 0.62,
+                        10.4,
+                        6,
+                        0.84 + 0.04 * i,
+                        0.61,
+                        11,
+                        8,
+                    )
+                # Follow the cheek in profile. Sink the roots in the skin and
+                # blend into the chin underneath the jaw, across the angle.
+                for j in range(4):
+                    path = []
+                    for y, z, extra in [
+                        (4 - 17 * j, 46 + 10 * j, -3),
+                        (-43 - 9 * j, 42 + 11 * j, 4),
+                        (-75 - 5 * j, 59 + 10 * j, 5),
+                        (-92 - 4 * j, 85 + 6 * j, 2),
+                    ]:
+                        hit = tree.ray_cast((s * 150, y, z), (-s, 0, 0))[0]
+                        path.append([abs(hit.x) + extra if hit else 46 - j * 6, y, z])
+                    stroke(path, 12, 10 + j, 6, 0.83 + 0.04 * j, 0.83, 14, 10)
+            continue
         # One cocked brow, the other drawn in over the bridge.
         rise = 7 if s > 0 else 0
         stroke([[5, 17, 111], [13, 2, 111], [39, 34 + rise, 111], [56, 9, 98]], 5.6, 5.3, 4, 0.91)
@@ -229,14 +368,18 @@ def features(form, ids, delta):
         )
         # Short sideburns join the curls to the cheek.
         stroke([[71, 46, 41], [75, 13, 45], [66, -19, 61], [60, -33, 64]], 10, 8, 3, 0.62)
-    sweep([[0, -88, 106], [-6, -101, 118], [5, -108, 121], [1, -121, 125]], 8.2, 7.8, 6, 1.15, 0.67)
+    if guard:
+        sweep([[0, -88, 106], [-6, -101, 118], [5, -108, 121], [1, -121, 125]], 8.2, 7.8, 6, 1.15, 0.67)
 
 
 def ambient(mesh):
     # Cosine-weighted hemisphere visibility, baked once in Blender.
     # A short radius keeps the creases under the nose, ears and curls.
-    tree = BVHTree.FromPolygons(points, polygons)
-    count = 64
+    # Optional whiskers cannot cast a permanent shadow on a shaven face.
+    fixed = [f for f in polygons if guard or masks[f[0]][2] < 5]
+    tree = BVHTree.FromPolygons(points, fixed)
+    all_hair = BVHTree.FromPolygons(points, polygons)
+    count = 48
     rays = []
     for i in range(count):
         t = (i + 0.5) / count
@@ -253,8 +396,9 @@ def ambient(mesh):
         orient = normal.to_track_quat("Z", "Y")
         origin = Vector(points[i]) + normal * 0.35
         shade = 0
+        caster = all_hair if masks[i][2] >= 5 else tree
         for ray in rays:
-            hit = tree.ray_cast(origin, orient @ ray, 42)[3]
+            hit = caster.ray_cast(origin, orient @ ray, 42)[3]
             if hit is not None:
                 shade += 1 - hit / 42
         occlusion[i] = shade / count
@@ -275,9 +419,9 @@ def ambient(mesh):
 
 def curls():
     # Curl the hairline forward into a widow’s peak.
-    rows, cols = 27, 64
-    pts = []
-    faces = []
+    skull = BVHTree.FromPolygons(points, [f for f in polygons if masks[f[0]][2] == 0])
+    rows, cols = (24, 56) if guard else (20, 48)
+    pts, faces, tex = [], [], []
     for j in range(rows + 1):
         t = j / rows
         for i in range(cols):
@@ -286,7 +430,18 @@ def curls():
             bang = max(0, f)
             end = 2.06 - 0.78 * f - 0.26 * bang**2 + 0.056 * sin(a * 6 + 0.18)
             end += 0.27 * bang**32 + 0.11 * bang**5
-            phi = 0.003 + t * end
+            if not guard:
+                end = 2.03 - 0.77 * f - 0.19 * bang**2 + 0.037 * sin(a * 6 + 0.6)
+                if profile == "m_elder":
+                    end -= 0.22 * bang**3
+                if female:
+                    end += 0.05 * bang + 0.07 * bang**18
+                if actor == "monk":
+                    end += 0.2 * bang
+                if profile == "m_mid":
+                    end += 0.14 * bang
+            start = 0.57 if actor == "monk" else 0.001
+            phi = start + t * (end - start)
             theta = a + 0.08 * sin(4 * phi + 2 * a)
             fly = (
                 sin(8 * theta - 3 * phi)
@@ -296,22 +451,41 @@ def curls():
             wave = 1 + (0.048 * fly + 0.036 * cos(7 * phi + theta * 2)) * sin(phi)
             dx = sin(theta) * sin(phi)
             dz = cos(theta) * sin(phi)
-            x = 99 * wave * dx
+            if not guard:
+                wave = 1 + 0.027 * fly * sin(phi)
+            wave += 0.017 * sin(13 * a + 2 * phi + sin(phi * 3)) * sin(phi)
+            x = (99 if guard else 89) * wave * dx
             z = 3 + (109 if dz > 0 else 112) * wave * dz
             y = 7 + 121 * cos(phi) + 5 * fly * sin(phi) ** 2 + 6 * sin(8 * phi) * cos(theta * 4)
+            if not guard:
+                y = (0 if female else 5) + 117 * cos(phi) + 2 * fly * sin(phi) ** 2
+                z = 1 + (110 if dz > 0 else 115) * wave * dz
+            if actor == "monk" and j == 0:
+                y -= 25
             # Compress just above the ears, then turn under at the hairline.
             ear = exp(-(((z + 8) / 39) ** 2) - ((y + 18) / 36) ** 2)
             x *= 1 - 0.5 * ear
-            tuck = t**10
+            if not guard:
+                # Probe the cranium in the direction of each root, then
+                # turn the very last ring into the scalp. Keep ears clear.
+                direction = Vector((x, y, z)).normalized()
+                hit = skull.ray_cast(direction * 220, -direction)[0]
+                if hit and (y > 12 or z > 50 or z < -40):
+                    push = max(0, hit.length + 6 - Vector((x, y, z)).length)
+                    if actor == "monk" and j == 0:
+                        push = 0
+                    x, y, z = Vector((x, y, z)) + direction * push
+            tuck = t**10 if guard else t**42
             x *= 1 - 0.18 * tuck
             z *= 1 - 0.23 * tuck
             y -= tuck * 15
             pts.append([x, y, z])
+            tex.append([phi, a])
             if j:
                 k = (j - 1) * cols + i
                 l = (j - 1) * cols + (i + 1) % cols
                 faces.append([k, k + cols, l + cols, l])
-    add(pts, faces, np.tile([0, 0, 2], (len(pts), 1)))
+    add(pts, faces, np.tile([0, 0, 2], (len(pts), 1)), tex=tex)
 
 
 def tendrils():
@@ -320,7 +494,7 @@ def tendrils():
     def tuft(path, r, axis, tone):
         pts, faces, tex = [], [], []
         p = np.asarray(path, float)
-        n, k = 16, 12
+        n, k = (14, 10) if guard else (10, 8)
         for i in range(n + 1):
             t = i / n
             u = 1 - t
@@ -342,6 +516,130 @@ def tendrils():
                     faces.append([m, l, l + k, m + k])
         add(pts, faces, np.tile([tone, 0, 3], (len(pts), 1)), tex=tex)
 
+    # Follow the dome in overlapping sections, all the way to the nape.
+    for i in range(-3, 4):
+        if actor == "monk" and abs(i) < 2:
+            continue
+        x = 26 * i
+        h = abs(i) ** 2
+        tuft(
+            [
+                [x * 0.66, 112 - h * 3, 4],
+                [x + 19, 158 - h * 5, -57],
+                [x - 19, 58 - h * 3, -131 + h * 4],
+                [x * 0.86 + 8, -23 + h * 2, -108 + h * 4],
+            ],
+            18 if guard else 14,
+            [1, 0, 0],
+            0.68 + 0.16 * cos(i * 5),
+        )
+        tuft(
+            [
+                [x * 0.94, 42, -85 + h * 4],
+                [x + 16, -5, -130 + h * 4],
+                [x - 21, -64, -99 + h * 3],
+                [x * 0.68 + 9, -84 + h, -58],
+            ],
+            16,
+            [1, 0, 0],
+            0.61 + 0.11 * sin(i * 4),
+        )
+    if not guard:
+        for s in [-1, 1]:
+
+            def curl(path, r, tone, axis=[0, 0, 1]):
+                tuft(np.array(path) * [s, 1, 1], r, axis, tone)
+
+            if female:
+                # Centre part swept back to a low coil.
+                for i in range(3):
+                    shift = 13 * s if profile == "w_young" else 0
+                    curl(
+                        [
+                            [-8 + shift, 60 + 16 * i, 84 - 12 * i],
+                            [24 + shift, 89 + 18 * i, 127 - 20 * i],
+                            [96, 27 + 19 * i, 77 - 20 * i],
+                            [89, 7 + 10 * i, 14 - 16 * i],
+                        ],
+                        17,
+                        0.91 - 0.09 * i,
+                    )
+                if profile == "w_young":
+                    curl([[37, 54, 79], [102, 64, 96], [74, -17, 78], [93, -40, 55]], 12, 0.92)
+                for i in range(3):
+                    curl(
+                        [
+                            [56, 48 + 13 * i, 41],
+                            [107, 15 + 14 * i, 51],
+                            [111, 8 + 10 * i, -46],
+                            [38, -46 + 9 * i, -98],
+                        ],
+                        16,
+                        0.83 - 0.06 * i,
+                        [0, 1, 0],
+                    )
+                curl([[70, 32, 55], [106, 10, 69], [54, -39, 80], [82, -51, 53]], 8, 0.85)
+                for i in range(3):
+                    z = -107 - 10 * i
+                    curl(
+                        [
+                            [0, -9 + i * 5, z],
+                            [70, -6, z - 3],
+                            [68, -94 + i * 6, z - 10],
+                            [0, -93 + i * 7, z - 6],
+                        ],
+                        18,
+                        0.74 + i * 0.08,
+                    )
+                if profile == "w_mid":
+                    curl([[70, 32, 32], [108, -48, 45], [54, -58, 20], [54, -72, -24]], 13, 0.74)
+            else:
+                for i in range(3):
+                    curl(
+                        [
+                            [47, 76 + i * 6, 39 - i * 27],
+                            [98, 75, 69 - 34 * i],
+                            [111, 19 + 9 * i, 44 - 41 * i],
+                            [84, -6 + i * 8, 54 - 50 * i],
+                        ],
+                        15,
+                        0.72 + 0.04 * i,
+                    )
+                curl([[65, 41, 43], [98, 17, 62], [68, -22, 73], [75, -31, 56]], 9, 0.69)
+                curl([[70, 49, -32], [108, 7, -39], [93, -49, -50], [75, -68, -36]], 17, 0.77)
+                if profile == "m_elder":
+                    curl([[16, 77, 35], [52, 111, 90], [91, 57, 68], [84, 43, 25]], 14, 0.8)
+        if profile == "w_young":
+            tuft([[37, 70, 61], [36, 113, 114], [-53, 52, 119], [-81, 33, 48]], 18, [0, 0, 1], 0.93)
+        if profile == "m_young":
+            for i in range(4):
+                tuft(
+                    [
+                        [51 - i * 7, 66 + i * 8, 39],
+                        [30 - i * 6, 114 + i * 11, 99 - i * 12],
+                        [-21 - i * 26, 107, 132 - i * 12],
+                        [-3 - i * 23, 31 + i * 11, 116 - i * 12],
+                    ],
+                    17,
+                    [0, 0, 1],
+                    0.92 - i * 0.07,
+                )
+            tuft([[34, 81, 43], [72, 124, 81], [86, 61, 79], [65, 47, 90]], 16, [0, 0, 1], 0.83)
+        if profile == "m_mid":
+            for i in range(5):
+                x = 32 * (i - 2)
+                tuft(
+                    [
+                        [x * 0.55, 81, 33],
+                        [x - 19, 137, 92],
+                        [x + 10, 85, 126 - abs(x) * 0.28],
+                        [x + 44, 54 + 8 * sin(i), 101 - abs(x + 34) * 0.48],
+                    ],
+                    19,
+                    [1, 0, 0],
+                    0.84 + 0.1 * sin(i),
+                )
+        return
     tuft([[-50, 59, 42], [-122, 116, 39], [-42, 161, 64], [18, 130, 61]], 29, [0, 0, 1], 0.85)
     tuft([[12, 108, 43], [84, 114, 45], [79, 153, 4], [39, 139, 23]], 28, [0, 0, 1], 0.68)
     tuft([[14, 61, 76], [20, 166, 108], [-84, 102, 126], [-3, 53, 117]], 28, [0, 0, 1], 0.92)
@@ -461,13 +759,22 @@ def write(name, obj):
         def axes(v):
             return np.array([(p.x, p.z, -p.y) for p in v])
 
-        attrs = dict(
-            POSITION=store(axes(p.co for p in m.vertices)),
-            NORMAL=store(axes(p.normal for p in m.vertices)),
-            _BRUSH=store(field("Brush")),
-            TEXCOORD_0=store(field("Eye")[:, :2]),
-        )
         tri = np.array([list(f.vertices) for f in m.loop_triangles])
+        pos = axes(p.co for p in m.vertices)
+        base = axes(p.normal for p in m.vertices)
+        uv = field("Eye")[:, :2]
+        order = np.arange(len(pos))
+        if keys:
+            order, tri, st = groom.unwrap(OUT / (name + ".webp"), pos, base, tri, first)
+            uv = np.vstack([uv[:first], st])
+        else:
+            uv[field("Brush")[:, 2] > 1.5] = -1
+        attrs = dict(
+            POSITION=store(pos[order]),
+            NORMAL=store(base[order]),
+            _BRUSH=store(field("Brush")[order]),
+            TEXCOORD_0=store(uv),
+        )
         primitive = dict(indices=store(tri.ravel(), "H"), attributes=attrs)
         spec = dict(primitives=[primitive])
         if keys:
@@ -485,7 +792,10 @@ def write(name, obj):
                 normals = axes(p.normal for p in posed.vertices) - base
                 normals[np.max(np.abs(normals), axis=1) < 0.0001] = 0
                 primitive["targets"].append(
-                    dict(POSITION=store(move, sparse=True), NORMAL=store(normals, sparse=True))
+                    dict(
+                        POSITION=store(move[order], sparse=True),
+                        NORMAL=store(normals[order], sparse=True),
+                    )
                 )
             bpy.data.meshes.remove(posed)
             spec.update(weights=[0] * len(changes), extras=dict(targetNames=list(changes)))
@@ -495,7 +805,7 @@ def write(name, obj):
 
     part(obj.data, "Figure", True)
     mod = obj.modifiers.new("Street distance", "DECIMATE")
-    mod.ratio = 0.112
+    mod.ratio = (2500 if guard else 1580) / len(obj.data.loop_triangles)
     dg = bpy.context.evaluated_depsgraph_get()
     part(obj.evaluated_get(dg).data, "Far", False)
     obj.modifiers.remove(mod)
@@ -517,17 +827,43 @@ def write(name, obj):
     (OUT / (name + ".json")).write_text(json.dumps(doc, separators=(",", ":")))
 
 
-bpy.ops.wm.open_mainfile(filepath=str(HERE / "m_old.blend"))
-body, eyes = [bpy.data.objects["m_old." + k] for k in ["body", "eyes"]]
-ev = coords(eyes.data.vertices)
-eye = ev[ev[:, 0] > 0].mean(0)
-eyeX = eye[0]
-points = []
-polygons = []
-masks = []
-uvs = []
-changes = {n: [] for n in ["JawOpen", "BlinkLeft", "BlinkRight", "BrowL", "BrowR", "Smile"]}
-anatomy(body, eyes)
-curls()
-tendrils()
-write("ansprand", geometry())
+# Variants share the original MPFB topology. The compact source archive
+# stores basis offsets and unposed expression displacements in 0.01 mm.
+import sys
+
+sys.path.insert(0, str(HERE))
+from groom import Groom
+
+variants = ["ansprand", "m_young", "m_mid", "m_elder", "w_mid", "w_young", "monk"]
+selection = (
+    sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv and sys.argv[-1] != "--" else variants
+)
+profiles = np.load(HERE / "profiles.npz")
+for actor in selection:
+    guard = actor == "ansprand"
+    profile = "m_old" if guard else "m_elder" if actor == "monk" else actor
+    female = profile.startswith("w_")
+    bpy.ops.wm.open_mainfile(filepath=str(HERE / "m_old.blend"))
+    body, eyes = [bpy.data.objects["m_old." + k] for k in ["body", "eyes"]]
+    if not guard:
+        key = body.data.shape_keys.key_blocks
+        rest = coords(key["Basis"].data) + profiles[profile] * 0.01
+        for name, values in zip(
+            ["Basis", "BlinkLeft", "BlinkRight", "JawOpen"], [0, *profiles[profile + "_lids"]]
+        ):
+            key[name].data.foreach_set("co", ((rest + values * 0.01) * 0.001).astype("f").ravel())
+        eyes.data.vertices.foreach_set("co", profiles[profile + "_eyes"].ravel())
+    ev = coords(eyes.data.vertices)
+    eye = ev[ev[:, 0] > 0].mean(0)
+    eyeX = eye[0]
+    points, polygons, masks, uvs = [], [], [], []
+    changes = {n: [] for n in ["JawOpen", "BlinkLeft", "BlinkRight", "BrowL", "BrowR", "Smile"]}
+    groom = Groom()
+    merged = False
+    anatomy(body, eyes)
+    curls()
+    tendrils()
+    merged = True
+    first = len(points)
+    groom.sculpt(add, changes, guard)
+    write(actor, geometry())

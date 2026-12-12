@@ -254,6 +254,7 @@ function tailor(id: OutfitId, body: BodyId): Outfit {
  */
 export interface Look {
   ansprand?: boolean;
+  manner?: 'dry' | 'bright' | 'warm' | 'measured';
   name?: string; title?: string; lines?: Line[];
   /** Skin: 0-1 along the existing tan and olive axes, and a lightness factor. */
   skin?: { tan: number; olive: number; light?: number };
@@ -1207,7 +1208,7 @@ function cast(role: Role, o: { outfit?: number; body?: number; seed?: number; ge
   if (residents) {
     const choices = facesFor(OUTFITS[id].sex);
     const index = o.body ?? Math.floor(rnd() * choices.length);
-    const portrait = o.face && OUTFITS[id].sex === 'man' ? 'manuel' : choices[index % choices.length];
+    const portrait = o.face && OUTFITS[id].sex === 'man' ? choices[2] : choices[index % choices.length];
     return { role, id, key: portrait, rnd, gear: o.gear, look: o.look };
   }
   const cb = NPC_C ? bodiesC(id, o.look?.title) : [];

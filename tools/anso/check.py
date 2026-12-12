@@ -1,0 +1,68 @@
+"""Check the delivered grooms, including UV seams in all six facial poses."""
+
+from pathlib import Path
+import json, base64
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+
+def check(path):
+    doc = json.loads(path.read_text())
+    buf = base64.b64decode(doc["buffers"][0]["uri"].split(",")[1])
+
+    def read(i, dtype):
+        v = doc["bufferViews"][i]
+        return np.frombuffer(
+            buf, dtype, v["byteLength"] // np.dtype(dtype).itemsize, v.get("byteOffset", 0)
+        )
+
+    def attr(i):
+        a = doc["accessors"][i]
+        if "sparse" in a:
+            data = np.zeros((a["count"], 3), "f")
+            s = a["sparse"]
+            data[read(s["indices"]["bufferView"], "<u2")] = read(
+                s["values"]["bufferView"], "<f4"
+            ).reshape(-1, 3)
+            return data
+        return read(a["bufferView"], "<u2" if a["componentType"] == 5123 else "<f4").reshape(
+            a["count"], -1
+        )
+
+    prim = doc["meshes"][0]["primitives"][0]
+    attrs = prim["attributes"]
+    tag = attr(attrs["_BRUSH"])[:, 2]
+    hair = tag >= 3
+    tri = attr(prim["indices"]).reshape(-1, 3)
+    tri = tri[hair[tri[:, 0]]]
+    assert (tag[tri] == tag[tri[:, 0:1]]).all()
+    points = attr(attrs["POSITION"])[hair]
+    uniq, first, inv = np.unique(points, axis=0, return_index=True, return_inverse=True)
+    inv = inv.ravel()
+    # Collapse only chart splits. Lighting and animation must agree exactly.
+    for ref in [attrs, *prim["targets"]]:
+        for name in ("POSITION", "NORMAL"):
+            values = attr(ref[name])[hair]
+            assert np.array_equal(values, values[first][inv]), (path, ref, name)
+    ix = np.zeros(len(tag), int)
+    ix[hair] = inv
+    faces = ix[tri]
+    edges = np.vstack([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    graph = coo_matrix((np.ones(len(edges)), edges.T), shape=(len(uniq),) * 2)
+    _, labels = connected_components(graph, directed=False)
+    material = tag[hair][first]
+    counts = {i: len(set(labels[material == i])) for i in range(3, 7)}
+    print(path.stem, counts, len(points) - len(first), "chart splits")
+    assert (
+        counts[3] == 1
+        and counts[4] == 2
+        and counts[5] == counts[6] == int(path.stem.startswith(("m_", "ansprand")))
+    )
+    _, n = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    assert (n == 2).all(), (path, np.unique(n, return_counts=True))
+
+
+if __name__ == "__main__":
+    for path in sorted((Path(__file__).resolve().parents[2] / "public/models/anso").glob("*.json")):
+        check(path)

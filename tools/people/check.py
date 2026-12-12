@@ -152,7 +152,8 @@ audit = """
                             const morph=p.face.geometry.morphAttributes.position[0];
                             const depth=Math.max(...neckCases.get(p).jaw.map(i=>-morph.getY(i)));
                             track(key+'opening',depth*p.face.morphTargetInfluences[0]);
-                        } else track(key+'jaw',p.face.morphTargetInfluences[0]);
+                        }
+                        track(key+'jaw',p.motion.mouth);
                         for(const [i,wrist] of [LeftHand,RightHand].entries()){
                             marker.setFromMatrixPosition(wrist.matrixWorld);
                             p.group.worldToLocal(marker);
@@ -241,11 +242,11 @@ audit = """
     if(!Object.values(movement).every(Number.isFinite)||movement.elbow<.22 ||movement.chest<.12||
        movement.hand<.11||movement.curl<.025||movement.loaded<.064||movement.swing<.04||
        movement.jaw<.54||gripError>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
-    const painted=people.filter(p=>p.study);
-    if(painted.length) {
-        movement.guardJawMetres=minimum('talk/opening');
-        if(!(movement.guardJawMetres>.003 && movement.guardJawMetres<.014))
-            throw Error('Unexpected speech range on the painted guard');
+    const sculpted=people.filter(p=>p.study);
+    if(sculpted.length) {
+        movement.jawMetres=minimum('talk/opening');
+        if(!(movement.jawMetres>.003 && movement.jawMetres<.014))
+            throw Error('Unexpected speech range on a sculpted resident');
     }
     const cloth={maxIdleStep,maxOffset,maxStrain,hits,pinned,shoeContacts,toeSamples,minToeClearance};
     if(!hits || !pinned || !shoeContacts || !toeSamples || minToeClearance<0 || !(maxIdleStep<.0015 && maxOffset>.03 && maxOffset<.19 && maxStrain<.12))
@@ -277,7 +278,9 @@ audit = """
                     a.count===count && a.array.every(Number.isFinite))) throw Error('Invalid figure attributes');
                 const regions=new Set();
                 for(let i=0;i<count;i++)regions.add(brush.getZ(i));
-                if(![0,1,2,3,4,5,6].every(x=>regions.has(x))) throw Error('Missing facial surface');
+                const expected = p.study.family.startsWith('w_') || p.study.family==='monk'
+                    ? [0,1,3,4] : [0,1,3,4,5,6];
+                if(!expected.every(x=>regions.has(x))) throw Error('Missing facial surface');
                 if(distance<3) {
                     const normals=g.morphAttributes.normal;
                     if(!normals || normals.length!==targets.length || !normals.every(a=>
@@ -362,8 +365,8 @@ with sync_playwright() as pw:
     page.goto(args.url.rstrip("/") + "/npc-test.html?view=lineup&t=1" + ("&npc=b" if args.before else "&study=6" if args.guard else ""))
     page.wait_for_function("window.__done", timeout=120000)
     print(page.evaluate("({draws:__stats.calls,triangles:__stats.tris})"))
-    if args.guard and not page.evaluate("!!__api.people[6].study"):
-        raise RuntimeError("Painted guard failed to load")
+    if args.guard and not page.evaluate("__api.people[6].study?.family==='ansprand'"):
+        raise RuntimeError("Sculpted guard failed to load")
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
         for name, z, anim, n in [

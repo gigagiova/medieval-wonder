@@ -219,25 +219,33 @@ Curtis, Anderson, Seims, Fleischer and Salesin, [Computer-Generated Watercolor](
 
 Residents use the coordinates of the unposed garment or skin, so the marks follow the moving surface. Town materials use a lighter wash in world space. Its strength decreases on wet stone. The pass precedes atmospheric fog and leaves the sky and UI alone.
 
-### The guard
+### Continuous hair and moving faces
 
 Only the second post of `aureaGuard` uses [this character](../public/models/anso/CREDITS.md). The other residents retain their own faces. The three-view painting is an art reference. Projecting it onto the moving face left a second set of lid contours and seams at the cheeks, temples and neck. See [matched views and tests](benevento/ansprand/README.md).
 
 The [MakeHuman](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) eyelids and jaw keep their original topology. The socket deformation falls off gradually. Jaw narrowing fades to zero on the centreline to prevent the two halves from crossing. Each section of a curved brow, moustache or beard follows the weighted displacement of the nearest six skin vertices. The exporter bakes both position and normal differences for all six expressions into [glTF morph targets](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#morph-targets). This keeps the lighting on a moving lid in step with the blink.
 
-Local shading follows [Pharr and Green, GPU Gems, chapter 17](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion). Blender traces 64 cosine-weighted rays per vertex out to 42 mm in the rest pose. Short contact shadows are fixed to the surface, so they approximate the moving expression. The runtime shader combines those values with warm and cool light, skin colour variations and fine strokes along the hair. Eye colour, gaze and highlights are confined to the eyeballs.
+Local shading follows [Pharr and Green, GPU Gems, chapter 17](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion). Blender traces 48 cosine-weighted rays per vertex out to 42 mm in the rest pose. Short contact shadows are fixed to the surface, so they approximate the moving expression. The runtime shader combines those values with warm and cool light, skin colour variations and fine strokes along the hair. Eye colour, gaze and highlights are confined to the eyeballs.
 
-Each detail level uses one material and one draw. `_BRUSH` carries oral cavity or hair shading, neck influence and a surface index. UVs carry skin occlusion and eyelid margin, local eye coordinates or the two hair stroke coordinates, depending on the surface. Beyond six metres the game switches to a reduced mesh with the same skeletal binding. Inside 5.3 metres it restores the expressions.
+In [the current cast](benevento/sculpt/README.md), the hairline follows the head surface. Each curve and the scalp shell supply temporary shaping guides. The exporter fills their union on a grid in millimetres. A Gaussian filter softens the intersections before [Flying Edges](https://vtk.org/doc/nightly/html/classvtkFlyingEdges3D.html) extracts a closed surface. The filter width ranges from 1.05 mm on the brows to 3.45 mm on the hair. [Quadric decimation](https://vtk.org/doc/nightly/html/classvtkQuadricDecimation.html) sets the triangle budget. A weighted neighbourhood transfers expression deltas and strand directions to that surface. The brows move individually, and the moustache and beard have independent visibility. Excluding optional facial hair from the skin occlusion bake keeps shaved faces clean.
 
-Run these commands from the repository root with Blender 4.3.2 and the project dependencies installed.
+The exporter computes normals and expression deltas on the joined surface. [xatlas](https://github.com/jpcy/xatlas) creates texture coordinates afterwards. The strand map uses a local approximation to [Cabral and Leedom, Imaging Vector Fields Using Line Integral Convolution](https://doi.org/10.1145/166117.166151). At each texel, sample three scales of 3D noise along a short line tangent to the hair. The sampling position and direction come from the surface in its rest pose. The line is symmetric so reversing a guide preserves the result. Padding reduces leakage across UV charts. The 512² texture stays fixed during movement.
+
+Each head takes one draw per view. `_BRUSH` carries shadow or oral cavity, neck influence and a surface index. UVs hold skin occlusion and lid margin, eye coordinates or hair atlas coordinates. Beyond 4.15 m the game switches to a simpler mesh with the same binding and no strand sampling. Inside 3.65 m it restores the expressions.
+
+The Blender 4.3.2 Python environment needs NumPy, SciPy, Pillow, vtk and xatlas (0.0.11). Run the following from the repository root. Append e.g. `-- m_mid` to the Blender command to rebuild one profile. The topology check uses NumPy and SciPy. The browser checks require Playwright, Chromium and a running Vite dev server.
 
 ```sh
 blender -b -t 3 --python-exit-code 1 -P tools/anso/portrait.py
+python tools/anso/check.py
 npm run build
 npm run dev
 ```
 
-Open `npc-test.html?view=lineup&t=1&cast=soldier:0::0&study=0` for the isolated model. In a second shell run `python tools/people/check.py --url http://localhost:5173 --guard` with Playwright and Chromium installed. This exercises the new face on the last member of the standard lineup and leaves the earlier checks active for the other six.
+```sh
+python tools/people/check.py --url http://localhost:5173 --guard
+python tools/people/eyelids.py --url http://localhost:5173
+```
 
 ## Carved forms and evening light
 
