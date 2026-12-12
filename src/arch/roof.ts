@@ -38,7 +38,15 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
   const tanA = hr / (d / 2);
   const W = w + over * 1.2;
   const sag = R(0.03, 0.12) + (o.sag ?? 0);
-  const top = (lx: number, lz: number) => hr + 0.14 - tanA * Math.abs(lz) - sag * Math.sin(Math.PI * THREE.MathUtils.clamp((lx + W / 2) / W, 0, 1)) * (1 - Math.abs(lz) / run * 0.6);
+  // A loaded ridge settles between the end walls. The unsupported
+  // ends of the rafters turn outward beyond the wall plate.
+  const top = (lx: number, lz: number) => {
+    const q = Math.abs(lz) / run;
+    const bow = Math.sin(Math.PI * THREE.MathUtils.clamp((lx+w/2)/w,0,1));
+    const spring = Math.max(0, Math.abs(lz) - d/2);
+    return hr+.14-tanA*Math.abs(lz)-sag*bow*(1-.85*q)
+      +spring*spring*.45+Math.max(0,Math.abs(lx)-w/2)*.28;
+  };
   // Gable-end walls.
   if (o.gableMat !== null) {
     const s = new THREE.Shape();

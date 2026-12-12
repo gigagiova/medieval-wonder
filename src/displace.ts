@@ -153,8 +153,9 @@ function fieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3)
   }
   // Walls lean more the higher they go.
   const hy = Math.max(0, y);
-  dx += hy * .034 * noise(x / 9 + 5, 0.5, z / 9);
-  dz += hy * .034 * noise(x / 9, 0.5, z / 9 + 5);
+  const lean = hy * .034 + Math.min(6, Math.max(0,hy-1.9)) * .092;
+  dx += lean * noise(x / 9 + 5, 0.5, z / 9);
+  dz += lean * noise(x / 9, 0.5, z / 9 + 5);
   if (m === 'roof') dy -= 0.16 * Math.abs(noise(x / 3, y / 3 + 9, z / 3));
   // Everything near the ground rides the ground's undulation.
   // (Both the street level and the catacomb floor.)

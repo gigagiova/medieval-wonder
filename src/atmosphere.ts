@@ -4,20 +4,23 @@ export const eveningSky = /* glsl */`
 vec3 evening(vec3 rd) {
   float y = max(rd.y,0.);
   float sun = max(0.,dot(rd,uMoonDir));
-  float west = pow(sun,4.);
+  float west = pow(sun,3.);
   float belt = exp(-y*5.);
-  vec3 air = mix(vec3(.088,.147,.236),vec3(.54,.48,.43),belt);
-  air += vec3(.97,.37,.091)*west*exp(-abs(y-.14)*4.);
-  vec2 p=rd.xz/(y+.13)*vec2(.07,.105)+vec2(.00065,.00018)*uTime;
-  vec2 q=p+texture2D(uNoise,p*.64).rg*.17;
+  vec3 air = mix(vec3(.016,.039,.135),vec3(.16,.265,.395),belt);
+  // A wedge of last light against a high, wind-sheared cloud bank.
+  float horizon=exp(-abs(y-.135)*4.25);
+  air+=vec3(2.15,.39,.039)*west*horizon;
+  vec2 p=rd.xz/(y+.18)*vec2(.093,.146)+vec2(.00065,.00018)*uTime;
+  vec2 flow=texture2D(uNoise,p*.75).rg-.5;
+  vec2 q=p+.22*vec2(flow.y,-flow.x);
   vec3 cloud=texture2D(uNoise,q).rgb;
   float detail=texture2D(uNoise,q*3.7-vec2(uTime*.00037,0)).b;
-  float cover=.46*cloud.r+.33*cloud.g+.13*cloud.b+.08*detail;
-  float thickness=smoothstep(.32,.64,cover)*smoothstep(.018,.2,y);
-  vec3 shadow=vec3(.052,.078,.122)+vec3(.108,.095,.12)*belt;
-  vec3 rim=vec3(.78,.335,.15)*west*exp(-abs(cover-.429)*18.);
-  vec3 light=vec3(1.,.59,.25)*(1.6*pow(sun,37.)+5.0*pow(sun,380.));
-  // A low afterglow under a cold bank of cloud, after the sun has set.
-  return mix(air*.39+light*.22, shadow*.29, thickness*.98)+rim*.33;
+  float cover=.49*cloud.r+.32*cloud.g+.12*cloud.b+.07*detail;
+  float thickness=smoothstep(.382,.568,cover)*smoothstep(.012,.14,y);
+  vec3 shadow=mix(vec3(.019,.033,.092),vec3(.133,.043,.109),west);
+  vec3 silver=mix(vec3(.054,.211,.34),vec3(1.47,.38,.046),west);
+  float curl=exp(-abs(cover-.446)*24.);
+  vec3 light=vec3(1.,.53,.15)*(1.9*pow(sun,33.)+5.0*pow(sun,380.));
+  return mix(air*.54+light*.32,shadow*.32,thickness*.97)+silver*curl*(.1+.36*horizon);
 }
 `;

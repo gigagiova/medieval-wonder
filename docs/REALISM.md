@@ -234,3 +234,22 @@ npm run dev
 ```
 
 Open `npc-test.html?view=lineup&t=1&cast=soldier:0::0&study=0` for the isolated model. In a second shell run `python tools/people/check.py --url http://localhost:5173 --guard` with Playwright and Chromium installed. This exercises the new face on the last member of the standard lineup and leaves the earlier checks active for the other six.
+
+## Carved forms and evening light
+
+The village and close-up images from [MediEvil for PS4](https://www.playstation.com/en-us/games/medievil/)
+informed the contrast between warm fire and cool shadows, the grouped locks of hair,
+the upward turn of a roof and the silhouette of a bare bough. No art or models from that game
+are included. The earlier paper study above describes the preceding iteration.
+
+Ansprand now has swept, tapering locks built along curves in Blender, reworked lids,
+cheekbones, nose and jaw and a new three-view texture. The other residents keep their
+scanned mesh families. They use twelve new portrait studies with individual eye, mouth
+and chin registration. The expressions and adult body proportions remain on the resident rig.
+The stylisation of the facial planes, tree growth and roof settlement is an artistic choice.
+
+Torches and low western light pick out warm planes in the street. Cooler skylight catches
+turning edges. The shader preserves reflected light on wet stones and uses less paper tooth.
+The branch and leaf shaders twist both parts of a tree together and reduce the bend before
+distant baked images take over. The three pollards at the gate use tapering branch meshes.
+The parchment map uses the same generated wall segments and openings as the yard planner.

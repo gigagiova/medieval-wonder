@@ -70,7 +70,15 @@ function vertexHooks(sh: THREE.WebGLProgramParametersWithUniforms, leaf: boolean
         float h = max(transformed.y, 0.0);
         float t = uTime;
         vec2 sw = vec2(sin(t * 0.61 + ph) + 0.4 * sin(t * 1.37 + ph * 2.3), sin(t * 0.47 + ph * 1.7) + 0.4 * sin(t * 1.13 + ph)) * h * h * 0.00022 * uWind;
-        transformed.xz += sw;
+        // One twisting spine for both bark and leaf cards. Keep the
+        // root planted. Ease off in the distance before the impostor.
+        float bend = smoothstep(.18,4.1,h)*(1.-smoothstep(24.,54.,distance(cameraPosition,ip)));
+        float twist = bend*(.24*sin(h*.92+ph)+.12*sin(h*1.83-ph));
+        mat2 turn = mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
+        vec2 lean = vec2(sin(ph),cos(ph));
+        transformed.xz = turn*position.xz * (1.+bend*.085) + sw
+          + lean*(.17*h+.51*sin(h*1.16+ph))*bend;
+        transformed.y+=.165*bend*dot(position.xz,lean);
         ${leaf ? 'transformed += vec3(sin(t * 3.1 + dot(position, vec3(2.1, 1.7, 2.9))), sin(t * 2.3 + dot(position, vec3(1.3, 2.9, 1.1))) * 0.6, sin(t * 2.7 + dot(position, vec3(2.7, 1.1, 1.9)))) * 0.035 * clamp(h * 0.15, 0.0, 1.0) * uWind;' : ''}
       }`)
     .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -88,6 +96,13 @@ function fragmentCommon(sh: THREE.WebGLProgramParametersWithUniforms) {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>\n${commonFrag}\n${noiseGLSL}\n${atmosGLSL}`)
     .replace('#include <color_fragment>', '')
+    .replace('#include <opaque_fragment>', `
+      vec3 branchNormal=inverseTransformDirection(normal,viewMatrix);
+      float autumn=smoothstep(-.23,.37,dot(branchNormal,uMoonDir)+branchNormal.y*.38);
+      float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
+      outgoingLight*=mix(vec3(.51,.84,1.22),vec3(1.49,1.14,.79),autumn);
+      outgoingLight+=vec3(.032,.096,.131)*rim*autumn;
+      #include <opaque_fragment>`)
     .replace('#include <fog_fragment>', `
       #if BAKE == 0
         gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWPosV);

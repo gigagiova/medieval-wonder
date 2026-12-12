@@ -100,7 +100,7 @@ gpuUpload(cells.flatMap((c) => c.meshes as THREE.Mesh[]));
 // The key light: the bright, low part of the overcast in the west (~19°),
 // shadowed by the town through the light field (lightfield.ts) rather than
 // a shadow map, so it costs two texture fetches and no extra pass.
-const moon = new THREE.DirectionalLight(0xbcd5ec, 1.6);
+const moon = new THREE.DirectionalLight(0xffd49a, 1.6);
 moon.castShadow = false;
 scene.add(moon, moon.target);
 // Image-based lighting from a real overcast sky over a medieval street (Poly
@@ -111,7 +111,7 @@ scene.add(moon, moon.target);
 // Now that the light field occludes the sky, a hemisphere (sky above, dark
 // earth below) carries most of the sky light again: it lights relief from
 // above; the image keeps only a little diffuse and the reflections.
-const hemi = new THREE.HemisphereLight(0xadc7ef, 0x67594f, 1.2);
+const hemi = new THREE.HemisphereLight(0x8ac4ee, 0x775361, 1.2);
 scene.add(hemi);
 let envReady = false;
 const envLoaded = (async () => {
@@ -431,7 +431,7 @@ composer.addPass(new OutputPass());
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uUnder: shared.uUnder,
     // contrast (S-curve mix), saturation, saturation of warm light, vignette
-    uGrade: { value: new THREE.Vector4(0.48, 0.91, 1.11, 1.04) } },
+    uGrade: { value: new THREE.Vector4(0.39, 1.09, 1.13, 1.06) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform float uUnder; uniform vec4 uGrade;
@@ -473,7 +473,7 @@ const grade = new ShaderPass({
       float warm = smoothstep(0.02, 0.15, col.r - col.b);
       col = mix(vec3(lu(col)), col, mix(uGrade.y, uGrade.z, warm));
       float wash=(1.-warm)*(1.-uUnder)*smoothstep(.028,.23,l)*(1.-smoothstep(.38,.74,l));
-      col*=mix(vec3(1.),vec3(.84,1.009,1.19),wash);
+      col*=mix(vec3(1.),vec3(.89,1.02,1.09),wash);
       col+=vec3(.012,.018,.034)*(1.-smoothstep(.035,.41,l))*(1.-.76*warm);
       col*=mix(vec3(1.),vec3(1.07,1.04,.91),warm*smoothstep(.28,.76,l));
       col *= 1.0 - r * uGrade.w;
@@ -692,7 +692,7 @@ function adaptResolution(frameDt: number) {
 }
 
 // Light levels (also tweakable from the console / screenshot tools via __look).
-const look = { key: 1.08, env: 0.108, hemi: 0.56 };
+const look = { key: 1.63, env: 0.083, hemi: 0.66 };
 const clock = new THREE.Clock();
 const lastWaterSample = new THREE.Vector3(Infinity,0,Infinity);
 let water = 0;
@@ -772,7 +772,7 @@ function frame() {
     tmp.y += Math.sin(t * 11 + c.l.seed * 2) * 0.02;
     light.position.copy(tmp);
     light.color.copy(c.l.color).multiply(fireTint);
-    light.intensity = I * 18;
+    light.intensity = I * 27;
     light.distance = 16 * Math.max(0.4, c.l.intensity);
     shared.uLampPos.value[i].copy(tmp);
     shared.uLampCol.value[i].set(c.l.color.r * I, light.color.g * I, light.color.b * I);

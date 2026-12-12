@@ -177,7 +177,7 @@ export function buildHouse(b: Builder, lot: Lot) {
   // old roofs sag more along the ridge.
   const shU = rand(), sagU = rand();
   const shingle = shU < (front ? 0.06 : h < 6 ? 0.3 : 0.12);
-  const opts = { pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .038 + sagU * .124, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
+  const opts = { pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .122 + sagU * .31, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
   if (rand() < 0.16) {
     const ryL = ryOf(e) + (rand() < 0.5 ? 0 : Math.PI), run = lenV + 0.6, hHigh = h + lenV * 0.28, hLow = h - 0.15;
     tiledLeanTo(acc, lenU + 0.5, run, hHigh, hLow, centre.x, centre.y, ryL, opts.pitch);
@@ -191,9 +191,9 @@ export function buildHouse(b: Builder, lot: Lot) {
       acc.quad(gm, new THREE.Vector3(a.x, h - 0.05, a.y), new THREE.Vector3(q.x, h - 0.05, q.y), new THREE.Vector3(q.x, Math.max(h, yq), q.y), new THREE.Vector3(a.x, Math.max(h, ya), a.y), mid);
     }
   } else if (lenU > lenV || rand() < 0.3) {
-    tiledGable(b, acc, lenU, lenV, lenV * R(0.17, 0.26), centre.x, h, centre.y, ryOf(e), R(0.32, 0.55), opts);
+    tiledGable(b, acc, lenU, lenV, lenV * R(0.22, 0.326), centre.x, h, centre.y, ryOf(e), R(0.42, 0.76), opts);
   } else {
-    tiledGable(b, acc, lenV, lenU, lenU * R(0.17, 0.26), centre.x, h, centre.y, ryOf(n), R(0.32, 0.55), opts);
+    tiledGable(b, acc, lenV, lenU, lenU * R(0.22, 0.326), centre.x, h, centre.y, ryOf(n), R(0.42, 0.76), opts);
   }
   acc.flush(b);
 }

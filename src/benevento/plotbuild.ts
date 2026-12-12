@@ -110,6 +110,28 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     }
   }
   for (const sp of plan.spoil) {
+    // A sawn drum with a torus or a shaft broken across the flutes.
+    // Lower courses sink into the soil. Keep the centre of the pile clear
+    // of loose blocks where the shaft stands.
+    if (Math.sin(sp.x*3.2 + sp.z*1.3) > -.28) {
+      const ry = sp.ry, h = R(.55,1.26), lean = R(-.15,.15);
+      const n = DETAIL.mid ? 7 : 12;
+      flat(b,'block',.92,.29,.92,sp.x,-.12,sp.z,ry);
+      b.geo('marble',new THREE.CylinderGeometry(.37,.38,.16,n),sp.x,.23,sp.z,ry,false,0,0,true);
+      const g = new THREE.CylinderGeometry(.26,.31,h,n);
+      const a = g.attributes.position;
+      for (let i=0;i<a.count;i++) {
+        const y = a.getY(i);
+        if (y>0) a.setY(i,y+a.getX(i)*.67+.06*Math.sin(a.getZ(i)*16));
+      }
+      g.computeVertexNormals();
+      b.geo('marble',g,sp.x,.29+h*.5,sp.z,ry,false,lean,0,true);
+      for (let j=0;j<4;j++) {
+        const t = j*1.68+ry;
+        flat(b,j%2?'brick':'marble',.31,.18,.27,sp.x+.72*Math.cos(t),-.06,sp.z+.72*Math.sin(t),t,false,.21);
+      }
+      continue;
+    }
     // Blocks and broken marble pulled from the ruins, stacked for the builders or the kiln.
     const c = Math.cos(sp.ry), s = Math.sin(sp.ry);
     for (let i = 0; i < 6; i++) {

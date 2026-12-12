@@ -1,5 +1,11 @@
 # Beneventum • 12 December 2026
 
+See the [street and character comparisons](benevento/evening/README.md) and
+[art direction notes](REALISM.md#carved-forms-and-evening-light).
+Run `npx tsx tools/count-yards.ts` to count the generated remains in yard plans
+and `npx tsx tools/check-plan-access.ts` to check traced road connections.
+The gate verge in `src/benevento/traiana-yard.ts` is a separate authored scene.
+
 See the [current overview](../README.md) and [same-view captures](benevento/dusk/README.md).
 Keep the registered footprints in geo.json and layout.ts. The new paper plan in
 src/map.ts caches the penwork and washes on one sheet, then redraws labels and

@@ -28,11 +28,16 @@ def sculpt(v):
     plane = smooth((z + 34) / 28)
     nose = np.exp(-((x / 16) ** 2) - ((y + 35) / 24) ** 2) * plane
     corner = np.exp(-(((a - 23) / 11) ** 2) - ((y + 65) / 16) ** 2) * plane
-    smile = (1.1 + np.sign(x) * 0.52) * corner
-    extension = lower * plane * smooth((-y - 73) / 32) * 12
-    X = (x + (x - np.sign(x) * eyeX) * 0.14 * socket) * (1 + 0.05 * temple) * (1 + 0.088 * lower)
-    Y = y + 0.35 * (y + 2) * socket + smile - extension
-    Z = z + 93 + nose * 12 + extension * 0.52
+    smile = (2.5 + np.sign(x) * 1.0) * corner
+    extension = lower * plane * smooth((-y - 73) / 32) * 6
+    X = (x + (x - np.sign(x) * eyeX) * 0.36 * socket) * (1 + 0.05 * temple) * (1 + 0.088 * lower)
+    Y = y + 0.84 * (y + 2) * socket + smile - extension
+    Z = z + 93 + nose * 21 + extension * 1.72
+    # Lift the outer cheek planes, sweep back the jaw and tip the nose.
+    cheek = plane * np.exp(-((a - 44)/17)**2 - ((y + 22)/14)**2)
+    X += np.sign(x) * (5 * cheek - 7 * lower * plane) + nose * 1.5
+    Y += cheek * 4 - nose * 6 + socket * np.sign(x) * 1.8
+    Z += cheek * 6
     # Carry the trunk under the opening. Preserve the donor's continuous
     # mandible, throat, nape and shoulder topology.
     shirt = smooth((-y - 105) / 73)
@@ -92,14 +97,16 @@ def anatomy(body, eyes):
     # painted front study. Keep the native expression surface under the UVs.
     a = np.abs(x)
     orbit = np.exp(-(((a - eyeX) / 21) ** 4) - ((y + 2) / 13) ** 4)
-    centre = 255 + 4 * np.exp(-(((y + 42) / 30) ** 2))
-    u = centre + x * 2.52 + (x - np.sign(x) * eyeX) * 0.46 * orbit
-    h = (
-        393
-        - y * 2.37
-        + np.interp(y, [-121, -106, -80, -69, -50, -39, -18, 0, 64, 110], [13, 42, 6, 0, 5, 12, 7, -2, 1, 0])
-    )
-    h += orbit * (y + 2) * (-1.13) - np.sign(x) * 2
+    u = 257 + x * 2.10 + (x - np.sign(x)*eyeX)*.55*orbit + smooth((-y-10)/44)*6
+    u += x * .53 * smooth((-y-19)/29) * (1-.48*smooth((-y-73)/29))
+    h = np.interp(y, [-220,-130,-106,-78,-65,-51,-38,-19,0,24,62,115],
+                     [772,692,636,546,506,483,452,420,361,293,213,92])
+    h -= 5 * np.sign(x) * smooth((y+43)/30)
+    # Project the skin progressively around the eyeball. Keep the vertical
+    # coordinate monotone across both lids to avoid a second eyebrow.
+    sockets = np.interp(y, [-42,-29,-17,-10,-5,-2,2,6,15,24,45],
+                         [465,432,405,394,383,369,343,329,309,293,249])
+    h += (sockets - 6*np.sign(x) - h) * np.exp(-((a-eyeX)/21)**4) * smooth((y+45)/16) * smooth((53-y)/19)
     # Keep the dark contour hugging the eyelids. No iris paint on the skin.
     inner = np.r_[469:476, 481, 487, 493, 497:500, 514:711]
     mirror = KDTree(len(v))
@@ -154,23 +161,23 @@ def curls():
             bang = max(0, f)
             end = 2.06 - 0.78 * f - 0.26 * bang**2 + 0.056 * sin(a * 6 + 0.18)
             phi = 0.003 + t * end
-            theta = a + 0.068 * sin(4 * phi + 2 * a)
+            theta = a + 0.08 * sin(4 * phi + 2 * a)
             fly = (
                 sin(8 * theta - 3 * phi) + 0.61 * cos(17 * theta + 7 * phi) + 0.42 * sin(26 * theta - 8 * phi)
             )
             wave = 1 + (0.048 * fly + 0.036 * cos(7 * phi + theta * 2)) * sin(phi)
             dx = sin(theta) * sin(phi)
             dz = cos(theta) * sin(phi)
-            x = 93 * wave * dx
+            x = 99 * wave * dx
             z = 3 + (109 if dz > 0 else 112) * wave * dz
-            y = 6 + 116 * cos(phi) + 5 * fly * sin(phi) ** 2 + 6 * sin(8 * phi) * cos(theta * 4)
+            y = 7 + 121 * cos(phi) + 5 * fly * sin(phi) ** 2 + 6 * sin(8 * phi) * cos(theta * 4)
             # Compress just above the ears, then turn under at the hairline.
-            ear = exp(-(((z + 8) / 34) ** 2) - ((y + 18) / 30) ** 2)
-            x *= 1 - 0.32 * ear
+            ear = exp(-(((z + 8) / 39) ** 2) - ((y + 18) / 36) ** 2)
+            x *= 1 - 0.5 * ear
             tuck = t**10
-            x *= 1 - 0.32 * tuck
-            z *= 1 - 0.31 * tuck
-            y -= tuck * 10
+            x *= 1 - 0.18 * tuck
+            z *= 1 - 0.23 * tuck
+            y -= tuck * 15
             pts.append([x, y, z])
             if j:
                 k = (j - 1) * cols + i
@@ -180,84 +187,42 @@ def curls():
 
 
 def tendrils():
-    # Frayed contours from the painting, wrapped over curved wisps
-    # and tucked back into the underlying volume at the root.
-    def wisp(box, project, n=10, m=6):
-        pts = []
-        faces = []
-        tex = []
-        x1, y1, x2, y2 = box
+    # Swept locks with a curved spine and a ridged cross section. Roots
+    # overlap the cap, each tapered tip throws a different silhouette.
+    def tuft(path, r, axis, tone):
+        pts, faces, tex = [], [], []
+        p = np.asarray(path, float)
+        n, k = 12, 10
         for i in range(n + 1):
-            for j in range(m + 1):
-                u, v = i / n, j / m
-                x = x1 + u * (x2 - x1)
-                y = y1 + v * (y2 - y1)
-                pts.append(project(x, y, u, v))
-                tex.append((x, y))
-                if i and j:
-                    k = len(pts) - 1
-                    faces.append([k - m - 2, k - 1, k, k - m - 1])
-        add(pts, faces, np.tile([0, 0, 3], (len(pts), 1)), tex=tex)
-
-    # Each stroke has its own bend and orientation. Short arcs around the
-    # temples maintain the silhouette when seen edge on.
-    for x1, x2, z in [(126, 307, 42), (283, 427, 30), (47, 171, 20)]:
-
-        def crest(x, y, u, v):
-            return [
-                (x - 254) * 0.397,
-                (385 - y) * 0.404,
-                z + 17 * sin(pi * u) - 42 * v**2 - 19 * (1 - v) ** 3,
-            ]
-
-        wisp((x1, 74, x2, 199), crest)
-    for side in [-1, 1]:
-
-        def temples(x, y, u, v):
-            return [
-                side * ((254 - x) * 0.392 - 3 * sin(pi * v) - 9 * u**5),
-                (395 - y) * 0.38,
-                14 + 20 * u - 22 * v + 9 * sin(5 * v),
-            ]
-
-        wisp((2, 181, 104, 411), temples, 6, 14)
-
-        def behind(x, y, u, v):
-            return [
-                side * ((1290 - x) * 0.391 - 2 * sin(pi * v)),
-                (390 - y) * 0.38,
-                -13 - 42 * u + 8 * sin(6 * v),
-            ]
-
-        wisp((1045, 151, 1168, 397), behind, 6, 14)
-
-        def nape(x, y, u, v):
-            return [
-                side * (40 + 13 * sin(pi * u) - 28 * v**3),
-                (389 - y) * 0.402,
-                (809 - x) * 0.418 + v**4 * 28,
-            ]
-
-        wisp((896, 396, 1042, 653), nape, 8, 10)
-
-        def profile(x, y, u, v):
-            return [side * (24 + 20 * sin(pi * u) + 14 * v), (390 - y) * 0.38, (793 - x) * 0.409]
-
-        wisp((845, 89, 1041, 314), profile, 8, 10)
-
-        def brow(x, y, u, v):
-            return [
-                side * (17 + 23 * sin(pi * v) + 10 * u - 7 * u**6),
-                (390 - y) * 0.395,
-                (796 - x) * 0.39 - 25 * u**3,
-            ]
-
-        wisp((496, 120, 694, 279), brow, 8, 10)
-
-    def tail(x, y, u, v):
-        return [(1288 - x) * 0.38, (385 - y) * 0.381, -80 + 37 * v**3 + 35 * (2 * u - 1) ** 2]
-
-    wisp((1126, 467, 1456, 649), tail, 16, 8)
+            t = i/n
+            u = 1-t
+            q = u**3*p[0]+3*u*u*t*p[1]+3*u*t*t*p[2]+t**3*p[3]
+            d = u*u*(p[1]-p[0])+2*u*t*(p[2]-p[1])+t*t*(p[3]-p[2])
+            d /= np.linalg.norm(d)
+            v = np.cross(d, axis)
+            v /= np.linalg.norm(v)
+            w = np.cross(d, v)
+            radius = r * (.64+.57*sin(pi*t)) * (1-.98*t**2)
+            for j in range(k):
+                a = j*2*pi/k
+                offset = radius * (v*cos(a)+.83*w*sin(a))
+                pts.append((q+offset)*[.88,.84,.96])
+                tex.append([t,tone+.23*sin(2*a+1.5*t)+.12*cos(a*3-2*t)])
+                if i:
+                    m = (i-1)*k+j
+                    l = (i-1)*k+(j+1)%k
+                    faces.append([m,l,l+k,m+k])
+        add(pts,faces,np.tile([0,0,3],(len(pts),1)),tex=tex)
+    tuft([[-50,59,42],[-122,116,39],[-42,161,64],[18,130,61]],29,[0,0,1],.85)
+    tuft([[12,108,43],[84,114,45],[79,153,4],[39,139,23]],28,[0,0,1],.68)
+    tuft([[17,75,71],[19,136,103],[-67,115,118],[-26,60,104]],29,[0,0,1],.92)
+    for side in [-1,1]:
+        for z,dy,size in [(42,-4,28),(-2,24,32),(-47,-3,27)]:
+            top = 65 + dy + 9 * side
+            tuft([[side*50,top,z],[side*101,top-39,z+7],[side*119,top-9,z],[side*100,top+23,z]],size,[0,0,1],.78)
+        tuft([[side*57,46,-48],[side*116,10,-59],[side*97,-36,-73],[side*78,-9,-88]],26,[0,0,1],.58)
+        tuft([[side*41,6,-75],[side*72,-65,-53],[side*102,-61,-62],[side*90,-39,-50]],24,[0,0,1],.59)
+        tuft([[side*32,49,-92],[side*101,5,-105],[side*17,-15,-122],[side*48,-44,-98]],21,[0,0,1],.73)
 
 
 def geometry():

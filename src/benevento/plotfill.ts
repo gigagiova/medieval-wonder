@@ -229,6 +229,31 @@ function makePlan(p: PlotInput): PlotPlan {
   if (p.well) take(p.well[0], p.well[1], 1.6);
 
   const big = area > 900, mid = area > 380;
+  // Traces of an earlier room put back to work as yard boundaries.
+  // Keep the long axis of the parcel and reserve a whole circle before
+  // laying out the beds, trees or huts. F already excludes roads and doors.
+  const working = p.kind !== 'coemeterium' && p.kind !== 'ruina' && p.kind !== 'calcaria';
+  if (working && area > 35) {
+    const count = Math.min(5, Math.ceil(area / 310));
+    const ry = -Math.atan2(lz, lx);
+    for (let i = 0; i < count; i++) {
+      const radius = R(1.8, 3.65);
+      const q = pick(radius, 'wall', 48) ?? pick(1.58, 'wall', 44);
+      if (!q) break;
+      const a = Math.min(radius, clearAt(q.x,q.z) - .18);
+      const b = a * .66;
+      const tall = a > 2.45 && rand() < .37;
+      const height = tall ? R(3.2, 4.5) : R(1.05, 2.48);
+      const brick = rand() < .52;
+      const sign = rand() < .5 ? -1 : 1;
+      out.ruins.push({x:q.x, z:q.z, L:a*1.76, ry, h:height, open:tall ? R(1.46,1.93) : 0, brick});
+      if (rand() < .74) {
+        out.ruins.push({x:q.x+sign*(b*lx-lz*a*.28), z:q.z+sign*(b*lz+lx*a*.28),
+          L:a*.59, ry:ry+Math.PI/2, h:R(.85,Math.min(2.5,height+.15)), brick, open:0});
+      }
+      take(q.x,q.z,a);
+    }
+  }
   switch (p.kind) {
     case 'orto': {
       // A kitchen garden: dug beds of winter greens (cabbage, leeks, beet), a tool shed
@@ -394,6 +419,27 @@ function makePlan(p: PlotInput): PlotPlan {
       weeds(3, ['grass_medium_02', 'weed_plant_02']);
       tufts(0.2);
       break;
+    }
+  }
+  // Remaining pockets take sorted stone, split fuel and small groups
+  // of domestic objects. Keep the churchyards and planted rows intact.
+  if (working && !out.beds.length && !out.vines.length) {
+    for (let i = 0; i < Math.min(8, Math.ceil(area / 110)); i++) {
+      const q = pick(1.05, 'wall', 48);
+      if (!q) break;
+      const e = edge(q.x, q.z);
+      const ry = -Math.atan2(e.ez, e.ex);
+      if (rand() < .45) out.woodpiles.push({ x:q.x, z:q.z, ry });
+      else out.spoil.push({ x:q.x, z:q.z, ry });
+      take(q.x, q.z, 1.11);
+    }
+    for (let i = 0; i < Math.min(5, Math.ceil(area / 165)); i++) {
+      const q = pick(.47, 'wall', 40);
+      if (!q) break;
+      const e = edge(q.x,q.z);
+      prop(rand() < .45 ? 'wicker_basket_02' : 'wooden_bucket_01', q.x,q.z,R(.82,1.08));
+      prop('nettle_plant',q.x+.42*e.ex,q.z+.42*e.ez,R(1.3,2.4));
+      take(q.x,q.z,.6);
     }
   }
   return out;

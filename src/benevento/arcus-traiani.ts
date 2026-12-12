@@ -1,3 +1,4 @@
+import { traianaYard } from './traiana-yard';
 import * as THREE from 'three';
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js';
 import fontData from 'three/examples/fonts/optimer_regular.typeface.json';
@@ -143,5 +144,6 @@ export function arcusTraiani(b: Builder) {
   brazier(b, -3.05, -6.0);
   torch(b, OW/2, 2.72, 1.7, -Math.PI/2);
   torch(b, -W / 2 - 0.1, 3.2, -D / 2 + 0.6, -Math.PI / 2);
+  traianaYard(b);
   markReadable('sesualdus', W / 2 + 0.2, 1.6, -D / 2 - 0.3);
 }

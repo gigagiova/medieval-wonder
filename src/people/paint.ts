@@ -68,7 +68,9 @@ export function paint(m: MeshStandardMaterial, surface: 'wool' | 'face' | 'skin'
       pigment = mix(outgoingLight,pigment,.24) + soft * (.36+.18*cover);`
           : ''
       }
-      outgoingLight=onPaper(max(vec3(0.),pigment),p,1.-grazing,${surface === 'wool' ? '1.24' : '.62'});
+      vec3 contourLight=mix(vec3(.015,.035,.065),vec3(.091,.205,.298),smoothstep(-.34,.72,nw.y-.56*nw.x));
+      pigment+=contourLight*pow(clamp(grazing,0.,1.),3.1);
+      outgoingLight=onPaper(max(vec3(0.),pigment),p,1.-grazing,${surface === 'wool' ? '.46' : '.18'});
     }
     #include <opaque_fragment>`,
     );

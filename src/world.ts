@@ -437,7 +437,7 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind })),
-    plots: lay.plots.map((p) => ({ pts: p.pts, kind: p.kind })),
+    plots: lay.plots.map((p) => ({ pts: p.pts, kind: p.kind, ruins: planPlot(p).ruins })),
     /** The traced building footprints, as built (the parchment inks them one by one). */
     houses: lay.lots.map((l) => l.c.map((p) => [p.x, p.y] as P2)),
     landmarks,

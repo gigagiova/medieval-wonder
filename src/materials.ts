@@ -47,7 +47,7 @@ export const shared = {
   uTime: { value: 0 },
   uLampPos: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3(0, -999, 0)) },
   uLampCol: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3()) },
-  uFogCol: { value: new THREE.Color(0.065, 0.098, 0.147) },
+  uFogCol: { value: new THREE.Color(0.028, 0.093, 0.156) },
   uUnder: { value: 0 },
   // The key light: the bright part of the overcast in the west, low (~19°).
   uMoonDir: { value: new THREE.Vector3(-0.86, 0.33, 0.36).normalize() },
@@ -59,7 +59,7 @@ export const shared = {
   // Light field (see lightfield.ts): baked sun shadow height + mean town heights.
   uLF: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
   uLFBox: { value: new THREE.Vector4(0, 0, 1, 0) },
-  uFogK: { value: new THREE.Vector4(0.010, 0.016, 0.105, 50) },
+  uFogK: { value: new THREE.Vector4(0.0085, 0.015, 0.143, 38) },
 };
 
 
@@ -184,7 +184,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = S.rough;')
       .replace(
         '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>\n normal = normalize(mat3(viewMatrix) * S.nrm) * faceDirection;`,
+        `#include <normal_fragment_maps>\n normal = normalize(mat3(viewMatrix) * mix(nW, S.nrm, .72+.22*S.wet)) * faceDirection;`,
       )
       .replace('#include <lights_fragment_begin>', lightsBegin)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -204,10 +204,24 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
           reflectedLight.indirectSpecular *= specK * so;
         }`)
       .replace('#include <opaque_fragment>', `
-        // The town takes a lighter wash than the figures. Pigment collects
-        // in dry stone joints, leaving wet reflections and the sky clear.
-        float toothStrength = (.42+.23*(1.-sAO))*(1.-.8*S.wet);
-        outgoingLight = onPaper(outgoingLight, vWPos*.117, abs(dot(normal,normalize(vViewPosition))), toothStrength);
+        // Broad colour planes with a cool turning edge. Retain local
+        // fire, window emission and the clear glints of the wet stones.
+        vec3 shape = normalize(mix(nW,S.nrm,.32));
+        float lightSide = dot(shape,uMoonDir)*.72+shape.y*.49;
+        float plane = smoothstep(-.12,.26,lightSide);
+        vec3 hue = mix(vec3(.62,.84,1.22),vec3(1.24,1.11,.95),plane);
+        float warm = smoothstep(.018,.19,outgoingLight.r-outgoingLight.b);
+        float facing = abs(dot(normal,normalize(vViewPosition)));
+        float edge = pow(max(0.,1.-facing),3.) * smoothstep(-.05,.77,lightSide);
+        vec3 body = outgoingLight * mix(hue,vec3(1.08,1.,.87),warm);
+        #if MAT == 4
+          body *= vec3(1.4,.89,.77);
+        #elif MAT == 3
+          body *= vec3(1.25,1.025,.88);
+        #endif
+        vec3 glint = vec3(.075,.173,.28)*edge*sAO*(1.-uUnder);
+        outgoingLight = mix(body+glint,outgoingLight,S.wet*.85);
+        outgoingLight = onPaper(outgoingLight,vWPos*.117,facing,.15*(1.-S.wet));
         #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWPos);');
   };

@@ -38,13 +38,17 @@ export function residentAssets() {
     }
   }
 
+  // The guard's texture coordinates and sculpt change together. Keep
+  // cached images from an older build off newly registered meshes.
+  const version = import.meta.env.RESIDENT_BACKUP.split('-').pop();
+  const versioned = (path: string) => './' + path.split('?')[0] + '?v=' + version;
   const images = new TextureLoader();
   function texture(path: string) {
     async function read(retry: boolean) {
       let timer: number | undefined;
       try {
         return await Promise.race([
-          images.loadAsync('./' + path + (retry ? '?retry=1' : '')),
+          images.loadAsync(versioned(path) + (retry ? '&retry=1' : '')),
           new Promise<never>((_, reject) => {
             timer = window.setTimeout(() => reject(Error('Timed out loading ' + path)), 12000);
           }),
@@ -82,7 +86,7 @@ export function residentAssets() {
 
   function model(path: string) {
     const parse = (data: string) => loader.parseAsync(data, '');
-    return recover(path, async retry => parse(await download('./' + path, 12000, retry)), parse);
+    return recover(path, async retry => parse(await download(versioned(path), 12000, retry)), parse);
   }
   return { model, texture };
 }

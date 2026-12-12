@@ -40,7 +40,7 @@ export async function loadResidents(get: Load) {
     }),
     ...[...portraits, 'hand', 'hand_far'].map(async (id) => {
       if (meshes.has(id)) return;
-      const { scene } = await assets.model('models/people/' + id + '.json' + (portraits.includes(id) ? '?v=cervical2' : ''));
+      const { scene } = await assets.model('models/people/' + id + '.json');
       const mesh = scene.getObjectByProperty('isMesh', true) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
       if (!mesh) throw Error('Missing portrait ' + id);
       const g = mesh.geometry;

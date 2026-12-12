@@ -5,18 +5,18 @@ import { skinMaterial } from '../npc/scan';
 // the original atlas, independent of the resolution of the shipped WebP.
 // Left pupil, right pupil, mouth centre and chin.
 const studies = [
-  [197, 212, 332, 211, 265, 357, 455],
-  [701, 202, 839, 201, 774, 338, 471],
-  [1221, 205, 1357, 204, 1295, 342, 467],
-  [191, 737, 336, 735, 264, 885, 971],
-  [706, 740, 847, 739, 777, 876, 964],
-  [1223, 731, 1362, 730, 1297, 872, 972],
-  [205, 215, 332, 209, 274, 340, 450],
-  [703, 195, 838, 193, 773, 343, 469],
-  [1221, 205, 1361, 202, 1295, 343, 452],
-  [201, 729, 332, 722, 271, 862, 975],
-  [704, 728, 841, 726, 780, 876, 966],
-  [1221, 747, 1355, 737, 1293, 878, 968],
+  [206, 206, 324, 206, 267, 344, 429],
+  [707, 197, 832, 197, 772, 321, 457],
+  [1228, 201, 1356, 201, 1291, 327, 455],
+  [1737, 219, 1863, 219, 1802, 349, 429],
+  [206, 733, 328, 733, 270, 853, 931],
+  [720, 727, 843, 727, 781, 850, 939],
+  [1232, 721, 1354, 717, 1296, 832, 929],
+  [1735, 703, 1857, 703, 1799, 844, 980],
+  [204, 1229, 331, 1229, 263, 1356, 1458],
+  [721, 1238, 844, 1236, 789, 1366, 1461],
+  [1226, 1245, 1352, 1245, 1288, 1379, 1457],
+  [1740, 1256, 1863, 1247, 1810, 1368, 1462],
 ];
 const lips: Record<string, number[]> = {
   nathan: [-2, -9, -52],
@@ -64,10 +64,7 @@ export function portraitMaterial(
         : beard < 0.65
           ? [6, 0, 9, 1]
           : [7, 1, 9];
-  // Study 9 has a fixed squint that fights the eyelid animation.
-  // Substitute at that slot so other residents keep their faces.
-  const study = choices[Math.floor(seed * choices.length)];
-  const index = study === 9 ? 1 : study;
+  const index = choices[Math.floor(seed * choices.length)];
   const [lx, ly, rx, ry, mx, my, cy] = studies[index];
   // Median cheek swatches measured on the two rows of portrait studies.
   // Adapt their skin to the live scan in linear light. Preserve inks and
@@ -127,9 +124,15 @@ export function portraitMaterial(
       vec3 mm=vPortrait;
       vec2 eye=mm.xy-(mm.x<0.?uEyeXY.xy:uEyeXY.zw);
       float front=smoothstep(28.,74.,mm.z);
+      // Shape the brow ridge, bridge, cheek and chin in bind space.
+      float nose=front*exp(-pow(abs(mm.x)*.067,2.)-pow(abs(mm.y-24.)*.041,2.));
+      transformed.z+=.001*nose*(6.+12.*uProfile.x);
+      float cheek=front*(1.-smoothstep(4.,28.,length(eye-vec2(7.*sign(mm.x),-18.))));
+      transformed.x+=.005*sign(mm.x)*cheek;
+      transformed.z+=.004*cheek;
       float brow=front*(1.-smoothstep(3.,18.,abs(eye.y-14.)))*(1.-smoothstep(14.,33.,abs(eye.x)));
       float lead=sign(mm.x)*uProfile.z;
-      transformed.y+=.001*brow*(uExpression*(3.4+lead*4.)+lead);
+      transformed.y+=.001*brow*(uExpression*(5.5+lead*5.)+lead);
       // Raise one corner as a speaker begins a phrase. The jaw morph
       // supplies the opening and closing of the entire mouth.
       float lip=front*(1.-smoothstep(3.,19.,length(mm.xy-vec2(sign(uProfile.x)*18.,-1.))));
@@ -172,8 +175,8 @@ export function portraitMaterial(
       // cheek instead of sampling the ear or loose hair beside it.
       xy.x=mix(xy.x,uMouth.x,.21*smoothstep(.21,1.52,down)*smoothstep(26.,56.,abs(vPortrait.x)));
       vec2 p=vPortrait.xy-(vPortrait.x<0.?uEyeXY.xy:uEyeXY.zw);
-      float edge=p.x*p.x/256.;
-      float socket=1.-smoothstep(.34,1.,edge+p.y*p.y/80.);
+      float edge=p.x*p.x/339.;
+      float socket=1.-smoothstep(.34,1.,edge+p.y*p.y/108.);
       xy-=vec2(gaze.x,-gaze.y)*scaleX*socket*.83;
       // Carry sideburns around the jaw without stretching the front
       // painting across surfaces that face away from the portrait.
@@ -185,14 +188,14 @@ export function portraitMaterial(
       // Keep each scan's original hairline above the brow ridge.
       float temple=1.-smoothstep(37.,59.,abs(vPortrait.x)+.2*max(0.,vPortrait.y-70.));
       float jaw=smoothstep(uLips.z-6.,uLips.z+6.,vPortrait.y);
-      float cover=temple*jaw*smoothstep(30.,60.,vPortrait.z)*(1.-smoothstep(13.,26.,p.y));
+      float cover=temple*jaw*smoothstep(30.,60.,vPortrait.z)*(1.-smoothstep(18.,34.,p.y));
       float ink=smoothstep(.04,.4,painted.r)*(1.-smoothstep(.59,.94,painted.r));
       vec3 adjusted=painted*mix(vec3(.9,1.04,1.15),min(uGain,vec3(1.2,1.5,3.2)),ink*.76);
       // Let the original planes show at the outer cheeks and hairline.
       float features=max(1.-smoothstep(11.,21.,length(p)),
                          1.-smoothstep(14.,32.,length(vPortrait.xy-uLips.xy)));
       float whiskers=smoothstep(.77,1.18,down)*(1.-smoothstep(.045,.19,painted.g));
-      cover*=mix(.69,1.,max(whiskers,features));
+      cover*=mix(.89,1.,max(whiskers,features));
       diffuseColor.rgb=mix(diffuseColor.rgb,adjusted,cover);
       if (vPortrait.z>39. && abs(p.x)<20. && abs(p.y)<13.) {
         // The eyelid covers the painted eye only during a blink.
@@ -210,6 +213,13 @@ export function portraitMaterial(
       float throat = (1.-smoothstep(-40.,4.,vPortrait.y))*(1.-smoothstep(34.,75.,vPortrait.z));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.145,.082)*diffuse,throat);
       float hair=smoothstep(104.,132.,vPortrait.y)+smoothstep(46.,78.,abs(vPortrait.x))*smoothstep(34.,94.,vPortrait.y);
+      // Wrap the swept locks of the same character across the hair cap.
+      // The donor hairline still determines where skin gives way to hair.
+      float crown=smoothstep(90.,132.,vPortrait.y);
+      float locks=clamp(max(crown,hair*.78),0.,1.)*(1.-smoothstep(.036,.16,diffuseColor.g));
+      vec2 headUV=vec2(.5+vPortrait.x*.0036,.18-.0013*(vPortrait.y-111.)+.00058*vPortrait.z);
+      vec3 curl=texture2D(uStudy,(uCell+clamp(headUV,vec2(.18,.058),vec2(.82,.258)))/vec2(4.,3.)).rgb;
+      diffuseColor.rgb=mix(diffuseColor.rgb,curl,locks*.81);
       float ash=clamp(hair,0.,1.)*uGrey*(1.-smoothstep(.055,.15,diffuseColor.g));
       diffuseColor.rgb=mix(diffuseColor.rgb,.057+1.62*diffuseColor.rgb,ash);
       // Use the captured hairline and brows. Vary the tint of dark hair

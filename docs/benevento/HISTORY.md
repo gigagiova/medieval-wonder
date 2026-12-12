@@ -905,3 +905,25 @@ The recorded stride is a modern performance from [the CMU Graphics Lab](../../pu
 ### Ansprand at the gate
 
 **Artistic hypothesis.** This guard is fictional. His features, uncovered head, close beard and dress illustrate one interpretation of the [clothing and population notes](PEOPLE.md). The rough paper effect is a presentation choice. It does not imply paper was a local painting support in AD 700.
+
+### Working yards and the Via Traiana
+
+**Attested in Benevento.** The account of the early medieval town in
+[Treccani, *Benevento*](https://www.treccani.it/enciclopedia/benevento_(Enciclopedia-dell%27-Arte-Medievale)/)
+describes both the encroachment of the countryside and the reuse of classical structures.
+[Rotili, *I Longobardi, Benevento*](https://www.treccani.it/enciclopedia/l-europa-tardoantica-e-medievale-i-longobardi-benevento_(Il-Mondo-dell%27Archeologia)/)
+discusses dwellings amongst the remains of the theatre and surviving Roman insulae,
+masonry stairs and timber houses. The theatre lay outside the circuit shown in this game.
+
+**Later evidence.** Two charters in the *Chronicon Sanctae Sophiae* describe
+[a small vineyard](https://fiscus.unibo.it/en/documents/doc1375.html) and
+[a house with open ground](https://fiscus.unibo.it/en/documents/doc1399.html)
+inside Benevento in 881. They help explain the mixture of urban and rural land uses.
+They cannot locate individual gardens or walls in 700.
+
+**Reconstruction hypothesis.** Many yards now contain a length of earlier masonry
+or the corner of a roofless room. The gaps between gardens and houses hold sorted
+building stone, broken shafts, fuel and vessels. The ruined bays, pollards, handcart
+and supplies beside Porta Aurea are invented arrangements on the road margins.
+Their locations and quantities express an interpretation of daily life. Archaeology does
+not establish this level of detail. The registered urban footprint and the arch itself retain their positions.

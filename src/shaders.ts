@@ -109,7 +109,7 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   float md = dot(rd, uMoonDir);
   // (the key light's own glow in the mist is added by the shaft pass, where it reaches)
   float fwd = 0.85 + 0.15 * pow(max(md, 0.0), 4.0);
-  vec3 fogC = uFogCol * fwd * mix(vec3(0.93, 0.97, 1.05), vec3(1.39, 1.05, 0.81), pow(max(md, 0.0), 3.));
+  vec3 fogC = uFogCol * fwd * mix(vec3(0.93, 0.97, 1.05), vec3(4.9, 1.05, 0.55), pow(max(md, 0.0), 4.));
   fogC *= 0.86 + 0.14 * smoothstep(-0.25, 0.3, rd.y);
   // The mist in a nave or a deep lane is not lit by the open sky: dim it by
   // what the sky can reach a few metres along the ray (one fetch).

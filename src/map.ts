@@ -259,6 +259,24 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     wobblyPath(ctx,points,rnd,1.42,true);ctx.fill();
     wobblyPath(ctx,points,rnd,.48,true);ctx.stroke();
   }
+  // Short broken strokes for the surviving Roman walls. Leave actual
+  // gaps in the ink for the openings, and keep the survey legible below.
+  ctx.save();
+  ctx.strokeStyle='#63371fb0';
+  ctx.lineWidth=Math.max(.68,k*.79);
+  ctx.lineCap='round';
+  ctx.beginPath();
+  for(const plot of d.plots) for(const w of plot.ruins) {
+    const end=(u:number)=>P(w.x+Math.cos(w.ry)*u,w.z-Math.sin(w.ry)*u);
+    ctx.moveTo(...end(-w.L/2));
+    if(w.open) {
+      ctx.lineTo(...end(-w.open/2));
+      ctx.moveTo(...end(w.open/2));
+    }
+    ctx.lineTo(...end(w.L/2));
+  }
+  ctx.stroke();
+  ctx.restore();
   // Fine pen hatching in the larger fields, clipped to their boundaries.
   ctx.lineWidth=.48;ctx.strokeStyle='#56391c8c';
   for(const plot of d.plots){
