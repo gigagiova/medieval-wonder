@@ -206,11 +206,7 @@ export function tailor(rig: Rig, o: Pattern) {
     [1.445, 0.107, 0.079],
     [1.458, 0.084, 0.073],
     [1.466, 0.066, 0.058],
-    [1.468, 0.054, 0.045],
-    // Fold the top edge under so the shirt has a lining inside the neck.
-    [1.471, 0.051, 0.043],
-    [1.468, 0.046, 0.038],
-    [1.46, 0.037, 0.031],
+    [1.468, 0.051, 0.044],
   ];
   // Sample along the warp more densely where fabric is compressed.
   const insert = (grid: number[][], limit: number) => {

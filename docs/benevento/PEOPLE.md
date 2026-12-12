@@ -248,7 +248,9 @@ the cemetery with an old man; an old woman at the walnut stump; a goatherd boy a
 
 People exist only near the player: stations within 100 m (put away beyond 125 m), walkers made on a
 street 40–95 m away, preferably behind the player or far into the fog, put away beyond 120 m. At most
-24 people (18 on phones / small screens), one made every ~0.1 s. Six [illustrated heads](cast/README.md) share the garment skeleton. Each has a reduced street mesh and an expressive close mesh. Variety comes from dyes, fabric kinds, skin, hair and beard, size
+24 people (18 on phones / small screens), one made every ~0.1 s. Bodies are the five scans; clothes are
+the tailored outfit/body pairings of `src/npc.ts` plus two new cuts (`robe` on two bodies, `robeCloak` on
+one; ~0.15–0.2 s each at load). Variety comes from dyes, fabric kinds, skin, hair and beard, size
 (children), and gear (staff, apron, brooch, scrip, belt set, caps, helmets, baskets, jars, buckets,
 sticks). See the commit notes for the measured numbers.
 
@@ -263,4 +265,4 @@ sticks). See the commit notes for the measured numbers.
   9th-c. text; the witches of the walnut are a 13th–17th-c. development. In the game both are rumour.
 - Nuns' and clerics' dress in 700 was not yet standardised; dark wool and a veil for nuns, white linen
   for clergy at the altar, are the safe minimum.
-- Paul IV 22 describes the hair of an earlier generation. The sculpted hair and painted beards are artistic interpretations. The current figures omit the veils and raised hoods described in the costume notes. See the [visual reconstruction limits](HISTORY.md#portraits-and-outer-clothing).
+- Paul IV 22 describes the hair of an earlier generation. The scanned hair and painted beards are artistic interpretations. The current figures omit the veils and raised hoods described in the costume notes. See the [visual reconstruction limits](HISTORY.md#portraits-and-outer-clothing).

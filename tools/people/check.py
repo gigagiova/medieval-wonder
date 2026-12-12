@@ -56,10 +56,10 @@ audit = """
         const shirt=p.body.children.find(m=>m.geometry?.attributes.tailor);
         if(!p.face.isSkinnedMesh || p.face.skeleton!==shirt.skeleton) throw Error('Detached portrait');
         const jaw=[], base=[], cloth=[];
-        const {position:v,brush}=p.face.geometry.attributes;
+        const {position:v,nape}=p.face.geometry.attributes;
         for(let i=0;i<v.count;i++) {
-            if(v.getZ(i)>.078 && v.getY(i)<1.58 && v.getY(i)>1.48 && Math.abs(v.getX(i))<.037) jaw.push(i);
-            if(brush.getY(i)===1) base.push(i);
+            if(v.getZ(i)>.066 && v.getY(i)<.003 && Math.abs(v.getX(i))<.037) jaw.push(i);
+            if(nape.getX(i)===1) base.push(i);
         }
         const a=shirt.geometry.attributes.position;
         for(let i=0;i<a.count;i++) {
@@ -139,10 +139,7 @@ audit = """
                                 }
                             }
                         }
-                        // Measure jaw travel in metres, independent of each key's full extent.
-                        const jaw=p.face.geometry.morphAttributes.position[0];
-                        const gap=Math.max(...neckCases.get(p).jaw.map(i=>-jaw.getY(i)));
-                        track(key+'jaw',gap*p.face.morphTargetInfluences[0]);
+                        track(key+'jaw',p.face.morphTargetInfluences[0]);
                         for(const [i,wrist] of [LeftHand,RightHand].entries()){
                             marker.setFromMatrixPosition(wrist.matrixWorld);
                             p.group.worldToLocal(marker);
@@ -230,7 +227,7 @@ audit = """
     };
     if(!Object.values(movement).every(Number.isFinite)||movement.elbow<.22 ||movement.chest<.12||
        movement.hand<.11||movement.curl<.025||movement.loaded<.064||movement.swing<.04||
-       movement.jaw<.003||gripError>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
+       movement.jaw<.54||gripError>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
     const cloth={maxIdleStep,maxOffset,maxStrain,hits,pinned,shoeContacts,toeSamples,minToeClearance};
     if(!hits || !pinned || !shoeContacts || !toeSamples || minToeClearance<0 || !(maxIdleStep<.0015 && maxOffset>.03 && maxOffset<.19 && maxStrain<.12))
         throw Error(JSON.stringify(cloth));
@@ -255,23 +252,11 @@ audit = """
                 }
                 if(!(Math.abs(total-1)<1e-5)) throw Error('Unbound portrait vertex');
             }
-            const brush=g.attributes.brush;
-            const targets=g.morphAttributes.position;
-            if(brush.count!==count || ![brush,g.attributes.position,g.attributes.color,g.attributes.normal,g.attributes.uv]
-                .every(a=>a.count===count && a.array.every(Number.isFinite))) throw Error('Bad atelier attributes');
-            const parts=new Set();
-            for(let i=0;i<count;++i){
-                if(!(brush.getY(i)>=0 && brush.getY(i)<=1)) throw Error('Bad nape influence');
-                parts.add(brush.getZ(i));
-            }
-            if(![0,1,2].every(x=>parts.has(x))) throw Error('Missing eyes, skin or hair');
-            if(distance<3) {
-                const names=['JawOpen','BlinkLeft','BlinkRight','BrowL','BrowR','Smile'];
-                if(!g.morphTargetsRelative || targets?.length!==names.length || !names.every((name,i)=>
-                    p.face.morphTargetDictionary[name]===i && targets[i].count===count &&
-                    targets[i].array.every(Number.isFinite) && targets[i].array.some(v=>Math.abs(v)>.001)))
-                    throw Error('Expression keys failed');
-            } else if(targets?.length || g.index.count>10000) throw Error('Missing street mesh');
+            if(g.morphAttributes.position[0].count!==count || g.attributes.beard.count!==count ||
+               g.attributes.nape.count!==count || !g.attributes.nape.array.every(w=>w>=0 && w<=1) ||
+               !g.attributes.nape.array.includes(1) ||
+               !g.attributes.position.array.every(Number.isFinite) ||
+               g.index.count!==p.head.index.count*(distance<3?4:1)) throw Error('Portrait detail failed');
         }
         __api.render();
         return __api.renderer.info.render.triangles;

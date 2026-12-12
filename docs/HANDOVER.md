@@ -8,15 +8,18 @@ src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
 mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
-The default residents use the rig in src/people and the [illustrated cast](benevento/cast/README.md).
-Rebuild the heads with `blender -b -t 3 --python-exit-code 1 -P tools/atelier/cast.py`.
-Each figure uses the same Head, Neck and Spine2 order at both distances.
-Expression keys exist on the near mesh only. See [the exporter and shader](REALISM.md#illustrated-residents).
-Run `python tools/people/check.py --url http://localhost:5173` with Vite running
-to check the binding, expression targets, grip, stride and garment simulation.
-The earlier scan exporter in tools/people/bake.py still supplies the hands.
-The [mantle notes](REALISM.md#wool-on-the-shoulders) cover the shoulder bake.
-After changing the shape of
+The game now uses the resident rig in src/people. See the
+[neck and jaw study](benevento/neck/README.md) for current captures.
+Resident portraits use the garment skeleton. Keep the Head, Neck and Spine2
+indices in the same order on every rig. Both detail levels share the same
+attachment and jaw morph. See [the joint setup](REALISM.md#neck-and-jaw).
+Run `python tools/people/check.py --url http://localhost:5173` with Vite
+running to verify the neckline against the moving garment and the collar
+against the spine. Inspect the nape, including the cropped tie, from behind.
+The default residents have uncovered hair under any caps or helmets. The
+[portrait and mantle notes](REALISM.md#painted-faces-and-simulated-mantles)
+cover the twelve paintings and the Blender bake. Run `python tools/people/bake.py`
+to rebuild the heads, collar weights and hands. After changing the shape of
 a sleeve or tunic, use `blender -b -t 4 --python-exit-code 1 -P tools/people/mantle.py`
 to fit the wool to it. Keep the checked-in bake available for the offline exporter.
 Rebuild the walk with `node tools/people/motion.mjs`. The [acting notes](REALISM.md#acting-and-light)
