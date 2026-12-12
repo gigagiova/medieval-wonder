@@ -48,7 +48,8 @@ export class Rig {
     add('Hips', '', 0, this.hips);
     add('Spine2', 'Hips', 0, 1.083);
     add('Neck', 'Spine2', 0, 1.439, 0.005);
-    add('Head', 'Neck', 0, 1.54, 0.018);
+    // The occipital pivot sits behind the jaw, below the ears.
+    add('Head', 'Neck', 0, (female ? 1.541 : 1.554) + 0.026, 0.009);
     for (const sign of sides) {
       const side = sideName(sign),
         x = sign * this.shoulder;
@@ -67,9 +68,10 @@ export class Rig {
     this.skeleton.calculateInverses();
   }
   measure() {
+    const lift = this.rest.Head.y - 0.026 - 1.533;
     return {
       bone: (s: string) => this.rest[s].clone(),
-      head: { c: vec(0, 1.608, 0.02), rx: 0.086, rz: 0.108, top: 1.722, brow: 1.619, skull: true },
+      head: { c: vec(0, 1.608 + lift, 0.02), rx: 0.086, rz: 0.108, top: 1.722 + lift, brow: 1.619 + lift, skull: true },
     };
   }
 }
@@ -167,7 +169,11 @@ export class Movement {
     // Take the remaining step on a stop. A stopped clock can strand
     // the recovering shoe above the ground or twist both soles together.
     const recovery = this.footprints.begin(pos, scale, turn, dt * 0.93, pace, dt, !!ground);
-    const freq = Math.max(pace / Math.max(0.78, this.stride), clamp(this.yawRate * 0.64, 0, 1.48), recovery > 0 ? 0.93 : 0);
+    const freq = Math.max(
+      pace / Math.max(0.78, this.stride),
+      clamp(this.yawRate * 0.64, 0, 1.48),
+      recovery > 0 ? 0.93 : 0,
+    );
     const push = clamp((pace - this.lastPace) / Math.max(dt, 0.001), -5, 5);
     this.lastPace = pace;
     this.brake = mix(this.brake, -push * 0.024, 1 - exp(-7 * dt));
@@ -293,12 +299,23 @@ export class Movement {
     b.Spine2.rotation.set(lean, chestYaw - twist, bank - roll, 'YXZ');
     b.Neck.rotation.set(-0.28 * lean + 0.024 * speech * line.nod, 0.27 * (this.headYaw - chestYaw), -0.3 * bank);
     b.Head.rotation.set(
-      load * (0.042 + this.headPitch + 0.05 * speech * line.nod + 0.78 * move(5) + 0.026 * sin(t * 1.48) + 0.016 * breath) -
+      load *
+        (0.042 + this.headPitch + 0.05 * speech * line.nod + 0.78 * move(5) + 0.026 * sin(t * 1.48) + 0.016 * breath) -
         0.59 * lean +
         0.28 * kneel,
       0.69 * (this.headYaw - chestYaw) + 0.044 * sin(t * 1.53) + 0.07 * intent + 0.61 * move(6),
       load * (0.041 * settle - 0.047 * intent + 0.63 * move(7)) - 0.52 * bank,
     );
+    // A deep bow comes from the trunk. Leave room below the mandible
+    // as a nod, gaze and recorded performance add up during speech.
+    const pitchDown = b.Head.rotation.x + b.Neck.rotation.x;
+    const limit = 0.185 - 0.043 * Math.abs(b.Head.rotation.y);
+    if (pitchDown > limit) {
+      const extra = pitchDown - limit;
+      const transfer = extra - 0.056 * Math.tanh(extra / 0.056);
+      b.Head.rotation.x -= transfer;
+      b.Spine2.rotation.x += 0.48 * transfer;
+    }
     for (const s of sides) {
       const side = sideName(s),
         i = s < 0 ? 0 : 1,
@@ -312,7 +329,8 @@ export class Movement {
       const lean = mix(Math.atan2(d.x, pelvis + d.y - f.y), s * 0.035, kneel);
       const len = clamp(hypot(y, z), 0.24, 0.8359);
       // Two-link solve in the plane of progression. Knee always bends forward.
-      const hip = -Math.atan2(z, y) - Math.acos(clamp((len * len + 0.422 ** 2 - 0.414 ** 2) / (2 * len * 0.422), -1, 1));
+      const hip =
+        -Math.atan2(z, y) - Math.acos(clamp((len * len + 0.422 ** 2 - 0.414 ** 2) / (2 * len * 0.422), -1, 1));
       const knee = PI - Math.acos(clamp((0.422 ** 2 + 0.414 ** 2 - len * len) / (2 * 0.422 * 0.414), -1, 1));
       const bend = mix(hip, -0.48, kneel);
       const fold = mix(knee, 2.23, kneel);

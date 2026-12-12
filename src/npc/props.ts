@@ -191,30 +191,35 @@ function headShell(h: Measure['head'], y0: number, H: number, margin: number, po
  */
 export function makeCap(Ms: Measure, color: THREE.Color) {
   const h = Ms.head;
-  const y0 = h.brow + 0.008, H = h.top - y0 + 0.016;
+  const y0 = h.brow + 0.003, H = h.top - y0 + 0.009;
   const ax0 = h.rx + 0.004, az0 = h.rz + 0.01;
   const seed = color.r * 31 + color.g * 7;
-  // Profile: radius (fraction of the band) against height (fraction of H).
-  const prof: [number, number][] = [[1.0, -0.02], [1.012, 0.25], [1.01, 0.55], [0.995, 0.78], [0.965, 0.9], [0.9, 0.965], [0.78, 0.995], [0.55, 1.0], [0.28, 1.0], [0.0, 0.995]];
-  const L = [0];
-  for (let i = 1; i < prof.length; i++) L.push(L[i - 1] + Math.hypot((prof[i][0] - prof[i - 1][0]) * ax0, (prof[i][1] - prof[i - 1][1]) * H));
-  const along = (u: number) => {
-    const d = u * L[L.length - 1];
-    let i = 1;
-    while (i < L.length - 1 && L[i] < d) i++;
-    const f = (d - L[i - 1]) / (L[i] - L[i - 1]);
-    return [prof[i - 1][0] + (prof[i][0] - prof[i - 1][0]) * f, prof[i - 1][1] + (prof[i][1] - prof[i - 1][1]) * f];
-  };
-  const g = surface(12, 32, (u, s) => {
-    const a = s * Math.PI * 2, [k, y] = along(u);
-    // Felt is never true: soft dents in the sides, the crown sunk off-centre.
-    const dent = 1 + Math.sin(a * 3 + seed) * 0.012 * k + Math.sin(a * 5 + seed * 2) * 0.006 * k;
-    const sag = -Math.max(0, 1 - k) * 0.01 * (1 + 0.5 * Math.sin(a + seed));
-    return new THREE.Vector3(Math.sin(a) * ax0 * k * dent, (y * H) + sag * (y > 0.9 ? 1 : 0), Math.cos(a) * az0 * k * dent);
+  // Follow the inside of the band up to the turned lip and over the
+  // crown. The return hides the gap at the temples from low cameras.
+  const profile = [
+    [.75,.05,.39], [.93,-.015,.54], [1,-.015,.76], [1.013,.013,1.2],
+    [1.019,.052,1.13], [1.007,.083,.9], [1.002,.097,.53], [1.008,.118,1.08],
+    [1,.24,1.04], [.978,.37,.88], [.976,.52,1.03], [.943,.68,1.12],
+    [.867,.84,1], [.751,.946,1.08], [.55,.992,1], [.31,1,.93], [0,.993,.91],
+  ];
+  const cols = 40;
+  const tint: number[] = [];
+  const g = surface(profile.length-1, cols, (u, s) => {
+    const a = s * Math.PI * 2;
+    const [k, y, value] = profile[Math.round(u*(profile.length-1))];
+    const fold = Math.sin(a * 3 + seed + y*3) + .52*Math.sin(a * 7 + y*6);
+    const radius = k * (1 + (.012+.019*y)*fold);
+    const lean = -.009*y*y;
+    const brim = k * (.007*Math.sin(a+.9) + .003*fold);
+    const crown = -.007*(1-k)*Math.max(0,y);
+    tint.push(value, value, value);
+    return new THREE.Vector3(Math.sin(a)*ax0*radius + lean, y*H + brim + crown, Math.cos(a)*az0*radius);
   }, [3, 2]);
+  g.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
   const o = new THREE.Group();
-  o.add(new THREE.Mesh(g, headMats().felt(color)));
-  o.rotation.x = -0.06; // worn tipped back a little
+  const felt = headMats().felt(color);
+  felt.vertexColors = true;
+  o.add(new THREE.Mesh(g, felt));
   return { obj: o, place: placeAt(new THREE.Vector3(h.c.x, y0, h.c.z)) };
 }
 

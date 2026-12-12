@@ -18,7 +18,7 @@ audit = """
     const marker = new THREE.Vector3(), previous = new Map();
     for (const p of people) {
         p.body.traverse(m => {
-            if (!m.isSkinnedMesh) return;
+            if (!m.isSkinnedMesh || m===p.face) return;
             const {skinIndex:j, skinWeight:w} = m.geometry.attributes;
             const {tailor:pattern, foldUV, position} = m.geometry.attributes;
             if(!foldUV || foldUV.count!==w.count || !position.array.every(Number.isFinite)) {
@@ -45,6 +45,53 @@ audit = """
             if(baked < 0.4*w.count) throw Error('Missing garment bake on '+p.name);
         });
     }
+    // Compare the deformed jaw to the neckline, in Spine2 coordinates.
+    // Test the actual vertex palette, including the mouth morph. A valid
+    // weight sum alone cannot detect skin moving through the mantle.
+    const neckCases = new Map();
+    let jawGap = Infinity, collarSlip = 0;
+    const local = new THREE.Matrix4(), point = new THREE.Vector3();
+    const clothSpace = new THREE.Matrix4(), offset = new THREE.Vector3();
+    for(const p of people) {
+        const shirt=p.body.children.find(m=>m.geometry?.attributes.tailor);
+        if(!p.face.isSkinnedMesh || p.face.skeleton!==shirt.skeleton) throw Error('Detached portrait');
+        const jaw=[], base=[], cloth=[];
+        const {position:v,nape}=p.face.geometry.attributes;
+        for(let i=0;i<v.count;i++) {
+            if(v.getZ(i)>.066 && v.getY(i)<.003 && Math.abs(v.getX(i))<.037) jaw.push(i);
+            if(nape.getX(i)===1) base.push(i);
+        }
+        const a=shirt.geometry.attributes.position;
+        for(let i=0;i<a.count;i++) {
+            if(a.getY(i)>1.425 && Math.abs(a.getX(i))<.14 && a.getZ(i)>.018)
+                cloth.push({i, point:new THREE.Vector3()});
+        }
+        if(!jaw.length || !base.length || !cloth.length) throw Error('Missing neckline samples');
+        neckCases.set(p,{jaw,base,cloth,shirt});
+    }
+    function checkNeck(p) {
+        const {jaw,base,cloth,shirt}=neckCases.get(p);
+        // The live cloth solver adds the drape offset after skinning.
+        clothSpace.copy(p.rig.bones.Spine2.matrixWorld).invert().multiply(shirt.matrixWorld);
+        for(const sample of cloth) {
+            const {i,point:q}=sample;
+            shirt.getVertexPosition(i,q).add(offset.fromBufferAttribute(shirt.geometry.attributes.drape,i));
+            q.applyMatrix4(clothSpace).add(p.rig.rest.Spine2);
+        }
+        local.copy(p.rig.bones.Spine2.matrixWorld).invert().multiply(p.face.matrixWorld);
+        for(const i of base) {
+            p.face.getVertexPosition(i,point).applyMatrix4(local).add(p.rig.rest.Spine2);
+            const bind=marker.fromBufferAttribute(p.face.geometry.attributes.position,i).applyMatrix4(p.face.bindMatrix);
+            collarSlip=Math.max(collarSlip,point.distanceTo(bind));
+        }
+        for(const i of jaw) {
+            p.face.getVertexPosition(i,point).applyMatrix4(local).add(p.rig.rest.Spine2);
+            for(const {point:q} of cloth) {
+                if(Math.abs(point.x-q.x)<.009 && Math.abs(point.z-q.z)<.009)
+                    jawGap=Math.min(jawGap, point.y-q.y);
+            }
+        }
+    }
     // Sample the performance in body space. Camera, world translation
     // and actor height must not contribute to limb excursion.
     const motion={};
@@ -63,6 +110,7 @@ audit = """
             step(1/60);
             frames++;
             for (const p of people) {
+                if(f%5===0) checkNeck(p);
                 for (const b of p.rig.joints) {
                     if (!b.matrixWorld.elements.every(Number.isFinite)) throw Error(p.name+' '+b.name+' '+action);
                 }
@@ -184,12 +232,26 @@ audit = """
     if(!hits || !pinned || !shoeContacts || !toeSamples || minToeClearance<0 || !(maxIdleStep<.0015 && maxOffset>.03 && maxOffset<.19 && maxStrain<.12))
         throw Error(JSON.stringify(cloth));
     if(!samples || lowest<-.005 || worstSlide>.002) throw Error(JSON.stringify({samples,lowest,worstSlide}));
+    if(!(collarSlip<.0001 && Number.isFinite(jawGap) && jawGap>.003))
+        throw Error(JSON.stringify({collarSlip, jawGap}));
     const detail = distance => {
         for (const person of people) person.dist=distance;
         step(1/60);
         for(const p of people) {
             const g=p.face.geometry;
             const count=g.attributes.position.count;
+            const {skinWeight:w,skinIndex:j}=g.attributes;
+            if(w.count!==count || j.count!==count) throw Error('Missing neck skin');
+            for(let v=0;v<count;++v) {
+                let total=0;
+                for(let k=0;k<4;k++) {
+                    const influence=w.getComponent(v,k);
+                    const bone=p.face.skeleton.bones[j.getComponent(v,k)];
+                    if(influence<0 || !bone) throw Error('Bad portrait weight');
+                    total+=influence;
+                }
+                if(!(Math.abs(total-1)<1e-5)) throw Error('Unbound portrait vertex');
+            }
             if(g.morphAttributes.position[0].count!==count || g.attributes.beard.count!==count ||
                g.attributes.nape.count!==count || !g.attributes.nape.array.every(w=>w>=0 && w<=1) ||
                !g.attributes.nape.array.includes(1) ||
@@ -226,7 +288,7 @@ audit = """
         if(held(hz).some((v,i)=>!(Math.abs(v-reference[i])<1e-6))) throw Error('Step mismatch at '+hz);
     }
     if(farTriangles>=nearTriangles || restored!==nearTriangles) throw Error('Detail switch failed');
-    return {residents:people.length,frames,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
+    return {residents:people.length,frames,collarSlip,jawGap,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
 }
 """
 

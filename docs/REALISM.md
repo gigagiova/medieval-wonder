@@ -178,9 +178,21 @@ See [the matched views and measurements](benevento/street/README.md) for the bef
 
 ### Painted surfaces
 
-The [credits](../public/models/people/CREDITS.md) list the sources of the five 3D scans. Twelve original illustrated faces share one 1024 × 768 sRGB texture. In `portrait.ts` each scan and each painting has its own pupil, mouth and chin landmarks. The material samples the painting in the undeformed coordinates of the head. It falls back to the scan toward the temples, hair, ears and underside of the chin. The two eyes have separate source coordinates. Gaze offsets the colour within each eye socket. A resident-specific lead brow, mouth corner and eyelid timing introduce a little asymmetry. A shared jaw morph still drives speech. There is no phoneme alignment. The beards have a painted colour layer over the face and the existing fine stubble shading.
+The [credits](../public/models/people/CREDITS.md) list the sources of the five 3D scans. Twelve original illustrated faces share one 1024 × 768 sRGB texture. Eleven remain in use. A permanent squint in study 9 interfered with the live eyelids. Those residents now use study 1. In `portrait.ts` each scan and each painting has its own pupil, mouth and chin landmarks. The material samples the painting in the undeformed coordinates of the head. It falls back to the scan toward the temples, hair, ears and underside of the chin. The two eyes have separate source coordinates. Gaze offsets the colour within each eye socket. A resident-specific lead brow, mouth corner and eyelid timing introduce a little asymmetry. A shared jaw morph still drives speech. There is no phoneme alignment. The beards have a painted colour layer over the face and the existing fine stubble shading.
 
-The [glTF skinning tutorial](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html) describes joint transforms and per-vertex weights. In `tools/people/bake.py` the lowest open contour of each scan is located across UV seams. A bridge to the collar follows this contour. Both levels of detail retain the nape weight. The head owns the mesh, so the shader progressively cancels its local rotation to leave the bottom of the bridge with the neck joint. The separate neck cylinder has been removed.
+### Neck and jaw
+
+A rigid portrait initially followed the skull. The old vertex shader tried to unwind head rotation near the collar. This left the neck base moving with the neck joint while the garment moved with the spine. Its texture coordinates also sampled the source scan's cut edge and the lower neck had radial normals.
+
+The new approach uses [Three.js SkinnedMesh](https://threejs.org/docs/pages/SkinnedMesh.html) and the joint weights described in the [glTF skinning tutorial](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_020_Skins.html).
+
+1. `tools/people/bake.py` keeps the original face, then registers a [MakeHuman hm08](../public/models/people/CREDITS.md#neck-and-shoulders) neck and clavicle region below its jaw. The two loops have different vertex counts. The exporter walks the two boundaries and triangulates between them, preserving both contours. Claudia's cut at the hair tie creates a second small opening which the exporter closes separately.
+2. The exporter welds positions across UV islands before local [Laplacian smoothing](https://docs.blender.org/manual/en/latest/modeling/meshes/editing/vertex/laplacian_smooth.html), recalculates normals on the join and rejects inward-facing seam triangles. The scalar `_NAPE` follows the surface from jaw to collar. `subdivide.ts` preserves the scalar on the fine mesh.
+3. `resident.ts` maps that scalar to Head, Neck and Spine2 weights at each detail level. The portrait shares the tunic skeleton. Its bind matrix includes the resident's scale and placement. A higher pivot behind the jaw and a soft pitch limit share a deep nod with the upper body.
+4. `portrait.ts` uses median cheek colours measured on the twelve studies to bring their midtones closer to the scan. The neck gets its own skin shading. The projected eyes and lips are still an approximation, particularly in profile.
+5. The mantle opening now slopes down to the front of the tunic in the Blender simulation. The felt cap has a turned edge and a compressed crown.
+
+[Matched views, animation checks and street costs](benevento/neck/README.md)
 
 ### Wool on the shoulders
 

@@ -61,7 +61,10 @@ for j in range(rows + 1):
         radius = inner + t * length
         flat.append((radius * sin(sweep * u), -radius * cos(sweep * u), 0))
         r = radius * sweep / tau
-        height = 1.49 - (radius - inner) * sqrt(1 - (sweep / tau) ** 2)
+        # Pin the opening along the slope of the tunic. A horizontal pin
+        # line leaves the front floating over the throat when the jaw drops.
+        neckline = 1.479 - 0.012 * cos(a) - 0.009 * max(0, cos(a)) ** 4
+        height = neckline - (radius - inner) * sqrt(1 - (sweep / tau) ** 2)
         verts.append((r * sin(a * 0.997), -r * cos(a * 0.997), height))
         if j and k:
             v = start + k - 1

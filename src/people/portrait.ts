@@ -70,9 +70,21 @@ export function portraitMaterial(
         : beard < 0.65
           ? [6, 0, 9, 1]
           : [7, 1, 9];
-  const index = choices[Math.floor(seed * choices.length)];
+  // Study 9 has a fixed squint that fights the eyelid animation.
+  // Substitute at that slot so other residents keep their faces.
+  const study = choices[Math.floor(seed * choices.length)];
+  const index = study === 9 ? 1 : study;
   const [lx, ly, rx, ry, mx, my, cy] = studies[index];
-  const neckBind = { value: new T.Matrix4() };
+  // Median cheek swatches measured on the two rows of portrait studies.
+  // Adapt their skin to the live scan in linear light. Preserve inks and
+  // highlights by applying most correction in the midtones.
+  const cheek = [
+    0xcd713b, 0xce6f3c, 0xc16636, 0xba6636, 0xb36032, 0xc86e3b, 0xcd703b, 0xc66831, 0xc26437, 0xcf743d, 0xc97137,
+    0xb56332,
+  ];
+  const skin = new T.Color(tint);
+  const match = new T.Color(cheek[index]);
+  const gain = new T.Vector3(skin.r / match.r, skin.g / match.g, skin.b / match.b);
   const lid = { value: 0 };
   const expression = { value: 0 };
   const gaze = { value: new T.Vector2() };
@@ -81,9 +93,9 @@ export function portraitMaterial(
   m.onBeforeCompile = (shader, renderer) => {
     draw.call(m, shader, renderer);
     Object.assign(shader.uniforms, {
-      uNeck: neckBind,
       uHairStyle: { value: id === 'claudia' ? 1 : id === 'sophia' ? 2 : 0 },
       uStudy: { value: atlas },
+      uGain: { value: gain },
       uCell: { value: new T.Vector2(index % 4, Math.floor(index / 4)) },
       uPupils: { value: new T.Vector4(lx, ly, rx, ry) },
       uMouth: { value: new T.Vector3(mx, my, cy) },
@@ -105,16 +117,10 @@ export function portraitMaterial(
       varying vec3 vPortrait;
       varying float vNape;
       uniform vec3 uProfile;
-      uniform mat4 uNeck;
       attribute float nape;
       uniform float uExpression;
       uniform vec4 uEyeXY;
     `,
-      )
-      .replace(
-        '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>
-        objectNormal=mix(objectNormal,mat3(uNeck)*objectNormal,smoothstep(.17,.94,nape));`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -122,10 +128,6 @@ export function portraitMaterial(
       #include <begin_vertex>
       vPortrait=position*1000.;
       vNape=nape;
-      // Undo the head joint progressively down to the collar, where the
-      // skin follows the neck joint instead of twisting with the chin.
-      vec3 pivot=vec3(0.,.007,0.);
-      transformed=mix(transformed,mat3(uNeck)*(transformed-pivot)+pivot,smoothstep(.17,.94,nape));
       // Keep the scanned asymmetries. Soft tissue above each eye follows
       // the performance, with a different leading side for each resident.
       vec3 mm=vPortrait;
@@ -153,7 +155,7 @@ export function portraitMaterial(
       uniform float uEyelid, uGrey, uCovered;
       uniform vec3 uProfile;
       uniform vec2 gaze;
-      uniform vec3 uLidColour;
+      uniform vec3 uLidColour, uGain;
       uniform vec4 uEyeXY;
       varying vec3 vPortrait;
       varying float vNape;
@@ -179,6 +181,10 @@ export function portraitMaterial(
       float edge=p.x*p.x/256.;
       float socket=1.-smoothstep(.34,1.,edge+p.y*p.y/80.);
       xy-=vec2(gaze.x,-gaze.y)*scaleX*socket*.83;
+      // Carry sideburns around the jaw without stretching the front
+      // painting across surfaces that face away from the portrait.
+      float side=smoothstep(36.,62.,abs(vPortrait.x))*smoothstep(.13,.67,down);
+      xy.x+=sign(vPortrait.x)*side*max(0.,72.-vPortrait.z)*.43*scaleX;
       vec2 origin=floor(uMouth.xy/512.)*512.;
       vec2 uvPlate=(uCell+clamp(xy-origin,vec2(14.),vec2(498.))/512.)/vec2(4.,3.);
       vec3 painted=texture2D(uStudy,uvPlate).rgb*diffuse;
@@ -186,7 +192,14 @@ export function portraitMaterial(
       float temple=1.-smoothstep(37.,59.,abs(vPortrait.x)+.2*max(0.,vPortrait.y-70.));
       float jaw=smoothstep(uLips.z-6.,uLips.z+6.,vPortrait.y);
       float cover=temple*jaw*smoothstep(30.,60.,vPortrait.z)*(1.-smoothstep(13.,26.,p.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,painted*(vec3(.84,1.08,1.22)),cover);
+      float ink=smoothstep(.04,.4,painted.r)*(1.-smoothstep(.59,.94,painted.r));
+      vec3 adjusted=painted*mix(vec3(.9,1.04,1.15),min(uGain,vec3(1.2,1.5,3.2)),ink*.76);
+      // Let the original planes show at the outer cheeks and hairline.
+      float features=max(1.-smoothstep(11.,21.,length(p)),
+                         1.-smoothstep(14.,32.,length(vPortrait.xy-uLips.xy)));
+      float whiskers=smoothstep(.77,1.18,down)*(1.-smoothstep(.045,.19,painted.g));
+      cover*=mix(.69,1.,max(whiskers,features));
+      diffuseColor.rgb=mix(diffuseColor.rgb,adjusted,cover);
       if (vPortrait.z>39. && abs(p.x)<20. && abs(p.y)<13.) {
         // The eyelid covers the painted eye only during a blink.
         float phase=uEyelid+sign(vPortrait.x)*uProfile.y*uEyelid*(1.-uEyelid)*.24;
@@ -223,17 +236,37 @@ export function portraitMaterial(
           float brow=uCovered*smoothstep(59.,133.,vPortrait.y);
           diffuseColor.rgb*=1.-.52*brow;
           skCav=mix(.74,1.,skCav);
-          vec3 neck=uLidColour*diffuse*(.51+.29*smoothstep(.49,.86,vNape));
-          diffuseColor.rgb=mix(diffuseColor.rgb,neck,smoothstep(.07,.5,vNape));
+          // Keep skin in the shadow of the jaw warm. Occlusion increases
+          // again where the collar meets the clavicles.
+          float graft=smoothstep(.03,.47,vNape);
+          float throatLight=.55+.36*smoothstep(.37,.72,vNape)-.38*smoothstep(.71,.89,vNape);
+          float fleck=texture2D(uNoise,vec2(vPortrait.x+.59*vPortrait.z,vPortrait.y)*.064).r;
+          vec3 neck=uLidColour*diffuse*throatLight*(.94+.12*fleck);
+          diffuseColor.rgb=mix(diffuseColor.rgb,neck,graft);
+          skCav=mix(skCav,1.,graft);
           // Continue the colour of the photographed hair into its shade
           // under the nape, stopping before the collar transition.
-          float tress=uHairStyle>1.5?max(abs(vPortrait.x)-55.,-vPortrait.z-66.):-vPortrait.z-63.;
+          float tress=uHairStyle>1.5?max(abs(vPortrait.x)-55.,-vPortrait.z-66.):-vPortrait.z-60.;
           float hairTip=smoothstep(-9.,6.,tress)*(1.-smoothstep(-2.,23.,vPortrait.y))
               *(1.-smoothstep(.31,.54,vNape))*step(.5,uHairStyle);
           float grain=texture2D(uNoise,vPortrait.xy*vec2(.026,.002)).r;
           vec3 umber=uHairStyle>1.5?vec3(.036,.014,.009):vec3(.073,.036,.021);
           diffuseColor.rgb=mix(diffuseColor.rgb,(umber+.052*uGrey)*(.6+.8*grain),hairTip);
+          // The cropped tie has no hair texture in the source scan.
+          // Carry the adjacent hair colour over the end of the knot.
+          if(uHairStyle==1.) {
+            float knot=1.-smoothstep(12.,23.,abs(vPortrait.x-4.));
+            knot*=smoothstep(59.,72.,-vPortrait.z)*(1.-smoothstep(22.,39.,vPortrait.y));
+            float fibre=texture2D(uNoise,vPortrait.xy*vec2(.18,.017)).r;
+            diffuseColor.rgb=mix(diffuseColor.rgb,(.57+fibre*.81)*vec3(.128,.065,.04),knot);
+          }
         `,
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        `// The neck has no scan texture. Reject the shirt's normal map.
+        normal=normalize(mix(normal,nonPerturbedNormal,graft));
+        #include <lights_physical_fragment>`,
       )
       .replace(
         '#include <lights_fragment_end>',
@@ -246,5 +279,5 @@ export function portraitMaterial(
       );
   };
   m.customProgramCacheKey = () => key + '-portrait';
-  return { material: m, lid, expression, gaze, neckBind };
+  return { material: m, lid, expression, gaze };
 }

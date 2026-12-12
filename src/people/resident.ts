@@ -27,7 +27,7 @@ export async function loadResidents(get: Load) {
       atlas = t;
     }),
     ...[...portraits, 'hand', 'hand_far'].map(async (id) => {
-      const { scene } = await get('./models/people/' + id + '.json' + (portraits.includes(id) ? '?v=neck1' : ''));
+      const { scene } = await get('./models/people/' + id + '.json' + (portraits.includes(id) ? '?v=cervical2' : ''));
       const mesh = scene.getObjectByProperty('isMesh', true) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
       if (!mesh) throw Error('Missing portrait ' + id);
       const g = mesh.geometry;
@@ -58,6 +58,25 @@ export function facesFor(sex: string) {
   return sex === 'woman' ? portraits.slice(3) : portraits.slice(0, 3);
 }
 
+// A single palette drives both the portrait and the clothing. Build the
+// shared attributes once per scan and detail level, including PN midpoints.
+function skinPortrait(g: T.BufferGeometry, rig: Rig) {
+  if (g.hasAttribute('skinWeight')) return;
+  const { nape } = g.attributes;
+  const ids = ['Head', 'Neck', 'Spine2'].map((name) => rig.joints.indexOf(rig.bones[name]));
+  const weights = new Float32Array(nape.count * 4);
+  const indices = new Uint16Array(nape.count * 4);
+  for (let i = 0; i < nape.count; i++) {
+    const t = nape.getX(i);
+    const upper = 1 - T.MathUtils.smoothstep(t, 0.12, 0.73);
+    const lower = T.MathUtils.smoothstep(t, 0.57, 0.855);
+    weights.set([upper, 1 - upper - lower, lower, 0], i * 4);
+    indices.set(ids, i * 4);
+  }
+  g.setAttribute('skinIndex', new T.BufferAttribute(indices, 4));
+  g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4));
+}
+
 export class Resident {
   readonly group = new T.Group();
   readonly body: T.Group;
@@ -73,7 +92,7 @@ export class Resident {
   readonly motion: Movement;
   readonly drape: Drape;
   simulate = true;
-  readonly face: T.Mesh;
+  readonly face: T.SkinnedMesh;
   private readonly head: T.BufferGeometry;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
@@ -85,7 +104,6 @@ export class Resident {
   private readonly grip = vec(0.025, -0.08, -0.004);
   private readonly ownMaterials: T.Material[] = [];
   private gaze: T.Vector2;
-  private neckBind: T.Matrix4;
   private expression: { value: number };
   private lid: { value: number };
   private updateDetail: (distance: number) => void;
@@ -193,7 +211,6 @@ export class Resident {
       lid,
       expression,
       gaze,
-      neckBind,
     } = portraitMaterial(
       source.material,
       portrait,
@@ -205,7 +222,6 @@ export class Resident {
     );
     this.lid = lid;
     this.gaze = gaze.value;
-    this.neckBind = neckBind.value;
     this.expression = expression;
     this.blinkTime = 1.2 + 4 * seed;
     mat.normalScale.set(0.39, 0.39);
@@ -215,15 +231,19 @@ export class Resident {
       value: new T.Vector4(Math.min(0.48, facialHair * 0.45), beard.r, beard.g, beard.b),
     };
     this.head = source.geometry;
-    this.face = new T.Mesh(this.head, mat);
+    skinPortrait(this.head, rig);
+    this.face = new T.SkinnedMesh(this.head, mat);
+    this.face.frustumCulled = false;
     this.face.scale.set(hs * (0.973 + 0.056 * seed), hs, hs);
-    this.face.position.y = -0.007;
+    this.face.position.set(0, rig.rest.Head.y - 0.026, 0.018);
     if (persona.headScale) {
       // A shorter lower face and rounder cheeks for the two young roles.
       this.face.scale.y *= 0.949;
       this.face.scale.x *= 1.053;
     }
-    bones.Head.add(this.face);
+    rig.root.add(this.face);
+    this.face.updateMatrix();
+    this.face.bind(rig.skeleton, this.face.matrix);
     const hand = meshes.get('hand')!;
     const palm = withAtmos(
       new T.MeshStandardMaterial({ map: hand.material.map, color: tone.clone().multiplyScalar(0.84), roughness: 0.88 }),
@@ -274,7 +294,8 @@ export class Resident {
     if (gear.jar && goods.jar) {
       this.jar = Props.makeHeadJar(goods.jar);
       // Rest the compressed carrying pad on the crown of the scan.
-      this.jar.position.y = this.face.position.y + this.face.scale.y * (portrait === 'claudia' ? 0.167 : 0.171);
+      this.jar.position.y =
+        this.face.position.y - rig.rest.Head.y + this.face.scale.y * (portrait === 'claudia' ? 0.167 : 0.171);
       bones.Head.add(this.jar);
     }
     this.lamp = null;
@@ -319,6 +340,7 @@ export class Resident {
     const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
     if (this.face.geometry !== face) {
       sharedGeometry.add(face);
+      skinPortrait(face, this.rig);
       this.face.geometry = face;
     }
     const geometry = meshes.get(this.dist > 7 ? 'hand_far' : 'hand')!.geometry;
@@ -341,7 +363,6 @@ export class Resident {
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;
     this.expression.value = this.motion.brow;
-    this.neckBind.makeRotationFromQuaternion(this.rig.bones.Head.quaternion).transpose();
     this.gaze.set(this.motion.gazeX, this.motion.gazeY);
     this.lid.value = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
     this.elapsed = 0;

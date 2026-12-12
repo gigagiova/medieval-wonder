@@ -29,6 +29,12 @@ The [Poly Haven credits](../props/CREDITS.md) also cover the carried scans.
 
 ## Painted portraits and mantles
 
-The new versions of the five scans include a bridge to the collar, an additional joint weight and a continuous neck surface. The twelve original paintings in `portraits.webp` were generated for this game with OpenAI image generation. Their colours are applied to the portraits in the shader. The underlying scans, including the hair and ears, retain their original credits above.
+The twelve original paintings in `portraits.webp` were generated for this game with OpenAI image generation. Their colours are applied to the portraits in the shader. The underlying scans, including the hair and ears, retain their original credits above.
 
 The shoulder mantle is a Blender cloth simulation of a new flat pattern on the game's tunic and sleeves. The original beard clusters, raised hoods and headscarves have been retired from the resident renderer.
+
+## Neck and shoulders
+
+[MakeHuman hm08 base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) by Data Collection AB, Joel Palmius and Jonas Hauquier. The five head scans above retain their CC BY 4.0 licences. Each now has an adapted MakeHuman neck, blended surface normals and three-joint skinning.
+
+`tools/people/hm08-neck.json` contains eight consecutive loops from the body group of the OBJ. For reproducibility the original file SHA-256 was `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c`. Start each loop on the centre line at zero-based vertex 791, 797, 803, 809, 815, 1522, 1524 and 1526 respectively. Follow the quad edge toward positive X and continue across each four-way junction for 42 points. Coordinates are in millimetres relative to crown height, rounded to 0.01 mm. The runtime has no dependency on the original OBJ.

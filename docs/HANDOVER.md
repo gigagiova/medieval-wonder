@@ -9,7 +9,13 @@ mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
 The game now uses the resident rig in src/people. See the
-[portrait and mantle study](benevento/portraits/README.md) for current captures.
+[neck and jaw study](benevento/neck/README.md) for current captures.
+Resident portraits use the garment skeleton. Keep the Head, Neck and Spine2
+indices in the same order on every rig. Both detail levels share the same
+attachment and jaw morph. See [the joint setup](REALISM.md#neck-and-jaw).
+Run `python tools/people/check.py --url http://localhost:5173` with Vite
+running to verify the neckline against the moving garment and the collar
+against the spine. Inspect the nape, including the cropped tie, from behind.
 The default residents have uncovered hair under any caps or helmets. The
 [portrait and mantle notes](REALISM.md#painted-faces-and-simulated-mantles)
 cover the twelve paintings and the Blender bake. Run `python tools/people/bake.py`

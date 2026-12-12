@@ -1,4 +1,4 @@
-"""Rebuild rigid portrait and hand pieces from the original CC BY scans and CC0 hands."""
+"""Rebuild skinned portrait and hand pieces from the original CC BY scans and CC0 hands."""
 
 import json, base64
 from pathlib import Path
@@ -99,7 +99,7 @@ def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=No
     print(label, len(tri), pos.min(0).round(3), pos.max(0).round(3))
 
 
-def neckline(pos, normal, uv, tri, delta, beard):
+def neckline(name, pos, normal, uv, tri, delta, beard):
     """Bridge the open lower scan boundary down to the tunic.
 
     Follow the actual edge loop, welded by position across texture charts.
@@ -116,62 +116,160 @@ def neckline(pos, normal, uv, tri, delta, beard):
     while boundary[loop[-1]] != start:
         loop.append(boundary.pop(loop[-1]))
     assert 20 < len(loop) < 44
+    if name == "claudia":
+        # Cutting the tied hair also leaves a small, separate opening at
+        # the knot. Close that loop only, before fairing the nape.
+        anchor = min(boundary, key=lambda i: unique[i, 2])
+        knot = [anchor]
+        while boundary[knot[-1]] != anchor:
+            knot.append(boundary.pop(knot[-1]))
+        assert len(knot) == 12 and unique[knot, 2].max() < -0.055
+        rim = first[knot]
+        tri = np.vstack([tri, np.column_stack([np.roll(rim, -1), rim, np.full(len(rim), len(pos))])])
+        pos = np.vstack([pos, pos[rim].mean(0)])
+        first = np.append(first, len(pos) - 1)
+        weld = np.append(weld, len(unique))
+        unique = np.vstack([unique, pos[-1]])
+        uv = np.vstack([uv, uv[rim].mean(0)])
+        normal = np.vstack([normal, [0, 0, -1]])
+        beard = np.append(beard, 0.0)
+        delta = np.vstack([delta, [0, 0, 0]])
     k = len(loop)
     ring = unique[loop].copy()
-    # The first row sits behind the chin. Parameterise the collar by
-    # cumulative boundary length to distribute the skin without a twist.
-    centre = np.array([0, -0.054, -0.016])
-    lengths = np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1)
-    phase = (lengths.cumsum() - lengths) * (2 * np.pi / lengths.sum())
-    direction = np.sign(np.cross(ring - centre, np.roll(ring, -1, axis=0) - centre)[:, 1].sum())
-    angle = phase * direction
-    angle += np.angle(np.sum((ring[:, 2] - centre[2] + 1j * ring[:, 0]) * np.exp(-1j * angle)))
-    radial = np.stack([np.sin(angle), np.zeros(k), np.cos(angle)], axis=1)
-    base = radial * [0.054, 0, 0.051] + [0, -0.133, -0.014]
-    # Fair the boundary alone, leaving the eyes, mouth and nose unchanged.
-    for _ in range(3):
-        ring = (np.roll(ring, 1, axis=0) + np.roll(ring, -1, axis=0) + 2 * ring) / 4
-    # At the neck opening the lower scan may include long hair or
-    # shirt fabric. Fit the boundary inside the collar, preserving jaw
-    # depth in front. Fade the fit into the original surface above it.
-    ring = ring * 0.24 + 0.76 * (radial * 0.045 + centre)
+    # Register the scan on the MakeHuman hm08 neck. The eight contiguous
+    # loops run from below the mandible to the clavicles (CC0, see credits).
+    female = name in ("sophia", "claudia")
+    neck = np.array(json.loads(Path(__file__).with_name("hm08-neck.json").read_text())) * 0.001
+    x, y, z = neck.transpose(2, 0, 1).copy()
+    # Align the skull base and C7. Tilt the nape forward and bury the
+    # shoulder fan inside the shirt. Keep the donor's transverse contours.
+    neck[:, :, 0] = x * (0.88 if female else 1.01)
+    neck[:, :, 1] = y + (0.181 if female else 0.171) - 0.014 * np.clip((0.085 - z) / 0.096, 0, 1)
+    neck[:, :, 2] = (z - 0.033) * (0.91 if female else 1.04) - 0.013
+    neck[4:, :, 1] -= np.linspace(0, 0.018, 4)[:, None]
+    neck[4:, :, 2] += np.linspace(0, 0.009, 4)[:, None]
+
+    # Match by azimuth, not vertex count. Scan boundaries contain folds
+    # from cropped hair, which can double back. Regularise their ordering
+    # before stitching the two open loops.
+    def theta(points):
+        return np.arctan2(points[:, 0], points[:, 2] + 0.013)
+
+    tau = 2 * np.pi
+    polar = theta(ring)
+    assert np.sin(np.roll(polar, -1) - polar).sum() > 0
+    steps = np.angle(np.exp(1j * (np.roll(polar, -1) - polar)))
+    for _ in range(2):
+        steps = (np.roll(steps, 1) + 2 * steps + np.roll(steps, -1)) / 4
+    steps = np.maximum(steps, 0.38 * tau / k)
+    angle = np.r_[0, steps.cumsum()[:-1]] * tau / steps.sum()
+    angle += np.angle(np.exp(1j * (polar - angle)).sum())
+    donor = theta(neck[0])
+    assert np.all(np.diff(np.unwrap(donor)) > 0)
+    seam = np.column_stack([np.interp(angle, donor, c, period=tau) for c in neck[0].T])
+    seam[:, 1] += 0.010
+    seam[:, 2] += 0.007 * np.cos(angle)
+    seam[:, 0] += 0.003 * np.sin(angle)
     pos = pos.copy()
     normal = normal.copy()
     join = np.zeros(len(pos))
     for i, idx in enumerate(loop):
-        pos[weld == idx] = ring[i]
-        normal[weld == idx] = radial[i]
+        pos[weld == idx] = seam[i]
         join[weld == idx] = 0.5
-    centreline = pos[:, 2] + 0.016
-    distance = np.hypot(pos[:, 0], centreline)
-    shoulder = np.clip((-pos[:, 1] - 0.001) / 0.041, 0, 1)
-    shoulder *= np.clip((0.070 - pos[:, 2]) / 0.034, 0, 1)
-    scale = 1.0 - shoulder * shoulder * (3 - 2 * shoulder) * np.maximum(
-        0, 1 - 0.049 / np.maximum(0.049, distance)
-    )
-    pos[:, 0] *= scale
-    pos[:, 2] = centreline * scale - 0.016
-    # The tied hairstyle in one full-length source extends down the
-    # original back. Contain its cropped end at the nape of the new rig.
-    gather = np.clip((0.031 - pos[:, 1]) / 0.056, 0, 1)
-    end = -0.095 + 0.037 * gather
-    pos[:, 2] = np.maximum(pos[:, 2], end)
+        delta[weld == idx] = 0
+        beard[weld == idx] = 0
 
+    # Keep a single spatial vertex across UV charts.
+    from scipy.sparse import coo_matrix
+
+    pos = pos[first][weld]
+
+    # Zip the nonuniform boundary to the first anatomical loop. Each
+    # step consumes one edge of the original scan or one of the donor.
+    m = len(donor)
+    start = np.argmin(np.abs(np.angle(np.exp(1j * (donor - angle[0])))))
     previous = first[loop]
-    for step in range(1, 6):
-        f = step / 5
-        row = (1 - f) * ring + f * base
-        current = len(pos) + np.arange(k)
-        face = np.stack([np.roll(previous, -1), previous, current], axis=1)
-        other = np.stack([np.roll(previous, -1), current, np.roll(current, -1)], axis=1)
-        tri = np.vstack([tri, face, other])
-        pos = np.vstack([pos, row])
-        normal = np.vstack([normal, radial])
-        uv = np.vstack([uv, uv[first[loop]]])
-        delta = np.vstack([delta, np.zeros((k, 3))])
-        beard = np.append(beard, np.zeros(k))
-        join = np.append(join, np.full(k, 0.5 + f * 0.5))
-        previous = current
+
+    def a(i):
+        return previous[i % k]
+
+    def b(j):
+        return len(pos) + (start + j) % m
+
+    faces = []
+    i = j = 0
+    while i < k or j < m:
+        if j == m or (
+            i < k
+            and np.linalg.norm(pos[a(i + 1)] - neck[0, (start + j) % m])
+            < np.linalg.norm(pos[a(i)] - neck[0, (start + j + 1) % m])
+        ):
+            faces.append([a(i + 1), a(i), b(j)])
+            i += 1
+        else:
+            faces.append([a(i), b(j), b(j + 1)])
+            j += 1
+    for row in range(len(neck) - 1):
+        lo = len(pos) + row * m
+        for i in range(m):
+            left, right = lo + i, lo + (i + 1) % m
+            faces.extend([[right, left, left + m], [right, left + m, right + m]])
+    tri = np.vstack([tri, faces])
+    patch = neck.reshape(-1, 3)
+    pos = np.vstack([pos, patch])
+    join = np.r_[join, np.repeat(np.linspace(0.6, 1, len(neck)), m)]
+    delta = np.vstack([delta, np.zeros_like(patch)])
+    beard = np.r_[beard, np.zeros(len(patch))]
+    # Planar detail coordinates. The neck uses its own skin pigment.
+    uv = np.vstack([uv, patch[:, :2] * 3 + 0.5])
+    # Area weighted normals across both sides of the graft. The original
+    # scan normals below the ears included folds of modern shirt fabric.
+    ids = np.r_[weld, np.arange(len(patch)) + len(unique)]
+    # Fair both sides of the seam together. The cropped hair and shirt
+    # can fold back inside the donor neck. Restrict diffusion to the
+    # undercut below the ears, with fixed landmarks at the jaw and chest.
+    faces = ids[tri]
+    edges = np.vstack([faces[:, [i, (i + 1) % 3]] for i in range(3)])
+    controls = np.vstack([pos[first], patch])
+    graph = coo_matrix((np.ones(len(edges)), edges.T), shape=(len(controls),) * 2).tocsr()
+    graph = graph + graph.T
+    graph.data.fill(1)
+    graph = graph.multiply(1 / graph.sum(axis=1).A).tocsr()
+    x, y, z = controls.T
+    amt = np.clip((0.012 - y) / 0.036, 0, 1) * np.clip((0.073 - z) / 0.034, 0, 1)
+    amt *= np.clip((0.113 + y) / 0.044, 0, 1)
+    amt[loop] = 1
+    amt[len(unique) :] = np.repeat([0.82, 0.46, 0.14, 0, 0, 0, 0, 0], m)
+    if name == "claudia":
+        # Gather the ponytail against the skull above the source cut.
+        back = np.clip((0.045 - y) / 0.061, 0, 1) * np.clip((-0.038 - z) / 0.032, 0, 1)
+        controls[:, 2] = np.maximum(z, -0.101 + 0.038 * np.clip((0.042 - y) / 0.064, 0, 1))
+        amt[: len(unique)] = np.maximum(amt[: len(unique)], back[: len(unique)])
+    mask = amt[:, None]
+    for _ in range(13):
+        controls += 0.57 * mask * (graph @ controls - controls)
+    pos = controls[ids]
+    # Diffuse the join over the first few connected rows of the scan.
+    smooth = join[first]
+    smooth = np.r_[smooth, join[len(weld) :]]
+    for _ in range(5):
+        smooth = np.maximum(smooth, 0.88 * (graph @ smooth))
+    join = smooth[ids]
+    normals = np.zeros((len(unique) + len(patch), 3))
+    u, v, w = pos[tri].transpose(1, 0, 2)
+    area = np.cross(v - u, w - u)
+    for column in tri.T:
+        np.add.at(normals, ids[column], area)
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-12)
+    blend = np.clip(amt[weld] * 3 + join[: len(weld)] * 6, 0, 1)[:, None]
+    normal += blend * (normals[weld] - normal)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+    # The graft must face outwards all the way around, including behind
+    # the hair. Folded faces otherwise disappear with backface culling.
+    seam = (join[tri].max(1) >= 0.5) & (join[tri].min(1) < 0.61)
+    outward = area[:, 0] * u[:, 0] + area[:, 2] * (u[:, 2] + 0.013)
+    assert (outward[seam] > 0).all(), name
+    normal = np.vstack([normal, normals[len(unique) :]])
     return pos, normal, uv, tri, delta, beard, join
 
 
@@ -182,7 +280,12 @@ def head(name, x, z, s, yaw, chin):
     r = Rotation.from_euler("y", yaw, degrees=True).as_matrix()
     v = (v @ r.T) * s
     # Terminate on the neck and inside the gorget, clear of the scan's clothes.
-    t = t[(v[t, 1].min(1) > -chin) & (np.abs(v[t, 0]).max(1) < 0.116)]
+    # The tied hair extends behind the neck. Cut below its knot so the
+    # slice has one convex rim instead of doubled rows inside the nape.
+    depth = v[:, 1].copy()
+    if name == "claudia":
+        depth -= 0.85 * np.maximum(0, -v[:, 2] - 0.041)
+    t = t[(depth[t].min(1) > -chin) & (np.abs(v[t, 0]).max(1) < 0.116)]
     ix, rev = np.unique(t.flatten(), return_inverse=True)
     v = v[ix]
     n = a["NORMAL"][ix] @ r.T
@@ -196,7 +299,9 @@ def head(name, x, z, s, yaw, chin):
     beard *= np.clip((np.abs(X) + np.abs(Y + 0.184) - 0.023) / 0.018, 0, 1)
     shift = np.array([X * 0, -0.0048 * jaw, -0.002 * jaw]).T
     v[:, 1] += 0.182
-    v, n, uv, tri, shift, beard, join = neckline(v, n, a["TEXCOORD_0"][ix], rev.reshape(-1, 3), shift, beard)
+    v, n, uv, tri, shift, beard, join = neckline(
+        name, v, n, a["TEXCOORD_0"][ix], rev.reshape(-1, 3), shift, beard
+    )
     pack(
         name,
         v,

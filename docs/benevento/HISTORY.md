@@ -894,10 +894,10 @@ The recorded stride is a modern performance from [the CMU Graphics Lab](../../pu
 
 **Attested for an earlier generation.** Paul the Deacon, *Historia Langobardorum* IV.22, describes Lombard dress and hair in an earlier period. See the [population notes](PEOPLE.md) for the limits of applying that testimony to Benevento in 700.
 
-**Artistic hypotheses.** The volume, cuts and partings of the sculpted hair and beards distinguish residents in low light. The gestures of speakers and listeners come from a [modern paired performance](../../public/models/npc/CMU-WALK-CREDITS.md#speaking-and-listening). Neither the gestures nor the individual hairstyles establish local custom.
+**Artistic hypotheses.** The volume, cuts and partings of the scanned hair and painted beards distinguish residents in low light. The gestures of speakers and listeners come from a [modern paired performance](../../public/models/npc/CMU-WALK-CREDITS.md#speaking-and-listening). Neither the gestures nor the individual hairstyles establish local custom.
 
 ### Portraits and outer clothing
 
-**Evidence and limits.** The [population notes](PEOPLE.md) distinguish period sources from inferred clothing. Paul the Deacon, *Historia Langobardorum* IV.22, concerns an earlier generation. The shape of the wool mantle, its seam, the embroidery and the manner in which it hangs are artistic hypotheses. Simulating a sewn garment provides no archaeological evidence for its cut.
+**Evidence and limits.** The [population notes](PEOPLE.md) distinguish period sources from inferred clothing. Paul the Deacon, *Historia Langobardorum* IV.22, concerns an earlier generation. The shape of the wool mantle, its seam, the embroidery and the manner in which it hangs are artistic hypotheses. Simulating a sewn garment provides no archaeological evidence for its cut. The sloping opening at the throat and the turned edge of the felt cap are artistic interpretations. The modern anatomical model used for the neck does not establish historical stature or appearance.
 
 **A deliberate omission.** The current residents wear their hair uncovered unless wearing a cap or helmet. This omits the proposed veils, including those of religious women, and the raised hoods. It makes no claim about how typical bare heads were in Benevento. The ring under a carried vessel is a load pad. The twelve painted faces and the photographed forms depict imagined residents.
