@@ -59,6 +59,17 @@ def check(path):
         and counts[4] == 2
         and counts[5] == counts[6] == int(path.stem.startswith(("m_", "ansprand")))
     )
+    if path.stem.startswith("m_"):
+        # Compare physical regions, independent of UV duplication. The
+        # origin is midway between the eyes, units here are millimetres.
+        x, y, z = (uniq[material == 6] * 1000 - [0, 1627, 0]).T
+        assert np.any((y < -110) & (z > 56) & (z < 88)), (path, "bare underside")
+        assert np.any((y > -88) & (abs(x) < 9) & (z > 105)), (path, "missing centre tuft")
+        for side in (-1, 1):
+            assert np.any((side * x > 52) & (y > -44) & (z > 55)), (path, side, "bare cheek")
+            assert np.any((side * x > 55) & (y > -22)), (path, side, "missing sideburn")
+        skin = attr(attrs["TEXCOORD_0"])[tag == 0, 1]
+        assert (skin < -2).any() and ((skin < 0) & (skin >= -1)).any(), (path, "contact masks")
     _, n = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
     assert (n == 2).all(), (path, np.unique(n, return_counts=True))
 

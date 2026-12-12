@@ -23,6 +23,11 @@ the build under assets/. Only a repeated failure requests this file.
 The resident loader reads the embedded buffer directly and assumes one
 buffer per glTF as exported by tools/people/bake.py and tools/anso/portrait.py.
 
+See [the grooming study](benevento/grooming/README.md) for the revised hairlines,
+fitted beards, visual checks and performance counts. Run `python tools/anso/check.py`
+on rebuilt models to verify the exported topology, moving seams and beard coverage.
+Each head and its WebP map must be deployed with the matching shader.
+
 All current residents use the sculpted head rig in src/people. See the
 [matched views and checks](benevento/sculpt/README.md) and the
 [Blender build notes](REALISM.md#continuous-hair-and-moving-faces).

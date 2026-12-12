@@ -281,10 +281,10 @@ def features(form, ids, delta, faces):
                     [
                         [-5, lip + 7, dz + 1],
                         [9, lip + 13, dz + 6],
-                        [28, lip + 3, dz - 3],
-                        [33, lip + arch, dz - 14],
+                        [25, lip + 5, dz - 4],
+                        [36, lip + arch - 3, dz - 21],
                     ],
-                    4.7,
+                    5.4,
                     6.7,
                     5,
                     1,
@@ -295,9 +295,9 @@ def features(form, ids, delta, faces):
                 stroke(
                     [
                         [-4, lip + 7, dz],
-                        [14, lip + 5, dz + 5],
+                        [14, lip + 4, dz + 5],
                         [25, lip + 2, dz - 5],
-                        [31, lip - 4, dz - 12],
+                        [30, lip - 5, dz - 16],
                     ],
                     3.4,
                     5,
@@ -308,45 +308,7 @@ def features(form, ids, delta, faces):
                     8,
                 )
                 if s == 1:
-                    sweep(
-                        [[0, -81, dz - 5], [-3, -100, dz + 6], [4, -108, dz + 3], [1, -118, dz - 5]],
-                        15,
-                        10,
-                        6,
-                        0.89,
-                        0.66,
-                        13,
-                        10,
-                    )
-                for i in range(4):
-                    x = 7 + 10 * i
-                    end = -119 + 3.6 * i + (4 if profile == "m_young" else 0)
-                    root = fitted(
-                        [[x + 5, -82 + 5 * i, 0], [x + 6, -96 + 5 * i, 6], [x, -104 + 4 * i, 9]]
-                    )
-                    stroke(
-                        [*root, [x * 0.64, end, root[2][2] + 1]],
-                        12 - i * 0.62,
-                        10.4,
-                        6,
-                        0.84 + 0.04 * i,
-                        0.61,
-                        11,
-                        8,
-                    )
-                # Follow the cheek in profile. Sink the roots in the skin and
-                # blend into the chin underneath the jaw, across the angle.
-                for j in range(4):
-                    path = []
-                    for y, z, extra in [
-                        (4 - 17 * j, 46 + 10 * j, -3),
-                        (-43 - 9 * j, 42 + 11 * j, 4),
-                        (-75 - 5 * j, 59 + 10 * j, 5),
-                        (-92 - 4 * j, 85 + 6 * j, 2),
-                    ]:
-                        hit = tree.ray_cast((s * 150, y, z), (-s, 0, 0))[0]
-                        path.append([abs(hit.x) + extra if hit else 46 - j * 6, y, z])
-                    stroke(path, 12, 10 + j, 6, 0.83 + 0.04 * j, 0.83, 14, 10)
+                    beard(tree, skin, delta, lip)
             continue
         # One cocked brow, the other drawn in over the bridge.
         rise = 7 if s > 0 else 0
@@ -363,13 +325,76 @@ def features(form, ids, delta, faces):
             20,
         )
         stroke([[-1, -64, 117], [14, -54, 121], [27, -71, 108], [35, -52, 101]], 3.6, 5.1, 5, 0.82, 0.78)
-        stroke(
-            [[0, -98, 112], [s + 17, -97, 112], [14, -109, 116], [0, -119, 123]], 6, 5.6, 6, 0.85, 0.64
-        )
-        # Short sideburns join the curls to the cheek.
-        stroke([[71, 46, 41], [75, 13, 45], [66, -19, 61], [60, -33, 64]], 10, 8, 3, 0.62)
+        # Blend the sideburn into the temple, clear of the ear.
+        stroke([[71, 46, 41], [78, 17, 36], [73, -9, 39], [68, -26, 31]], 9, 7, 3, 0.72)
     if guard:
-        sweep([[0, -88, 106], [-6, -101, 118], [5, -108, 121], [1, -121, 125]], 8.2, 7.8, 6, 1.15, 0.67)
+        beard(tree, skin, delta, form[468, 1])
+
+
+def beard(tree, skin, delta, lip):
+    """Sample the actual cheek, chin and underside of this actor's mandible."""
+    from scipy.interpolate import PchipInterpolator
+
+    rows, cols = (18, 23) if guard else (26, 81)
+    v, u = np.mgrid[0 : 1 : complex(rows), -1 : 1 : complex(cols)]
+    # Horizontal angle from the philtrum, about a point inside the jaw.
+    # A small tuft below the lip, two bare notches, connectors beside the
+    # mouth, then a curved line towards the sideburn in front of the ear.
+    span = 11 if guard else 80
+    angle = abs(u) * span
+
+    def outline(xs, ys):
+        return PchipInterpolator(xs, ys)(angle)
+
+    start = outline(
+        [0, 4, 10, 14, 18, 22, 35, 48, 56, 65, 73, 80],
+        [lip - 8, lip - 9, lip - 14, lip - 10, lip + 6, lip + 7, -43, -32, -24, 8, 5, -24],
+    )
+    end = outline([0, 20, 40, 60, 80], [-129, -126, -118, -105, -76])
+    if guard:
+        # Anchor the tapered tuft to the labiomental fold and carry its
+        # underside around the centre of the chin.
+        start = outline([0, 4, 8, 11], [lip - 13, lip - 16, lip - 22, lip - 31])
+        end = outline([0, 6, 11], [-120, -117, -108])
+    elif profile == "m_young":
+        start -= 6 * smooth((angle - 19) / 12) * smooth((62 - angle) / 11)
+    start += 1.35 * np.sin(u * 12 + 0.7) + 0.85 * np.sin(32 * u + 1.2)
+    # Lower edge recedes towards the throat. Follow the jaw in profile
+    # to prevent the diagonal from ear to chin cutting across the skin.
+    a = (u * span + np.sin(pi * v) * u * (1 - abs(u)) * (2 if guard else 12)) * pi / 180
+    y = start + (end - start) * v
+    out = np.stack([np.sin(a), np.zeros_like(a), np.cos(a)], axis=-1)
+    roots = np.empty_like(out)
+    keys = {name: [] for name in changes}
+    for j, i in np.ndindex(y.shape):
+        d = Vector(out[j, i])
+        hit = tree.ray_cast(Vector((0, y[j, i], 15)) + d * 160, -d)[0]
+        if hit is None:
+            raise ValueError("Beard guide missed skin")
+        roots[j, i] = hit
+        near = skin.find_n(hit, 8)
+        ii = [h[1] for h in near]
+        weights = 1 / (np.square([h[2] for h in near]) + 9)
+        for name in keys:
+            keys[name].append(np.average(delta[name][ii], axis=0, weights=weights))
+
+    jaw = smooth((v - 0.19) / 0.55)
+    chin = np.exp(-((angle / 29) ** 2))
+    fall = smooth((v - 0.45) / 0.38)
+    wave = (3 if guard else 18) * u + 1.1 * np.sin(v * 4 + 3 * u) + 0.33 * np.sin(41 * u)
+    relief = 1.22 * np.sin(3 * wave) + 0.56 * np.cos(5 * wave) + 0.84 * np.cos(wave)
+    taper = smooth((y * -1 + start + 1) / 12) * smooth((1 - v) / 0.22) * smooth((1 - abs(u)) / 0.13)
+    length = {"m_old": 0.75, "m_young": 0.65, "m_mid": 1.02, "m_elder": 0.9}[profile]
+    depth = (4.8 + 4 * jaw + 5 * chin * jaw + relief) * length
+    surface = roots + out * (taper * (depth + 3) - 3)[:, :, None]
+    surface[:, :, 1] -= taper * (1.7 + jaw * 6 + fall * chin * 6 + relief * 0.8) * length
+    # The tips of the chin hair hang vertically as the skin turns underneath.
+    surface[:, :, 2] += chin * fall * taper * length * np.maximum(0, 103 - roots[:, :, 2]) * 0.73
+    tone = 0.92 + 0.076 * np.cos(wave * 3) + 0.038 * np.sin(wave * 5) - 0.10 * fall
+    if guard:
+        surface[:, :, 1] += fall * abs(u) * 6 - 3 * taper * fall
+        surface[:, :, 2] += taper * chin * 1.8
+    groom.beard(surface, roots - out * 9, tone, keys)
 
 
 def ambient(mesh):
@@ -379,6 +404,9 @@ def ambient(mesh):
     fixed = [f for f in polygons if guard or masks[f[0]][2] < 5]
     tree = BVHTree.FromPolygons(points, fixed)
     all_hair = BVHTree.FromPolygons(points, polygons)
+    scalp = BVHTree.FromPolygons(points, [f for f in polygons if masks[f[0]][2] == 3])
+    beard_faces = [f for f in polygons if masks[f[0]][2] == 6]
+    chin = BVHTree.FromPolygons(points, beard_faces) if beard_faces else None
     count = 48
     rays = []
     for i in range(count):
@@ -410,6 +438,16 @@ def ambient(mesh):
     for i, region in enumerate(masks):
         if region[2] == 0:
             uvs[i][0] = occlusion[i] * 0.42 + mean[i] * 0.58
+            # Positive UV.y holds the lid margin. Encode the skin just
+            # beyond the hairline in the unused negative range. Whisker
+            # contact is conditional on the character growing a beard.
+            if uvs[i][1] == 0:
+                root = scalp.find_nearest(points[i])[3]
+                whisker = chin.find_nearest(points[i])[3] if chin else 100
+                if root < 8:
+                    uvs[i][1] = -((1 - root / 8) ** 2)
+                elif whisker < 7:
+                    uvs[i][1] = -2 - (1 - whisker / 7) ** 2
         elif region[2] > 1:
             # Fold strand tone into the same attribute as cavity shadow.
             tone = region[0] if region[2] > 2 else 1
@@ -418,74 +456,85 @@ def ambient(mesh):
 
 
 def curls():
-    # Curl the hairline forward into a widow’s peak.
+    """Fit the hairline independently of the overhanging locks."""
+    from scipy.interpolate import PchipInterpolator
+
     skull = BVHTree.FromPolygons(points, [f for f in polygons if masks[f[0]][2] == 0])
-    rows, cols = (24, 56) if guard else (20, 48)
-    pts, faces, tex = [], [], []
+    # Elevation in mm relative to the eye centres, around the forehead,
+    # temporal recess, temple point, sideburn, ear arch and nape.
+    front = {
+        "ansprand": [56, 66, 68, 63, 49, 31, 24],
+        "m_young": [61, 66, 68, 63, 49, 28, 21],
+        "m_mid": [62, 63, 64, 56, 45, 33, 23],
+        "m_elder": [71, 76, 84, 78, 64, 43, 28],
+        "monk": [64, 69, 73, 67, 51, 36, 26],
+        "w_mid": [55, 58, 61, 56, 43, 27, 17],
+        "w_young": [54, 56, 58, 53, 40, 24, 15],
+    }[actor]
+    edge = PchipInterpolator(
+        [0, 12, 26, 35, 42, 48, 54, 59, 64, 71, 76, 82, 91, 100, 106, 113, 125, 145, 164, 180],
+        [*front, 12, -15, -20, 3, 15, 19, 16, 7, -24, -49, -62, -72, -69],
+    )
+    rows, cols = 31, 112
+    pts, faces = [], []
+    start = 0.55 if actor == "monk" else 0.003
     for j in range(rows + 1):
         t = j / rows
         for i in range(cols):
             a = 2 * pi * i / cols
-            f = cos(a)
-            bang = max(0, f)
-            end = 2.06 - 0.78 * f - 0.26 * bang**2 + 0.056 * sin(a * 6 + 0.18)
-            end += 0.27 * bang**32 + 0.11 * bang**5
-            if not guard:
-                end = 2.03 - 0.77 * f - 0.19 * bang**2 + 0.037 * sin(a * 6 + 0.6)
-                if profile == "m_elder":
-                    end -= 0.22 * bang**3
-                if female:
-                    end += 0.05 * bang + 0.07 * bang**18
-                if actor == "monk":
-                    end += 0.2 * bang
-                if profile == "m_mid":
-                    end += 0.14 * bang
-            start = 0.57 if actor == "monk" else 0.001
-            phi = start + t * (end - start)
-            theta = a + 0.08 * sin(4 * phi + 2 * a)
-            fly = (
-                sin(8 * theta - 3 * phi)
-                + 0.61 * cos(17 * theta + 7 * phi)
-                + 0.42 * sin(26 * theta - 8 * phi)
+            b = min(i, cols - i) * 360 / cols
+            y_edge = (
+                float(edge(b))
+                + 2.35 * sin(a * 4 + 0.21)
+                + 1.56 * sin(13 * a + 0.6)
+                + 0.97 * sin(28 * a + 0.52)
             )
-            wave = 1 + (0.048 * fly + 0.036 * cos(7 * phi + theta * 2)) * sin(phi)
-            dx = sin(theta) * sin(phi)
-            dz = cos(theta) * sin(phi)
-            if not guard:
-                wave = 1 + 0.027 * fly * sin(phi)
-            wave += 0.017 * sin(13 * a + 2 * phi + sin(phi * 3)) * sin(phi)
-            x = (99 if guard else 89) * wave * dx
-            z = 3 + (109 if dz > 0 else 112) * wave * dz
-            y = 7 + 121 * cos(phi) + 5 * fly * sin(phi) ** 2 + 6 * sin(8 * phi) * cos(theta * 4)
-            if not guard:
-                y = (0 if female else 5) + 117 * cos(phi) + 2 * fly * sin(phi) ** 2
-                z = 1 + (110 if dz > 0 else 115) * wave * dz
-            if actor == "monk" and j == 0:
-                y -= 25
-            # Compress just above the ears, then turn under at the hairline.
-            ear = exp(-(((z + 8) / 39) ** 2) - ((y + 18) / 36) ** 2)
-            x *= 1 - 0.5 * ear
-            if not guard:
-                # Probe the cranium in the direction of each root, then
-                # turn the very last ring into the scalp. Keep ears clear.
-                direction = Vector((x, y, z)).normalized()
-                hit = skull.ray_cast(direction * 220, -direction)[0]
-                if hit and (y > 12 or z > 50 or z < -40):
-                    push = max(0, hit.length + 6 - Vector((x, y, z)).length)
-                    if actor == "monk" and j == 0:
-                        push = 0
-                    x, y, z = Vector((x, y, z)) + direction * push
-            tuck = t**10 if guard else t**42
-            x *= 1 - 0.18 * tuck
-            z *= 1 - 0.23 * tuck
-            y -= tuck * 15
-            pts.append([x, y, z])
-            tex.append([phi, a])
+            ray = Vector((sin(a), 0, cos(a)))
+            root = skull.ray_cast(Vector((0, y_edge, 0)) + ray * 180, -ray)[0]
+            # Aim the last loop through the scalp at the measured height.
+            end = np.arctan2(root.dot(ray), y_edge) if root else 1.57
+            phi = start + (end - start) * t
+            theta = a + (0.14 * sin(2 * phi + 2 * a) + 0.07) * sin(pi * t)
+            d = Vector((sin(theta) * sin(phi), cos(phi), cos(theta) * sin(phi)))
+            hit = skull.ray_cast(d * 210, -d)[0]
+            radius = hit.length if hit else 81
+            if 74 < b < 106 and d.y < 0.35:
+                radius = min(radius, 73 if not female else 67)
+            wave = (
+                sin(9 * theta - 3 * phi)
+                + 0.51 * sin(17 * theta + 5 * phi)
+                + 0.32 * sin(28 * theta - 8 * phi)
+            )
+            # Narrow parallel root rows feather the volume into the skin.
+            depth = (
+                (16 if guard else 11) + 3.2 * wave * sin(phi) + 2.6 * cos(6 * phi + theta * 2) * sin(phi)
+            )
+            if female:
+                depth += 2.4
+            # Parting groove follows a slightly off-centre line to the crown.
+            if female and d.z > 0:
+                part = (0.13 if actor == "w_young" else -0.03) + 0.075 * sin(phi * 3)
+                depth -= 5 * exp(-(((sin(theta) - part) / 0.092) ** 2)) * sin(phi)
+            if actor == "monk":
+                depth *= min(1, t * 12)
+                if j == 0:
+                    depth = -7
+            if female:
+                depth -= 3.4 * max(0, d.y)
+            depth = depth * (1 - t**11) - 4.1 * t**32
+            # The hair gathered at the occiput stands well off the
+            # cranium. Round the mass back in at the nape, behind the ears.
+            rear = float(smooth((b - 100) / 32))
+            back_phi = start + t * (2.15 + (0.22 if female else 0.32) * rear + 0.04 * sin(a * 5) - start)
+            wave = 1 + 0.018 * sin(10 * a - 3 * back_phi) + 0.012 * sin(17 * a + 2 * back_phi)
+            bulge = sin(back_phi) * wave * (1 - 0.29 * t**13)
+            back = Vector((89 * sin(theta) * bulge, 114 * cos(back_phi), 114 * cos(theta) * bulge))
+            pts.append(list((d * (radius + depth)).lerp(back, rear)))
             if j:
                 k = (j - 1) * cols + i
                 l = (j - 1) * cols + (i + 1) % cols
                 faces.append([k, k + cols, l + cols, l])
-    add(pts, faces, np.tile([0, 0, 2], (len(pts), 1)), tex=tex)
+    add(pts, faces, np.tile([0, 0, 2], (len(pts), 1)))
 
 
 def tendrils():
@@ -544,6 +593,9 @@ def tendrils():
             [1, 0, 0],
             0.61 + 0.11 * sin(i * 4),
         )
+    if female:
+        tuft([[-33, -53, -107], [-15, -19, -130], [31, -37, -115], [24, -73, -94]], 33, [0, 0, 1], 0.76)
+        tuft([[41, -65, -111], [22, -97, -123], [-32, -95, -115], [-40, -51, -92]], 22, [0, 0, 1], 0.87)
     if not guard:
         for s in [-1, 1]:
 
@@ -565,7 +617,7 @@ def tendrils():
                         0.91 - 0.09 * i,
                     )
                 if profile == "w_young":
-                    curl([[37, 54, 79], [102, 64, 96], [74, -17, 78], [93, -40, 55]], 12, 0.92)
+                    curl([[37, 54, 79], [102, 64, 96], [86, 22, 50], [80, 5, 29]], 10, 0.92)
                 for i in range(3):
                     curl(
                         [
@@ -578,7 +630,7 @@ def tendrils():
                         0.83 - 0.06 * i,
                         [0, 1, 0],
                     )
-                curl([[70, 32, 55], [106, 10, 69], [54, -39, 80], [82, -51, 53]], 8, 0.85)
+                curl([[70, 32, 55], [100, 17, 53], [74, -7, 47], [73, -26, 34]], 6, 0.85)
                 for i in range(3):
                     z = -107 - 10 * i
                     curl(
@@ -591,8 +643,7 @@ def tendrils():
                         18,
                         0.74 + i * 0.08,
                     )
-                if profile == "w_mid":
-                    curl([[70, 32, 32], [108, -48, 45], [54, -58, 20], [54, -72, -24]], 13, 0.74)
+
             else:
                 for i in range(3):
                     curl(
@@ -600,12 +651,12 @@ def tendrils():
                             [47, 76 + i * 6, 39 - i * 27],
                             [98, 75, 69 - 34 * i],
                             [111, 19 + 9 * i, 44 - 41 * i],
-                            [84, -6 + i * 8, 54 - 50 * i],
+                            [81, 9 + i * 8, 50 - 50 * i],
                         ],
                         15,
                         0.72 + 0.04 * i,
                     )
-                curl([[65, 41, 43], [98, 17, 62], [68, -22, 73], [75, -31, 56]], 9, 0.69)
+                curl([[65, 41, 43], [94, 18, 49], [77, -8, 46], [75, -21, 32]], 9, 0.69)
                 curl([[70, 49, -32], [108, 7, -39], [93, -49, -50], [75, -68, -36]], 17, 0.77)
                 if profile == "m_elder":
                     curl([[16, 77, 35], [52, 111, 90], [91, 57, 68], [84, 43, 25]], 14, 0.8)
@@ -617,8 +668,8 @@ def tendrils():
                     [
                         [51 - i * 7, 66 + i * 8, 39],
                         [30 - i * 6, 114 + i * 11, 99 - i * 12],
-                        [-21 - i * 26, 107, 132 - i * 12],
-                        [-3 - i * 23, 31 + i * 11, 116 - i * 12],
+                        [-24 - i * 19, 93, 130 - i * 12],
+                        [-35 - i * 13, 48 + i * 6, 96 - i * 12],
                     ],
                     17,
                     [0, 0, 1],
@@ -626,19 +677,13 @@ def tendrils():
                 )
             tuft([[34, 81, 43], [72, 124, 81], [86, 61, 79], [65, 47, 90]], 16, [0, 0, 1], 0.83)
         if profile == "m_mid":
-            for i in range(5):
-                x = 32 * (i - 2)
-                tuft(
-                    [
-                        [x * 0.55, 81, 33],
-                        [x - 19, 137, 92],
-                        [x + 10, 85, 126 - abs(x) * 0.28],
-                        [x + 44, 54 + 8 * sin(i), 101 - abs(x + 34) * 0.48],
-                    ],
-                    19,
-                    [1, 0, 0],
-                    0.84 + 0.1 * sin(i),
-                )
+            # A high, offset part. The foremost wave turns back into
+            # the mass above the temple rather than ending in a row of points.
+            tuft([[-43, 76, 68], [-23, 126, 136], [54, 77, 116], [78, 57, 33]], 22, [0, 0, 1], 0.94)
+            tuft([[-36, 81, 75], [10, 141, 115], [66, 89, 93], [75, 42, 44]], 21, [0, 0, 1], 0.84)
+            tuft([[6, 87, 72], [36, 98, 111], [72, 71, 74], [77, 26, 36]], 16, [0, 0, 1], 0.85)
+            tuft([[-32, 101, 44], [19, 153, 69], [61, 110, 58], [77, 55, 24]], 18, [0, 0, 1], 0.8)
+            tuft([[-26, 82, 67], [-56, 118, 99], [-85, 68, 79], [-79, 36, 23]], 18, [0, 0, 1], 0.89)
         return
     tuft([[-50, 59, 42], [-122, 116, 39], [-42, 161, 64], [18, 130, 61]], 29, [0, 0, 1], 0.85)
     tuft([[12, 108, 43], [84, 114, 45], [79, 153, 4], [39, 139, 23]], 28, [0, 0, 1], 0.68)
@@ -865,5 +910,7 @@ for actor in selection:
     tendrils()
     merged = True
     first = len(points)
-    groom.sculpt(add, changes, guard)
+    groom.sculpt(
+        add, changes, guard, BVHTree.FromPolygons(points, [f for f in polygons if masks[f[0]][2] == 0])
+    )
     write(actor, geometry())

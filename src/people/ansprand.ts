@@ -83,12 +83,22 @@ const portrait = /* glsl */ `
    if(vInk.z>1.5){
      // The same object-space strand field crosses every UV chart.
      // Keep the distant mesh independent of the fine UV layout.
-     vec3 fibres=vDetail.x<0.?vec3(0.):texture2D(uFibres,vDetail).rgb-.5;
+     vec3 map=vDetail.x<0.?vec3(.5,.5,1.):texture2D(uFibres,vDetail).rgb;
+     vec2 fibres=map.rg-.5;
      float sheen=dot(normal,normalize(vec3(-.39,.63,.51)));
-     vec3 chestnut=uHair*(.77+fibres.x*.94+fibres.y*.74+fibres.z*.42);
-     chestnut+=uHair*(.24+.44*fibres.r)*smoothstep(.4,.98,sheen);
-     if(vInk.z>3.5)chestnut*=vec3(.53,.53,.64);
-     return chestnut*(1.-.88*vInk.x);
+     float brush=dot(fibres,vec2(.81,.61));
+     float grain=smoothstep(.04,.30,brush);
+     vec3 locks=uHair*(.84+brush);
+     locks+=uHair*(.17+.30*grain)*smoothstep(.36,.99,sheen);
+     if(vInk.z>3.5)locks*=vInk.z<4.5?vec3(.56,.53,.60):vec3(.86,.82,.82);
+     locks*=1.-.78*vInk.x;
+     locks+=vec3(.038,.025,.019)*grain*smoothstep(-.32,.76,sheen)*(1.-vInk.x);
+     // Blue encodes distance from the skin to the hair surface in 7 mm.
+     // The filaments break up the edge without transparent polygons.
+     float width=vInk.z<3.5?.72:vInk.z<4.5?.19:.55;
+     float edge=1.-smoothstep(-.14,width,map.b+.39*fibres.r+.18*fibres.g);
+     vec3 root=uSkin*vec3(.38,.141,.070);
+     return mix(locks,root,edge*(vInk.z<3.5?.64:.45));
    }
    if(vInk.z>.5)return paintEye();
    vec2 xy=vec2(a,p.y+uFeminine*7.);
@@ -105,6 +115,8 @@ const portrait = /* glsl */ `
    skin=mix(skin,vec3(.41,.088,.055),(.76+.18*uFeminine)*lip);
    skin=mix(skin,vec3(.322,.104,.060),.76*socket);
    skin=mix(skin,vec3(.023,.005,.006),.93*sqrt(clamp(vDetail.y,0.,1.)));
+   // Thin short roots continue onto the skin. Keep the positive lid mask intact.
+   skin=mix(skin,uHair*.53,.46*clamp(-vDetail.y,0.,1.));
    float shade=1.-pow(1.-clamp(vDetail.x,0.,1.),2.);
    skin*=mix(vec3(1.),vec3(.34,.17,.18),shade);
    float neck=(1.-front)*(1.-smoothstep(-136.,-77.,p.y));
@@ -185,6 +197,10 @@ export class SculptedPortrait {
           '#include <begin_vertex>',
           `#include <begin_vertex>
        vPoint=1000.*(position-vec3(0.,1.627,0.));vInk=_brush;vDetail=uv;
+       if(_brush.z<.5 && uv.y<0.){
+         if(uv.y<-1.5)vDetail.y=uFit.z>5.5?uv.y+2.:0.;
+         else if(uFit.x>.5)vDetail.y=0.;
+       }
        float above=smoothstep(-113.,-53.,vPoint.y);
        transformed.x*=1.+above*(uFit.y*.139+uFit.w*.098);
        transformed.y+=above*(uFit.y*.007+uFit.w*.004);

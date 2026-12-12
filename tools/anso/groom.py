@@ -56,9 +56,21 @@ def volume(pieces, stride, radius, budget):
     grid.SetSpacing(stride, stride, stride)
     grid.SetOrigin(*lo)
     grid.GetPointData().SetScalars(numpy_to_vtk(field.ravel(), deep=True))
+    # At a narrow curl a quadric collapse can pinch two edges together.
+    # Move the contour a fraction of one voxel before accepting that mesh.
+    for level in (0.415, 0.394, 0.431, 0.379, 0.448, 0.36, 0.344):
+        verts, faces = contour(grid, level, budget)
+        edges = np.vstack((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]))
+        _, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+        if (count == 2).all():
+            return verts, faces
+    raise ValueError("Hair surface has open or pinched edges")
+
+
+def contour(grid, level, budget):
     iso = vtkFlyingEdges3D()
     iso.SetInputData(grid)
-    iso.SetValue(0, 0.415)
+    iso.SetValue(0, level)
     iso.ComputeNormalsOff()
     connected = vtkPolyDataConnectivityFilter()
     connected.SetInputConnection(iso.GetOutputPort())
@@ -86,6 +98,25 @@ class Groom:
     def __init__(self):
         self.groups = {}
         self.guides = []
+        self.distance = []
+
+    def beard(self, surface, inner, tone, keys):
+        """Seal a cheek-to-cheek sheet and retain the skin anchors for animation."""
+        rows, cols = surface.shape[:2]
+        n = rows * cols
+        grid = np.arange(n).reshape(rows, cols)
+        faces = []
+        for i in grid[:-1, :-1].flat:
+            faces.append([i, i + 1, i + 1 + cols, i + cols])
+        faces.extend([[i + n for i in reversed(f)] for f in faces.copy()])
+        rim = np.r_[grid[0, :-1], grid[:-1, -1], grid[-1, :0:-1], grid[:0:-1, 0]]
+        for a, b in zip(rim, np.roll(rim, -1)):
+            faces.append([a, b, b + n, a + n])
+        # Stroke directions run down the cheeks and back under the chin.
+        flow = np.gradient(surface, axis=0).reshape(n, 3)
+        xyz = np.vstack([surface.reshape(n, 3), inner.reshape(n, 3)])
+        masks = np.column_stack([tone.ravel(), np.zeros(n), np.full(n, 6)])
+        self.groups[6] = [(xyz, faces, masks, keys, flow)]
 
     def collect(self, points, faces, masks, keys):
         tag = int(masks[0][2])
@@ -119,14 +150,14 @@ class Groom:
             kvec = np.gradient(tube, axis=0).reshape(-1, 3)
         self.groups.setdefault(group, []).append((xyz, faces, masks, keys, kvec))
 
-    def sculpt(self, add, changes, guard):
+    def sculpt(self, add, changes, guard, skin):
         for group, pieces in self.groups.items():
             tag = abs(group)
             dims = {
                 3: (1.55, 3.45, 8700 if guard else 5100),
                 4: (0.49, 1.05, 300),
                 5: (0.56, 1.27, 620),
-                6: (0.86, 2.55, 1260),
+                6: (0.86, 2.55, 1260) if guard else (1.0, 1.84, 2420),
             }
             verts, faces = volume(pieces, *dims[tag])
             refs = np.vstack([p[: len(m)] for p, f, m, k, v in pieces])
@@ -143,6 +174,13 @@ class Groom:
             dot = np.sum(vectors * vectors[:, :1], axis=-1)
             flow = (vectors * (np.sign(dot) * w)[:, :, None]).sum(1)
             self.guides.append(flow)
+            # Keep skin proximity separate from the strand field. The
+            # hairline needs a fine transition even on a dark silhouette.
+            distances = []
+            for vertex in verts:
+                point, normal, _, distance = skin.find_nearest(vertex)
+                distances.append(distance if normal.dot(vertex - point) >= 0 else -distance)
+            self.distance.append(np.array(distances))
             morph = {}
             for name in changes:
                 delta = np.vstack([k[name] if k else np.zeros((len(m), 3)) for p, f, m, k, v in pieces])
@@ -172,12 +210,22 @@ class Groom:
         normal = normals[first:]
         flow -= normal * (normal * flow).sum(1, keepdims=True)
         flow /= np.maximum(np.linalg.norm(flow, axis=1, keepdims=True), 0.001)
-        self.bake(path, uv, indices, v[mapping], flow[mapping])
+        # Diffuse the line field on welded edges, aligning signs locally.
+        # Reproject after each pass to keep strands against the curl.
+        edges = np.vstack((tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]))
+        a, b = np.vstack((edges, edges[:, ::-1])).T
+        for _ in range(6):
+            sign = np.where((flow[a] * flow[b]).sum(1) < 0, -1.0, 1.0)
+            sums = np.stack([np.bincount(a, weights=sign * f[b], minlength=len(flow)) for f in flow.T], 1)
+            flow += sums * 0.085
+            flow -= normal * (normal * flow).sum(1, keepdims=True)
+            flow /= np.maximum(np.linalg.norm(flow, axis=1, keepdims=True), 0.001)
+        self.bake(path, uv, indices, v[mapping], flow[mapping], np.concatenate(self.distance)[mapping])
         order = np.r_[np.arange(first), mapping + first]
         indices = np.vstack([faces[faces[:, 0] < first], indices + first])
         return order, indices, uv
 
-    def bake(self, path, uv, tri, v, flow):
+    def bake(self, path, uv, tri, v, flow, distance):
         # Evaluate a directional convolution in object space. Neighbouring
         # charts therefore sample the same fibres on each side of a UV seam.
         size = 512
@@ -198,6 +246,7 @@ class Groom:
             y, x = y[ok], x[ok]
             mask[y, x] = True
             pos[y, x] = m[ok] @ v[f]
+            tex[y, x, 2] = (np.clip(m[ok] @ distance[f] / 7.0, 0, 1) * 255 - 128) / 43
             d = flow[f]
             direction[y, x] = m[ok] @ (d * np.sign(d @ d[0])[:, None])
         rng = np.random.default_rng(930)
@@ -205,9 +254,9 @@ class Groom:
         coords = pos[mask]
         tangent = direction[mask]
         tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 0.001)
-        for channel, (freq, extent) in enumerate([(0.79, 6.5), (0.35, 10), (0.158, 13)]):
+        for channel, (freq, extent) in enumerate([(0.70, 9.0), (0.25, 14.0)]):
             val = 0
-            for t in np.linspace(-extent, extent, 17):
+            for t in np.linspace(-extent, extent, 25):
                 val += ndimage.map_coordinates(
                     noise, ((coords + t * tangent) * freq).T, order=1, mode="grid-wrap"
                 )
