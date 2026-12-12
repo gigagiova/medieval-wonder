@@ -74,7 +74,7 @@ function vertexHooks(sh: THREE.WebGLProgramParametersWithUniforms, leaf: boolean
         // bands rotated successive growth rings apart on long branches.
         vec2 lean = vec2(sin(ph),cos(ph));
         transformed.xz += sw + lean*(.0018*h*h+.045*sin(.49*h)*smoothstep(.1,3.,h));
-        ${leaf ? 'if(aKind<1.5) transformed += vec3(sin(t * 3.1 + dot(position, vec3(2.1, 1.7, 2.9))), sin(t * 2.3 + dot(position, vec3(1.3, 2.9, 1.1))) * 0.6, sin(t * 2.7 + dot(position, vec3(2.7, 1.1, 1.9)))) * 0.035 * clamp(h * 0.15, 0.0, 1.0) * uWind;' : ''}
+        ${leaf ? 'if(aKind<1.5) transformed += vec3(sin(t * 3.1 + dot(position, vec3(2.1, 1.7, 2.9))), sin(t * 2.3 + dot(position, vec3(1.3, 2.9, 1.1))) * 0.6, sin(t * 2.7 + dot(position, vec3(2.7, 1.1, 1.9)))) * 0.009 * clamp(h * 0.15, 0.0, 1.0) * uWind;' : ''}
       }`)
     .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
       {
@@ -228,27 +228,31 @@ export function leafMaterial(p: TreePack, bake = 0): THREE.MeshStandardMaterial 
           diffuseColor.rgb += vec3(.047,.048,.013)*vein*nearRib;
           diffuseColor.rgb *= mix(vec3(.82,.84,.98),vec3(1.26,1.09,.87),smoothstep(.39,1.,leafValue));
         } else {
-        float season = floor(vTint.g);
-        vec4 lc;
-        vec2 ts;
-        if (vKind > 0.5) { lc = texture(tLeafB, vUvT); ts = vec2(textureSize(tLeafB, 0)) * vec2(0.5, 1.0); }
-        else if (season > 0.5 && season < 1.5) { lc = texture(tLeafB, vUvT * vec2(0.5, 1.0)); ts = vec2(textureSize(tLeafB, 0)) * vec2(0.5, 1.0); }
-        else { lc = texture(tLeafA, vUvT); ts = vec2(textureSize(tLeafA, 0)); }
-        // Bare: keep the twigs, drop the yellow leaves.
-        if (season > 1.5 && (vKind > 0.5 ? lc.g > lc.r*1.08 : lc.r - lc.b > 0.09)) lc.a = 0.0;
-        // Alpha keeps its coverage down the mip chain (otherwise far crowns thin out to nothing).
-        vec2 tdx = dFdx(vUvT * ts), tdy = dFdy(vUvT * ts);
-        float mip = max(0.0, 0.5 * log2(max(dot(tdx, tdx), dot(tdy, tdy))));
-        float a = lc.a * (1.0 + mip * 0.22);
-        if (a < 0.5) discard;
-        vec3 alb = lc.rgb * 0.8;
-        // Poplar cards are summer green: turn them to November's yellow-brown.
-        if (vKind > 0.5) { float l = dot(alb, vec3(0.3, 0.55, 0.15)); alb = mix(vec3(l), vec3(l) * vec3(1.45, 1.05, 0.42), 0.85); }
-        diffuseColor.rgb = hueTint(alb, vTint.r, fract(vTint.g));
+          // A twig is drawn as a whole spray. Never separate wood from
+          // leaves by an RGB threshold, which punched holes at every mip.
+          bool poplar=vKind>.5;
+          bool sparse=!poplar && floor(vTint.g)>1.5;
+          vec2 tuv=poplar || sparse ? vUvT : vUvT*vec2(.5,1.);
+          vec4 lc=sparse ? texture(tLeafA,tuv) : texture(tLeafB,tuv);
+          vec2 pixels=tuv*vec2(1024., sparse ? 1024. : 512.);
+          float footprint=max(length(dFdx(pixels)),length(dFdy(pixels)));
+          float distant=smoothstep(1.25,10.,footprint);
+          if(lc.a<mix(.46,.165,distant)) discard;
+          float gold=smoothstep(.045,.16,lc.r-lc.b);
+          vec3 alb=lc.rgb*mix(.69,.75,gold);
+          // The same broken pigment, folded highlights and earthen shadows
+          // as the climbers. Keep the high branches in the winter light.
+          vec4 stain=texture2D(uNoise,tuv*vec2(22.,sparse ? 22. : 11.));
+          alb*=.75+.32*stain.g+.16*stain.r;
+          float shade=texture2D(uNoise,vWPosV.xz*.051+vWPosV.y*.064).g;
+          alb*=mix(vec3(.52,.66,.77),vec3(1.13,1.06,.99),smoothstep(.19,.84,shade));
+          alb=mix(alb,alb*vec3(.64,.79,.96),distant*.65);
+          diffuseColor.rgb=hueTint(alb,vTint.r,fract(vTint.g));
+          leafValue=.48+.44*gold;
         }`)
       .replace('#include <normal_fragment_maps>', `
         // Cards: bend the normal toward up so a crown is lit as a mass, not as flat planes.
-        float soft = vKind<1.5 ? .45 : (vKind>5.5 || vKind<3.5) ? .32 : .0;
+        float soft = vKind<1.5 ? .37 : (vKind>5.5 || vKind<3.5) ? .32 : .0;
         normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, soft));
         #if BAKE == 1
           gl_FragColor = vec4(diffuseColor.rgb, 1.0); return;
@@ -258,7 +262,7 @@ export function leafMaterial(p: TreePack, bake = 0): THREE.MeshStandardMaterial 
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = 0.9;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         reflectedLight.directSpecular *= 0.2; reflectedLight.indirectSpecular *= 0.2;
-        if(vKind>1.5) {
+        {
           // Wrap cool sky light around folded leaves. The lower stems
           // carry deep earth tones, the exposed tips catch the sunset.
           float wrap=.42+.48*clamp(leafValue,0.,1.);

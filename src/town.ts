@@ -204,7 +204,7 @@ export function buildHouse(b: Builder, lot: Lot) {
 
 /**
  * A house that has fallen in: its walls stand to a ragged height, the roof is
- * gone (a rafter or two left leaning), rubble and fallen beams inside.
+ * gone, rubble inside.
  */
 function ruinHouse(b: Builder, lot: Lot) {
   const c = lot.c, n = c.length;
@@ -227,14 +227,7 @@ function ruinHouse(b: Builder, lot: Lot) {
     fragment(b,acc,{x:mid.x,z:mid.y,L:L+.16,h:hw,ry:ryOf(e),brick:m==='brick',
       open:door?R(1.18,1.62):0,lintel:door&&hw>2.45,window:!door&&hw>2.87&&L>2.6},T);
   }
-  // Rafters still hanging from a wall top, a beam fallen across, heaps of rubble.
   const f = Frame.facade(cx, cz, 1, 0, 0, 1);
-  for (let i = 0; i < 2 + Math.floor(rand() * 3); i++) {
-    const a = R(0, Math.PI * 2), len = R(2, 4), x0 = R(-1.2, 1.2), z0 = R(-1.2, 1.2), y0 = R(0.05, lot.h * 0.6);
-    const p0 = f.p(x0, 0.05, z0), p1 = f.p(x0 + Math.cos(a) * len, y0, z0 + Math.sin(a) * len);
-    const s = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.12), u = new THREE.Vector3(0, 0.12, 0);
-    acc.hexa('wood', [p0, p1, p1.clone().add(s), p0.clone().add(s), p0.clone().add(u), p1.clone().add(u), p1.clone().add(u).add(s), p0.clone().add(u).add(s)]);
-  }
   for (let i = 0; i < 4; i++) kbox(acc, m, f, R(-1.5, 1.5), 0.1, R(-1.5, 1.5), R(0.4, 1.0), R(0.2, 0.45), R(0.4, 0.9), 0.15);
   acc.flush(b);
 }

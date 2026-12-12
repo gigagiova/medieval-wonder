@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { field } from '../displace';
 import { Acc } from '../arch/kit';
 import type { Builder } from '../builder';
 
@@ -101,4 +102,46 @@ export function atriumReturn(b:Builder) {
     }
     a.flush(b,m==='rubble');
   }
+}
+
+// Lay the nave, side aisle and library as one connected surface, including
+// the threshold. The paving follows the ground displacement at the site.
+// Keep the terrain intact beneath it. The boundary of the rotated building
+// cannot be represented by deleting axis-aligned terrain quads.
+export function basilicaPaving(b: Builder, library: boolean) {
+  if (b.mode === 'collide') return; // walk on the continuous terrain
+  const positions:number[]=[], indices:number[]=[];
+  const vertex = new THREE.Vector3();
+  const cols = [-21,-13.6,-9.85,-5.97];
+  const rows = [-63.93,-44.1,-41.08];
+  const grid=(a:number,c:number,n:number) => Array.from({length:n},(_,i)=>a+i*(c-a)/n);
+  const xs = [...grid(cols[0],cols[1],14),...grid(cols[1],cols[2],7),...grid(cols[2],cols[3],7),cols[3]];
+  const zs = [...grid(rows[0],rows[1],37),...grid(rows[1],rows[2],6),rows[2]];
+  const edge=(a:number,c:number)=>{
+    const n=positions.length/3;
+    for(const v of [a,c]) positions.push(positions[3*v],positions[3*v+1]-.41,positions[3*v+2]);
+    indices.push(c,a,n,c,n,n+1);
+  };
+  for(const z of zs) for(const x of xs) {
+    field(x,0,z,'ground',vertex);
+    const wear=.011*Math.sin(.84*z+1.57*x)*Math.sin(x*2.4-z*.67);
+    positions.push(x+vertex.x,vertex.y+.074+wear,z+vertex.z);
+  }
+  for(let j=0;j<zs.length-1;j++) {
+    const span=j>=37?14:library?28:21;
+    for(let i=0;i<span;i++){
+      const a=j*xs.length+i,c=a+1,d=a+xs.length,e=d+1;
+      indices.push(a,d,c,c,d,e);
+      if(!i)edge(a,d);
+      if(i===span-1)edge(e,c);
+      if(!j)edge(c,a);
+      if(j===zs.length-2 || (j===36 && i>=14))edge(d,e);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  b.add(g,'slab',undefined,false,true,true);
+  g.dispose();
 }

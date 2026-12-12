@@ -16,3 +16,12 @@ meshes by `tools/trees/bake-impostors.cjs`.
 
 Ground cover, stumps, logs and roots under the trees are the Poly Haven scans
 listed in `public/models/props/CREDITS.md`.
+
+## Winter foliage
+
+The meshes above retain their original attribution. The game now loads
+original oak and poplar artwork in `winter-sprays.webp` and
+`winter-crowns.webp` on the pack's branch geometry. Generate these
+textures with `node tools/trees/canopy.mjs`, then bake the far views
+with `tools/trees/bake-impostors.cjs`. The older leafA and leafB files
+belong to the source pack and are unused during play.

@@ -50,7 +50,15 @@ const G = RAW as unknown as Raw;
 /** Heights are stored above sea level; the game works DATUM metres lower (better float precision). */
 export const DATUM = 100;
 export const BOUNDS = { x0: G.bounds[0], z0: G.bounds[1], x1: G.bounds[2], z1: G.bounds[3] };
-export const RIVERS = G.rivers;
+// A fuller winter Calore along the north wall. Ease back to the surveyed
+// game's levels before the separately modelled Cellarulo bend. The 1.3 m
+// stage is an interpretation, not a measured seventh-century water mark.
+export const RIVERS = G.rivers.map(r => r.name === 'Calor' ? {
+  ...r, level:r.level.map((h,i) => {
+    const downstream = Math.max(0,Math.min(1,(-r.pts[i][0]-134)/480));
+    return h + 1.30 * (1-downstream*downstream*(3-2*downstream));
+  }),
+} : r);
 export const WALL700 = CORRECTED_WALL700;
 export const CIVITAS_NOVA = G.civitasNova;
 export const MEDIEVAL_OUTLINE = G.medievalOutline;

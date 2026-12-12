@@ -1,4 +1,4 @@
-import { stroke, shelter } from './workshop';
+import { shelter } from './workshop';
 import { Acc, box, Frame, withStream } from './kit';
 import { Builder, DETAIL, rng } from '../builder';
 import type { MatName } from '../materials';
@@ -16,8 +16,8 @@ function chip(a:Acc,f:Frame,m:MatName,u:number,z:number,size:number,r:()=>number
   }
 }
 
-// A buried footing of salvaged blocks, seams of tile and the putlogs left
-// when timber staging came down. A separate course on each side of the wall.
+// A buried footing of salvaged blocks and seams of tile on both sides.
+// Keep the face above the repairs bare, even at the nearest detail level.
 export function curtainRepairs(b:Builder,from:number[],to:number[],height:number,seed:number) {
   if(DETAIL.mid)return;
   const r=rng(seed+501), acc=new Acc();
@@ -65,10 +65,6 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],height:number
             if(r()>.4)box(acc,'brick',f,u+.5*length,layer+.154,-.045,length*.49,.05,.092,.015,true);
           }
           u+=length;
-        }
-        for(let u=.65;u<L-.45;u+=1.15+r()*.62){
-          box(acc,'wood',f,u,v+.47,.022,.088,.094,.092+(r()<.23?.24:0),.019);
-          box(acc,'rubble',f,u,v+.63,-.052,.23,.069,.151,.022,true);
         }
       }
     }
@@ -127,7 +123,6 @@ export function openLeaves(b:Builder,f:Frame,L:number,u:number,w:number,seed:num
       const x=u+side*(w*.5+.11);
       for(let j=0;j<5;j++) box(acc,j===0||j===4?'block':'brick',f,x,.16+j*.29,-.025,.152,.139,.15,.012);
       box(acc,'slab',f,x,1.45,.023,.229,.077,.191,.009);
-      stroke(acc,'wood',[f.p(x+side*.29,2.19,.015),f.p(x+side*.29,2.76,.66)],.047);
     }
     thresholds(acc,f,L,seed,[u-w*.5,u+w*.5]);
     acc.flush(b);

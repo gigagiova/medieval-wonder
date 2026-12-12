@@ -1,5 +1,19 @@
 # Beneventum • 12 December 2026
 
+The outward axis of Arcus Sacramenti is local +z. Keep the way through
+the arch, the shoulder of the hill and the fork towards San Modesto
+together. Run `npx tsx tools/check-sacramenti.ts` after changes to
+layout or elevation. See [the elevation profile and sources](benevento/HISTORY.md).
+The Iseum shares this hillside. Run `check-iseum.ts` and `check-precinct.ts`
+when working on the slope. Keep solid ground under the cathedral paving.
+
+Other checks under `tools/` include `check-wall-timber.ts`, `check-calore.ts`,
+`check-hilarius.ts`, `check-pacca-burials.ts` and `check-triggio-burials.ts`.
+After processing the sculpture scans, run `python tools/seal-spolia.py`
+with NumPy and SciPy. It verifies the boundary edges and samples the
+fallen king's base at both viewing distances. Changing the source UVs or
+the primitive order changes the indices in the generated repair data.
+
 See [the latest visual comparisons and tests](benevento/life/README.md),
 [the regional woodland notes](benevento/WOODLAND.md) and
 [the viewport checks](benevento/viewport/README.md). Ground vegetation

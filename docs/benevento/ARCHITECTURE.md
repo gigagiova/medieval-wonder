@@ -149,7 +149,8 @@ still matches the full one piece for piece.
   street on two poles, wares on the counter.
 - **Wall dressing**: lacing courses of reused brick in rubble walls
   (broken into lengths, cut by the openings), ragged patches of lime render
-  left on rubble and brick, joist heads where the upper floor rests.
+  left on rubble and brick. The city curtain has no projecting timbers.
+  Only a working balcony, awning or overhanging storey carries brackets.
 - **Timber upper storeys**: on plastered upper floors a frame of posts,
   sole and head plates, a mid rail and braces (wattle and daub between); on
   boarded ones, battens over the board joints. Both keep clear of windows.
@@ -162,8 +163,11 @@ still matches the full one piece for piece.
   (*scandulae*) on sheds and poorer back houses; older roofs sag more along
   the ridge.
 - **Ruins**: about 3% of back buildings are roofless shells with broken
-  walls, a doorway, rafters fallen in and rubble heaps (collision and far
+  walls, a doorway and rubble heaps (collision and far
   stand-ins follow: lower prism, no roof).
+  Surviving masonry above doorways and windows shares the jambs. Where
+  part of a roof remains, the boards follow its broken tile edge.
+  Run `npx tsx tools/check-wall-timber.ts` to check the circuit and ruins.
 - **Tower houses**: rare, near the curtis and on the main street; one mass
   of stone, 12.5-17 m, low hipped roof (**hypothesis**).
 - **Yards**: about two in five gardens and pens get a bread oven (a rubble

@@ -8,7 +8,7 @@ import { houseRow, traianaRooms, type Remnant, type Shell } from './benevento/re
 import { collapse, fragment } from './arch/remains';
 import { Acc, Frame } from './arch/kit';
 import { cornice } from './arch/carve';
-import { clerestory, basilicaApse, atriumReturn } from './benevento/episcopium';
+import { basilicaPaving, clerestory, basilicaApse, atriumReturn } from './benevento/episcopium';
 import { sanctuary } from './benevento/furnishings';
 import { buildSanModesto, MODESTO_LOT, modestoDatum } from './benevento/san-modesto';
 import * as THREE from 'three';
@@ -32,6 +32,7 @@ import { FabricStream } from './benevento/stream';
 import { planPlot, plotSolids, PLANNED } from './benevento/plotfill';
 import * as M from './benevento/monuments';
 import { theatreView } from './benevento/theatrum';
+import { ponsOnuphrii } from './benevento/onuphrii';
 import { ponsLeprosus, PONS } from './benevento/pons';
 import { buildRivers } from './benevento/rivers';
 import { interiorAnchors } from './benevento/interiors';
@@ -127,12 +128,7 @@ export function getTeleports(): Teleport[] {
   for (const tower of REGISTERED_WALL_TOWERS) {
     if (tower.name && tower.visit) out.push(tp(tower.name, ...tower.visit, tower.x, tower.z));
   }
-  {
-    // On the paved way inside the arch (the one the layout cuts through), looking out at it.
-    const g = GATES.find((q) => q.id === 'sacramenti')!, dx = 0.62, dz = -0.79;
-    const sgn = insideness(g.at[0] - dx * 12, g.at[1] - dz * 12) > insideness(g.at[0] + dx * 12, g.at[1] + dz * 12) ? -1 : 1;
-    out.push(tp('Arcus Sacramenti', g.at[0] + sgn * dx * 14, g.at[1] + sgn * dz * 14, g.at[0], g.at[1]));
-  }
+  at('Arcus Sacramenti', S.arcusSacramenti, 0, -9.5, 0, 0);
   at('Curtis Ducis', S.curtis, 39.6, -4.5, 39.6, -16);
   at('Episcopium', S.episcopium, -15.5, -31, -17, -45);
   at('Sancta Maria', S.episcopium, -17.6, -45, -17, -62);
@@ -167,7 +163,7 @@ export function getTeleports(): Teleport[] {
   }
   at('Sanctus Petrus', S.sanctusPetrus, -15.5, -31, -17, -45);
   at('Sanctus Hilarius', S.sanctusHilarius, -13, 0, 0, 0);
-  at('Iseum', S.iseum, -6, -8, -15.5, -26);
+  at('Iseum', S.iseum, -19, -4.12, -19, -14);
   at('Ad Caballum', S.caballus, -6.6, 3.45, 4, 2.9);
   at('Coemeterium Langobardorum', S.necropolis, 0, 11, 0, 0);
   at('Nux Sacra', S.nux, 0, 3.25, 0, 0);
@@ -242,7 +238,7 @@ function buttress(b: Builder, m: MatName, w: number, h: number, d: number, x: nu
  * collapsed annex; columns of different stones and heights; apse askew.
  * Oriented north, with an atrium (quadriporticus) before it, half fallen.
  */
-function church(b: Builder) {
+function church(b: Builder, library = false) {
   const x0 = -21, x1 = -13.6, z0 = -64, z1 = -41, H = 10.5;
   const cx = (x0 + x1) / 2, L = z1 - z0, cz = (z0 + z1) / 2;
   // West wall: solid, buttressed, with a few small windows.
@@ -298,7 +294,7 @@ function church(b: Builder) {
   annex.flush(b);
   // Interior: worn floor slabs, a chancel screen of carved plutei (one fallen),
   // the altar under its ciborium, polykandela.
-  b.box('slab', x1 - x0 - 0.5, 0.05, L - 0.8, cx, -0.32, cz, 0.012, false);
+  basilicaPaving(b, library);
   b.box('marble', 2.2, 0.95, 0.16, cx - 1.6, -0.3, z0 + 5.5, 0.03);
   b.box('marble', 2.0, 0.16, 0.95, cx + 1.4, -0.25, z0 + 5.9, 0.3, true, 0, 0.12);
   const alx = acx - 0.2, alz = z0 + 1.6;
@@ -508,14 +504,14 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
   // Landmarks, built in full in their own frames.
   const b = new Builder();
   await buildLandmarks(scene, b, progress);
-  buildRivers(scene);
+  buildRivers(scene, bc);
   await progress('The scrub grows dark', 0.78);
   buildForest(scene, bc, {
     inside: (x, z) => insideness(x, z) > 0.35,
     keepOut,
     groundKeepOut: (x,z) => {
       const rv=riverAt(x,z,45);
-      return !!(rv && rv.d < rv.w/2+1) || keepOut(x,z,true);
+      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true);
     },
     density: woodDensity,
     bounds: BOUNDS,
@@ -552,7 +548,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
     try { fn(g); } finally { setSite(null); }
   };
   await at("At the dukes' curtis", 0.2, S.curtis, (g) => buildPalace(b, g as unknown as THREE.Scene));
-  await at('In the bishop\'s church', 0.26, S.episcopium, (g) => { church(b); markReadable('calix', -17.0, 1.1, -62.4); buildLibrary(b, g as unknown as THREE.Scene, true); });
+  await at('In the bishop\'s church', 0.26, S.episcopium, (g) => { church(b,true); markReadable('calix', -17.0, 1.1, -62.4); buildLibrary(b, g as unknown as THREE.Scene, true); });
   await at('Among the Roman galleries of the Santi Quaranta', 0.32, S.quadraginta, () => quadragintaRuins(b));
   await at('Beneath the houses of Triggio', 0.36, S.triggioBurials, () => buildTriggioBurials(b));
   await at('Burials by Sanctus Petrus', 0.365, PACCA_SITE, () => buildPaccaBurials(b));
@@ -577,7 +573,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('At the water-castle', 0.73, S.castellumAquae, () => M.castellumAquae(b));
   await progress('Over the rivers', 0.74);
   ponsLeprosus(b);
-  M.bridge(b, [-73, -326], [-100, -424], 6.0, 4.5, 'block', 12);
+  ponsOnuphrii(b);
   // Readables in the houses one can enter.
   for (const l of lay.lots) if (l.explore) {
     const a = interiorAnchors({ c: l.c.map((p) => [p.x, p.y] as P2), front: { a: [l.front!.a.x, l.front!.a.y], b: [l.front!.b.x, l.front!.b.y], out: [l.front!.out.x, l.front!.out.y] }, h: l.h, street: 2, seed: 1000 + l.id * 7919, explore: l.explore });
@@ -769,6 +765,9 @@ function townTexture(L: Layout): THREE.DataTexture {
       const a = rd.pts[k], c = rd.pts[k + 1], L2 = Math.hypot(c[0] - a[0], c[1] - a[1]);
       for (let s = 0; s <= L2; s += 0.5) {
         const px = a[0] + ((c[0] - a[0]) * s) / L2, pz = a[1] + ((c[1] - a[1]) * s) / L2;
+        // The Via Latina takes the deck here. Its old painted line on
+        // the ground went down the muddy bank and beneath the vaults.
+        if (rd.name === 'Via Latina' && pz < -329 && pz > -421) continue;
         // Not on the ground under the Ponte Leproso: the road is up on the bridge there.
         { const [ps, pw] = PONS.axis(px, pz); if (ps > PONS.rampNE + 1 && ps < PONS.rampSW - 1 && Math.abs(pw) < 4) continue; }
         for (let dz = -rd.w / 2; dz <= rd.w / 2; dz += 0.7) for (let dx = -rd.w / 2; dx <= rd.w / 2; dx += 0.7) {

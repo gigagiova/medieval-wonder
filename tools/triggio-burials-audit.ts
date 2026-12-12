@@ -5,7 +5,7 @@ import {setSite,fastTerrain} from '../src/displace';
 import {SITES,siteToWorld} from '../src/benevento/sites';
 import {buildTriggioBurials,TRIGGIO_BURIALS as C,triggioBurialHole,triggioBurialDatum} from '../src/benevento/triggio-burials';
 import {layoutTown} from '../src/benevento/layout';
-import {makeChunks,buildChunk} from '../src/benevento/fabric';
+import {CHUNK,makeChunks,buildChunk} from '../src/benevento/fabric';
 import {shared,texturesReady} from '../src/materials';
 import {Player} from '../src/player';
 import {groundCollider} from '../src/world';
@@ -15,10 +15,16 @@ const town=new THREE.DataTexture(new Uint8Array([0,255,0,0]),1,1);town.needsUpda
 const datum=triggioBurialDatum(),point=(x:number,y:number,z:number)=>{const [wx,wz]=siteToWorld(SITES.triggioBurials,x,z);return new THREE.Vector3(wx,datum+y,wz)};
 const before=new THREE.Group(),after=new THREE.Group();scene.add(before,after);
 const layout=layoutTown();let collider:THREE.Mesh;const lamps:THREE.PointLight[]=[];
+// Follow the registered opening even if the town plan moves. Include the
+// approaches and the chamber on both sides of the entrance in both renders.
+const opening=triggioBurialHole().map(([x,z])=>siteToWorld(SITES.triggioBurials,x,z));
+const zone=new THREE.Box2().setFromPoints(opening.map(([x,z])=>new THREE.Vector2(x,z))).expandByScalar(8);
 for(const [group,enabled] of [[before,false],[after,true]] as const){
- const b=new Builder(),holes=enabled?[{pts:triggioBurialHole().map(([x,z])=>siteToWorld(SITES.triggioBurials,x,z))}]:[];
+ const b=new Builder(),holes=enabled?[{pts:opening}]:[];
  const chunks=makeChunks(layout,holes);
- const near = new Map([...chunks].filter(([,it])=>it.i===1&&it.j>=-1&&it.j<=0));
+ const near = new Map([...chunks].filter(([,it])=>
+   it.i*CHUNK<=zone.max.x && (it.i+1)*CHUNK>=zone.min.x &&
+   it.j*CHUNK<=zone.max.y && (it.j+1)*CHUNK>=zone.min.y));
  for(const it of near.values())buildChunk(b,it);
  // Use the production terrain collider and its 0.5m opening grid.
  groundCollider(b,near,holes);

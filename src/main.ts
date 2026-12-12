@@ -17,6 +17,7 @@ import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, region
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
 import { riverAt } from './benevento/geo';
 import { SITES } from './benevento/sites';
+import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
 import { Player } from './player';
 import { Soundscape } from './audio';
@@ -668,7 +669,11 @@ function cull(isUnder: boolean, camLocal: number) {
     // (above ground they get the conservative buffer alone: the rays can miss
     // a lane seen between two houses and hide a chunk that shows).
     const town = c.key[0] === 'f' || c.key[0] === 'm';
-    if (zoneOk && near && !c.lod && (!town || isUnder)) live.push(c);
+    // A narrow stair can sit between all 28 rays to a chamber. Its end
+    // wall remains in the street cell but the landing vanishes. Keep the
+    // nearby underground cell eligible for frustum culling at the mouth.
+    const landing = nearStair && c.under && c.box.distanceToPoint(eye) < 16;
+    if (zoneOk && near && !landing && !c.lod && (!town || isUnder)) live.push(c);
     else c.occluded = 0;
     c.visible = zoneOk && near;
     c.behind = false;
@@ -770,7 +775,8 @@ function frame() {
   sky.position.copy(camera.position);
   const groundHere = fastTerrain(camera.position.x, camera.position.z);
   const camLocal = camY - groundHere;
-  const under = THREE.MathUtils.smoothstep(-camLocal, 1.0, 4.0);
+  const shelter = burialShelter(camera.position.x, camY, camera.position.z);
+  const under = Math.max(shelter, THREE.MathUtils.smoothstep(-camLocal, 1.0, 4.0));
   if(frames === 1) shared.uFogBase.value = groundHere - 1;
   shared.uFogBase.value += (groundHere - 1.0 - shared.uFogBase.value) * Math.min(1, dt * 2);
   shared.uUnder.value = under;
@@ -784,17 +790,19 @@ function frame() {
   moon.position.x = Math.round(moon.position.x); moon.position.z = Math.round(moon.position.z);
 
   // Pick the nearest lamps on the same side of the ground as the camera.
-  const isUnder = camLocal < -2.2;
+  const below = camLocal < -2.2 ? 1 : shelter;
+  const isUnder = below >= .5;
   const cand: { l: Lamp; d: number; rank: number }[] = [];
   camera.getWorldDirection(tmpDir);
   for (const l of lamps) {
-    if (l.under !== isUnder) continue;
+    const weight = l.under ? below : 1-below;
+    if (weight <= .001) continue;
     const d = l.pos.distanceToSquared(camera.position);
     if (d < 38 * 38) {
       // Give a lamp seen down the nave a chance over one behind the camera.
       const facing = tmp.subVectors(l.pos,camera.position).dot(tmpDir)/Math.sqrt(d+.01);
       const rank = d * (1.34-facing*.84) / (.6+l.intensity);
-      cand.push({l,d,rank});
+      cand.push({l,d,rank:rank / weight});
     }
   }
   cand.sort((a, b) => a.rank - b.rank);
@@ -806,7 +814,7 @@ function frame() {
     const d = Math.sqrt(c.d);
     const fade = THREE.MathUtils.smoothstep(maxD - d, 0, 10);
     const fl = 0.82 + 0.18 * noise1(t + c.l.seed) + 0.06 * Math.sin(t * 31 + c.l.seed);
-    const I = c.l.intensity * fl * fade;
+    const I = c.l.intensity * fl * fade * (c.l.under ? below : 1-below);
     tmp.copy(c.l.pos);
     tmp.x += Math.sin(t * 9 + c.l.seed) * 0.02;
     tmp.y += Math.sin(t * 11 + c.l.seed * 2) * 0.02;

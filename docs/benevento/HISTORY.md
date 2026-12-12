@@ -184,12 +184,13 @@ World coordinates in metres (x, z).
   spolia, so their findspot does not give the temple's site — Meomartini himself preferred the
   north-east near the Arch of Trajan, others the theatre. Since the temple stood inside the Roman town
   and its spolia are in the walls of the 4th–7th c. circuit, the most defensible place is the centre,
-  by the cathedral (also the user's view). Shown as remains worked into the episcopal quarter: the
-  podium with a house on it, granite columns of the pronaos, a fallen and a broken obelisk, two
-  sphinxes set up at the atrium gate, a pharaoh walled into a house, the Apis bull (survives, Viale
-  San Lorenzo; findspot unknown) sunk at the corner of the square. **Reconstruction** of the
-  arrangement; the location is a scholarly hypothesis, not proven. Earlier versions of the game put
-  it outside the east gate; that was wrong (a temple of the colony stood inside its walls).
+  by the cathedral. **Hypothesis.** In the game a later dwelling occupies part of a broken
+  cella. A stair climbs the podium towards the surviving corner of the portico. The eastern
+  side has fallen. The plan, stair, height of standing masonry in 700, reuse of the precinct
+  and disposition of fallen sculpture are artistic reconstructions. The exact location remains
+  disputed. The scans listed in the [sculpture credits](../../public/models/spolia/CREDITS.md)
+  provide analogues. The seated king, for example, is based on an Oxford object. The new
+  backs and undersides fill unrecorded areas of the digital models.
 - **Ad Caballum** (499, −108; teleport "Ad Caballum"): the little square before the curtis gate.
   Treccani's *Enciclopedia dell'Arte Medievale* ("Benevento", G. Bertelli Buquicchio 1992): "near the
   palatium stood churches with a singular dedication: S. Angelo de Caballo, S. Benedetto ad Caballum,
@@ -635,11 +636,10 @@ with the user's ad Forum name remains unverified. A single precursor is
 represented, avoiding a duplicate monastery or confusion with extra-muros
 San Pietro.
 
-Pacca's reported tombs were discovered in2023 inside the city. These reports
-do not date the specific graves to700. The game's four cists, rectangular
-reused room and west-frontage stair by lot873 are an authorized reconstruction;
-the3.3m floor depth is an access design, not the reported2m below modern street
-level. No connected catacomb network is inferred. The church approach crosses
+Pacca's reported tombs were discovered in 2023 inside the city. Their exact
+date remains uncertain. The four cists, reused room and west-frontage stair
+by lot 873 are reconstructed. The 3.3 m floor depth serves gameplay. The
+reported discovery lay about 2 m below the modern street. No connected catacomb network is inferred. The church approach crosses
 a small stone bridge over the stair. The original Triggio chamber remains
 a distinct reconstruction at its existing location.
 
@@ -1086,3 +1086,85 @@ dialogue. The names of the three farmsteads on the map refer to their
 invented occupants. Exact damage to the gates and walls, the distribution
 of mud and rubble, the carved layout of the names on the bridge, and the
 market stalls and their wares are also reconstructions.
+
+### The Calore at Porta Gloriosa
+
+**Evidence.** The [Ponte Vanvitelli account](https://it.wikipedia.org/wiki/Ponte_Vanvitelli#Storia)
+summarises Eugenio Greco's prewar study of the earlier Sant'Onofrio
+crossing. It reports six openings, repairs using reused stone and brick,
+and a wider floodplain before modern embankments. Greco proposed a late
+imperial or early post-Roman origin. The Roman or Lombard date of each
+pier and the extent of later repair are uncertain. The current three
+arches belong to the twentieth-century replacement.
+
+**Reconstruction.** The game uses six unequal round vaults on the existing
+axis with a crowned road, dressed stone rings, brick intrados and tapered
+cutwaters. The dimensions and masonry details are interpretive. The
+winter Calore stands 1.30 m above the game's usual stage at the crossing
+(114.74 m in the model datum), easing back downstream before Cellarulo.
+This models a full river confined by local banks. There is no measured
+AD 700 water mark behind that figure. The OSM course, Sabato, Cellarulo
+and the confluence retain their previous geometry. See [terrain sources](TERRAIN.md).
+
+
+## Churches and burial grounds in the winter scene
+
+**Sant’Ilario a Port’Aurea.** The surviving paired domes and semicircular
+apse inform the reconstruction. Bertelli Buquicchio (1992, cited above)
+dates the masonry around the turn of the eighth century. Worship in this
+particular year is inferred. The church furnishings follow the regional
+analogies discussed for San Pietro ad Caballum. The arrangement of fourteen
+graves behind the church, the commemorative inscription and the people in
+the dialogue are fictional. Pacca and Triggio supply local examples of
+burial in an inhabited area.
+
+**Sepulchres.** The sites discussed above inspire separate rooms at Pacca
+and Triggio. Both vaults, the six cists at Triggio, the lamps, painted
+crosses and individual texts are interpretive. Their placement helps
+visitors read how each room was entered, lit and reused. The open burial
+ground borrows its dove poles from Paul the Deacon, *Historia Langobardorum*
+V.34. His account concerns Pavia. Using the custom at Benevento is
+conjectural, as are the individual markers and the number of graves.
+
+## The descent through the Arco del Sacramento towards Triggio
+
+**Modern anchors.** The horizontal check used the project's local metre
+projection and an OpenStreetMap extract (© OpenStreetMap contributors,
+ODbL, consulted 12 December 2026). The arch centre is within 0.5 m of the
+[registration control](../../tools/benevento/registration.json) and the
+San Modesto parcel centre is 2.6 m from the vertex mean of the
+[old cloister ruins](https://www.openstreetmap.org/way/423501738). The two
+in-game centres are 86 m apart. These checks support retaining the overall
+scale and both positions. The schematic plan has larger uncertainties
+between the registration controls.
+
+The [arch footprint](https://www.openstreetmap.org/way/228486757) and
+[passage](https://www.openstreetmap.org/way/423710863) give a different
+bearing from the former north–south opening. The axis runs about 37°
+west of south towards [Via Carlo Torre](https://www.openstreetmap.org/way/423710862).
+The [pentagonal tower](https://www.openstreetmap.org/way/423814415)
+stays east of the exit. [Via Episcopio](https://www.openstreetmap.org/way/59652961)
+turns southeast below the tower. [Calata Olivella](https://www.openstreetmap.org/way/192771153)
+descends farther south by steps. The [parish history](https://sanmodestobn.wixsite.com/ilmiosito/storia)
+places the former church on Via Episcopio. See [the conflicting dates](MISSING-CHURCHES.md)
+for the uncertainty over its status in 700.
+
+**Reconstruction.** The 10 m [modern elevation grid](TERRAIN.md) and
+the former 7 m level footing produced only 28 cm of fall in the first
+20 m along that axis. Surface undulations could entirely obscure this.
+The revised local terrace takes its crest from the cathedral precinct,
+0.58 m lower than that precinct's floor datum. It drops immediately
+outside the piers and returns to the grid by 28 m. The exact height,
+profile and the beaten path along the hillside to the reconstructed
+chapel are hypotheses. The modern road geometry supplies directional
+evidence only. No seventh-century street levels have been established.
+
+| Distance from arch centre, outward | Previous model elevation | Revised model elevation |
+|---|---|---|
+| 0 m | 124.25 m | 127.00 m |
+| 10 m | 124.22 m | 126.41 m |
+| 20 m | 123.98 m | 124.69 m |
+| 30 m | 123.82 m | 123.82 m |
+
+These are model terrain heights before ground wear. Run
+`npx tsx tools/check-sacramenti.ts` to sample the profile and walk the route.

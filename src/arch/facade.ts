@@ -5,7 +5,7 @@ import { Acc, Frame, R, chance, box, masonry, voussoirs, planks, addBent, withSt
 import { tiledLeanTo } from './roof';
 import { torch, bracketLantern } from '../lights';
 import { rng, DETAIL } from '../builder';
-import { shelter, stroke } from './workshop';
+import { shelter } from './workshop';
 import { thresholds } from './patina';
 import { dressWall, washing, jar, type StairPlan } from './dress';
 
@@ -393,25 +393,16 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     else torch(b, p.x, 2.4, p.z, ry);
   }
   // Pegged outriggers over street doors. Leave clear air for balconies,
-  // raised landings and jetties. Broken brick and timber under the eaves.
+  // raised landings and jetties. Only the shelter itself needs brackets.
   if(s.seed!==undefined) withStream(s.seed*13+1,()=>{
     if(!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
       const u=du+dw/2;
       const w=Math.min(2*u-.12,2*(L-u)-.12, R(2.32,3.47));
       if(w>1.64) shelter(acc,f,u,Math.max(2.94,doorTop+.61),w,R(.92,1.44),s.seed!);
     }
-    if(!DETAIL.mid && L>3.5) {
-      const v=s.h-.16;
-      stroke(acc,'wood',[f.p(.02,v,upFace+.07),f.p(.48*L,v-.064,upFace+.09),f.p(L-.02,v+.03,upFace+.1)],.105,.087);
-      for(let u=.35;u<L-.12;u+=R(.86,1.48)){
-        const y=v-R(.04,.14);
-        box(acc,'wood',f,u,y,upFace+.14,.085,.11,.26,.021);
-        if(chance(.65)) stroke(acc,'wood',[f.p(u,y-.29,upFace),f.p(u,y,upFace+.32)],.059,.041);
-      }
-    }
   });
   // ---- decoration on its own stream, full detail only: lacing courses,
-  // render patches, joist heads, washing out of an upper window.
+  // render patches, washing out of an upper window.
   if (!DETAIL.mid && s.seed !== undefined) {
     const seed = s.seed;
     withStream(seed * 3 + 1, () => {

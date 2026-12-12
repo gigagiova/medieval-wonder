@@ -484,7 +484,7 @@ function shell(b: Builder, sharedAisle: boolean) {
   }
   b.box('wood', 0.22, 0.2, IZ1 - IZ0, cx + 0.2, H - 0.82, cz, 0.004, false);
   gable(b, L + 0.3, X1 - X0 + 0.2, 1.05, cx, H - 0.3, cz, Math.PI / 2, 'rubble', 0.5);
-  b.box('slab', IX1 - IX0, 0.06, IZ1 - IZ0, cx, -0.05, cz, 0.006, false);
+  if (!sharedAisle) b.box('slab', IX1 - IX0, 0.06, IZ1 - IZ0, cx, -0.05, cz, 0.006, false);
 }
 
 type Anchor = (x: number, y: number, z: number) => THREE.Vector3;

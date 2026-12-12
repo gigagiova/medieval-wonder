@@ -1,11 +1,10 @@
 // Small assemblies have their own local datum. Terrain and masonry displacement
 // belong to the foundations, never to the joinery or the wares resting on it.
 import * as T from 'three';
-import { Builder, bothSides, rng } from '../builder';
+import { Builder, rng } from '../builder';
 import { fastTerrain, toWorldXZ } from '../displace';
 import type { MatName } from '../materials';
-import { arcadeGeo, archRings } from '../shapes';
-import { Acc, Frame, box, coppo, voussoirs } from '../arch/kit';
+import { Acc, Frame } from '../arch/kit';
 import { marketFrame } from '../arch/carve';
 import { jar, stroke, fuel } from '../arch/workshop';
 import { placeProp } from '../props';
@@ -117,86 +116,6 @@ export function marketStall(b:Builder, x:number,z:number,yaw:number, i:number) {
     b.lamps[b.lamps.length-1].pos.set(lx,b.absY+wick.y+.05,lz);
   }
   b.absY=datum;
-}
-
-/** Square exterior drums over two connected vaulted bays. The curved plaster
- * actually meets the nave walls. Closed boxes here used to mask both cupolas. */
-export function twinVaults(b:Builder, x:number,z:number,L:number,W:number,H:number,Tw:number) {
-  const a=new Acc(), base=H-.3, pitch=L/2, span=W-2*Tw, width=Math.min(pitch-.14,span+.32);
-  const front=Frame.facade(x-L/2,z,0,1,-1,0);
-  const course=(f:Frame,w:number,h:number,m:MatName='brick',d=.15)=>{
-    box(a,m,f,0,h,0,w/2,.065,d,.007);
-  };
-  // Reused pale corner blocks and bands of flat brick in the rubble.
-  for(const s of [-1,1]) {
-    const f=Frame.facade(x,z+s*W/2,s,0,0,s);
-    for(const h of [.29,base-.56,base-.18]) course(f,L+.08,h,h<1?'block':'brick');
-    if(s===1) for(const h of [base-.56,base-.18]) course(front,W+.08,h);
-    for(let n=0;n<8;n++){
-      const q=.26+(n%2)*.14;
-      box(a,'block',front,s*(W/2-q),.59+n*.5,-.06,q,.18,.14,.024);
-    }
-    // Buttressing strip below the central arch.
-    box(a,'rubble',f,0,base/2,0,.39,base/2,.23,.008);
-    for(const dx of [-pitch/2,pitch/2]) {
-      const u=s*dx;
-      for(const side of [-1,1]) box(a,'brick',f,u+side*.36,base-1.97,.03,.075,.55,.065,.006);
-      voussoirs(a,'brick',f,u,base-1.42,.31,.49,-.05,.11,0,PI,.12);
-      box(a,'iron',f,u,base-1.93,.025,.29,.54,.028);
-      box(a,'block',f,u,base-2.53,.04,.47,.062,.13);
-    }
-  }
-  // Keep the threshold open at grade.
-  for(const s of [-1,1]) {
-    box(a,'block',front,s*.69,1.05,.055,.15,1.09,.14);
-    box(a,'marble',front,s*1.15,1.74,.43,.33,.08,.34);
-  }
-  box(a,'marble',front,0,3.12,.12,1.54,.16,.25);
-  box(a,'marble',front,0,3.81,.05,.081,.43,.085);
-  box(a,'marble',front,0,3.88,.05,.31,.076,.085);
-  // Narrow transverse arch on imposts.
-  const aw=span-1.02, spring=base-aw/2-.18;
-  b.geo('plaster',arcadeGeo(span,base+.18,.55,1,aw,spring),x,0,z,PI/2);
-  archRings(b,'brick',x,0,z,PI/2,.55,aw,spring,.24,.15);
-  for(const s of [-1,1]) b.box('block',.8,.16,.62,x,spring-.14,z+s*(aw/2+.23),0,false);
-  for(const side of [-1,1]) {
-    const cx=x+side*pitch/2, h=side===1?3.22:2.36, top=base+h;
-    // Hemispherical cap carried into the four corners by a skirt with
-    // square outer boundary, instead of a floating circular hemisphere.
-    const n=24, r=width*.446;
-    const dome=new T.SphereGeometry(r,n,9,0,PI*2,0,PI/2).scale(1,(h-.06)/r,1);
-    const pp=dome.attributes.position;
-    for(let j=9*(n+1);j<pp.count;j++){
-      const u=pp.getX(j), v=pp.getZ(j), k=1/Math.max(Math.abs(u),Math.abs(v));
-      pp.setXYZ(j,u*k*(pitch/2+.025),-.21,v*k*(W/2+.015));
-    }
-    dome.computeVertexNormals();
-    b.geo('plaster',bothSides(dome.toNonIndexed()),cx,base,z,0,false,0,0,true);
-    for(const sign of [-1,1]) for(const axis of [0,1]) {
-      const f=axis?Frame.facade(cx+sign*width/2,z,0,-sign,sign,0):Frame.facade(cx,z+sign*width/2,sign,0,0,sign);
-      box(a,'rubble',f,0,base+h/2-.045,-.14,width/2,h/2+.06,.14);
-      course(f,width+.10,base+.16,'block');
-      course(f,width+.17,top-.35);
-      course(f,width+.32,top-.11,'block',.2);
-      for(let j=-6;j<=6;j++) box(a,'brick',f,j*(width/14),top-.235,.10,.095,.082,.112,.012);
-      if(axis && sign!==side) continue;
-      box(a,'iron',f,0,base+1.07,.03,.185,.37,.05);
-      for(const k of [-1,1]) box(a,'brick',f,k*.245,base+1.07,.045,.062,.4,.075);
-      box(a,'block',f,0,base+.66,.052,.37,.055,.12);
-      voussoirs(a,'brick',f,0,base+1.44,.17,.33,-.04,.1,0,PI,.09);
-      // Tapered runs of coppi, emphatic ridge caps and open tile mouths.
-      for(let j=-10;j<=10;j++){
-        const u=j*(width+.46)/21;
-        coppo(a,'roof',f.p(u,top-.015,.295), f.p(u*.05,top+1.68,-width*.47),f.y,f.x,.084,.041,4,3,true);
-      }
-    }
-    b.geo('roof',new T.ConeGeometry((width+.66)*Math.SQRT1_2,1.8,4,3),cx,top+.88,z,PI/4,false);
-    for(const u of [-1,1]) for(const v of [-1,1]) {
-      const d=(width+.66)/2;
-      b.geo('clay',rod(V(u*d,0,v*d),V(0,1.84,0),.105),cx,top,z,0,false);
-    }
-  }
-  a.flush(b);
 }
 
 // One rigid, local-axis assembly. No per-frame mesh rebuild or deformation.

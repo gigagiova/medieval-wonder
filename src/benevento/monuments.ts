@@ -1,6 +1,8 @@
+import { iseumCella } from './iseum-cella';
+import { iseumDatum, iseumPodium } from './iseum-podium';
 import { petrusCaballi } from './petrus-caballi';
 import { slump } from '../arch/fall';
-import { marketStall, twinVaults, millWheel } from './craft';
+import { marketStall, millWheel } from './craft';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
@@ -8,8 +10,8 @@ import { arcadeGeo, archRings, ruin, column, fallenDrum, pyramidRoof, quoinBox, 
 import { Acc, Frame } from '../arch/kit';
 import { dedication } from '../arch/carve';
 import { tiledGable } from '../arch/roof';
-import { torch, brazier, lucerna, candle, hornLantern, bracketLantern } from '../lights';
-import { fastTerrain, toWorldXZ, toLocalXZ, SITE } from '../displace';
+import { torch, brazier, lucerna, candle, bracketLantern } from '../lights';
+import { toWorldXZ, toLocalXZ, SITE } from '../displace';
 import { markReadable } from './readables';
 import { placeProp } from '../props';
 
@@ -17,7 +19,7 @@ import { placeProp } from '../props';
 // frame (world.ts sets the site): the Arch of Trajan, now the Porta Aurea of
 // the Lombard walls; the arch at the forum now a gate; the theatre lived in;
 // the amphitheatre quarried for the walls and burnt for lime; the 7th-century
-// Torre della Catena; S. Ilario outside Porta Aurea; the bridges; the remains of
+// Torre della Catena; S. Ilario outside Porta Aurea; the remains of
 // the Iseum before the bishop's church; the Lombard cemetery with its poles; the stump
 // of the sacred walnut by the Sabato; a mill; the forum and its market; a
 // Roman cistern under the dukes' orchard.
@@ -62,8 +64,9 @@ export function arcusSacramenti(b: Builder) {
   b.box('marble', 1.6, 2.1, 0.18, -(OW / 2 + 1.3), 0.4, D / 2 + 0.1, 0, false);
   // The late-antique pentagonal tower beside it, of big reused blocks.
   const g = new THREE.CylinderGeometry(3.2, 3.4, 11.5, 5, 4);
-  b.geo('bigstone', g, 6.4, 5.45, 9.4, 0.3);
-  ruin(b, 'rubble', 4.6, 1.8, 4.2, 6.4, 11.1, 9.4, 0.3, 0.85);
+  // Keep the tower at the mapped ruins (OSM way 423814415), above the fork.
+  b.geo('bigstone', g, 10.3, 5.45, 5.95, 0.3);
+  ruin(b, 'rubble', 4.6, 1.8, 4.2, 10.3, 11.1, 5.95, 0.3, 0.85);
   torch(b, -(OW / 2 + 0.3), 3.0, -D / 2 - 0.3, Math.PI);
   markReadable('sacramentum', -(OW / 2 + 1.3), 1.4, D / 2 + 0.25);
 }
@@ -145,88 +148,7 @@ export function turrisCatenae(b: Builder) {
   markReadable('catena', 0.2, 0.9, D / 2 - T - 0.4);
 }
 
-// ---------------------------------------------------------------- S. Ilario a Port'Aurea
-/**
- * A single-naved hall of the late 7th / early 8th c. with two domes in line,
- * each under its own square tiburium with a pyramid roof; one apse (local +x);
- * a narrow, tall door in the west front (local -x).
- */
-export function sanctusHilarius(b: Builder) {
-  seed(690);
-  const L = 15.0, W = 8.2, T = 0.85, H = 6.6;
-  const m: MatName = 'rubble';
-  // West front with its door; flanks; east wall with the apse opening.
-  b.geo(m, arcadeGeo(W, H, T, 1, 1.0, 2.5), -L / 2 + T / 2, -0.3, 0, Math.PI / 2);
-  archRings(b, 'brick', -L / 2 + T / 2, -0.3, 0, Math.PI / 2, T, 1.0, 2.5, 0.38, 0.075);
-  b.box(m, L, H, T, 0, -0.3, -W / 2 + T / 2);
-  b.box(m, L, H, T, 0, -0.3, W / 2 - T / 2);
-  b.geo(m, arcadeGeo(W, H, T, 1, 3.4, 3.2), L / 2 - T / 2, -0.3, 0, Math.PI / 2);
-  // Apse.
-  for (let i = 0; i <= 8; i++) {
-    const a = -Math.PI / 2 + (i / 8) * Math.PI;
-    b.box('brick', 1.0, 5.0, 0.7, L / 2 + Math.cos(a) * 2.2, -0.3, Math.sin(a) * 2.2, -a + Math.PI / 2);
-  }
-  b.geo('roof', new THREE.ConeGeometry(2.9, 1.4, 14, 1, false, 0, Math.PI), L / 2, 5.4, 0, Math.PI / 2, false);
-  twinVaults(b,0,0,L,W,H,T);
-  // Altar block, candles, a lamp at the door; graves round the church.
-  b.box('marble', 1.4, 1.0, 0.8, L / 2 - 1.1, -0.2, 0);
-  candle(b, L / 2 - 1.1, 0.8, -0.3, 0.4); candle(b, L / 2 - 1.1, 0.8, 0.3, 0.35);
-  lucerna(b, -L / 2 + 1.4, 1.4, W / 2 - T - 0.1, Math.PI);
-  for (let i = 0; i < 14; i++) {
-    const x = R(-L / 2 - 6, L / 2 + 4), z = (rand() < 0.5 ? -1 : 1) * R(W / 2 + 1.5, W / 2 + 8);
-    if (rand() < 0.5) b.box('ground', 0.8, 0.3, 1.9, x, -0.1, z, R(-0.3, 0.3)); else b.box('stone', 0.7, 0.16, 1.8, x, -0.05, z, R(-0.3, 0.3), true, R(-0.05, 0.05));
-  }
-  markReadable('hilarius', L / 2 - 1.1, 1.1, 0);
-}
-
-// ---------------------------------------------------------------- bridges
-/**
- * A Roman bridge from A to B (world points), deck width w, over a river.
- * Built at absolute heights (b.absY = 0): the deck follows the banks and
- * crowns over the channel; arches stand on the bed.
- */
-export function bridge(b: Builder, A: [number, number], B2: [number, number], w: number, crown: number, m: MatName = 'block', seedN = 1) {
-  seed(seedN);
-  const dx = B2[0] - A[0], dz = B2[1] - A[1], L = Math.hypot(dx, dz);
-  const ux = dx / L, uz = dz / L;
-  const ry = Math.atan2(-uz, ux); // local +x along the bridge
-  const hA = fastTerrain(A[0], A[1]), hB = fastTerrain(B2[0], B2[1]);
-  const top = Math.max(hA, hB) + crown;
-  const deckY = (t: number) => {
-    // Ramps from either bank up to the crown, flat over the middle.
-    const s = Math.min(t, 1 - t) * L;
-    const ramp = Math.min(1, s / 26);
-    const end = t < 0.5 ? hA : hB;
-    return end + (top - end) * (ramp * ramp * (3 - 2 * ramp));
-  };
-  b.absY = 0;
-  const STEP = 4;
-  const n = Math.ceil(L / STEP);
-  for (let i = 0; i < n; i++) {
-    const t0 = i / n, t1 = (i + 1) / n, tm = (t0 + t1) / 2;
-    const x = A[0] + dx * tm, z = A[1] + dz * tm;
-    const y0 = deckY(t0), y1 = deckY(t1), y = (y0 + y1) / 2;
-    const bed = Math.min(fastTerrain(x, z), fastTerrain(x + uz * w / 2, z - ux * w / 2), fastTerrain(x - uz * w / 2, z + ux * w / 2));
-    const seg = L / n + 0.05;
-    const tilt = Math.atan2(y1 - y0, L / n);
-    // Deck (walkable), paved; parapets.
-    b.box('slab', seg, 0.6, w, x, y - 0.6, z, ry, true, 0, tilt);
-    for (const s of [-1, 1]) b.box(m, seg, 1.0, 0.5, x + uz * s * (w / 2 - 0.25), y - 0.05, z - ux * s * (w / 2 - 0.25), ry, true, 0, tilt);
-    // Spandrel / fill down to the bed: arched where the drop allows.
-    const drop = y - 0.6 - bed;
-    if (drop > 0.4) {
-      if (drop > 5 && i % 3 === 1) {
-        b.geo(m, arcadeGeo(STEP * 3 + 0.1, drop + 1.2, w - 0.2, 1, STEP * 3 - 2.6, Math.max(0.5, drop - (STEP * 3 - 2.6) / 2 - 0.6)), x, bed - 1.2, z, ry);
-        archRings(b, m, x, bed - 1.2, z, ry, w - 0.2, STEP * 3 - 2.6, Math.max(0.5, drop - (STEP * 3 - 2.6) / 2 - 0.6), 0.6, 0.4);
-      } else if (!(drop > 5 && (i % 3 !== 1))) b.box(m, seg, drop + 1.2, w - 0.2, x, bed - 1.2, z, ry);
-      else if (i % 3 === 0 || i % 3 === 2) {
-        // Piers with cutwaters under the arch springings.
-        if ((i % 3 === 0 && i > 0) || i % 3 === 2) b.box(m, 1.4, drop + 1.0, w + 1.2, x + ux * (i % 3 === 0 ? -1.3 : 1.3), bed - 1.2, z + uz * (i % 3 === 0 ? -1.3 : 1.3), ry);
-      }
-    }
-  }
-  b.absY = null;
-}
+export { sanctusHilarius } from './sanctus-hilarius';
 
 // ---------------------------------------------------------------- the Iseum
 /**
@@ -240,26 +162,30 @@ export function bridge(b: Builder, A: [number, number], B2: [number, number], w:
  */
 export function iseum(b: Builder) {
   seed(88);
-  // The podium: walls of big blocks, its floor of slabs tilted and broken, a house on top.
   const px = -19, pz = -16, pw = 12, pd = 15;
-  ruin(b, 'block', pw, 1.7, 1.1, px, -0.4, pz - pd / 2, 0, 0.35);
-  ruin(b, 'block', pd, 1.4, 1.1, px - pw / 2, -0.4, pz, Math.PI / 2, 0.4);
-  ruin(b, 'block', pd * 0.7, 1.9, 1.1, px + pw / 2, -0.4, pz + pd * 0.15, Math.PI / 2, 0.5);
-  b.box('slab', pw - 1, 0.4, pd - 1, px, 0.9, pz, 0.02, true, 0.03, -0.02);
-  // Steps up the front (south), half buried.
-  for (let k = 0; k < 3; k++) b.box('block', 6.5 - k * 0.3, 0.3, 0.6, px + R(-0.1, 0.1), -0.3 + k * 0.3, pz + pd / 2 + 1.6 - k * 0.55, R(-0.03, 0.03));
-  // Granite columns of the pronaos: two standing to their capitals, one snapped, drums in the mud.
-  column(b, px - 2.4, 1.2, pz + pd / 2 - 1.2, R(5, 6), 0.38, 0, 'stone');
-  column(b, px + 2.6, 1.2, pz + pd / 2 - 1.2, R(4.2, 5), 0.38, R(0.3, 0.5), 'stone');
-  column(b, px - 2.4, 1.2, pz + pd / 2 - 4.6, R(2, 3), 0.36, R(0.5, 0.8), 'stone');
-  for (let i = 0; i < 4; i++) fallenDrum(b, px + R(-4, 6), pz + pd / 2 + R(1, 6), 0.38, R(1.2, 2.4), R(0, 3));
-  // A house built onto the back of the podium, of its own blocks.
-  b.box('rubble', 6.5, 3.4, 5.0, px - 1.5, 1.1, pz - 4.5, 0.04);
-  gable(b, 6.5, 5.0, 1.4, px - 1.5, 4.5, pz - 4.5, 0.04, 'rubble', 0.4);
-  b.box('wood', 1.0, 1.9, 0.08, px - 1.2, 1.1, pz - 1.98, 0.04, false);
-  // A granite pharaoh, headless, walled upright into the house's corner.
-  b.box('stone', 0.75, 1.9, 0.55, px + 1.75, 1.1, pz - 2.05, 0.04, false);
-  b.box('stone', 1.0, 0.3, 0.6, px + 1.75, 2.95, pz - 2.05, 0.04, false);
+  const previous = b.absY;
+  b.absY = iseumDatum();
+  try {
+    iseumPodium(b);
+    // The surviving granite shafts flank the worn central stair.
+    const shaftHeight = R(5, 6);
+    column(b, px - 2.55, 1.09, pz + pd / 2 - 1.2, shaftHeight, 0.38, 0, 'stone');
+    iseumCella(b, 1.09 + shaftHeight);
+    column(b, px + 2.6, 1.09, pz + pd / 2 - 1.2, R(4.2, 5), 0.38, R(0.3, 0.5), 'stone');
+    column(b, px - 2.55, 1.09, pz + pd / 2 - 3.8, R(2, 3), 0.36, R(0.5, 0.8), 'stone');
+    // The house, reused fragment, roof and bracket share the podium datum.
+    b.box('rubble', 6.5, 3.4, 5.0, px - 1.5, 1.1, pz - 4.5, 0.04);
+    gable(b, 6.5, 5.0, 1.4, px - 1.5, 4.5, pz - 4.5, 0.04, 'rubble', 0.4);
+    b.box('wood', 1.0, 1.9, 0.14, px - 1.2, 1.1, pz - 1.98, 0.04, false);
+    b.box('stone', 0.75, 1.9, 0.55, px + 1.75, 1.1, pz - 2.05, 0.04, false);
+    b.box('stone', 1.0, 0.3, 0.6, px + 1.75, 2.95, pz - 2.05, 0.04, false);
+    bracketLantern(b, px - 3.47, 2.48, pz - 1.98, 0.04);
+  } finally {
+    b.absY = previous;
+  }
+  // Fallen drums outside the stair, each bedded in the sloping street.
+  for (const side of [-1,1]) for (const [x,z] of [[4.53,-7.3],[3.4,-5.5]])
+    fallenDrum(b,px+side*x,z,.38,R(1.2,2.1),R(.18,2.65));
   // Obelisks of red granite: one lying broken across the square, the other in pieces.
   const ob = (h: number, x: number, z: number, rx: number, rz: number, ry: number, y: number) => b.geo('stone', new THREE.CylinderGeometry(0.4, 0.58, h, 4, 6), x, y + h / 2, z, ry, true, rx, rz);
   // (Lying pieces: the cylinder's centre sits at y + h/2, so lift y by -h/2 to lay them on the ground.)
@@ -281,35 +207,13 @@ export function iseum(b: Builder) {
   // (The bull itself is the scanned Apis among the spolia: src/benevento/spolia.ts.)
   // The relief of the Lady with the serpent at her brow, propped against the podium.
   b.box('marble', 1.1, 1.5, 0.22, px + pw / 2 + 0.75, -0.2, pz + 3.5, Math.PI / 2 - 0.2, false, 0.12);
-  hornLantern(b, px - 4.6, 2.2, pz - 2.0);
   markReadable('obeliscus', -8.0, 0.8, -18.6);
   markReadable('apis', bx + 0.4, 0.9, bz + 0.9);
   markReadable('isisVipera', px + pw / 2 + 0.95, 0.9, pz + 3.5);
 }
 
 // ---------------------------------------------------------------- the Lombard cemetery
-/** Graves in rows facing east; poles with wooden doves for the men who died far away (Paul the Deacon, HL V 34). */
-export function necropolis(b: Builder) {
-  seed(568);
-  for (let r = 0; r < 7; r++) for (let k = 0; k < 9; k++) {
-    if (rand() < 0.3) continue;
-    const x = -18 + k * 4.2 + R(-0.6, 0.6), z = -14 + r * 4.4 + R(-0.6, 0.6), ry = Math.PI / 2 + R(-0.15, 0.15);
-    const u = rand();
-    if (u < 0.45) b.box('ground', 0.9, 0.35, 2.1, x, -0.15, z, ry);
-    else if (u < 0.75) b.box('stone', 0.8, 0.14, 2.0, x, -0.04, z, ry, true, R(-0.05, 0.05));
-    else { b.box('ground', 1.0, 0.25, 2.2, x, -0.1, z, ry); b.box('wood', 0.08, 1.0, 0.08, x - 1.0, -0.1, z, 0, false, R(-0.1, 0.1)); }
-  }
-  // The perticae: tall poles, each topped by a wooden dove facing where a man fell.
-  for (let i = 0; i < 9; i++) {
-    const x = -20 + R(0, 40), z = -18 + R(0, 34), h = R(4, 6.5), face = R(0, 6.28);
-    b.box('wood', 0.14, h, 0.14, x, -0.6, z, R(0, 3), true, R(-0.04, 0.04), R(-0.04, 0.04));
-    b.geo('wood', new THREE.SphereGeometry(0.16, 8, 6).scale(1.6, 0.8, 0.8), x, h - 0.45, z, face, false);
-    b.box('wood', 0.12, 0.03, 0.62, x, h - 0.45, z, face, false);
-    b.geo('wood', new THREE.ConeGeometry(0.06, 0.18, 6).rotateZ(-Math.PI / 2), x + Math.cos(face) * 0.3, h - 0.42, z - Math.sin(face) * 0.3, face, false);
-    if (i === 3) markReadable('perticae', x + 0.3, 1.4, z);
-  }
-  lucerna(b, 2, 0.3, 1, 0);
-}
+export { necropolis } from './necropolis';
 
 // ---------------------------------------------------------------- the walnut by the Sabato
 /** The stump of the sacred walnut, cut down at Barbatus' word (c. 663): sprouting still. */
@@ -385,11 +289,9 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   }
   bracketLantern(b,2.45,2.14,-D/2,Math.PI);
   bracketLantern(b,0,2.17,D/2-T,Math.PI);
-  // Weathered oak tie, projecting rafter ends and a patched stone plinth.
-  b.box('wood',W+.13,.19,.21,0,3.65,-D/2-.04,0,false);
+  // Patched stone plinth under the wheel house.
   for (let i=0;i<8;i++) {
     const z=-2.51+i*.71;
-    b.box('wood',.59,.15,.15,W/2+.12,3.56,z,0,false,0,-.13);
     b.box('stone',.2,R(.29,.55),.68,W/2,-.09,z,R(-.045,.045),false);
   }
   if(group) {

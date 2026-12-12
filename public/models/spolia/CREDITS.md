@@ -31,3 +31,8 @@ plausible real size, its colour desaturated towards weathered stone, and re-enco
 | `pharaoh` | [Egyptian Pharoah Khasekhemwy - Oxford Ashmoleon](https://sketchfab.com/3d-models/egyptian-pharoah-khasekhemwy-oxford-ashmoleon-6334eacc070a44f882eb2f8d0e0821d2) | Nate Loper  🗺️ ⛏🏺 | [CC Attribution](http://creativecommons.org/licenses/by/4.0/) | 8997 |
 | `ram_amun` | [Ram of Amun (Polycam)](https://sketchfab.com/3d-models/ram-of-amun-polycam-cdd9eb38c9a54cd5bf61abc112b97f11) | Thomas Flynn | [CC Attribution](http://creativecommons.org/licenses/by/4.0/) | 7000 |
 | `isis` | [Goddess Isis, c. 664 BCE - 30 CE](https://sketchfab.com/3d-models/goddess-isis-c-664-bce-30-ce-8cd1f63c87a143c7b6c8cda8cf6b644f) | Minneapolis Institute of Art | [CC0 Public Domain](http://creativecommons.org/publicdomain/zero/1.0/) | 8000 |
+
+The triangle counts above describe the source conversions. The game also
+fills missing scan surfaces at both resolutions using `tools/seal-spolia.py`.
+These untextured backs and bases use a procedural weathered stone material.
+The scan attributions and licences above apply to the adapted meshes.

@@ -269,7 +269,12 @@ export function layoutTown(seed = 700): Layout {
       if (!best || d < best.d) best = { p, d };
     }
     if (best && best.d < 60) {
-      const s: Street = { pts: [V(gx, gz), best.p], w: gt.main ? 3.2 : 2.2, main: false, kind: 'lane' };
+      // Turn from the eastern lane before reaching the sacramentum
+      // piers. A straight chord to the portal cuts into the eastern pier.
+      const pts = [V(gx,gz)];
+      if (gt.id === 'sacramenti') pts.push(V(...siteToWorld(SITES.arcusSacramenti,0,-8.5)));
+      pts.push(best.p);
+      const s: Street = { pts, w: gt.main ? 3.2 : 2.2, main: false, kind: 'lane' };
       lay.streets.push(s); paint(s);
     }
   }

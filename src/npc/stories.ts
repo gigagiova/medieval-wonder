@@ -39,6 +39,29 @@ export const stories: Record<string, Story> = {
       },
     ],
   },
+  // A fictional priest in the chapel on the Via Traiana.
+  'hilariusPriest.0': {
+    name: 'Marcellus',
+    title: 'presbyter Sancti Hilarii',
+    manner: 'measured',
+    body: 1,
+    hair: 0x39271c,
+    grey: 0.33,
+    beard: 0.46,
+    dye: 0xe1cda9,
+    mantle: 0x6b3626,
+    lines: [
+      {
+        la: 'Pax tibi. Si ad portam festinas, paulisper hic quiesce. Adhuc aperta est.',
+        en: 'Peace be with you. If you’re hurrying to the gate, rest here a moment. It’s still open.',
+        bless: true,
+      },
+      {
+        la: 'Duas lucernas post ecclesiam ante vesperas accendo. Una sorori meae est.',
+        en: 'I light two lamps behind the church before vespers. One is for my sister.',
+      },
+    ],
+  },
   // The church at the Horse is inferred for AD 700. This priest is fictional.
   'caballumPriest.0': {
     name: 'Vitalis',

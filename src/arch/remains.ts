@@ -15,7 +15,7 @@ const bell = (x: number) => Math.exp(-x * x);
 
 // An eroded section swept along a footing. Adjacent courses use the same
 // vertices. Only the two broken ends need caps. Door and window reveals
-// are cut into the section, with a separate bearing for the timber.
+// and their masonry headers are cut into the same continuous section.
 export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
   const { x, z, L, ry, h, profile, open } = w;
   const m = w.brick ? 'brick' : 'rubble';
@@ -60,7 +60,7 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
   // leaving cracks where sill and lintel should have keyed into the wall.
   // Pairs run from the outside of the masonry to the inside.
   type Pair = [T.Vector3, T.Vector3];
-  const header = window || w.lintel;
+  const header = window || (open > 0 && w.lintel);
   const toe = !DETAIL.mid;
   const jambStart = window ? (toe ? 2 : 1) : 0;
   const jambEnd = header ? (toe ? 1 : 0) + (window ? 2 : 1) : Infinity;
@@ -88,7 +88,12 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
       p.push(course(0.092 + 0.049 * Math.sin(2 * u + phase) + 0.025 * wave, depth + 0.026, wear * 0.23));
     }
     if (window) p.push(course(1.21 + 0.019 * wave, depth + 0.018));
-    if (header) p.push(course(bearing + 0.105 + 0.023 * wave, depth + 0.007));
+    if (header) {
+      // A shallow rise above the opening. The crown and soffit share the
+      // wall's lean, erosion and thickness all the way back to both jambs.
+      const rise = 0.12 * Math.max(0, 1 - (u / hole) ** 2);
+      p.push(course(bearing + rise + 0.023 * wave, depth + 0.007));
+    }
     const radius = Math.min(0.158 + 0.033 * wave, 0.33 * crest, depth * 0.6);
     p.push(course(crest - radius, depth - 0.012, 0.026 * wave));
     p.push(course(crest, depth - radius * 0.91, 0.025 * Math.sin(3 * u + phase), 0.69));
@@ -104,7 +109,7 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
   }
   function span(lo: number, hi: number, start: Section, opening = false) {
     // Both LODs include the exact same section every second sample.
-    const n = Math.max(1, Math.ceil((hi - lo) / 1.07)) * (DETAIL.mid ? 1 : 2);
+    const n = Math.max(opening ? 2 : 1, Math.ceil((hi - lo) / 1.07)) * (DETAIL.mid ? 1 : 2);
     let prev = start;
     for (let i = 1; i <= n; i++) {
       const u = lo + (hi - lo) * i / n;
@@ -134,31 +139,10 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
     const right = header ? span(-hole, hole, left, true) : slices(hole);
     cap(right, true, jambStart, jambEnd);
     cap(span(hole, width, right), false);
-    if (header) {
-      const ext = hole + 0.27;
-      for (const side of [-1, 1]) {
-        stroke(
-          a,
-          'wood',
-          [
-            f.p(-ext, bearing + 0.03, 0.165 * side),
-            f.p(0.02, bearing - 0.012, 0.18 * side),
-            f.p(ext, bearing + 0.046, 0.16 * side),
-          ],
-          0.202,
-          0.17,
-          4,
-        );
-      }
-      if (window && !DETAIL.mid) {
-        stroke(a, 'wood', [f.p(-hole - 0.11, 1.23, 0.26), f.p(hole + 0.16, 1.245, 0.24)], 0.088, 0.069, 4);
-        if (r() < 0.63) stroke(a, 'wood', [f.p(-hole + 0.064, 1.21, 0.19), f.p(0.18, bearing, 0.19)], 0.072, 0.048, 4);
-      }
-    }
   }
 }
 
-// A partial roof: exposed rafters, a sinking ridge and a strip of tile
+// A partial roof: a boarded soffit, a sinking ridge and a strip of tile
 // still hanging on the rear gable. Short courses sometimes survive across the ridge.
 export function collapse(a: Acc, home: Shell) {
   const { x, z, w, d, h, roof } = home;
@@ -178,6 +162,7 @@ export function collapse(a: Acc, home: Shell) {
     const n = DETAIL.mid ? 4 : Math.ceil(w / 0.62);
     // A continuous ridge, with the opposite slope breaking off at an
     // irregular diagonal. Both halves use the same sag at the ridge.
+    const opposite = Math.sin(12*x + 4*z) > -.08;
     const pitch = (breadth:number) => {
       let a0 = at(0, 0),
         a1 = at(0, 1);
@@ -192,58 +177,25 @@ export function collapse(a: Acc, home: Shell) {
         const drop = new T.Vector3(0, -0.106, 0);
         const lip = a1.clone().add(drop),
           edge = b1.clone().add(drop);
-        a.quad('roof', a1, b1, edge, lip, at(t, 0.1, -0.1));
-        a.quad('wood', a0.clone().add(drop), b0.clone().add(drop), edge, lip, at(t, 0.32, 2));
+        // Return the cut tile edges down to the boards. Only close the
+        // ridge when the opposite slope is gone.
+        const rearA=a0.clone().add(drop), rearB=b0.clone().add(drop);
+        const inside=at(t - breadth*.5/n, jag*.5, -.053);
+        a.quad('roof', a1, b1, edge, lip, inside);
+        a.quad('roof', a0, b0, rearB, rearA, inside);
+        if (i === n) a.quad('roof', b0, b1, edge, rearB, inside);
+        if (i === 1 && !opposite) a.quad('roof', a0, a1, lip, rearA, inside);
+        a.quad('wood', rearA, rearB, edge, lip, at(t, 0.32, 2));
         if (!DETAIL.mid && i % 2) stroke(a, 'roof', [at(t, -0.02, 0.03), at(t, jag, 0.025)], 0.068, 0.047, 5);
         a0 = b0;
         a1 = b1;
       }
     };
     pitch(1);
-    if (roof && Math.sin(12*x + 4*z) > -.08) {
-      const broken = -.4 - .6*r();
-      pitch(broken);
-      stroke(a,'wood',[at(0,.46,-.14),at(broken,.38,-.12)],.098,.071,4);
-    }
-    stroke(a, 'wood', [at(0, -0.11, -0.09), at(0, 0.71, -0.08), at(0, 1.32, -0.14)], 0.133, 0.078, 5);
-    for (const v of [0.12, 0.56, 1.09]) stroke(a, 'wood', [at(-0.07, v, -0.14), at(1.07, v, -0.12)], 0.101, 0.076, 4);
+    if (opposite) pitch(-.4 - .6*r());
   }
   if (DETAIL.mid) return;
   const u = side * (w / 2 - 0.33);
-  if (h > 3 && w > 3) {
-    // A broken floor beam and two short joist ends set into the exposed gable.
-    const lip = h * 0.81;
-    const span = 0.28 * w;
-    stroke(
-      a,
-      'wood',
-      [f.p(-span, lip, back - 0.34), f.p(0.11, lip - 0.07, back - 0.37), f.p(span * 0.83, lip - 0.032, back - 0.35)],
-      0.092,
-      0.072,
-      4,
-    );
-    for (const sign of [-1, 1]) {
-      const x = sign * span * 0.8;
-      stroke(
-        a,
-        'wood',
-        [f.p(x, lip - 0.16, back + 0.14), f.p(x + 0.03, lip - 0.19, back - 0.51 - r() * 0.38)],
-        0.11,
-        0.084,
-        4,
-      );
-    }
-  }
-  if (w > 2.3 && r() < .63) {
-    stroke(
-      a,
-      'wood',
-      [f.p(u, h * 0.52, back + 0.21), f.p(0.58 * u, h * 0.23, back + d * 0.47), f.p(0.37 * u, 0.08, d * 0.26)],
-      0.099,
-      0.063,
-      5,
-    );
-  }
   // A spill from the missing corner, kept away from the passage.
   for (let i = 0; i < Math.min(11, w * 2.4); i++) {
     const v = back + d * (0.16 + r() * 0.53),

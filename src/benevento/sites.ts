@@ -54,24 +54,20 @@ export const SITES: Record<string, SiteDef> = {
   curtis: { id: 'curtis', name: 'Curtis Ducis', x: 506, z: -140, rot: GRID_ROT, lx: 40, lz: -23, flat: [24, 40], clear: 22 },
   // The cathedral of S. Maria (consecrated 15 Dec 600) with its atrium; the bishop's house and books.
   episcopium: { id: 'episcopium', name: 'Episcopium', x: -14, z: -98, rot: -0.618, lx: -14, lz: -48, flat: [26, 44], clear: 24,
-    reserve: [[-24, -70], [-3, -70], [-3, -27], [-24, -27]],
-    // S. Maria's nave and the bishop's library beside it have their own slab floors: these are
-    // exactly those slabs (world.ts church(), library.ts); the town ground's mask adds 0.6 m,
-    // which lies under their walls. (The old single rectangle reached outside the walls, and
-    // the town ground was missing there: docs/HOLES-AUDIT.md.) The reserve keeps the precinct.
-    floors: [[[-20.75, -63.6], [-13.85, -63.6], [-13.85, -41.4], [-20.75, -41.4]], [[-9.5, -63.3], [-6.3, -63.3], [-6.3, -44.7], [-9.5, -44.7]]] },
+    // Keep the ground intact under the nave, side aisle and library.
+    reserve: [[-24, -70], [-3, -70], [-3, -27], [-24, -27]] },
   // Santi Quaranta. The longitudinal gallery runs WNW–ESE with north branches.
   // The surviving 60 m, date and use are discussed in docs/benevento/PORTICUS.md.
   quadraginta: { id: 'quadraginta', name: 'Porticus Romanae', x: -548, z: -392, rot: -0.38, flat: [44, 70] },
   // Baths between the later Porta S. Lorenzo and Port'Arsa, outside the circuit of 700.
   thermae: { id: 'thermae', name: 'Thermae', x: -419, z: -140, rot: 0.38, lx: -33, lz: 24, flat: [24, 42] },
   // Nunnery of St Peter outside the walls, founded by Theuderada (wife of Romuald I) beyond the Sabato on the Appia.
-  sanctusPetrus: { id: 'sanctusPetrus', name: 'Sanctus Petrus extra muros', x: -858, z: -6, rot: -0.9, lx: -16, lz: -50, flat: [30, 50],
-    floors: [[[-20.75, -63.6], [-13.85, -63.6], [-13.85, -41.4], [-20.75, -41.4]]] },
+  sanctusPetrus: { id: 'sanctusPetrus', name: 'Sanctus Petrus extra muros', x: -858, z: -6, rot: -0.9, lx: -16, lz: -50, flat: [30, 50] },
   theatrum: { id: 'theatrum', name: 'Theatrum', x: -229, z: -8, rot: 0, flat: [52, 74] },
   amphitheatrum: { id: 'amphitheatrum', name: 'Amphitheatrum', x: -593, z: -214, rot: 0.5, flat: [56, 80] },
   arcusTraiani: { id: 'arcusTraiani', name: 'Porta Aurea', x: AUREA_CENTER[0], z: AUREA_CENTER[1], rot: -Math.atan2(24, 18), flat: [9, 22] },
-  arcusSacramenti: { id: 'arcusSacramenti', name: 'Arcus Sacramenti', x: -76, z: -61, rot: 0, flat: [7, 16] },
+  // OSM 228486757 long side runs 4 east, 3 south. Outbound is local +z.
+  arcusSacramenti: { id: 'arcusSacramenti', name: 'Arcus Sacramenti', x: -76, z: -61, rot: -Math.atan2(3,4) },
   pontesLeprosus: { id: 'pontesLeprosus', name: 'Pons Leprosus', x: -764, z: -99, rot: 0 },
   pontesOnuphrii: { id: 'pontesOnuphrii', name: 'Pons Sancti Onuphrii', x: -86, z: -372, rot: 0 },
   turrisCatenae: { id: 'turrisCatenae', name: 'Turris Catenae', x: -517, z: -27, rot: 0, flat: [14, 26] },
@@ -184,6 +180,7 @@ export const GATES: Gate[] = GATE_SPEC.map((g) => ({ id: g.id, name: g.name, mai
 
 // ---------------------------------------------------------------- roads outside the walls
 export interface Road { name: string; pts: P2[]; w: number }
+const triggioFork: P2 = [-84.8,-48.9];
 const g = (id: string) => GATES.find((x) => x.id === id)!.at;
 export const ROADS: Road[] = [
   // The Appia: Ponte Leproso, north past the amphitheatre and the Santi Quaranta, to Porta S. Lorenzo.
@@ -191,7 +188,11 @@ export const ROADS: Road[] = [
   { name: 'Via Appia', w: 3.4, pts: [[-1120, 40], [-990, 18], [-900, -10], [-845, -30], [-808.0, -30.5], [-714.4, -178.9], [-700, -184], [-664, -246], [-630, -294], [-590, -326], [-520, -347], [-460, -345], g('laurentii')] },
   // From the Arcus Sacramenti down past the theatre and Torre della Catena to the Sabato, along its
   // bank upstream of the bridge, and up to the bridge's town-side ramp.
-  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [[-82, -52], [-120, -38], [-168, -30], [-205, -52], [-262, -70], [-330, -60], [-400, -48], [-470, -40], [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
+  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), triggioFork, [-100,-43.1], [-120, -38], [-168, -30], [-205, -52], [-262, -70], [-330, -60], [-400, -48], [-470, -40], [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
+  // Outside the older curtain, below the pentagonal tower. Inferred
+  // approach to the old San Modesto parcel along the Via Episcopio side.
+  { name: 'Ad Sanctum Modestum', w: 2.2, pts: [triggioFork, [-78.1,-46.1], [-63.5,-36.3],
+    [-44.3,-21.9], [-36.8,-16.4], [-33.1,-10.2], [-31.9,1.7], [-29.49,5.21]] },
   // The Traiana: through the Arch of Trajan, past S. Ilario, down to the Calore and on to Apulia.
   { name: 'Via Traiana', w: 3.2, pts: [[AUREA_CENTER[0] + 3.2, AUREA_CENTER[1] - 2.4], [AUREA_CENTER[0] + 19.2, AUREA_CENTER[1] - 14.4], [452, -268], [500, -300], [560, -342], [622, -390], [690, -444], [770, -500], [900, -530]] },
   // Porta Gloriosa down to the bridge of S. Onofrio and the road north (the old Latina).

@@ -467,7 +467,9 @@ const STATIONS: Station[] = [
   // Porta Aurea and the Via Traiana: guards, pilgrims bound for Monte Gargano, the smith inside the gate, the Greek household.
   { id: 'aureaGuard', names: {1: 'Ansprand'}, at: 'g:aurea', kind: 'guard', who: ['arimannus', 'arimannus'] },
   { id: 'aureaPilgrims', at: 'g:aurea', off: [-14, 5], kind: 'group', who: ['peregrinus', 'peregrinus', 'negotiator'] },
-  { id: 'hilarius', at: 't:Sanctus Hilarius', off: [4, 1], kind: 'kneel', who: ['peregrinus'], face: 'l:Sanctus Hilarius ad Portam Auream', street: false },
+  // The priest stands in the second bay, outside the low chancel screen.
+  { id: 'hilariusPriest', at: 'p:431.45,-286.43', face: 'p:428.04,-284.87', floor: 34.3724, kind: 'post', who: ['presbyter'] },
+  { id: 'hilarius', at: 't:Sanctus Hilarius', off: [3.55, 1.62], kind: 'kneel', who: ['peregrinus'], face: 'l:Sanctus Hilarius ad Portam Auream', street: false },
   { id: 'hilariusGreeks', at: 't:Sanctus Hilarius', off: [-1, -5], kind: 'group', who: ['graeca', 'graecus'], street: false },
   { id: 'fabrica', at: 'x:fabricaAurea', kind: 'work', who: ['faber', 'puer'], prop: 'anvil' },
   { id: 'domusGraeca', at: 'x:domusGraeca', kind: 'group', who: ['graecus', 'graeca', 'afer'] },

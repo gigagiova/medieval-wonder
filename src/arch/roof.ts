@@ -6,8 +6,8 @@ import { DETAIL } from '../builder';
 
 // Low Italian roofs of coppi: a sagging boarded underlay, real half-round
 // cover tiles laid in courses down the slope (tapered, each course lapping the
-// next), a ridge of bigger coppi, rafter ends under ragged eaves, purlins
-// poking out of the gables, now and then a missing tile or a smoke louvre.
+// next), a ridge of bigger coppi, rafters under ragged eaves and now and
+// then a missing tile or a smoke louvre.
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -116,10 +116,10 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
         coppo(acc, 'roof', p0, p1, up, side, 0.088, 0.072, sg, k === nC - 1 ? 2 : 0);
       }
     }
-    // Rafter ends under the eave.
+    // Seat the rafter tops in the boarding and stop inside the shortest eave.
     for (let lx = -w / 2 + R(0.1, 0.3); lx < w / 2; lx += R(0.45, 0.6)) {
-      const zIn = s * (d / 2 - 0.05), zOut = s * (run - R(0.02, 0.12));
-      const yIn = top(lx, zIn) - 0.17, yOut = top(lx, zOut) - 0.17;
+      const zIn = s * (d / 2 - 0.05), zOut = s * (run - R(0.09, 0.14));
+      const yIn = top(lx, zIn) - 0.13, yOut = top(lx, zOut) - 0.13;
       const c = [P(lx - 0.045, yIn - 0.05, zIn), P(lx + 0.045, yIn - 0.05, zIn), P(lx + 0.045, yOut - 0.05, zOut), P(lx - 0.045, yOut - 0.05, zOut),
         P(lx - 0.045, yIn + 0.06, zIn), P(lx + 0.045, yIn + 0.06, zIn), P(lx + 0.045, yOut + 0.06, zOut), P(lx - 0.045, yOut + 0.06, zOut)];
       acc.hexa('wood', c);
@@ -135,16 +135,6 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
   for (let i = 0; i < nR && !o.shingle; i++) {
     const a = -W / 2 + (W * i) / nR - 0.03, c = -W / 2 + (W * (i + 1)) / nR;
     coppo(acc, 'roof', P(a, top(a, 0) + 0.04, 0), P(c, top(c, 0) + 0.02, 0), Y, Z, 0.12, 0.105, 3, ((i === 0 ? 1 : 0) | (i === nR - 1 ? 2 : 0)) as 0 | 1 | 2 | 3);
-  }
-  // Purlins and the ridge beam poking out of both gables.
-  for (const ex of [-1, 1]) {
-    for (const lz of [0, -d * 0.27, d * 0.27]) {
-      if (lz !== 0 && chance(0.4)) continue;
-      const yb = top(ex * W / 2, lz) - 0.22;
-      const x0 = ex * (w / 2 - 0.1), x1 = ex * (W / 2 - R(0, 0.12));
-      acc.hexa('wood', [P(x0, yb - 0.08, lz - 0.08), P(x1, yb - 0.08, lz - 0.08), P(x1, yb - 0.08, lz + 0.08), P(x0, yb - 0.08, lz + 0.08),
-        P(x0, yb + 0.08, lz - 0.08), P(x1, yb + 0.08, lz - 0.08), P(x1, yb + 0.08, lz + 0.08), P(x0, yb + 0.08, lz + 0.08)]);
-    }
   }
   // Smoke louvre: a little tiled hood astride the ridge.
   if (o.smoke) {

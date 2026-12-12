@@ -14,6 +14,7 @@ import { markReadableWorld } from './readables';
 import { LORE } from './lore';
 import { ponsAt } from './pontefratto';
 import META from './spolia.models.json';
+import repairs from './spolia-backs.json';
 
 // Spolia: broken Roman sculpture where Benevento's Lombards left it in AD 700.
 // The walls of the late-antique and Lombard circuit were built with whatever
@@ -481,11 +482,44 @@ async function loadModel(name: string, loader: GLTFLoader): Promise<Model> {
     if (!g.attributes.normal) g.computeVertexNormals();
     // Some scans come unlit (KHR_materials_unlit): always shade them as stone.
     const src = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-    // Double-sided: many scans are open shells (a statue's back never scanned).
+    // Keep worn, thin edges visible from either side.
     const mat = new THREE.MeshStandardMaterial({ map: src.map ?? null, normalMap: src.normalMap ?? null, name: src.name, side: THREE.DoubleSide });
     if (src.normalMap) mat.normalScale.set(0.8, 0.8);
     parts.push({ geometry: g, material: weather(mat) });
   });
+  // Missing stone has no UV island. Use a separate weathered cut surface,
+  // sampling the actual dequantized rim even where it crosses materials.
+  // tools/seal-spolia.py triangulates it offline at both viewing distances.
+  const patch = (repairs as Record<string, number[]>)[name];
+  if (patch) {
+    const position = parts.map(p => p.geometry.getAttribute('position'));
+    const ids = new Map<number,number>(), xyz:number[]=[];
+    const face = patch.map(id => {
+      const known = ids.get(id);
+      if (known !== undefined) return known;
+      let local = id;
+      for (const attr of position) {
+        if (local < attr.count) {
+          const index = xyz.length/3;
+          ids.set(id,index);
+          xyz.push(attr.getX(local),attr.getY(local),attr.getZ(local));
+          return index;
+        }
+        local -= attr.count;
+      }
+      throw new Error('Invalid repair index for '+name);
+    });
+    const g = new THREE.BufferGeometry();
+    g.name = 'stone backing';
+    g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+    g.setIndex(face);
+    g.computeVertexNormals();
+    const basalt = /^(pharaoh|sphinx|apis|ram_amun)/.test(name);
+    const mat = new THREE.MeshStandardMaterial({
+      color: basalt ? 0x827461 : 0xa3937a, side: THREE.DoubleSide,
+    });
+    parts.push({geometry:g, material:weather(mat)});
+  }
   return { parts };
 }
 let loading: Promise<void> | null = null;

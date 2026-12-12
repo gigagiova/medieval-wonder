@@ -95,7 +95,7 @@ export function loadTreePack(): Promise<TreePack> {
       MeshoptDecoder.ready,
     ]);
     const [bark, barkN, leafA, leafB, impA, impN] = await Promise.all([
-      tex('bark.webp', true), tex('barkn.webp', false), tex('leafA.webp', true), tex('leafB.webp', true),
+      tex('bark.webp', true), tex('barkn.webp', false), tex('winter-sprays.webp', true), tex('winter-crowns.webp', true),
       imp ? tex('impostor.webp', true, 1) : Promise.resolve(null), imp ? tex('impostorn.webp', false, 1) : Promise.resolve(null),
     ]);
     const bin = b64(json.bin);

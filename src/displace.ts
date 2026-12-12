@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MatName } from './materials';
 import { baseHeight, insideness } from './benevento/geo';
-import { plateausNear } from './benevento/sites';
+import { plateausNear, SITES } from './benevento/sites';
 
 // Nothing medieval is flat. Every vertex in the world is pushed through one
 // continuous world-space vector field, so walls bulge and lean, roofs sag and
@@ -70,9 +70,30 @@ export function toLocalXZ(x: number, z: number, out: number[]) {
   return out;
 }
 
+// Continue the upper city to the arch, with a worn shoulder facing
+// Triggio. The 10 m DEM smooths over this break in grade. These relative
+// heights are reconstruction choices documented in HISTORY.md.
+const sacramenti = SITES.arcusSacramenti;
+const across = Math.cos(sacramenti.rot), outward = Math.sin(sacramenti.rot);
+const lip = baseHeight(SITES.episcopium.x, SITES.episcopium.z) - .58;
+function triggioShoulder(x:number, z:number, h:number) {
+  const dx=x-sacramenti.x, dz=z-sacramenti.z;
+  if(Math.abs(dx)>75 || Math.abs(dz)>78) return h;
+  const u=across*dx-outward*dz, v=outward*dx+across*dz;
+  if (u<=-55 || u>=82 || v<=-39 || v>=28) return h;
+  const ease=THREE.MathUtils.smoothstep;
+  // Withdraw the upper apron before the Iseum steps. The eastern
+  // shoulder then follows the curtain towards the old cloister.
+  const east = ease(u,3,25);
+  const sides = ease(u,-55,-12)*(1-ease(u,46,82));
+  const back = ease(v,-39+25*east,-10+10*east);
+  const toe = 1-ease(v,2.6-.8*east,28-4*east);
+  return h + sides*back*toe*Math.max(0,lip-h);
+}
+
 /** Terrain height (game units, DATUM below sea level) at a world point. */
 export function worldTerrain(x: number, z: number) {
-  let h = baseHeight(x, z);
+  let h = triggioShoulder(x, z, baseHeight(x, z));
   for (const p of plateausNear(x, z)) {
     const d = p.ex ? Math.max(Math.abs((x - p.x) * p.ca + (z - p.z) * p.sa) / p.ex, Math.abs(-(x - p.x) * p.sa + (z - p.z) * p.ca) / p.ez!) * p.r0 : Math.hypot(x - p.x, z - p.z);
     if (d >= p.r1) continue;

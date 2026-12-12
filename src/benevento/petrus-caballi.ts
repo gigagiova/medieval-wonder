@@ -23,7 +23,7 @@ const wall = 0.78;
 // Put the whole arch, including its masonry facing, grille and jambs,
 // through one profile. One footing settles farther than the other. The
 // crown moves towards it, with a broader sag on the loaded shoulder.
-class SettledBay extends Frame {
+export class SettledBay extends Frame {
   constructor(
     base: Frame,
     private span: number,
@@ -94,7 +94,7 @@ function returnPier(a: Acc, f: Frame, s: number) {
   }
 }
 
-function band(a: Acc, m: MatName, f: Frame, y: number, half: number, h: number, depth: number) {
+export function band(a: Acc, m: MatName, f: Frame, y: number, half: number, h: number, depth: number) {
   // Run a single undulating string course with a rolled lip into the wall.
   const rows = Math.max(5, Math.ceil(half * 2.55));
   const section = (j: number) => {
@@ -125,7 +125,7 @@ function band(a: Acc, m: MatName, f: Frame, y: number, half: number, h: number, 
 
 // Both cheeks share the same curved boundary with the reveal. There are no
 // black window cards or narrow caps dividing the wall above a curved arch.
-function bay(
+export function bay(
   a: Acc,
   f: Frame,
   half: number,
@@ -156,9 +156,14 @@ function bay(
           return f.p(u + t * (x - u), T.MathUtils.lerp(v + t * (y - v), h + t * (k - h), j / 4), w);
         }),
       );
+      // Use a local back point at each patch. Far from the central axis,
+      // bowing can put the centre on the wrong side of a narrow voussoir
+      // and reverse a triangle when seen from inside the nave.
       for (let i = 0; i < n; i++)
-        for (let j = 0; j < 4; j++)
-          a.quad(m, columns[i][j], columns[i + 1][j], columns[i + 1][j + 1], columns[i][j + 1], inner(-depth / 2));
+        for (let j = 0; j < 4; j++) {
+          const behind = columns[i][j].clone().addScaledVector(f.z, w === 0 ? -depth : depth);
+          a.quad(m, columns[i][j], columns[i + 1][j], columns[i + 1][j + 1], columns[i][j + 1], behind);
+        }
     };
     for (const s of sides) {
       const u = s === 1 ? r : -half,
@@ -214,7 +219,7 @@ function bay(
   }
 }
 
-function cross(a: Acc, f: Frame, u: number, y: number, w: number, size: number, m: MatName) {
+export function cross(a: Acc, f: Frame, u: number, y: number, w: number, size: number, m: MatName) {
   const p = (x: number, v: number, d: number) => f.p(u + x * size, y + v * size, w + d * size);
   // Splayed terminals and bosses like early processional crosses. One outline
   // for both arms. A raised central stone catches the flame.
@@ -246,7 +251,7 @@ function cross(a: Acc, f: Frame, u: number, y: number, w: number, size: number, 
 
 // Form each lamp and its marble console in the same displacement field as
 // the wall. The clay shader can then vary without moving the spout off its wick.
-function consoleLamp(b: Builder, a: Acc, f: Frame, u: number, y: number) {
+export function consoleLamp(b: Builder, a: Acc, f: Frame, u: number, y: number) {
   box(a, 'marble', f, u, y - 0.11, 0.095, 0.247, 0.113, 0.239, 0.007);
   box(a, 'block', f, u, y - 0.231, 0.047, 0.127, 0.108, 0.14, 0.008);
   const p = (t: number, r: number, h: number) => f.p(u + sin(t) * r, y + h, 0.209 + cos(t) * r * 1.22);

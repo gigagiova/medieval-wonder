@@ -192,6 +192,30 @@ export const clergy: Tales = {
     },
   ],
 
+  'hilariusPriest.0': [
+    {
+      ask: 'Who lies behind the church?',
+      la: 'Soror mea Paulina sub tribus lapidibus iacet. Ad sinistram, si ab ecclesia venis. Ibi lucernam videbis.',
+      en: 'My sister Paulina lies under three stones. On your left as you come from the church. You’ll see the lamp.',
+      next: [{
+        ask: 'And the other lamp?',
+        la: 'Peregrino est. Hic in via mortuus est. Nomen eius nemo scit.',
+        en: 'It’s for a traveller who died here on the road. Nobody knows his name.',
+      }],
+    },
+    {
+      ask: 'May I say a prayer here?',
+      la: 'Lege quod in altari scriptum est. Quicumque haec verba scripsit, iam te rogavit.',
+      en: 'Read the words on the altar. Whoever had them cut has already asked you to.',
+      bless: true,
+    },
+    {
+      ask: 'Who brings all this oil?',
+      la: 'Olim Paulina ipsa afferebat. Nunc filius eius urceum implet. Ecce in angulo.',
+      en: 'Paulina used to bring it herself. Now her son fills the jar. There, in the corner.',
+    },
+  ],
+
   'caballumPriest.0': [
     {
       ask: 'May I try the echo?',
