@@ -170,7 +170,7 @@ Each arm blends toward the performance according to the load it carries. Movemen
 
 ### Art direction
 
-The tapered locks and separate beards in the previous study have been retired. See [the current approach](#painted-faces-and-simulated-mantles). The portrait overlay moves the irises towards a nearby speaker before the head catches up. See [Suggestive Contours for Conveying Shape](https://www.cs.princeton.edu/gfx/pubs/DeCarlo_2003_SCF/index.php) for the role of contours in reading a surface. The game uses a simpler grazing-angle treatment, darkening the broken edge away from the key light. Short strokes follow the original cutting pattern. The existing grade separates cool stone from warm firelight and keeps the deep shadows readable.
+The tapered locks and separate beards in the previous study have been retired. See [the current approach](#illustrated-residents). The portrait overlay moves the irises towards a nearby speaker before the head catches up. See [Suggestive Contours for Conveying Shape](https://www.cs.princeton.edu/gfx/pubs/DeCarlo_2003_SCF/index.php) for the role of contours in reading a surface. The game uses a simpler grazing-angle treatment, darkening the broken edge away from the key light. Short strokes follow the original cutting pattern. The existing grade separates cool stone from warm firelight and keeps the deep shadows readable.
 
 See [the matched views and measurements](benevento/street/README.md) for the before and after comparison.
 
@@ -208,3 +208,27 @@ blender -b -t 4 --python-exit-code 1 -P tools/people/mantle.py
 4. The new trim uses the cloth grid. The tunic binding is shaded on the same surface as the shirt. The game no longer builds the separate collar, cowl or veil.
 
 [Matched views and test measurements](benevento/portraits/README.md)
+
+## Illustrated residents
+
+The default cast uses six [Blender studies](../tools/atelier) with [source credits](../public/models/atelier/CREDITS.md). The earlier scan and projection experiments above have been retired from the default renderer. [Matched views and street measurements](benevento/cast/README.md) compare the two.
+
+### From Blender to the street
+
+1. `tools/atelier/cast.py` works in millimetres around the midpoint of the eyes. Each study has one connected skin surface through the jaw, throat and neck. The same deformation maps the underlying skin, eye shells and [shape keys](https://docs.blender.org/manual/en/latest/animation/shape_keys/introduction.html). The neck fits inside a turned lining in `src/people/tailor.ts`.
+2. Brows follow the orbital ridges. Hair locks trace the skull using [Blender BVH ray casts](https://docs.blender.org/api/current/mathutils.bvhtree.html). The beard colour moves with the face and the jaw profile supplies its depth. The chignons, cuts, partings and palettes are design choices.
+3. The exporter joins the skin, eyes and hair in one draw. Each glTF includes a near mesh with six [sparse morph targets](https://github.khronos.org/glTF-Tutorials/gltfTutorial/gltfTutorial_005_BuffersBufferViewsAccessors.html#sparse-accessors) and a reduced mesh. The custom attribute `_BRUSH` carries hair dye strength, the neck weight gradient and a surface identifier. Eye coordinates are local to each eye shell.
+4. `src/atelier/actor.ts` binds both levels to the same Head, Neck and Spine2 bones as the outfit. [Three.js mesh influences](https://threejs.org/docs/pages/Mesh.html) control the jaw, independent lids and brows, and a smile. The eyes shift within the openings. The actor switches to the cheaper mesh beyond six metres and back inside 5.3 metres. The far mesh keeps skeletal motion and omits expression keys.
+5. The light treatment takes a cue from Mitchell, Francke and Eng, [Illustrative Rendering in Team Fortress 2](https://cdn.fastly.steamstatic.com/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf), particularly hue shifts and highlights along a silhouette. The game groups warm lights and cooler shadows on skin, hair, hands and cloth, then applies the town's atmosphere. A fixed directional accent is an artistic convention. Local lamps, fold shading, woven borders and the live drape still contribute.
+
+### Rebuild and review
+
+From the repository root with Blender 4.3.2 and the project dependencies installed, run the following commands. The environment variable is optional and writes editable intermediate scenes outside the build.
+
+```sh
+ATELIER_OUT=/tmp/studies blender -b -t 3 --python-exit-code 1 -P tools/atelier/cast.py
+npm run build
+npm run dev
+```
+
+In another shell, run `python tools/people/check.py --url http://localhost:5173` with Playwright and Chromium installed. Run `node_modules/.bin/tsx tools/people/path.mjs` for the path and motion checks. Use `npc-test.html?view=lineup&t=1&cast=peasant:0::0,peasant:0::1,peasant:0::2,peasant:0::3,woman:0::0,woman:0::1` to inspect all six heads. The standalone Blender scenes show the base palette. The iris, gaze, hair tint, cloth, lighting and final shading are applied in the game.

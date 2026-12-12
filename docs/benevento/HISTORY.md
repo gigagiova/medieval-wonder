@@ -901,3 +901,7 @@ The recorded stride is a modern performance from [the CMU Graphics Lab](../../pu
 **Evidence and limits.** The [population notes](PEOPLE.md) distinguish period sources from inferred clothing. Paul the Deacon, *Historia Langobardorum* IV.22, concerns an earlier generation. The shape of the wool mantle, its seam, the embroidery and the manner in which it hangs are artistic hypotheses. Simulating a sewn garment provides no archaeological evidence for its cut. The sloping opening at the throat and the turned edge of the felt cap are artistic interpretations. The modern anatomical model used for the neck does not establish historical stature or appearance.
 
 **A deliberate omission.** The current residents wear their hair uncovered unless wearing a cap or helmet. This omits the proposed veils, including those of religious women, and the raised hoods. It makes no claim about how typical bare heads were in Benevento. The ring under a carried vessel is a load pad. The twelve painted faces and the photographed forms depict imagined residents.
+
+### Illustrated cast
+
+**Artistic hypothesis.** The new faces, tied hair, trimmed beards, colour groupings and turned tunic openings are designs for legibility at dusk. Paul the Deacon, *Historia Langobardorum* IV.22, describes an earlier generation. He cannot establish an individual's appearance in Benevento in 700. The [clothing evidence](PEOPLE.md) and its regional limits still apply. The omission of head coverings on some figures is an artistic choice.

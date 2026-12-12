@@ -36,7 +36,7 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Townsfolk
 
-The [neck and jaw study](docs/benevento/neck/README.md) compares the current residents and measured phone-view costs with the [earlier portraits](docs/benevento/portraits/README.md). See the [street performance study](docs/benevento/street/README.md) for gesture timing. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+The [illustrated cast](docs/benevento/cast/README.md) shows the six Blender studies, character comparisons and measured costs at phone size. See [how to rebuild the models](docs/REALISM.md#illustrated-residents). See the [street performance study](docs/benevento/street/README.md) for gesture timing. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
 ## Checks
 
