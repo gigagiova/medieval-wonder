@@ -148,7 +148,7 @@ The tool measures the shoulder line, pelvis and arm vectors in a travelling fram
 
 ### Performance
 
-The speaking motions are authored. A shift of weight and shoulder lift precede the open palm. The wrist and fingers settle later. The resident's seed chooses timing, stance and lead hand. The free hand can turn in, open out, or join a two-handed shrug. A raised elbow lifts the mantle's guide and the cloth simulation works from that moving shape. The jaw, brow and head share the pauses in the gesture. There is no audio alignment.
+In 66d82b0, the speaking motions were authored. [Street performance](#street-performance) replaces those arm gestures. A shift of weight and shoulder lift precede the open palm. The wrist and fingers settle later. The resident's seed chooses timing, stance and lead hand. The free hand can turn in, open out, or join a two-handed shrug. A raised elbow lifts the mantle's guide and the cloth simulation works from that moving shape. The jaw, brow and head share the pauses in the gesture. There is no audio alignment.
 
 Baskets, buckets and lanterns pivot about the grip. The small-angle pendulum takes changes in local grip velocity as impulses on two axes. See Daniel Holden's [derivation of the underdamped spring](https://theorangeduck.com/page/spring-roll-call). The swing is bounded to allow for the body beside the load. This approximation omits item collisions and the acceleration of the entire character.
 
@@ -157,3 +157,19 @@ Baskets, buckets and lanterns pivot about the grip. The small-angle pendulum tak
 The face shader changes the brow, cheek, nose and jaw in the scan's local coordinates. Eye masks keep their original locations. The lighting treatment groups indirect light by surface orientation. A cool half-tone and a thin lit contour separate a dark cowl from its surroundings. The existing light field governs available light, and lamp colour is preserved. The brush marks use filtered noise in the original shape's coordinates. For the principle of surface-attached marks at multiple viewing scales see Praun et al., [Real-Time Hatching](https://www.cs.princeton.edu/gfx/pubs/Praun_2001_RH/index.php). Here the marks modulate a continuous light response. No extra texture, outline pass or full-screen filter is required.
 
 [Same-view comparisons and measurements](benevento/acting/README.md)
+
+## Street performance
+
+### Contact and follow-through
+
+The [footplant constraints discussed by Kovar, Schreiner and Gleicher](https://graphics.cs.wisc.edu/Papers/2002/KSG02/) motivate the distinction between a foot in support and a foot in transit. In `footprints.ts`, each shoe records a world position and heading during support. The solver converts these to the current local frame before the leg solve. Contact fades through toe-off. The solver bounds leg reach and ankle rotation on tight corners and drops the anchors on a teleport. After a stop the actor has time to finish the recovering step. The stationary test stage retains a virtual treadmill for the straight-line checks.
+
+The new [conversation extracts](../public/models/npc/CMU-WALK-CREDITS.md#speaking-and-listening) replace the shared two-beat arm gesture. The exporter samples the BVH hierarchy at 20 Hz, expresses each arm in the chest frame and resolves elbow twist about the upper arm. Each row stores 16 milliradian values. The first eight describe the torso, pelvis and head. Each arm then uses pitch, spread, flexion and twist. The listener overlaps the end of a longer take with the start. Speakers cycle between three excerpts. A blessing retains its separate authored action. Fingers, gaze, lids and jaw are procedural.
+
+Each arm blends toward the performance according to the load it carries. Movement passes through a [critically damped spring](https://theorangeduck.com/page/spring-roll-call), with a longer response time at the wrist than at the shoulder. This gives the hand time to finish a movement as the actor changes state.
+
+### Art direction
+
+The silhouettes use tapered hair sections swept along cubic curves, with a second index range for distant viewing. The detail follows the hair's length. The portrait overlay moves the irises towards a nearby speaker before the head catches up. See [Suggestive Contours for Conveying Shape](https://www.cs.princeton.edu/gfx/pubs/DeCarlo_2003_SCF/index.php) for the role of contours in reading a surface. The game uses a simpler grazing-angle treatment, darkening the broken edge away from the key light. Short strokes follow the original cutting pattern. The existing grade separates cool stone from warm firelight and keeps the deep shadows readable.
+
+See [the matched views and measurements](benevento/street/README.md) for the before and after comparison.

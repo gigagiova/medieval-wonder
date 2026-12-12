@@ -265,4 +265,4 @@ sticks). See the commit notes for the measured numbers.
   9th-c. text; the witches of the walnut are a 13th–17th-c. development. In the game both are rumour.
 - Nuns' and clerics' dress in 700 was not yet standardised; dark wool and a veil for nuns, white linen
   for clergy at the altar, are the safe minimum.
-- The Lombard hair style of Paul IV 22 belongs to the 6th-c. generation; the game leaves hair as scanned.
+- Paul IV 22 describes the hair of an earlier generation. The swept locks and beard shapes added over the scans are artistic interpretations.

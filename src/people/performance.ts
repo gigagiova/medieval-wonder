@@ -1,3 +1,4 @@
+import clips from './conversation.json';
 import curves from './gait.json';
 import { MathUtils } from 'three';
 
@@ -68,5 +69,46 @@ export class Swing {
     this.angle = decay * (a * c + b * s);
     this.angularSpeed = decay * w * (b * c - a * s) - drag * this.angle + kick * 0.5;
     return 0.31 * Math.tanh(this.angle / 0.38);
+  }
+}
+
+// CMU 18/19_08. A listener and three phrases, recorded together. Keep
+// shoulders, head and elbows in the same time domain as the original take.
+export function performanceAt(t: number, seconds: number, phrase: number, tempo: number) {
+  const idle = clips[0],
+    action = clips[phrase + 1];
+  const at = (frames: number[][], q: number, k: number) => {
+    const x = MathUtils.clamp(q * 20, 0, frames.length - 1.001);
+    const i = Math.floor(x);
+    return 0.001 * MathUtils.lerp(frames[i][k], frames[i + 1][k], x - i);
+  };
+  // Overlap the ends of the listening take instead of reversing playback.
+  const time = t % 6.37;
+  const blend = smoothstep(time, 0, 1.15);
+  const listen = (k: number) => MathUtils.lerp(at(idle, time + 6.37, k), at(idle, time, k), blend);
+  const clock = (seconds * (0.94 + tempo * 0.12)) % 3.58;
+  return {
+    listen,
+    speak: (k: number) => at(action, clock, k),
+    weight: beat(clock, 0, 0.44, 2.62, 3.37),
+  };
+}
+
+// Follow the target with continuous velocity through an action change.
+// Analytic critical damping is stable on both fast and skipped frames.
+export class Follow {
+  private values = new Float64Array(24).fill(NaN);
+  private speeds = new Float64Array(24);
+  get(i: number, goal: number, rate: number, dt: number) {
+    const old = this.values[i];
+    if (!Number.isFinite(old) || dt > 0.12) {
+      this.speeds[i] = 0;
+      return (this.values[i] = goal);
+    }
+    const error = old - goal;
+    const slope = this.speeds[i] + rate * error;
+    const decay = Math.exp(-rate * dt);
+    this.speeds[i] = (this.speeds[i] - slope * dt * rate) * decay;
+    return (this.values[i] = goal + (error + slope * dt) * decay);
   }
 }

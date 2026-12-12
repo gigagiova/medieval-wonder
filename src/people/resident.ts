@@ -1,3 +1,4 @@
+import { locks } from './locks';
 import { Swing } from './performance';
 import { paint } from './paint';
 import * as T from 'three';
@@ -80,6 +81,7 @@ export class Resident {
   readonly drape: Drape;
   simulate = true;
   readonly face: T.Mesh;
+  private readonly hair: ReturnType<typeof locks>;
   private readonly head: T.BufferGeometry;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
@@ -90,6 +92,7 @@ export class Resident {
   private readonly jar: T.Object3D | null = null;
   private readonly grip = vec(0.025, -0.08, -0.004);
   private readonly ownMaterials: T.Material[] = [];
+  private gaze: T.Vector2;
   private expression: { value: number };
   private lid: { value: number };
   private updateDetail: (distance: number) => void;
@@ -200,8 +203,10 @@ export class Resident {
       material: mat,
       lid,
       expression,
+      gaze,
     } = portraitMaterial(source.material, portrait, persona.grey ?? 0, !!(gear.cap || gear.helmet || hood || female), seed);
     this.lid = lid;
+    this.gaze = gaze.value;
     this.expression = expression;
     this.blinkTime = 1.2 + 4 * seed;
     mat.normalScale.set(0.74, 0.74);
@@ -224,6 +229,17 @@ export class Resident {
       this.face.scale.y *= 0.949;
       this.face.scale.x *= 1.053;
     }
+    this.hair = locks(
+      portrait,
+      seed,
+      female || monk || persona.headScale ? 0 : (persona.beard ?? 0.53),
+      beard,
+      !!(hood || gear.cap || gear.helmet || monk),
+      female,
+      !!persona.headScale,
+    );
+    this.face.add(this.hair.mesh);
+    this.ownMaterials.push(this.hair.mesh.material);
     bones.Head.add(this.face);
     const neckMat = withAtmos(
       new T.MeshStandardMaterial({
@@ -344,6 +360,8 @@ export class Resident {
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
 
     this.updateDetail(this.dist);
+    this.hair.mesh.visible = this.dist < (this.hair.mesh.visible ? 14 : 13);
+    this.hair.update(this.dist < 4.6);
     const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
     if (this.face.geometry !== face) {
       sharedGeometry.add(face);
@@ -369,9 +387,11 @@ export class Resident {
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;
     this.expression.value = this.motion.brow;
+    this.gaze.set(this.motion.gazeX, this.motion.gazeY);
     this.lid.value = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
     this.elapsed = 0;
     this.face.morphTargetInfluences![0] = this.motion.mouth;
+    this.hair.mesh.position.y = -0.003 * this.motion.mouth;
     for (const [i, hand] of this.hands.entries()) hand.morphTargetInfluences![0] = this.motion.fingers[i];
     return true;
   }

@@ -889,3 +889,9 @@ The clothing evidence and limits in [People](PEOPLE.md) also apply to this versi
 ### Movement and painted portraits
 
 The recorded stride is a modern performance from [the CMU Graphics Lab](../../public/models/npc/CMU-WALK-CREDITS.md). The gestures, facial expressions, silhouettes and lighting are artistic choices for the game. They provide no evidence for the gait, appearance or mannerisms of specific people in AD 700. The clothing and social roles retain the evidence levels in [the population notes](PEOPLE.md).
+
+### Conversation and hair
+
+**Attested for an earlier generation.** Paul the Deacon, *Historia Langobardorum* IV.22, describes Lombard dress and hair in an earlier period. See the [population notes](PEOPLE.md) for the limits of applying that testimony to Benevento in 700.
+
+**Artistic hypotheses.** The volume, cuts and partings of the sculpted hair and beards distinguish residents in low light. The gestures of speakers and listeners come from a [modern paired performance](../../public/models/npc/CMU-WALK-CREDITS.md#speaking-and-listening). Neither the gestures nor the individual hairstyles establish local custom.

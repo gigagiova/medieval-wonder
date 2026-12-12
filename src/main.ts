@@ -399,7 +399,7 @@ composer.addPass(new OutputPass());
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uUnder: shared.uUnder,
     // contrast (S-curve mix), saturation, saturation of warm light, vignette
-    uGrade: { value: new THREE.Vector4(0.37, 0.78, 1.16, 0.91) } },
+    uGrade: { value: new THREE.Vector4(0.48, 0.91, 1.11, 1.04) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; uniform float uUnder; uniform vec4 uGrade;
@@ -431,9 +431,8 @@ const grade = new ShaderPass({
     void main(){
       vec2 c = vUv - 0.5; float r = dot(c,c);
       vec3 col = fxaa(vUv);
-      // A film still, not a video game: an S-curve for contrast, split
-      // toning (cold blue-grey shadows, a faint warmth in the highlights),
-      // colour muted except the warm light of fire and lamps.
+      // Split the dusk palette around the warm light. The cool wash is
+      // strongest over middle-value stone and recedes inside buildings.
       float l = lu(col);
       col = mix(col, col*col*(3.0-2.0*col), uGrade.x);
       vec3 shadowT = mix(vec3(0.83, 0.99, 1.085), vec3(1.05, 0.92, 0.8), uUnder);
@@ -441,6 +440,10 @@ const grade = new ShaderPass({
       col *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), smoothstep(0.45, 0.9, l) * 0.6);
       float warm = smoothstep(0.02, 0.15, col.r - col.b);
       col = mix(vec3(lu(col)), col, mix(uGrade.y, uGrade.z, warm));
+      float wash=(1.-warm)*(1.-uUnder)*smoothstep(.028,.23,l)*(1.-smoothstep(.38,.74,l));
+      col*=mix(vec3(1.),vec3(.84,1.009,1.19),wash);
+      col+=vec3(.012,.018,.034)*(1.-smoothstep(.035,.41,l))*(1.-.76*warm);
+      col*=mix(vec3(1.),vec3(1.07,1.04,.91),warm*smoothstep(.28,.76,l));
       col *= 1.0 - r * uGrade.w;
       // Dither below one 8-bit step: breaks banding in the fog, invisible as grain.
       col += (h(vUv*uRes) - 0.5) / 255.0;

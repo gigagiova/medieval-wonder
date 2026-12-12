@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { gait, phrase } from './performance';
+import { Footprints } from './footprints';
+import { Follow, gait, performanceAt, phrase } from './performance';
 import type { ClipName } from '../npc/rig';
 
 export const clamp = T.MathUtils.clamp;
@@ -96,8 +97,16 @@ export class Movement {
   headPitch = 0;
   mouth = 0;
   brow = 0;
+  gazeX = 0;
+  gazeY = 0;
   readonly fingers = [0.15, 0.15];
   private steer = 0;
+  private footprints = new Footprints();
+  private follow = new Follow();
+  private speechIndex = 0;
+  private speaking = false;
+  private lastPace = 0;
+  private brake = 0;
   private readonly voice: number;
   private readonly carriage: number;
   private lastYaw?: number;
@@ -115,6 +124,7 @@ export class Movement {
   ) {
     this.voice = (seed * 17.41) % 1;
     this.carriage = (seed * 7.7) % 1;
+    this.speechIndex = Math.floor(seed * 3);
     this.phase = seed;
     this.time = seed * 23;
   }
@@ -136,7 +146,12 @@ export class Movement {
     this.lastYaw = yaw;
     this.steer = mix(this.steer, clamp(turn / Math.max(0.001, dt), -1.8, 1.8), 1 - exp(-dt * 7));
     this.yawRate = mix(this.yawRate, Math.abs(turn) / Math.max(dt, 0.001), 1 - exp(-dt * 10));
-    if (want.talk + want.bless > 0.5 && w.talk + w.bless < 0.05) this.gesture = 0;
+    const speaking = want.talk + want.bless > 0.27;
+    if (speaking && !this.speaking) {
+      this.gesture = 0;
+      this.speechIndex = (this.speechIndex + 1) % 3;
+    }
+    this.speaking = speaking;
     this.time += dt;
     this.gesture += dt;
     for (const k of Object.keys(w) as ClipName[])
@@ -149,7 +164,13 @@ export class Movement {
     const style = this.carriage;
     const travel = clamp(pace * (0.95 + 0.15 * style), 0, 1.12);
     this.stride = mix(this.stride, travel, 1 - exp(-10 * dt));
-    const freq = Math.max(pace / Math.max(0.78, this.stride), clamp(this.yawRate * 0.52, 0, 1));
+    // Take the remaining step on a stop. A stopped clock can strand
+    // the recovering shoe above the ground or twist both soles together.
+    const recovery = this.footprints.begin(pos, scale, turn, dt * 0.93, pace, dt, !!ground);
+    const freq = Math.max(pace / Math.max(0.78, this.stride), clamp(this.yawRate * 0.64, 0, 1.48), recovery > 0 ? 0.93 : 0);
+    const push = clamp((pace - this.lastPace) / Math.max(dt, 0.001), -5, 5);
+    this.lastPace = pace;
+    this.brake = mix(this.brake, -push * 0.024, 1 - exp(-7 * dt));
     this.phase = (this.phase + dt * freq) % 1;
     const sample = gait(this.phase);
     const gaitWeight = walk * (0.29 + 0.71 * smooth(this.stride / 0.92));
@@ -159,6 +180,12 @@ export class Movement {
       bless = w.bless,
       speech = talk + bless;
     const line = phrase(g, this.voice);
+    const take = performanceAt(t, g, this.speechIndex, this.voice);
+    const acting = take.weight * talk;
+    const listen = (1 - walk) * (1 - kneel) * (1 - acting);
+    const observe = (k: number) => take.listen(k) * listen * (k < 5 ? 0.48 : 0.84);
+    const perform = (k: number) => take.speak(k) * acting;
+    const move = (k: number) => observe(k) + perform(k);
     // One speaker gathers the hand in to the chest, another opens
     // the palm to the street. A third gives a smaller, questioning shrug.
     const inwardGesture = this.carriage < 0.34;
@@ -166,9 +193,9 @@ export class Movement {
     const amplitude = restrained ? 0.66 : 1;
     const emphasis = speech * line.open;
     const lead = this.reach === 'none' && this.voice > 0.52 ? -1 : 1;
-    const rest = 1 - walk - kneel;
+    const rest = (1 - walk) * (1 - kneel);
     const settle = 0.68 * sin(0.71 * t) + 0.32 * sin(1.04 * t - 0.73);
-    const shift = rest * (0.019 * settle + 0.009 * (style - 0.5)) + 0.012 * lead * emphasis;
+    const shift = rest * (0.024 * settle + 0.022 * (style - 0.5)) + 0.01 * lead * emphasis - 0.085 * move(3);
     const sway = gaitWeight * sample('sway') + shift;
     this.brow = speech * (line.draw + 0.58 * line.lift - 0.64 * line.nod) + 0.14 * settle;
     this.mouth = speech * line.words * clamp(0.52 + 0.33 * sin(17 * g) + 0.23 * sin(26 * g) + 0.17 * sin(9 * g), 0, 1);
@@ -177,12 +204,26 @@ export class Movement {
     const watch = eye && Math.abs(angle) < 1.67;
     const aim = watch ? angle : look + 0.17 * this.steer + 0.085 * settle + 0.066 * sin(0.84 * t + 1.3);
     const pitch = watch ? Math.atan2(pos.y + 1.59 * scale - eye!.y, hypot(eye!.x - pos.x, eye!.z - pos.z)) : 0;
+    // Eyes find the speaker first, then recenter as the head catches up.
+    const glanceBias = watch ? 0.25 : 0.72;
+    this.gazeX = mix(
+      this.gazeX,
+      clamp(
+        (aim - this.headYaw) * 9 + glanceBias * Math.tanh(4 * sin(2.71 * t) + 3 * sin(0.8 * t)) - move(6) * 4,
+        -3.6,
+        3.6,
+      ),
+      1 - exp(-dt * 32),
+    );
+    this.gazeY = mix(this.gazeY, clamp((this.headPitch - pitch) * 7 + move(5) * 3, -1.55, 1.55), 1 - exp(-dt * 24));
     this.headYaw = mix(this.headYaw, clamp(aim, -0.88, 0.88), 1 - exp(-dt * 6));
     this.headPitch = mix(this.headPitch, clamp(pitch, -0.34, 0.38), 1 - exp(-dt * 5));
     const feet = sides.map((s, i) => {
-      const stepAt = step((this.phase + i * 0.5) % 1, this.stride);
-      const z = stepAt.z + s * (1 - walk) * (0.031 + 0.041 * style) + walk * stepAt.lift * 0.036 * this.steer * s;
-      const x = (0.111 - 0.031 * walk + 0.014 * walk * stepAt.lift) * s;
+      const cycle = (this.phase + i * 0.5) % 1;
+      const stepAt = step(cycle, this.stride);
+      const forward = stepAt.z + s * (1 - walk) * (0.031 + 0.041 * style) + walk * stepAt.lift * 0.036 * this.steer * s;
+      const lateral = (0.111 - 0.031 * walk + 0.021 * walk * stepAt.lift) * s;
+      const { x, z, angle } = this.footprints.target(i, lateral, forward, cycle, pos, yaw, scale);
       let height = 0;
       if (ground) {
         const fx = pos.x + (x * cos(yaw) + z * sin(yaw)) * scale;
@@ -190,18 +231,20 @@ export class Movement {
         height = clamp((ground(fx, fz) - pos.y) / scale, -0.125, 0.135);
       }
       this.heights[i] = mix(this.heights[i], height, 1 - exp(-dt * 19));
-      const roll = stepAt.pitch * walk;
+      const effort = Math.max(walk, 0.45 * smooth(recovery * 2));
+      const roll = stepAt.pitch * effort;
       return {
         x,
         z,
+        angle,
         lift: stepAt.lift,
-        y: 0.082 + this.heights[i] + walk * stepAt.lift * 0.074 + Math.max(0, sin(roll) * 0.165),
+        y: 0.082 + this.heights[i] + effort * stepAt.lift * 0.074 + Math.max(0, sin(roll) * 0.165),
         roll,
       };
     });
     let pelvis = 0.903 + 0.0016 * breath + gaitWeight * (sample('rise') * 0.76 - 0.006) - 0.009 * emphasis;
     // Measure the hip joints in the turned pelvis before solving the legs.
-    const twist = sample('hipYaw') * gaitWeight + 0.038 * rest * settle - 0.052 * emphasis * lead;
+    const twist = sample('hipYaw') * gaitWeight + 0.054 * rest * settle - 0.052 * emphasis * lead + 0.38 * move(4);
     const roll = sample('hipRoll') * 0.46 * gaitWeight - 0.84 * shift;
     const offsets = feet.map(({ x, z }, i) => {
       const hipX = 0.091 * sides[i];
@@ -217,35 +260,44 @@ export class Movement {
     // Express the captured shoulder line in the pelvis frame. The head
     // follows the gaze, cancelling part of the stride and speech rotation.
     const intent = lead * speech * (line.out - 0.42 * line.draw);
-    const chestYaw =
-      gaitWeight * sample('chestYaw') * 1.27 +
+    const aimChest =
+      gaitWeight * sample('chestYaw') * 1.55 +
       0.26 * this.headYaw +
       0.044 * this.steer -
       0.16 * intent +
-      0.054 * rest * settle;
-    const bank =
+      0.062 * rest * settle +
+      0.73 * move(0);
+    const chestYaw = this.follow.get(0, aimChest, 36, dt);
+    const aimBank =
       load *
       (gaitWeight * (0.85 * sample('chestRoll') + 0.54 * sample('bank')) +
         0.025 * settle * rest +
         0.026 * intent -
-        0.047 * this.steer);
-    const lean =
+        0.054 * this.steer +
+        0.57 * move(1) +
+        0.28 * move(3));
+    const bank = this.follow.get(1, aimBank, 33, dt);
+    const forwardLean =
       load *
         (0.016 +
           0.07 * style +
           gaitWeight * (0.045 + sample('lean')) +
           0.013 * breath +
-          0.083 * emphasis -
+          0.095 * emphasis +
+          move(2) +
+          this.brake -
           0.032 * speech * line.draw) +
       0.185 * kneel;
+    const lean = this.follow.get(2, forwardLean, 29, dt);
+    b.Spine2.position.z = 0.058 * lean;
     b.Spine2.rotation.set(lean, chestYaw - twist, bank - roll, 'YXZ');
     b.Neck.rotation.set(-0.28 * lean + 0.024 * speech * line.nod, 0.27 * (this.headYaw - chestYaw), -0.3 * bank);
     b.Head.rotation.set(
-      load * (0.042 + this.headPitch + 0.132 * speech * line.nod + 0.026 * sin(t * 1.48) + 0.016 * breath) -
+      load * (0.042 + this.headPitch + 0.05 * speech * line.nod + 0.78 * move(5) + 0.026 * sin(t * 1.48) + 0.016 * breath) -
         0.59 * lean +
         0.28 * kneel,
-      0.69 * (this.headYaw - chestYaw) + 0.044 * sin(t * 1.53) + 0.081 * intent,
-      load * (0.033 * settle - 0.076 * intent) - 0.52 * bank,
+      0.69 * (this.headYaw - chestYaw) + 0.044 * sin(t * 1.53) + 0.07 * intent + 0.61 * move(6),
+      load * (0.041 * settle - 0.047 * intent + 0.63 * move(7)) - 0.52 * bank,
     );
     for (const s of sides) {
       const side = sideName(s),
@@ -268,7 +320,7 @@ export class Movement {
       shin.rotation.x = fold;
       this.footInv.copy(up.quaternion).multiply(shin.quaternion).invert();
       up.quaternion.premultiply(this.hipsInv);
-      shoe.rotation.set(mix(f.roll, 1.47, kneel), s * 0.074, 0);
+      shoe.rotation.set(mix(f.roll, 1.47, kneel), s * 0.074 + f.angle * (1 - kneel), 0);
       shoe.quaternion.premultiply(this.footInv);
       // A conservative skin envelope for the motion limits and distant LOD.
       // Leave room for both legs inside one garment. The free edge is
@@ -295,7 +347,7 @@ export class Movement {
       const carry = this.reach === 'down';
       const lamp = this.reach === 'lamp';
       const sweep = gaitWeight * (0.72 + style * 0.17);
-      const stress = talk * (s === lead ? 1 : restrained ? 0.82 : 0.48 * line.answer) + (s < 0 ? bless : 0.21 * bless);
+      const stress = s < 0 ? bless : 0.21 * bless;
       const reach = stress * line.open * amplitude;
       const offer = stress * line.out * (inwardGesture ? 0.12 : amplitude);
       const draw = stress * line.draw;
@@ -341,6 +393,42 @@ export class Movement {
         flex = mix(flex, 1.02, kneel);
         spin = mix(spin, -s * 0.45, kneel);
       }
+      // Fit the recorded upper arm, elbow and bend plane. Preserve wrist
+      // clearance over the cowl and restrain a loaded hand independently.
+      const channel = i ? 12 : 8;
+      const sideMotion = take.speak(channel + 1);
+      const action = acting * (laden ? 0.09 : s === lead ? 1 : 0.73 + 0.18 * line.answer);
+      arm.position.y += 0.013 * move(1) * s + 0.012 * action * sideMotion;
+      arm.position.z += 0.014 * action;
+      if (!laden) {
+        const idle = listen * (0.65 + 0.22 * style);
+        const folded = idle * smooth((s * settle + 0.62) * 0.86);
+        a += idle * (take.listen(channel) - 0.2) * 0.59 - 0.088 * folded;
+        flex += idle * (take.listen(channel + 2) - 0.34) * 0.68 + 0.58 * folded;
+        spin -= s * 0.62 * folded;
+        spread += 0.028 * idle - 0.065 * folded;
+        const extra = this.speechIndex === 1 ? 0.37 : 0;
+        const bend = clamp(take.speak(channel + 2) + extra, 0.14, 1.97);
+        const reachForward = 0.145 + 0.14 * smooth((bend - 0.65) / 0.83);
+        a = mix(a, take.speak(channel) * 0.744 - reachForward + (s === lead ? -0.042 : 0.035), action);
+        spread = mix(spread, 0.186 + 0.41 * sideMotion + (s === lead ? 0.03 : 0), action);
+        flex = mix(flex, bend, action);
+        spin = mix(spin, -s * clamp(0.16 + 0.56 * take.speak(channel + 3), -0.29, 0.52), action);
+        palm += action * (0.34 + 0.73 * line.palm - 0.46 * sideMotion);
+        wrist += action * (0.18 * line.palm - 0.23 * line.draw - 0.08);
+        curl += action * (0.115 * line.draw - 0.17 * line.palm) - 0.035 * folded;
+      } else {
+        a += perform(channel) * 0.13;
+        flex += 0.08 * perform(channel + 2);
+      }
+      const base = 4 + 8 * i;
+      a = this.follow.get(base, a, 38, dt);
+      spread = this.follow.get(base + 1, spread, 36, dt);
+      flex = this.follow.get(base + 2, flex, 30, dt);
+      spin = this.follow.get(base + 3, spin, 31, dt);
+      palm = this.follow.get(base + 4, palm, 26, dt);
+      wrist = this.follow.get(base + 5, wrist, 23, dt);
+      curl = this.follow.get(base + 6, curl, 22, dt);
       // Lift the free side of the mantle over the elbow. The cloth
       // solver then adds motion relative to this raised pattern.
       const cloth = b[side + 'Mantle'];

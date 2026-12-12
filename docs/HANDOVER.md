@@ -1,4 +1,4 @@
-# Beneventum • 11 December 2026
+# Beneventum • 12 December 2026
 
 See the [current overview](../README.md) and [same-view captures](benevento/dusk/README.md).
 Keep the registered footprints in geo.json and layout.ts. The new paper plan in
@@ -9,9 +9,11 @@ mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
 The game now uses the resident rig in src/people. See the
-[movement and lighting study](benevento/acting/README.md) for current captures.
+[street performance study](benevento/street/README.md) for current captures.
 Rebuild the walk with `node tools/people/motion.mjs`. The [acting notes](REALISM.md#acting-and-light)
-describe the captured curves, procedural gestures and material treatment.
+describe the walk and material treatment. Rebuild the conversation clips with
+`node tools/people/acting.mjs /path/to/captures`. See the [street performance notes](REALISM.md#street-performance)
+for sources and the contact solver. Use `npx tsx tools/people/path.mjs` to check turns and stops.
 Rebuild the garment shapes and their companion texture together with
 `python tools/people/drapery.py`. The [bake notes](REALISM.md#baked-drapery)
 describe the dependencies and the interface to the live solver.

@@ -1,0 +1,49 @@
+import { Movement, Rig, neutral, vec } from '../../src/people/rig.ts';
+// Walk a curved, sloped street, stop, turn, settle, then walk again.
+// Measurements are in metres per second, including the foot in swing.
+function route(hz, seed) {
+  const rig = new Rig(false, 1),
+    move = new Movement(rig, seed, 'none', false, false);
+  const pos = vec(),
+    up = vec(0, 1, 0),
+    dt = 1 / hz;
+  const last = {};
+  let slips = [],
+    speeds = [],
+    drifts = [];
+  const ground = (x, z) => 0.027 * z + 0.03 * Math.sin(1.7 * x);
+  for (let k = 0; k < 8 * hz; k++) {
+    const t = (k + 0.5) / hz;
+    const speed = t < 3 ? 1.1 * Math.min(1, t * 2, (3 - t) * 2.15) : t < 6 ? 0 : Math.min(1.14, (t - 6) * 2);
+    const yaw = 0.61 * Math.sin(1.75 * Math.min(t, 3)) + Math.min(1.53, Math.max(0, (t - 3) * 1.53));
+    pos.x += Math.sin(yaw) * speed * dt;
+    pos.z += Math.cos(yaw) * speed * dt;
+    pos.y = ground(pos.x, pos.z);
+    const target = neutral();
+    target.walk = Math.min(1, Math.max(speed / 0.39, t > 3 && t < 4 ? 0.5 : 0));
+    target.idle = 1 - target.walk;
+    move.tick(dt, target, speed, 1, pos, yaw, 0, null, ground);
+    rig.root.updateMatrixWorld(true);
+    for (const [i, key] of ['RightFoot', 'LeftFoot'].entries()) {
+      const point = rig.bones[key].getWorldPosition(vec()).applyAxisAngle(up, yaw).add(pos);
+      const phase = (move.phase + i * 0.5) % 1;
+      if (last[key]) {
+        const d = point.clone().sub(last[key]);
+        const v = Math.hypot(d.x, d.z) * hz;
+        speeds.push(v);
+        if (phase > 0.09 && phase < 0.36 && t > 0.5 && t < 4 && (speed > 0.2 || t > 3)) slips.push(v);
+        if (t > 5.3 && t < 6) drifts.push(v);
+      }
+      last[key] = point;
+    }
+  }
+  const mean = (a) => a.reduce((v, x) => v + x, 0) / a.length;
+  return [mean(slips), Math.max(...slips), Math.max(...speeds), Math.max(...drifts)];
+}
+for (const hz of [24, 30, 60, 120]) {
+  const paths = Array.from({ length: 10 }, (_, i) => route(hz, i * 0.1));
+  const [stanceMean, stancePeak, topSpeed, rest] = paths[0].map((_, i) => Math.max(...paths.map((r) => r[i])));
+  console.log({ hz, stanceMean, stancePeak, topSpeed, rest });
+  if (!(stanceMean < 0.025 && stancePeak < 0.3 && topSpeed < 4.6 && rest < 0.001))
+    throw Error('Contact regression at ' + hz + ' Hz');
+}

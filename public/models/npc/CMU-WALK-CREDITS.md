@@ -33,3 +33,15 @@ The glTF stores only joints and animation; no new runtime BVH parser or
 textures are required. The existing retargeter adjusts body proportions and
 foot contact. Individual fingers use the already-credited UAL idle pose,
 because this capture does not record detailed finger motion.
+
+## Speaking and listening
+
+The default residents also use two recordings of an explanation with hand gestures, one for each participant. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+The [same BVH conversion and usage terms](https://github.com/una-dinosauria/cmu-mocap/blob/09a07f54f3bbb58797325f009282d0b2048a2871/READMEFIRST.txt) apply. Download [18_08.bvh](https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/018/18_08.bvh) and [19_08.bvh](https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data/019/19_08.bvh) to a local folder. To regenerate the four extracts in `src/people/conversation.json`, run the following from the repository root with dependencies installed.
+
+```sh
+node tools/people/acting.mjs /path/to/folder
+```
+
+Only the derived curves ship with the game. The capture describes modern movement. The character identities, acting choices and setting are original to this project.

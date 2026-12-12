@@ -36,10 +36,11 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Townsfolk
 
-The [movement and lighting comparison](docs/benevento/acting/README.md) shows the current character rendering, gesture timing and measured phone-view scene costs. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+The [street performance study](docs/benevento/street/README.md) shows the current character rendering, gesture timing and measured phone-view scene costs. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
 ## Checks
 
+- Run `npx tsx tools/people/path.mjs` to check feet on a curved path through turns, stops and restarts.
 - With the development server running, use `python tools/people/check.py` to check character animation in Chromium. It uses Python Playwright.
 - Run `npx tsc --noEmit -p .` and `npx vite build`.
 - Use `?debug` to inspect the renderer, `?at=Curtis` to start at a landmark, or `?shot=x,y,z,yaw,pitch` for fixed views.

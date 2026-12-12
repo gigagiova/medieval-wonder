@@ -31,11 +31,15 @@ export function paint(m: MeshStandardMaterial, surface: 'wool' | 'face' | 'skin'
       vec2 grain=vec2(p.x+.61*p.z,p.y)*${surface === 'wool' ? '1.' : '2.4'};
       vec3 tooth=texture2D(uNoise,vec2(grain.x*.87+grain.y*.49,grain.y*4.3-grain.x*2.07)).rgb;
       float stroke=(tooth.b-.5)+.55*(tooth.r-.5);
-      float plane=smoothstep(-.14,.27,cut+stroke*.24);
+      // Broken half-tones on the shadow side of the turning plane.
+      float grainAxis=grain.x*58.-grain.y*89.+tooth.x*2.;
+      float nib=1.-smoothstep(.09,.26,abs(fract(grainAxis)-.5));
+      float marks=(1.-smoothstep(.16,.51,fwidth(grainAxis)))*nib*tooth.z;
+      float plane=smoothstep(-.095,.21,cut+stroke*.38);
       float glaze=smoothstep(.47,.82,cut+stroke*.23);
       vec3 sky=reflectedLight.indirectDiffuse;
-      vec3 bounce=sky*mix(vec3(.38,.52,.82),vec3(1.19,1.14,1.04),plane);
-      bounce+=sky*(.47*glaze+.24*stroke);
+      vec3 bounce=sky*mix(vec3(.29,.41,.67),vec3(1.32,1.18,1.04),plane);
+      bounce+=sky*(.51*glaze+.36*stroke);
       float grey=dot(sky,vec3(.28,.61,.11));
       bounce+=grey*vec3(.15,.28,.48)*(1.-plane);
       vec3 key=reflectedLight.directDiffuse;
@@ -45,7 +49,12 @@ export function paint(m: MeshStandardMaterial, surface: 'wool' | 'face' | 'skin'
       float rim=smoothstep(.39,.88,grazing+.12*stroke)*smoothstep(.02,.89,cut);
       vec3 edge=(grey+sky)*vec3(.67,1.12,1.58)+key*.53;
       vec3 pigment=outgoingLight-sky-key+light;
-      pigment*=.81+.19*shade;
+      // Let the key-facing edge catch light. Reserve a broken ink
+      // edge for grazing surfaces turned away from the key.
+      float edgeWidth=fwidth(grazing);
+      float contour=smoothstep(.56,.86,grazing+min(.18,edgeWidth*.56)+stroke*.21);
+      pigment*=.83+.17*shade;
+      pigment*=1.-(.59*contour+.31*marks)*(1.-.84*plane);
       pigment+=rim*edge*${surface === 'wool' ? '1.53' : '.71'};
       ${surface === 'wool' ? '' : 'pigment=mix(outgoingLight,pigment*vec3(1.09,1.,.86),.77);'}
       outgoingLight=max(vec3(0.),pigment);

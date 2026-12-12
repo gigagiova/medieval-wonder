@@ -38,6 +38,7 @@ const ornament = /* glsl */ `
   float repeats=zone<1.5?60.:zone<2.5?15.:zone<3.5?46.:28.;
   vec2 uv=vec2(sector*repeats,vTailor.z);
   float band=uCut.y>2.5?.81:uCut.y>1.5?.59:.31;
+  if(abs(zone-3.)<.1)band=uCut.y>1.5?1.12:.72;
   if(zone>6.5)band=.71;
   if(abs(zone-5.)<.1)band=1.;
   uv.y/=band;
@@ -55,8 +56,15 @@ const ornament = /* glsl */ `
       diffuseColor.rgb+=thread*edge*dash*visible*.36;
     } else {
       float braid=rule(abs(fract(uv.x)-.5)*.8+seam-.25,.052,max(aa,blur.x*.44));
-      float detail=edge*(.44+.56*dash)+(uCut.y>1.5?braid*.98:0.);
-      vec3 facing=mix(cloth*.73,uGround,.19);
+      float chevron=abs(fract(uv.x)-.5)*2.;
+      float linked=rule(seam-abs(chevron-.5)*.44,.045,max(aa,blur.x*.55));
+      float interlace=uCut.x<.46?linked:braid;
+      float detail=edge*(.44+.56*dash)+(uCut.y>1.5?interlace*.98:0.);
+      if(abs(zone-3.)<.1 && uCut.y>.5){
+        detail+=.46*linked;
+        thread=mix(thread,vec3(.47,.265,.116),.27);
+      }
+      vec3 facing=mix(cloth*.52,uGround,.22);
       vec3 yarn=mix(facing,thread,clamp(detail*visible,0.,1.));
       diffuseColor.rgb=mix(cloth,yarn,rule(seam,.5,aa)*(uCut.y>1.5?.98:.72));
     }
@@ -88,7 +96,7 @@ export function woven(m: T.MeshStandardMaterial, cloth: { seed: number; trim: nu
     draw.call(m, shader, renderer);
     shader.uniforms.uFolds = { value: folds };
     shader.uniforms.uCut = { value: new T.Vector2(cloth.seed, ['plain', 'work', 'braid', 'court'].indexOf(cloth.finish)) };
-    shader.uniforms.uThread = { value: new T.Color(cloth.trim).multiplyScalar(0.61) };
+    shader.uniforms.uThread = { value: new T.Color(cloth.trim).multiplyScalar(0.82) };
     shader.uniforms.uGround = { value: new T.Color(cloth.over).multiplyScalar(0.53) };
     shader.vertexShader = shader.vertexShader
       .replace(
