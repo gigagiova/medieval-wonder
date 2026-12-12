@@ -9,7 +9,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--url", default="http://localhost:5173")
 parser.add_argument("--out", type=Path, help="Optional folder for five fixed camera captures")
 parser.add_argument("--before", action="store_true", help="Capture the previous kit for comparison")
-parser.add_argument("--guard", action="store_true", help="Use the painted guard in the last lineup position")
+parser.add_argument("--guard", action="store_true", help="Use the sculpted guard in the last lineup position")
 args = parser.parse_args()
 if args.guard and args.before:
     parser.error("--guard is available only in the resident rig")
@@ -277,8 +277,12 @@ audit = """
                     a.count===count && a.array.every(Number.isFinite))) throw Error('Invalid figure attributes');
                 const regions=new Set();
                 for(let i=0;i<count;i++)regions.add(brush.getZ(i));
-                if(![0,1,2,3].every(x=>regions.has(x))) throw Error('Missing painted surface');
+                if(![0,1,2,3,4,5,6].every(x=>regions.has(x))) throw Error('Missing facial surface');
                 if(distance<3) {
+                    const normals=g.morphAttributes.normal;
+                    if(!normals || normals.length!==targets.length || !normals.every(a=>
+                        a.count===count && a.array.every(Number.isFinite) && a.array.some(v=>Math.abs(v)>.001)))
+                        throw Error('Missing expression normals');
                     const names=['JawOpen','BlinkLeft','BlinkRight','BrowL','BrowR','Smile'];
                     if(!g.morphTargetsRelative || targets?.length!==names.length || !names.every((name,i)=>
                         p.face.morphTargetDictionary[name]===i && targets[i].count===count &&

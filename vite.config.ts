@@ -21,7 +21,7 @@ function residentBackup() {
   }
   for (const dir of ['models/people', 'models/anso']) {
     for (const name of readdirSync('public/' + dir).sort()) {
-      if (/\.(json|webp)$/.test(name)) add(dir + '/' + name);
+      if (name !== 'study.webp' && /\.(json|webp)$/.test(name)) add(dir + '/' + name);
     }
   }
   return JSON.stringify(files);

@@ -24,14 +24,14 @@ The resident loader reads the embedded buffer directly and assumes one
 buffer per glTF as exported by tools/people/bake.py and tools/anso/portrait.py.
 
 The game uses the resident rig in src/people. The inner post at Porta Aurea
-has a separate [painted guard](benevento/ansprand/README.md). Use
+has a separate [sculpted guard](benevento/ansprand/README.md). Use
 `?at=Ansprand` to start near him. The paper shader in src/people/paper.ts
 is shared by residents and town surfaces. See the [rendering notes](REALISM.md#ansprand-and-paper).
 For the other portraits see the
 [neck and jaw study](benevento/neck/README.md) for current captures.
 Resident portraits use the garment skeleton. Keep the Head, Neck and Spine2
 indices in the same order on every rig. The older portraits share the same
-attachment and jaw morph at both detail levels. The painted guard keeps
+attachment and jaw morph at both detail levels. The sculpted guard keeps
 the attachment and drops the expression keys in the distance. See [the joint setup](REALISM.md#neck-and-jaw).
 Run `python tools/people/check.py --url http://localhost:5173` with Vite
 running to verify the neckline against the moving garment and the collar

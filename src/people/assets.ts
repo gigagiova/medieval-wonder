@@ -38,8 +38,8 @@ export function residentAssets() {
     }
   }
 
-  // The guard's texture coordinates and sculpt change together. Keep
-  // cached images from an older build off newly registered meshes.
+  // Resident materials and mesh attributes change together. Keep
+  // cached assets from an older build out of the new shaders.
   const version = import.meta.env.RESIDENT_BACKUP.split('-').pop();
   const versioned = (path: string) => './' + path.split('?')[0] + '?v=' + version;
   const images = new TextureLoader();

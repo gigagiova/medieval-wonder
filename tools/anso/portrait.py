@@ -3,6 +3,8 @@
 import bpy, json, base64
 import numpy as np
 from mathutils.kdtree import KDTree
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from math import sin, cos, pi, exp
 
 
@@ -24,20 +26,24 @@ def sculpt(v):
     a = np.abs(x)
     temple = smooth((y + 145) / 69)
     lower = smooth((-y - 38) / 62) * smooth((y + 141) / 36)
-    socket = np.exp(-(((a - eyeX) / 22) ** 4) - ((y + 2) / 17) ** 4) * smooth((z + 30) / 24)
+    socket = np.exp(-(((a - eyeX) / 27) ** 2) - ((y + 2) / 25) ** 2) * smooth((z + 30) / 24)
     plane = smooth((z + 34) / 28)
     nose = np.exp(-((x / 16) ** 2) - ((y + 35) / 24) ** 2) * plane
     corner = np.exp(-(((a - 23) / 11) ** 2) - ((y + 65) / 16) ** 2) * plane
     smile = (2.5 + np.sign(x) * 1.0) * corner
     extension = lower * plane * smooth((-y - 73) / 32) * 6
-    X = (x + (x - np.sign(x) * eyeX) * 0.36 * socket) * (1 + 0.05 * temple) * (1 + 0.088 * lower)
-    Y = y + 0.84 * (y + 2) * socket + smile - extension
-    Z = z + 93 + nose * 21 + extension * 1.72
+    X = (
+        (x + (x - np.sign(x) * eyeX) * smooth(a / 15) * 0.23 * socket)
+        * (1 + 0.05 * temple)
+        * (1 + 0.088 * lower)
+    )
+    Y = y + 0.58 * (y + 2) * socket + smile - extension
+    Z = z + 93 + nose * 16 + extension * 1.72
     # Lift the outer cheek planes, sweep back the jaw and tip the nose.
-    cheek = plane * np.exp(-((a - 44)/17)**2 - ((y + 22)/14)**2)
-    X += np.sign(x) * (5 * cheek - 7 * lower * plane) + nose * 1.5
-    Y += cheek * 4 - nose * 6 + socket * np.sign(x) * 1.8
-    Z += cheek * 6
+    cheek = plane * np.exp(-(((a - 44) / 17) ** 2) - ((y + 22) / 14) ** 2)
+    X += np.sign(x) * (5 * cheek - 7 * lower * plane) * smooth(a / 30) + nose * 1.5
+    Y += cheek * 2.5 - nose * 4 + socket * np.sign(x) * smooth(a / 15) * 1.8
+    Z += cheek * 4
     # Carry the trunk under the opening. Preserve the donor's continuous
     # mandible, throat, nape and shoulder topology.
     shirt = smooth((-y - 105) / 73)
@@ -81,10 +87,14 @@ def anatomy(body, eyes):
     v = relative(coords(key["Basis"].data))
     form = sculpt(v)
     blink = (
-        relative(coords(key["BlinkLeft"].data) + coords(key["BlinkRight"].data) - coords(key["Basis"].data))
+        relative(
+            coords(key["BlinkLeft"].data) + coords(key["BlinkRight"].data) - coords(key["Basis"].data)
+        )
         - v
     )
-    delta = {n: sculpt(relative(coords(key[n].data))) - form for n in ["JawOpen", "BlinkLeft", "BlinkRight"]}
+    delta = {
+        n: sculpt(relative(coords(key[n].data))) - form for n in ["JawOpen", "BlinkLeft", "BlinkRight"]
+    }
     # A half smile and two independently mobile brows.
     x, y, z = v.T
     front = smooth((z + 42) / 34)
@@ -93,22 +103,22 @@ def anatomy(body, eyes):
         delta[label] = w[:, None] * [0, 5, 1]
     w = front * np.exp(-(((np.abs(x) - 21) / 12) ** 2) - ((y + 65) / 15) ** 2)
     delta["Smile"] = np.column_stack([np.sign(x) * 3 * w, w * 4.1, w * -2])
-    # Register the two pupils, eye rims, central nose and lip seam to the
-    # painted front study. Keep the native expression surface under the UVs.
-    a = np.abs(x)
-    orbit = np.exp(-(((a - eyeX) / 21) ** 4) - ((y + 2) / 13) ** 4)
-    u = 257 + x * 2.10 + (x - np.sign(x)*eyeX)*.55*orbit + smooth((-y-10)/44)*6
-    u += x * .53 * smooth((-y-19)/29) * (1-.48*smooth((-y-73)/29))
-    h = np.interp(y, [-220,-130,-106,-78,-65,-51,-38,-19,0,24,62,115],
-                     [772,692,636,546,506,483,452,420,361,293,213,92])
-    h -= 5 * np.sign(x) * smooth((y+43)/30)
-    # Project the skin progressively around the eyeball. Keep the vertical
-    # coordinate monotone across both lids to avoid a second eyebrow.
-    sockets = np.interp(y, [-42,-29,-17,-10,-5,-2,2,6,15,24,45],
-                         [465,432,405,394,383,369,343,329,309,293,249])
-    h += (sockets - 6*np.sign(x) - h) * np.exp(-((a-eyeX)/21)**4) * smooth((y+45)/16) * smooth((53-y)/19)
-    # Keep the dark contour hugging the eyelids. No iris paint on the skin.
-    inner = np.r_[469:476, 481, 487, 493, 497:500, 514:711]
+    # MPFB oral cavity on one side plus its mirror.
+    inner = np.r_[
+        420:422,
+        434:438,
+        444:447,
+        469:476,
+        481,
+        487,
+        493,
+        497:500,
+        514:711,
+        3707:3732,
+        5349:5351,
+        5359:5361,
+        5362,
+    ]
     mirror = KDTree(len(v))
     for i, p in enumerate(v):
         mirror.insert(p, i)
@@ -116,7 +126,7 @@ def anatomy(body, eyes):
     inside = np.r_[inner, [mirror.find((-xx, yy, zz))[1] for xx, yy, zz in v[inner]]]
     stain = np.zeros(len(v))
     stain[inside] = 1
-    stain = np.maximum(stain, smooth((-blink[:, 1] - 3) / 7) * 0.65)
+    rim = smooth((-blink[:, 1] - 4) / 6)
     # Remove only regions occluded beneath the tunic.
     keep = (form[:, 1] > -234) & (abs(form[:, 0]) < 114)
     faces = [list(f.vertices) for f in body.data.polygons if all(keep[i] for i in f.vertices)]
@@ -131,14 +141,14 @@ def anatomy(body, eyes):
         [remap[f] for f in faces],
         np.stack([stain[ids], nape[ids], ids * 0], axis=1),
         {k: d[ids] for k, d in delta.items()},
-        np.stack([u, h], axis=1)[ids],
+        np.stack([np.zeros(len(ids)), rim[ids]], axis=1),
     )
     # Fitted sclerae are separate physical surfaces behind the eyelids.
     ev = relative(coords(eyes.data.vertices))
     eyePos = sculpt(ev)
     iris = ev[:, 0:2].copy()
     iris[:, 0] -= np.sign(iris[:, 0]) * eyeX
-    iris[:, 1] += 2.45
+    iris[:, 1] += 1.78
     add(
         eyePos,
         [list(f.vertices) for f in eyes.data.polygons],
@@ -146,10 +156,125 @@ def anatomy(body, eyes):
         tex=iris,
     )
 
+    features(form, ids, delta)
+
+
+def features(form, ids, delta):
+    # Attach the cross-sections to the skin, so the tip of a whisker
+    # follows the motion of its root even where it curls away from the face.
+    skin = KDTree(len(ids))
+    for i in ids:
+        skin.insert(form[i], i)
+    skin.balance()
+
+    def sweep(path, width, depth, tag, tone, end=1, n=16, k=10):
+        control = np.asarray(path, float)
+        pts, faces, tex = [], [], []
+        keys = {name: [] for name in changes}
+        for i in range(n + 1):
+            t = i / n
+
+            def curve(t):
+                u = 1 - t
+                return np.array([u**3, 3 * u * u * t, 3 * u * t * t, t**3]) @ control
+
+            q = curve(t)
+            d = curve(t + 0.001) - curve(t - 0.001)
+            d /= np.linalg.norm(d)
+            v = np.cross([0, 0, 1], d)
+            v /= np.linalg.norm(v)
+            w = np.cross(d, v)
+            # Pick the adjacent skin, behind the hair volume.
+            near = skin.find_n(curve(min(t, end)) - [0, 0, depth * 0.65], 6)
+            ii = [h[1] for h in near]
+            weights = 1 / (np.square([h[2] for h in near]) + 6)
+            for name in keys:
+                move = np.average(delta[name][ii], axis=0, weights=weights)
+                keys[name].extend([move] * k)
+            size = 0.018 + sin(pi * t) ** 0.62 * (1.33 - 0.85 * t)
+            for j in range(k):
+                a = j * 2 * pi / k
+                ridge = cos(4 * a - 2 * t)
+                p = q + (v * width * cos(a) + w * depth * sin(a)) * size * (1 + 0.08 * ridge)
+                pts.append(p)
+                tex.append([t, cos(a + 0.45 * t)])
+                if i:
+                    m = (i - 1) * k + j
+                    l = (i - 1) * k + (j + 1) % k
+                    faces.append([m, l, l + k, m + k])
+        add(pts, faces, np.tile([tone, 0, tag], (len(pts), 1)), keys, tex)
+
+    for s in [-1, 1]:
+
+        def stroke(path, *args, **kw):
+            sweep(np.array(path) * [s, 1, 1], *args, **kw)
+
+        # One cocked brow, the other drawn in over the bridge.
+        rise = 7 if s > 0 else 0
+        stroke([[5, 17, 111], [13, 2, 111], [39, 34 + rise, 111], [56, 9, 98]], 5.6, 5.3, 4, 0.91)
+        stroke([[9, 14, 109], [22, 4, 114], [40, 29 + rise, 111], [54, 11, 99]], 3, 4.1, 4, 0.73)
+        # Forked moustache with a turned-up tip above the smile crease.
+        stroke(
+            [[-1, -62, 116], [8, -48, 124], [35, -70, 105], [36, -46 + s * 2, 99]],
+            6.2,
+            7.6,
+            5,
+            1,
+            0.74,
+            20,
+        )
+        stroke([[-1, -64, 117], [14, -54, 121], [27, -71, 108], [35, -52, 101]], 3.6, 5.1, 5, 0.82, 0.78)
+        stroke(
+            [[0, -98, 112], [s + 17, -97, 112], [14, -109, 116], [0, -119, 123]], 6, 5.6, 6, 0.85, 0.64
+        )
+        # Short sideburns join the curls to the cheek.
+        stroke([[71, 46, 41], [75, 13, 45], [66, -19, 61], [60, -33, 64]], 10, 8, 3, 0.62)
+    sweep([[0, -88, 106], [-6, -101, 118], [5, -108, 121], [1, -121, 125]], 8.2, 7.8, 6, 1.15, 0.67)
+
+
+def ambient(mesh):
+    # Cosine-weighted hemisphere visibility, baked once in Blender.
+    # A short radius keeps the creases under the nose, ears and curls.
+    tree = BVHTree.FromPolygons(points, polygons)
+    count = 64
+    rays = []
+    for i in range(count):
+        t = (i + 0.5) / count
+        angle = i * 2.39996323
+        rays.append(Vector((t**0.5 * cos(angle), t**0.5 * sin(angle), (1 - t) ** 0.5)))
+    occlusion = np.zeros(len(points))
+    for i, vertex in enumerate(mesh.vertices):
+        if masks[i][2] == 1:
+            continue
+        x, y, z = vertex.normal
+        normal = Vector((x, z, -y))
+        if normal.length < 0.01:
+            continue
+        orient = normal.to_track_quat("Z", "Y")
+        origin = Vector(points[i]) + normal * 0.35
+        shade = 0
+        for ray in rays:
+            hit = tree.ray_cast(origin, orient @ ray, 42)[3]
+            if hit is not None:
+                shade += 1 - hit / 42
+        occlusion[i] = shade / count
+
+    # Diffuse sampling noise along connected edges, keeping sharp cavities.
+    edges = np.array([e.vertices[:] for e in mesh.edges])
+    a, b = np.concatenate([edges, edges[:, ::-1]]).T
+    mean = np.bincount(a, weights=occlusion[b]) / np.maximum(1, np.bincount(a))
+    for i, region in enumerate(masks):
+        if region[2] == 0:
+            uvs[i][0] = occlusion[i] * 0.42 + mean[i] * 0.58
+        elif region[2] > 1:
+            # Fold strand tone into the same attribute as cavity shadow.
+            tone = region[0] if region[2] > 2 else 1
+            visibility = 1 - (occlusion[i] * 0.72 + mean[i] * 0.28)
+            region[0] = max(0, 1 - visibility * tone**0.85)
+
 
 def curls():
-    # An uneven continuous volume with a high forehead, temples and low
-    # nape. Contour detail comes from the three silhouette studies.
+    # Curl the hairline forward into a widow’s peak.
     rows, cols = 27, 64
     pts = []
     faces = []
@@ -160,10 +285,13 @@ def curls():
             f = cos(a)
             bang = max(0, f)
             end = 2.06 - 0.78 * f - 0.26 * bang**2 + 0.056 * sin(a * 6 + 0.18)
+            end += 0.27 * bang**32 + 0.11 * bang**5
             phi = 0.003 + t * end
             theta = a + 0.08 * sin(4 * phi + 2 * a)
             fly = (
-                sin(8 * theta - 3 * phi) + 0.61 * cos(17 * theta + 7 * phi) + 0.42 * sin(26 * theta - 8 * phi)
+                sin(8 * theta - 3 * phi)
+                + 0.61 * cos(17 * theta + 7 * phi)
+                + 0.42 * sin(26 * theta - 8 * phi)
             )
             wave = 1 + (0.048 * fly + 0.036 * cos(7 * phi + theta * 2)) * sin(phi)
             dx = sin(theta) * sin(phi)
@@ -192,37 +320,78 @@ def tendrils():
     def tuft(path, r, axis, tone):
         pts, faces, tex = [], [], []
         p = np.asarray(path, float)
-        n, k = 12, 10
+        n, k = 16, 12
         for i in range(n + 1):
-            t = i/n
-            u = 1-t
-            q = u**3*p[0]+3*u*u*t*p[1]+3*u*t*t*p[2]+t**3*p[3]
-            d = u*u*(p[1]-p[0])+2*u*t*(p[2]-p[1])+t*t*(p[3]-p[2])
+            t = i / n
+            u = 1 - t
+            q = u**3 * p[0] + 3 * u * u * t * p[1] + 3 * u * t * t * p[2] + t**3 * p[3]
+            d = u * u * (p[1] - p[0]) + 2 * u * t * (p[2] - p[1]) + t * t * (p[3] - p[2])
             d /= np.linalg.norm(d)
             v = np.cross(d, axis)
             v /= np.linalg.norm(v)
             w = np.cross(d, v)
-            radius = r * (.64+.57*sin(pi*t)) * (1-.98*t**2)
+            radius = r * (0.64 + 0.57 * sin(pi * t)) * (1 - 0.98 * t**2)
             for j in range(k):
-                a = j*2*pi/k
-                offset = radius * (v*cos(a)+.83*w*sin(a))
-                pts.append((q+offset)*[.88,.84,.96])
-                tex.append([t,tone+.23*sin(2*a+1.5*t)+.12*cos(a*3-2*t)])
+                a = j * 2 * pi / k
+                offset = radius * (1 + 0.075 * cos(4 * a + 1.9 * t)) * (v * cos(a) + 0.83 * w * sin(a))
+                pts.append((q + offset) * [0.88, 0.84, 0.96])
+                tex.append([t, cos(a + 0.73 * t)])
                 if i:
-                    m = (i-1)*k+j
-                    l = (i-1)*k+(j+1)%k
-                    faces.append([m,l,l+k,m+k])
-        add(pts,faces,np.tile([0,0,3],(len(pts),1)),tex=tex)
-    tuft([[-50,59,42],[-122,116,39],[-42,161,64],[18,130,61]],29,[0,0,1],.85)
-    tuft([[12,108,43],[84,114,45],[79,153,4],[39,139,23]],28,[0,0,1],.68)
-    tuft([[17,75,71],[19,136,103],[-67,115,118],[-26,60,104]],29,[0,0,1],.92)
-    for side in [-1,1]:
-        for z,dy,size in [(42,-4,28),(-2,24,32),(-47,-3,27)]:
+                    m = (i - 1) * k + j
+                    l = (i - 1) * k + (j + 1) % k
+                    faces.append([m, l, l + k, m + k])
+        add(pts, faces, np.tile([tone, 0, 3], (len(pts), 1)), tex=tex)
+
+    tuft([[-50, 59, 42], [-122, 116, 39], [-42, 161, 64], [18, 130, 61]], 29, [0, 0, 1], 0.85)
+    tuft([[12, 108, 43], [84, 114, 45], [79, 153, 4], [39, 139, 23]], 28, [0, 0, 1], 0.68)
+    tuft([[14, 61, 76], [20, 166, 108], [-84, 102, 126], [-3, 53, 117]], 28, [0, 0, 1], 0.92)
+    tuft([[-38, 60, 64], [-15, 105, 106], [-22, 79, 111], [-7, 53, 113]], 18, [0, 0, 1], 0.71)
+    tuft([[71, 64, 68], [50, 126, 76], [5, 118, 125], [-7, 50, 112]], 20, [0, 0, 1], 0.96)
+    tuft([[-47, 51, 60], [-70, 113, 82], [4, 147, 95], [34, 114, 81]], 23, [0, 0, 1], 0.73)
+    for side in [-1, 1]:
+        tuft(
+            [[side * 39, 57, 78], [side * 77, 93, 86], [side * 92, 21, 49], [side * 117, 61, 23]],
+            23,
+            [0, 1, 0],
+            0.85,
+        )
+        tuft(
+            [[side * 45, 33, 43], [side * 73, 79, 87], [side * 115, 6, 35], [side * 124, 40, 6]],
+            19,
+            [0, 1, 0],
+            0.74,
+        )
+        for z, dy, size in [(14, 13, 29), (-29, 5, 29)]:
             top = 65 + dy + 9 * side
-            tuft([[side*50,top,z],[side*101,top-39,z+7],[side*119,top-9,z],[side*100,top+23,z]],size,[0,0,1],.78)
-        tuft([[side*57,46,-48],[side*116,10,-59],[side*97,-36,-73],[side*78,-9,-88]],26,[0,0,1],.58)
-        tuft([[side*41,6,-75],[side*72,-65,-53],[side*102,-61,-62],[side*90,-39,-50]],24,[0,0,1],.59)
-        tuft([[side*32,49,-92],[side*101,5,-105],[side*17,-15,-122],[side*48,-44,-98]],21,[0,0,1],.73)
+            tuft(
+                [
+                    [side * 50, top, z],
+                    [side * 101, top - 39, z + 7],
+                    [side * 153, top - 9, z - 5],
+                    [side * 85, top + 40, z - 21],
+                ],
+                size,
+                [0, 0, 1],
+                0.78,
+            )
+        tuft(
+            [[side * 57, 46, -48], [side * 116, 10, -59], [side * 97, -36, -73], [side * 78, -9, -88]],
+            26,
+            [0, 0, 1],
+            0.58,
+        )
+        tuft(
+            [[side * 41, 6, -75], [side * 72, -65, -53], [side * 116, -70, -84], [side * 99, -31, -46]],
+            24,
+            [0, 0, 1],
+            0.59,
+        )
+        tuft(
+            [[side * 32, 49, -92], [side * 101, 5, -105], [side * 17, -15, -122], [side * 48, -44, -98]],
+            21,
+            [0, 0, 1],
+            0.73,
+        )
 
 
 def geometry():
@@ -236,6 +405,7 @@ def geometry():
     bpy.context.collection.objects.link(obj)
     for p in mesh.polygons:
         p.use_smooth = True
+    ambient(mesh)
     for field, values in [("Brush", masks), ("Eye", np.pad(uvs, ((0, 0), (0, 1))))]:
         attr = mesh.attributes.new(field, "FLOAT_VECTOR", "POINT")
         attr.data.foreach_set("vector", np.array(values, dtype=np.float32).ravel())
@@ -301,9 +471,23 @@ def write(name, obj):
         primitive = dict(indices=store(tri.ravel(), "H"), attributes=attrs)
         spec = dict(primitives=[primitive])
         if keys:
-            primitive["targets"] = [
-                dict(POSITION=store(np.asarray(change) * 0.001, sparse=True)) for change in changes.values()
-            ]
+            # Bake the changed normals as well as positions. Without these
+            # the open eye leaves a fixed shadow on the closed lid.
+            base = axes(p.normal for p in m.vertices)
+            rest = np.array([p.co[:] for p in m.vertices])
+            posed = m.copy()
+            primitive["targets"] = []
+            for change in changes.values():
+                move = np.asarray(change) * 0.001
+                coords = rest + move[:, [0, 2, 1]] * [1, -1, 1]
+                posed.vertices.foreach_set("co", coords.astype("f").ravel())
+                posed.update()
+                normals = axes(p.normal for p in posed.vertices) - base
+                normals[np.max(np.abs(normals), axis=1) < 0.0001] = 0
+                primitive["targets"].append(
+                    dict(POSITION=store(move, sparse=True), NORMAL=store(normals, sparse=True))
+                )
+            bpy.data.meshes.remove(posed)
             spec.update(weights=[0] * len(changes), extras=dict(targetNames=list(changes)))
         nodes.append(dict(mesh=len(parts), name=label))
         parts.append(spec)
@@ -311,7 +495,7 @@ def write(name, obj):
 
     part(obj.data, "Figure", True)
     mod = obj.modifiers.new("Street distance", "DECIMATE")
-    mod.ratio = 0.155
+    mod.ratio = 0.112
     dg = bpy.context.evaluated_depsgraph_get()
     part(obj.evaluated_get(dg).data, "Far", False)
     obj.modifiers.remove(mod)

@@ -221,9 +221,13 @@ Residents use the coordinates of the unposed garment or skin, so the marks follo
 
 ### The guard
 
-Only the second post of `aureaGuard` uses [this character](../public/models/anso/CREDITS.md). The other residents retain their own faces. The three views in the painted study describe a single individual. The head, eyelids, jaw, eyes and hair are actual geometry. Eye corners, nose and lips are registered to the front view. A separate profile supplies the temples and ears and a third view supplies the nape. Colour weights are fixed to the original pose. Curved strips around the hair volume pick out loose curls using the background colour of the study. Some overlap at the temples is visible at close range.
+Only the second post of `aureaGuard` uses [this character](../public/models/anso/CREDITS.md). The other residents retain their own faces. The three-view painting is an art reference. Projecting it onto the moving face left a second set of lid contours and seams at the cheeks, temples and neck. See [matched views and tests](benevento/ansprand/README.md).
 
-The glTF uses sparse displacement targets and a single material for each detail level. `_BRUSH` holds mouth and eyelid shadow, a neck influence and a surface index. The expression keys move the jaw, eyelids, brows and smile using the existing movement signals. The eye surfaces carry the painted gaze. Above six metres the game switches to a reduced mesh with the same skeletal binding. Inside 5.3 metres it restores the expressions.
+The [MakeHuman](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) eyelids and jaw keep their original topology. The socket deformation falls off gradually. Jaw narrowing fades to zero on the centreline to prevent the two halves from crossing. Each section of a curved brow, moustache or beard follows the weighted displacement of the nearest six skin vertices. The exporter bakes both position and normal differences for all six expressions into [glTF morph targets](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#morph-targets). This keeps the lighting on a moving lid in step with the blink.
+
+Local shading follows [Pharr and Green, GPU Gems, chapter 17](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-17-ambient-occlusion). Blender traces 64 cosine-weighted rays per vertex out to 42 mm in the rest pose. Short contact shadows are fixed to the surface, so they approximate the moving expression. The runtime shader combines those values with warm and cool light, skin colour variations and fine strokes along the hair. Eye colour, gaze and highlights are confined to the eyeballs.
+
+Each detail level uses one material and one draw. `_BRUSH` carries oral cavity or hair shading, neck influence and a surface index. UVs carry skin occlusion and eyelid margin, local eye coordinates or the two hair stroke coordinates, depending on the surface. Beyond six metres the game switches to a reduced mesh with the same skeletal binding. Inside 5.3 metres it restores the expressions.
 
 Run these commands from the repository root with Blender 4.3.2 and the project dependencies installed.
 
@@ -243,7 +247,7 @@ the upward turn of a roof and the silhouette of a bare bough. No art or models f
 are included. The earlier paper study above describes the preceding iteration.
 
 Ansprand now has swept, tapering locks built along curves in Blender, reworked lids,
-cheekbones, nose and jaw and a new three-view texture. The other residents keep their
+cheekbones, nose and jaw, with a separate shader for the sculpted head. The other residents keep their
 scanned mesh families. They use twelve new portrait studies with individual eye, mouth
 and chin registration. The expressions and adult body proportions remain on the resident rig.
 The stylisation of the facial planes, tree growth and roof settlement is an artistic choice.
