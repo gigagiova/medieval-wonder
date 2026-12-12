@@ -9,12 +9,18 @@ mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
 The game now uses the resident rig in src/people. See the
-[street performance study](benevento/street/README.md) for current captures.
+[portrait and mantle study](benevento/portraits/README.md) for current captures.
+The default residents have uncovered hair under any caps or helmets. The
+[portrait and mantle notes](REALISM.md#painted-faces-and-simulated-mantles)
+cover the twelve paintings and the Blender bake. Run `python tools/people/bake.py`
+to rebuild the heads, collar weights and hands. After changing the shape of
+a sleeve or tunic, use `blender -b -t 4 --python-exit-code 1 -P tools/people/mantle.py`
+to fit the wool to it. Keep the checked-in bake available for the offline exporter.
 Rebuild the walk with `node tools/people/motion.mjs`. The [acting notes](REALISM.md#acting-and-light)
 describe the walk and material treatment. Rebuild the conversation clips with
 `node tools/people/acting.mjs /path/to/captures`. See the [street performance notes](REALISM.md#street-performance)
 for sources and the contact solver. Use `npx tsx tools/people/path.mjs` to check turns and stops.
-Rebuild the garment shapes and their companion texture together with
+Rebuild the tunic, skirt, sleeves and their companion texture together with
 `python tools/people/drapery.py`. The [bake notes](REALISM.md#baked-drapery)
 describe the dependencies and the interface to the live solver.
 The tailor builds the panel grids used by src/people/drape.ts. The town

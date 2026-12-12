@@ -26,3 +26,9 @@ mirrored for the right hand. The close version adds subdivision and
 smooth normals for both the rest and grip shapes.
 
 The [Poly Haven credits](../props/CREDITS.md) also cover the carried scans.
+
+## Painted portraits and mantles
+
+The new versions of the five scans include a bridge to the collar, an additional joint weight and a continuous neck surface. The twelve original paintings in `portraits.webp` were generated for this game with OpenAI image generation. Their colours are applied to the portraits in the shader. The underlying scans, including the hair and ears, retain their original credits above.
+
+The shoulder mantle is a Blender cloth simulation of a new flat pattern on the game's tunic and sleeves. The original beard clusters, raised hoods and headscarves have been retired from the resident renderer.

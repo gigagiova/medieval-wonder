@@ -36,7 +36,7 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 ## Townsfolk
 
-The [street performance study](docs/benevento/street/README.md) shows the current character rendering, gesture timing and measured phone-view scene costs. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
+The [portrait and mantle study](docs/benevento/portraits/README.md) shows the new resident art and measured phone-view costs. See the [street performance study](docs/benevento/street/README.md) for gesture timing. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
 ## Checks
 

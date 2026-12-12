@@ -35,11 +35,11 @@ const ornament = /* glsl */ `
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.106,.074,.048),.38*dust);
   }
   float sector=atan(vTailor.x,vTailor.y)*.159154943;
-  float repeats=zone<1.5?60.:zone<2.5?15.:zone<3.5?46.:28.;
+  float repeats=zone<1.5?(vFab.y>1.32?21.:60.):zone<2.5?15.:zone<3.5?46.:28.;
   vec2 uv=vec2(sector*repeats,vTailor.z);
   float band=uCut.y>2.5?.81:uCut.y>1.5?.59:.31;
-  if(abs(zone-3.)<.1)band=uCut.y>1.5?1.12:.72;
-  if(zone>6.5)band=.71;
+  if(abs(zone-3.)<.1)band=uCut.y>1.5?.84:.46;
+  if(abs(zone-1.)<.1 && vFab.y>1.32)band=.69;
   if(abs(zone-5.)<.1)band=1.;
   uv.y/=band;
   vec2 blur=fwidth(uv);
@@ -95,7 +95,9 @@ export function woven(m: T.MeshStandardMaterial, cloth: { seed: number; trim: nu
   m.onBeforeCompile = (shader, renderer) => {
     draw.call(m, shader, renderer);
     shader.uniforms.uFolds = { value: folds };
-    shader.uniforms.uCut = { value: new T.Vector2(cloth.seed, ['plain', 'work', 'braid', 'court'].indexOf(cloth.finish)) };
+    shader.uniforms.uCut = {
+      value: new T.Vector2(cloth.seed, ['plain', 'work', 'braid', 'court'].indexOf(cloth.finish)),
+    };
     shader.uniforms.uThread = { value: new T.Color(cloth.trim).multiplyScalar(0.82) };
     shader.uniforms.uGround = { value: new T.Color(cloth.over).multiplyScalar(0.53) };
     shader.vertexShader = shader.vertexShader

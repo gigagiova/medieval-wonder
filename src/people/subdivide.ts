@@ -8,12 +8,13 @@ export function refinePortrait(base: T.BufferGeometry) {
   const cached = close.get(base);
   if (cached) return cached;
   const result = new T.BufferGeometry();
-  const { position, normal, uv, beard } = base.attributes;
+  const { position, normal, uv, beard, nape } = base.attributes;
   const delta = base.morphAttributes.position![0];
   const points = Array.from(position.array),
     normals = Array.from(normal.array);
   const coords = Array.from(uv.array),
     facialHair = Array.from(beard.array),
+    collar = Array.from(nape.array),
     jaw = Array.from(delta.array);
   const vec = (i: number) => new T.Vector3().fromBufferAttribute(position, i);
   // Vertices duplicated along atlas boundaries must use a common tangent plane.
@@ -52,6 +53,7 @@ export function refinePortrait(base: T.BufferGeometry) {
         .toArray(),
     );
     coords.push((uv.getX(i) + uv.getX(j)) * 0.5, (uv.getY(i) + uv.getY(j)) * 0.5);
+    collar.push((nape.getX(i) + nape.getX(j)) * 0.5);
     facialHair.push((beard.getX(i) + beard.getX(j)) * 0.5);
     for (let k = 0; k < 3; k++) jaw.push((delta.getComponent(i, k) + delta.getComponent(j, k)) * 0.5);
     return v;
@@ -71,6 +73,7 @@ export function refinePortrait(base: T.BufferGeometry) {
   result.setAttribute('position', new T.Float32BufferAttribute(points, 3));
   result.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
   result.setAttribute('uv', new T.Float32BufferAttribute(coords, 2));
+  result.setAttribute('nape', new T.Float32BufferAttribute(collar, 1));
   result.setAttribute('beard', new T.Float32BufferAttribute(facialHair, 1));
   result.morphTargetsRelative = base.morphTargetsRelative;
   result.morphAttributes.position = [new T.Float32BufferAttribute(jaw, 3)];

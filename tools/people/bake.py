@@ -38,7 +38,7 @@ def model(name, ix=0):
 
 # Keep the scan UVs and tangential detail. Never transfer face colour onto
 # different topology. Coordinates are metres relative to the cranial pivot.
-def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=None):
+def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=None, join=None):
     data = bytearray()
     views = []
     acc = []
@@ -65,6 +65,7 @@ def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=No
     attributes = dict(POSITION=add(pos), NORMAL=add(normal), TEXCOORD_0=add(uv))
     if beard is not None:
         attributes["_BEARD"] = add(beard)
+        attributes["_NAPE"] = add(join)
     prim = dict(
         attributes=attributes, indices=add(tri.ravel(), "H"), material=0, targets=[dict(POSITION=add(delta))]
     )
@@ -85,7 +86,8 @@ def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=No
         accessors=acc,
         buffers=[
             dict(
-                byteLength=len(data), uri="data:application/octet-stream;base64," + base64.b64encode(data).decode()
+                byteLength=len(data),
+                uri="data:application/octet-stream;base64," + base64.b64encode(data).decode(),
             )
         ],
         textures=[dict(source=i) for i in range(len(images))],
@@ -95,6 +97,82 @@ def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=No
     out.mkdir(exist_ok=True)
     (out / (label + ".json")).write_text(json.dumps(gltf, separators=(",", ":")))
     print(label, len(tri), pos.min(0).round(3), pos.max(0).round(3))
+
+
+def neckline(pos, normal, uv, tri, delta, beard):
+    """Bridge the open lower scan boundary down to the tunic.
+
+    Follow the actual edge loop, welded by position across texture charts.
+    Preserve the mouth and eyes, which have their own interior loops.
+    """
+    unique, first, weld = np.unique(pos.round(6), axis=0, return_index=True, return_inverse=True)
+    weld = weld.ravel()
+    t = weld[tri]
+    edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+    _, index, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True, return_index=True)
+    boundary = dict(edges[index[counts == 1]])
+    start = min(boundary, key=lambda i: unique[i, 1])
+    loop = [start]
+    while boundary[loop[-1]] != start:
+        loop.append(boundary.pop(loop[-1]))
+    assert 20 < len(loop) < 44
+    k = len(loop)
+    ring = unique[loop].copy()
+    # The first row sits behind the chin. Parameterise the collar by
+    # cumulative boundary length to distribute the skin without a twist.
+    centre = np.array([0, -0.054, -0.016])
+    lengths = np.linalg.norm(np.roll(ring, -1, axis=0) - ring, axis=1)
+    phase = (lengths.cumsum() - lengths) * (2 * np.pi / lengths.sum())
+    direction = np.sign(np.cross(ring - centre, np.roll(ring, -1, axis=0) - centre)[:, 1].sum())
+    angle = phase * direction
+    angle += np.angle(np.sum((ring[:, 2] - centre[2] + 1j * ring[:, 0]) * np.exp(-1j * angle)))
+    radial = np.stack([np.sin(angle), np.zeros(k), np.cos(angle)], axis=1)
+    base = radial * [0.054, 0, 0.051] + [0, -0.133, -0.014]
+    # Fair the boundary alone, leaving the eyes, mouth and nose unchanged.
+    for _ in range(3):
+        ring = (np.roll(ring, 1, axis=0) + np.roll(ring, -1, axis=0) + 2 * ring) / 4
+    # At the neck opening the lower scan may include long hair or
+    # shirt fabric. Fit the boundary inside the collar, preserving jaw
+    # depth in front. Fade the fit into the original surface above it.
+    ring = ring * 0.24 + 0.76 * (radial * 0.045 + centre)
+    pos = pos.copy()
+    normal = normal.copy()
+    join = np.zeros(len(pos))
+    for i, idx in enumerate(loop):
+        pos[weld == idx] = ring[i]
+        normal[weld == idx] = radial[i]
+        join[weld == idx] = 0.5
+    centreline = pos[:, 2] + 0.016
+    distance = np.hypot(pos[:, 0], centreline)
+    shoulder = np.clip((-pos[:, 1] - 0.001) / 0.041, 0, 1)
+    shoulder *= np.clip((0.070 - pos[:, 2]) / 0.034, 0, 1)
+    scale = 1.0 - shoulder * shoulder * (3 - 2 * shoulder) * np.maximum(
+        0, 1 - 0.049 / np.maximum(0.049, distance)
+    )
+    pos[:, 0] *= scale
+    pos[:, 2] = centreline * scale - 0.016
+    # The tied hairstyle in one full-length source extends down the
+    # original back. Contain its cropped end at the nape of the new rig.
+    gather = np.clip((0.031 - pos[:, 1]) / 0.056, 0, 1)
+    end = -0.095 + 0.037 * gather
+    pos[:, 2] = np.maximum(pos[:, 2], end)
+
+    previous = first[loop]
+    for step in range(1, 6):
+        f = step / 5
+        row = (1 - f) * ring + f * base
+        current = len(pos) + np.arange(k)
+        face = np.stack([np.roll(previous, -1), previous, current], axis=1)
+        other = np.stack([np.roll(previous, -1), current, np.roll(current, -1)], axis=1)
+        tri = np.vstack([tri, face, other])
+        pos = np.vstack([pos, row])
+        normal = np.vstack([normal, radial])
+        uv = np.vstack([uv, uv[first[loop]]])
+        delta = np.vstack([delta, np.zeros((k, 3))])
+        beard = np.append(beard, np.zeros(k))
+        join = np.append(join, np.full(k, 0.5 + f * 0.5))
+        previous = current
+    return pos, normal, uv, tri, delta, beard, join
 
 
 def head(name, x, z, s, yaw, chin):
@@ -111,20 +189,24 @@ def head(name, x, z, s, yaw, chin):
     X, Y, Z = v.T
     jaw = np.clip((-Y - 0.158) / 0.058, 0, 1) * np.clip((Z - 0.005) / 0.055, 0, 1)
     beard = (
-        np.clip((-Y - 0.144) / 0.033, 0, 1) * np.clip((Y + 0.25) / 0.04, 0, 1) * np.clip((Z - 0.005) / 0.04, 0, 1)
+        np.clip((-Y - 0.144) / 0.033, 0, 1)
+        * np.clip((Y + 0.25) / 0.04, 0, 1)
+        * np.clip((Z - 0.005) / 0.04, 0, 1)
     )
     beard *= np.clip((np.abs(X) + np.abs(Y + 0.184) - 0.023) / 0.018, 0, 1)
     shift = np.array([X * 0, -0.0048 * jaw, -0.002 * jaw]).T
     v[:, 1] += 0.182
+    v, n, uv, tri, shift, beard, join = neckline(v, n, a["TEXCOORD_0"][ix], rev.reshape(-1, 3), shift, beard)
     pack(
         name,
         v,
         n,
-        a["TEXCOORD_0"][ix],
-        rev.reshape(-1, 3),
+        uv,
+        tri,
         ["npc/" + name + "_" + str(i) + ".webp" for i in range(2)],
         shift,
         beard,
+        join=join,
     )
 
 

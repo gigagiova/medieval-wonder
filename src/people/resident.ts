@@ -1,4 +1,3 @@
-import { locks } from './locks';
 import { Swing } from './performance';
 import { paint } from './paint';
 import * as T from 'three';
@@ -9,7 +8,7 @@ import { tailor } from './tailor';
 import { LINES, NAMES, TITLE, type Line } from '../npc/lines';
 import type { Look, Role, Gear, OutfitDef } from '../npc';
 import { refinePortrait } from './subdivide';
-import { portraitMaterial } from './portrait';
+import { portraitMaterial, studiesReady } from './portrait';
 import { withAtmos } from '../npc/rig';
 import { makeStaff } from '../npc/population-props';
 import * as Props from '../npc/props';
@@ -21,31 +20,25 @@ const sharedGeometry = new Set<T.BufferGeometry>();
 type Load = (url: string) => Promise<GLTF>;
 type Goods = Partial<Record<'jar' | 'basket' | 'bucket', T.Object3D>>;
 const goods: Goods = {};
+let atlas: T.Texture;
 export async function loadResidents(get: Load) {
-  await Promise.all(
-    [...portraits, 'hand', 'hand_far'].map(async (id) => {
-      const { scene } = await get('./models/people/' + id + '.json');
+  await Promise.all([
+    studiesReady.then((t) => {
+      atlas = t;
+    }),
+    ...[...portraits, 'hand', 'hand_far'].map(async (id) => {
+      const { scene } = await get('./models/people/' + id + '.json' + (portraits.includes(id) ? '?v=neck1' : ''));
       const mesh = scene.getObjectByProperty('isMesh', true) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
       if (!mesh) throw Error('Missing portrait ' + id);
       const g = mesh.geometry;
       if (g.attributes._beard) {
         g.setAttribute('beard', g.attributes._beard);
-        // Tuck the open boundary of the scan inside the neck cylinder.
-        // Preserve the chin in front of the throat and the jaw above it.
-        const a = g.attributes.position;
-        for (let i = 0; i < a.count; i++) {
-          const x = a.getX(i),
-            y = a.getY(i),
-            z = a.getZ(i);
-          const taper = T.MathUtils.smoothstep(-y, 0.026, 0.046) * (1 - T.MathUtils.smoothstep(z, 0.041, 0.076));
-          const scale = T.MathUtils.lerp(1, 0.036 / Math.max(0.036, Math.hypot(x, z + 0.018)), taper);
-          a.setXYZ(i, x * scale, y, (z + 0.018) * scale - 0.018);
-        }
+        g.setAttribute('nape', g.attributes._nape);
       }
       sharedGeometry.add(g);
       meshes.set(id, mesh);
     }),
-  );
+  ]);
   const load = async (key: keyof Goods, name: string) => {
     const g = await get('./models/npc/' + name + '_lo.json');
     goods[key] = Props.prepScan(g.scene, key !== 'jar');
@@ -81,7 +74,6 @@ export class Resident {
   readonly drape: Drape;
   simulate = true;
   readonly face: T.Mesh;
-  private readonly hair: ReturnType<typeof locks>;
   private readonly head: T.BufferGeometry;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
@@ -93,6 +85,7 @@ export class Resident {
   private readonly grip = vec(0.025, -0.08, -0.004);
   private readonly ownMaterials: T.Material[] = [];
   private gaze: T.Vector2;
+  private neckBind: T.Matrix4;
   private expression: { value: number };
   private lid: { value: number };
   private updateDetail: (distance: number) => void;
@@ -143,7 +136,6 @@ export class Resident {
       long,
     );
     const c = persona.colors;
-    const hood = !!outfit.spec.hood && !female && !gear.cap && !gear.helmet;
     const hs = persona.headScale ?? 1;
     const wool = monk ? 0x402e27 : pick(rnd, [0x785234, 0x803c39, 0x2b5965, 0x80322b, 0x565a3a]);
     const tint = c?.tunic ?? wool;
@@ -173,13 +165,10 @@ export class Resident {
       female,
       monk,
       long,
-      hood,
-      veil: female,
-      mantle: !!outfit.spec.cape,
+      mantle: !!outfit.spec.cape || (monk && !!outfit.spec.hood),
       seed,
       tunic: tint,
       over: outer,
-      head: c?.head ?? (female ? 0xb4a281 : outer),
       belt: sash,
       trim: thread,
       finish,
@@ -187,7 +176,6 @@ export class Resident {
       beltStyle: persona.belt ?? (monk ? 'cord' : female ? 'sash' : 'leather'),
       apron: persona.apron,
       kind: c?.kinds?.[0] ?? (monk ? 'tabby' : 'twill'),
-      headScale: hs,
     });
     this.updateDetail = updateDetail;
     this.drape = drape;
@@ -198,27 +186,33 @@ export class Resident {
     const tone = new T.Color()
       .setRGB(1.04 - 0.09 * tan, 1 - 0.105 * tan + 0.035 * (skin?.olive ?? 0), 0.985 - 0.15 * tan)
       .multiplyScalar(skin?.light ?? 1);
+    const facialHair = female || monk || persona.headScale ? 0 : (persona.beard ?? 0.46);
     const source = meshes.get(portrait)!;
     const {
       material: mat,
       lid,
       expression,
       gaze,
-    } = portraitMaterial(source.material, portrait, persona.grey ?? 0, !!(gear.cap || gear.helmet || hood || female), seed);
+      neckBind,
+    } = portraitMaterial(
+      source.material,
+      portrait,
+      persona.grey ?? 0,
+      !!(gear.cap || gear.helmet),
+      seed,
+      facialHair,
+      atlas,
+    );
     this.lid = lid;
     this.gaze = gaze.value;
+    this.neckBind = neckBind.value;
     this.expression = expression;
     this.blinkTime = 1.2 + 4 * seed;
-    mat.normalScale.set(0.74, 0.74);
+    mat.normalScale.set(0.39, 0.39);
     mat.color.copy(tone);
     const beard = new T.Color(persona.hair ?? 0x30251e).lerp(new T.Color(0x867767), persona.grey ?? 0);
     mat.userData.uBeard = {
-      value: new T.Vector4(
-        female || monk || persona.headScale || portrait === 'manuel' ? 0 : (persona.beard ?? 0.46) * 0.96,
-        beard.r,
-        beard.g,
-        beard.b,
-      ),
+      value: new T.Vector4(Math.min(0.48, facialHair * 0.45), beard.r, beard.g, beard.b),
     };
     this.head = source.geometry;
     this.face = new T.Mesh(this.head, mat);
@@ -229,45 +223,7 @@ export class Resident {
       this.face.scale.y *= 0.949;
       this.face.scale.x *= 1.053;
     }
-    this.hair = locks(
-      portrait,
-      seed,
-      female || monk || persona.headScale ? 0 : (persona.beard ?? 0.53),
-      beard,
-      !!(hood || gear.cap || gear.helmet || monk),
-      female,
-      !!persona.headScale,
-    );
-    this.face.add(this.hair.mesh);
-    this.ownMaterials.push(this.hair.mesh.material);
     bones.Head.add(this.face);
-    const neckMat = withAtmos(
-      new T.MeshStandardMaterial({
-        color: new T.Color(female ? 0xbc785e : 0xaa6650).multiply(tone),
-        vertexColors: true,
-        roughness: 0.97,
-      }),
-      { skin: true },
-    );
-    // Taper the neck under the mandible and darken the recess above the collar.
-    const neckGeometry = new T.CylinderGeometry(0.055, 0.069, 0.174, 20, 9, true);
-    const throat = neckGeometry.attributes.position;
-    const neckColor = [];
-    for (let k = 0; k < throat.count; k++) {
-      const y = throat.getY(k),
-        angle = Math.atan2(throat.getX(k), throat.getZ(k));
-      const tendon = Math.cos(5 * angle + 13 * y);
-      const width = 1 - 0.094 * Math.cos(y * 36) + 0.022 * tendon;
-      throat.setXYZ(k, throat.getX(k) * width, y, throat.getZ(k) * width + 0.012 * y);
-      const front = Math.max(0, Math.cos(angle));
-      const occlusion = (0.36 + 0.24 * front - 0.2 * T.MathUtils.smoothstep(y, 0.01, 0.072)) * (0.96 + tendon * 0.073);
-      neckColor.push(occlusion, occlusion * 0.91, occlusion * 0.88);
-    }
-    neckGeometry.setAttribute('color', new T.Float32BufferAttribute(neckColor, 3));
-    neckGeometry.computeVertexNormals();
-    const neck = new T.Mesh(neckGeometry, neckMat);
-    neck.position.set(0, 0.052, 0);
-    bones.Neck.add(neck);
     const hand = meshes.get('hand')!;
     const palm = withAtmos(
       new T.MeshStandardMaterial({ map: hand.material.map, color: tone.clone().multiplyScalar(0.84), roughness: 0.88 }),
@@ -276,8 +232,7 @@ export class Resident {
     paint(mesh.material, 'wool');
     paint(mat, 'face');
     paint(palm, 'skin');
-    paint(neckMat, 'skin');
-    this.ownMaterials.push(mat, neckMat, palm);
+    this.ownMaterials.push(mat, palm);
     for (const s of sides) {
       const m = new T.Mesh(hand.geometry, palm);
       const size = female ? 0.91 : 1;
@@ -318,7 +273,8 @@ export class Resident {
     persona.equip?.({ person: this, m: measure, belt, fastening, rnd, on });
     if (gear.jar && goods.jar) {
       this.jar = Props.makeHeadJar(goods.jar);
-      this.jar.position.y = 0.204 * hs;
+      // Rest the compressed carrying pad on the crown of the scan.
+      this.jar.position.y = this.face.position.y + this.face.scale.y * (portrait === 'claudia' ? 0.167 : 0.171);
       bones.Head.add(this.jar);
     }
     this.lamp = null;
@@ -360,8 +316,6 @@ export class Resident {
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
 
     this.updateDetail(this.dist);
-    this.hair.mesh.visible = this.dist < (this.hair.mesh.visible ? 14 : 13);
-    this.hair.update(this.dist < 4.6);
     const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
     if (this.face.geometry !== face) {
       sharedGeometry.add(face);
@@ -387,11 +341,11 @@ export class Resident {
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;
     this.expression.value = this.motion.brow;
+    this.neckBind.makeRotationFromQuaternion(this.rig.bones.Head.quaternion).transpose();
     this.gaze.set(this.motion.gazeX, this.motion.gazeY);
     this.lid.value = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
     this.elapsed = 0;
     this.face.morphTargetInfluences![0] = this.motion.mouth;
-    this.hair.mesh.position.y = -0.003 * this.motion.mouth;
     for (const [i, hand] of this.hands.entries()) hand.morphTargetInfluences![0] = this.motion.fingers[i];
     return true;
   }

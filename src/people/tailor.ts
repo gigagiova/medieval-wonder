@@ -1,3 +1,4 @@
+import mantle from './mantle.json';
 import * as T from 'three';
 import { Drape, type Panel } from './drape';
 import { sample, type Sample } from './pattern';
@@ -44,7 +45,7 @@ class Cloth {
   ) {
     const start = this.p.length / 3;
     let lastRow = 0;
-    const simplify = panel === 1 || panel === 2 || panel === 4;
+    const simplify = panel === 1 || panel === 2 || panel === 3;
     for (let k = 0; k < rows; k++) {
       const keep = !simplify || k < 7 || k >= rows - 3 || k % 2 === 0;
       for (let i = 0; i < n; i++) {
@@ -116,12 +117,9 @@ export interface Pattern {
   monk: boolean;
   long: boolean;
   mantle: boolean;
-  veil: boolean;
-  hood: boolean;
   tunic: number;
   over: number;
   belt: number;
-  head: number;
   trim: number;
   brooch?: 'right' | 'throat';
   finish: 'plain' | 'work' | 'braid' | 'court';
@@ -129,7 +127,6 @@ export interface Pattern {
   apron?: number;
   kind: FabricKind;
   seed: number;
-  headScale: number;
 }
 
 export function tailor(rig: Rig, o: Pattern) {
@@ -150,21 +147,17 @@ export function tailor(rig: Rig, o: Pattern) {
   const R = (a: number) => 1 / Math.hypot(sin(a) / waistX, cos(a) / waistZ);
   // Move the grain and the gathering points together for each wearer.
   const phase = (seed - 0.5) * 1.56;
-  const draped = o.mantle || o.hood;
+  const draped = o.mantle;
+  const { columns, rows: warp, points } = mantle;
+  // The seam starts at the spine in the cloth bake. Retain the original
+  // orientation for shading and for both levels of the moving garment.
+  const column = (a: number) => (Math.round(columns * (a / TAU + 0.5)) + columns) % columns;
+  const hemAt = (a: number) => points[warp * columns + column(a)][1] * 0.0001;
   const slope = (seed - 0.5) * 0.045;
   const clothShadow = (a: number, y: number) => {
     if (!draped) return 1;
-    const edge = capeEdge(a);
+    const edge = hemAt(a);
     return 1 - 0.61 * ease((y - edge + 0.075) / 0.084);
-  };
-  // A mantle slants down from the shoulder. A cowl falls to a point.
-  const capeEdge = (a: number) => Math.min(1.352, dropAt(a));
-  const dropAt = (a: number) => {
-    const side = sin(a),
-      front = cos(a),
-      bias = sin(2 * a + seed * 5) * 0.021;
-    if (o.mantle) return 1.135 + 0.084 * front - 0.106 * side + 0.021 * cos(a * 2 + 0.8) + bias - 0.041 * seed;
-    return 1.299 - 0.19 * Math.max(0, cos(a - 0.29)) ** 6 - 0.036 * side + 0.045 * front + bias * 0.43;
   };
   const hips = { Hips: 1 };
   // Hem, knee, seat, belted waist, bloused chest, shoulder and neck form
@@ -283,10 +276,10 @@ export function tailor(rig: Rig, o: Pattern) {
     52,
     rows.length + torso.length,
     cut,
-    (i) => (i >= rows.length + torso.length - 3 ? over : tunic),
+    () => tunic,
     true,
     1,
-    (i) => (i < rows.length ? (rows[i][0] - hem) / 0.053 : 20),
+    (i) => (i < rows.length ? (rows[i][0] - hem) / 0.053 : (1.468 - torso[i - rows.length][0]) / 0.054),
   );
 
   const skirt: Panel = {
@@ -518,185 +511,50 @@ export function tailor(rig: Rig, o: Pattern) {
     );
   }
 
-  // Fold a narrow facing back across the raw neck opening. Its low point
-  // joins the vertical opening of the tunic.
-  if (!draped) {
-    const facing = [
-      [0.109, 1.446],
-      [0.108, 1.455],
-      [0.098, 1.463],
-      [0.083, 1.477],
-      [0.077, 1.473],
-      [0.07, 1.476],
-      [0.062, 1.477],
-      [0.045, 1.468],
-    ];
-    g.ring(
-      44,
-      facing.length,
-      (i, a) => {
-        const [r, y] = facing[i],
-          u = cos(a),
-          v = sin(a);
-        const roll = 0.0017 * sin(a * 7 + seed);
-        return [
-          v * (r + roll),
-          y - 0.022 * u - 0.011 * ease((u - 0.74) / 0.26) + roll,
-          (r * 0.87 + roll) * u + 0.003,
-          blend('Spine2', 'Neck', 0.32),
-          i === 7 ? 0.31 : 0.89 + 0.14 * sin(i * 2),
-        ];
-      },
-      () => tunic,
-      true,
-      7,
-      (i) => [0, 0.07, 0.27, 0.5, 0.71, 0.95, 1, 1.1][i],
-    );
-  }
   if (draped) {
-    // Length along each meridian varies. Keep a full shoulder before
-    // falling almost vertically down the arm, then turn the hem inward.
-    const outer = over;
-    const falls = [
-      1.008, 1, 0.984, 0.96, 0.92, 0.86, 0.8, 0.74, 0.68, 0.62, 0.56, 0.5, 0.44, 0.38, 0.32, 0.26, 0.21, 0.17, 0.12, 0.08,
-      0.05, 0.02, 0,
-    ];
-    // The turn at the neckline and the shoulder are one surface. The
-    // front is pulled up to the fastening, with longer folds on the free side.
-    const pinAngle = o.brooch === 'throat' ? 0 : (-4 * TAU) / 52;
-    const pinRow = 13;
+    // Read the wool directly from Blender's settled state. Only the
+    // horizontal fit changes with the actor's shoulder measurement.
+    const falls = Array.from({ length: warp + 1 }, (_, i) => (warp - i) / warp);
     const drape = (i: number, a: number): Point => {
-      const t = falls[i],
-        sa = sin(a),
-        ca = cos(a),
-        end = capeEdge(a);
-      const top = 1.492 - 0.01 * ca;
-      const y = top + (end - top) * t;
-      const shoulder = 1 - (1 - clamp((1.492 - y) / 0.122, 0, 1)) ** 2.06;
-      const front = 1 - (1 - clamp((1.49 - y) / 0.19, 0, 1)) ** 1.65;
-      const bake = sample('mantle', a, 1 - t, phase * 0.59);
-      const u = 1 - ease((t - 0.08) / 0.56);
-      const toPin = 2 - 2 * cos(a - pinAngle) + 3 * (t - falls[pinRow]) ** 2;
-      const fold = i === 0 ? -0.006 : 0;
-      const spread = (rig.shoulder + 0.031) * shoulder + 0.009 * ease((1.31 - y) / 0.15);
-      const width = 0.076 + spread + fold;
-      const depth = 0.081 + 0.106 * front + fold + 0.011 * sin(PI * t) * ca;
-      const side = sideName(sa) + 'Mantle';
-      const shadow = o.brooch ? 1 - 0.75 * Math.exp(-toPin * 72) : 1;
-      return [
-        sa * width + bake.x * 0.84,
-        y + bake.y * 0.7 - 0.017 * u * ca,
-        depth * ca - 0.003 + bake.z * 0.84,
-        blend('Spine2', side, 0.97 * abs(sa) ** (ca > 0 ? 1.52 : 3) * shoulder),
-        (i === 0 ? 0.2 : i === 1 ? 0.6 : 1) * shadow,
-        bake,
-      ];
+      const [x, y, z] = points[(warp - i) * columns + column(a)];
+      const u = x * 0.0001,
+        v = y * 0.0001,
+        w = z * 0.0001;
+      const arm = ease((abs(u) - 0.078) / 0.16) * ease((1.469 - v) / 0.115);
+      const fit = (rig.shoulder - 0.182) * ease((abs(u) - 0.08) / 0.165);
+      const shadow = i === 0 ? 0.62 : 1;
+      return [u + Math.sign(u) * fit, v, w, blend('Spine2', sideName(u) + 'Mantle', arm), shadow];
     };
     if (o.brooch) {
-      const [x, y, z] = drape(pinRow, pinAngle);
-      fastening = new T.Vector3(x - 0.002, y + 0.003, z + 0.007);
+      const [x, y, z] = drape(Math.round(warp * 0.37), o.brooch === 'throat' ? 0 : -0.57);
+      fastening = new T.Vector3(x, y, z + 0.005);
     }
     g.panels.push({
       start: g.next,
-      columns: 52,
+      columns,
       heights: falls,
-      samples: [1, 5, 7, 9, 11, 13, 15, 17, 19, 22],
+      samples: [0, 3, 6, 9, 12, 15, 18, 21, 24, warp],
       shoulder: true,
     });
     g.ring(
-      52,
+      columns,
       falls.length,
       drape,
-      () => outer,
+      () => over,
       true,
       3,
-      (i, a) => ((1 - falls[i]) * (1.5 - capeEdge(a))) / 0.044,
+      (i, a) => (i * 0.014) / 0.029,
     );
-    // Roll the lip inward to meet the neck, using the last shoulder
-    // ring again so there is no floating edge between two layers.
+    // Fold the seam allowance into the neckline.
     g.ring(
-      52,
-      5,
-      (i, a) => {
-        const [x, y, z, w, shade] = drape(falls.length - 1, a);
-        const k = [1, 1.026, 0.99, 0.84, 0.54][i];
-        return [x * k, y + [0, 0.006, 0.011, 0.008, -0.009][i], z * k, w, (shade ?? 1) * [1, 1.25, 1.1, 0.56, 0.26][i]];
-      },
-      () => outer,
-    );
-  }
-  if (o.veil || o.hood) {
-    // A continuous sheet across the nape. The opening narrows near the
-    // throat and closes over the brow. A turned edge faces the skin.
-    const head = dye(o.head),
-      h = o.headScale;
-    const veil = o.veil;
-    const hem = veil ? 1.248 : 1.327;
-    const crown = [
-      [1.613, 0.115, 0.131, 0.93],
-      [1.64, 0.112, 0.128, 0.87],
-      [1.66, 0.108, 0.125, 0.78],
-      [1.679, 0.102, 0.117, 0.62],
-      [1.693, 0.095, 0.11, 0.45],
-      [1.702, 0.089, 0.101, 0.31],
-      [1.707, 0.082, 0.097, 0.17],
-      [1.71, 0.079, 0.094, 0],
-      [1.721, 0.065, 0.078, 0],
-      [1.732, 0.046, 0.06, 0],
-      [1.739, 0.023, 0.033, 0],
-      [1.742, 0, 0, 0],
-    ];
-    const drop = 21;
-    const arc = (i: number, u: number): Point => {
-      const t = Math.min(i / drop, 1);
-      const y = hem + (1.613 - hem) * t;
-      const w = ease((y - 1.436) / 0.16);
-      const shoulder = ease((1.536 - y) / (veil ? 0.146 : 0.154));
-      const gather = ease((1.542 - y) / 0.12);
-      const [high, rx, rz, gap] =
-        i >= drop
-          ? crown[i - drop]
-          : [
-              y,
-              0.115 + 0.031 * (1 - t) + shoulder * (veil ? (o.mantle ? 0.173 : 0.141) : 0.055),
-              0.131 + 0.034 * (1 - t) + shoulder * (veil ? 0.078 : -0.035),
-              0.93 - gather * (veil ? 0.76 : 0.57),
-            ];
-      const angle = gap + u * (TAU - 2 * gap);
-      const fold = sample('veil', angle, t, phase);
-      const seat = 1 - ease((y - 1.43) / 0.074);
-      const headScale = 1 + (h - 1) * w;
-      const edge = Math.min(u, 1 - u);
-      const rolled = 0.003 * (1 - ease(edge * 60)) * ease(gap * 3);
-      const side = sin(angle);
-      const arm = sideName(side) + 'Mantle';
-      // Bias the crown towards the nape and pull one corner over
-      // the brow. Keep the veil flat where the jar rests.
-      const peak = veil ? 0 : ease((high - 1.647) / 0.099);
-      const brow = ease((high - 1.6) / 0.082) * ease((1.733 - high) / 0.026) * ease((cos(angle) - 0.1) / 0.73);
-      const armWeight = 0.93 * seat * abs(side) ** 2;
-      return [
-        (rx * headScale + rolled) * side + fold.x * 1.29 + peak * (seed - 0.61) * 0.037,
-        1.54 +
-          (high - 1.54) * headScale +
-          fold.y * 0.61 +
-          0.035 * peak -
-          0.014 * brow * (0.6 + side) +
-          (1 - t) ** 2 * (veil ? 0.047 * side + 0.009 * side * side : -0.022 * side * side),
-        (rz * headScale + rolled) * cos(angle) + 0.014 * w + fold.z * 1.29 - peak * 0.066 + 0.024 * brow,
-        { Spine2: (1 - w) * (1 - armWeight), Head: w, [arm]: (1 - w) * armWeight },
-        (0.97 - 0.32 * (1 - ease(edge * 61)) - 0.11 * (1 - t)) * (i === 0 ? 0.51 : 1),
-        fold,
-      ];
-    };
-    g.ring(
-      45,
-      drop + crown.length,
-      (i, a) => arc(i, a / TAU),
-      () => head,
-      false,
+      columns,
       4,
-      (_, a) => Math.min(a, TAU - a) * 2.2,
+      (i, a) => {
+        const [x, y, z, w] = drape(warp, a);
+        const k = [1, 1.006, 0.93, 0.64][i];
+        return [x * k, y + [0, 0.002, 0.004, -0.006][i], z * k, w, [1, 1, 0.86, 0.32][i]];
+      },
+      () => over,
     );
   }
   const { mesh, updateDetail, drape } = g.finish(o.kind);

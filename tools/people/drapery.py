@@ -64,7 +64,7 @@ def dress(solve, name, size, profile, ease, looseness):
     length = weft * np.clip(0.83 - 0.41 * noise - 0.52 * gathers, 0.04, 2.3)
     # A rotated cuff and an off-centre fastening put the diagonal
     # threads under unequal tension as fabric draws up around the body.
-    shear = {"body": 0.056, "skirt": 0.011, "sleeve": 0.064, "mantle": 0.063, "veil": 0.026}[name]
+    shear = {"body": 0.056, "skirt": 0.011, "sleeve": 0.064}[name]
     bias = shear * (np.cos(a - 0.74) + 0.34 * gathers)
     args = np.ascontiguousarray(
         np.concatenate(
@@ -186,35 +186,6 @@ def build(solve):
             fade(t / 0.06) * fade((1 - t) / 0.07),
         ),
         0.021,
-    )
-    dress(
-        solve,
-        "mantle",
-        (156, 61),
-        [
-            (0.273, 1.136, 0.174),
-            (0.271, 1.214, 0.171),
-            (0.267, 1.292, 0.167),
-            (0.25, 1.371, 0.156),
-            (0.176, 1.439, 0.109),
-            (0.077, 1.51, 0.083),
-        ],
-        lambda t, a: (0.082, 0.023 + 0.068 * np.cos(a) ** 2, fade((1 - t) / 0.16)),
-        0.037,
-    )
-    dress(
-        solve,
-        "veil",
-        (144, 63),
-        [
-            (0.249, 1.265, 0.189),
-            (0.242, 1.35, 0.173),
-            (0.196, 1.43, 0.15),
-            (0.135, 1.52, 0.125),
-            (0.108, 1.613, 0.11),
-        ],
-        lambda t, a: (0.148, 0.009, fade((1 - t) / 0.1)),
-        0.026,
     )
 
 

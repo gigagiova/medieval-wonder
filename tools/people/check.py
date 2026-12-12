@@ -191,6 +191,8 @@ audit = """
             const g=p.face.geometry;
             const count=g.attributes.position.count;
             if(g.morphAttributes.position[0].count!==count || g.attributes.beard.count!==count ||
+               g.attributes.nape.count!==count || !g.attributes.nape.array.every(w=>w>=0 && w<=1) ||
+               !g.attributes.nape.array.includes(1) ||
                !g.attributes.position.array.every(Number.isFinite) ||
                g.index.count!==p.head.index.count*(distance<3?4:1)) throw Error('Portrait detail failed');
         }

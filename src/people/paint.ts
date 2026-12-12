@@ -57,6 +57,14 @@ export function paint(m: MeshStandardMaterial, surface: 'wool' | 'face' | 'skin'
       pigment*=1.-(.59*contour+.31*marks)*(1.-.84*plane);
       pigment+=rim*edge*${surface === 'wool' ? '1.53' : '.71'};
       ${surface === 'wool' ? '' : 'pigment=mix(outgoingLight,pigment*vec3(1.09,1.,.86),.77);'}
+      ${
+        surface === 'face'
+          ? `// Preserve the middle values in a painted face, especially
+      // around the eyelids. Use soft indirect light and keep the live key.
+      vec3 soft = diffuseColor.rgb * (.45 + .38*max(nw.y,0.));
+      pigment = mix(outgoingLight,pigment,.24) + soft * (.36+.18*cover);`
+          : ''
+      }
       outgoingLight=max(vec3(0.),pigment);
     }
     #include <opaque_fragment>`,
