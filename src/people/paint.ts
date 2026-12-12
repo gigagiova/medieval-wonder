@@ -1,3 +1,4 @@
+import { stock, paperGLSL } from './paper';
 import type { MeshStandardMaterial } from 'three';
 
 // Group diffuse values into cool half-tones and warm lit facets, with a
@@ -9,6 +10,8 @@ export function paint(m: MeshStandardMaterial, surface: 'wool' | 'face' | 'skin'
   const coord = surface === 'wool' ? 'vFab' : surface === 'face' ? 'vPortrait*.001' : 'vBindPaint';
   m.onBeforeCompile = (shader, renderer) => {
     draw.call(m, shader, renderer);
+    shader.uniforms.uPaper = { value: stock };
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + paperGLSL);
     if (surface === 'skin') {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vBindPaint;')
@@ -65,7 +68,7 @@ export function paint(m: MeshStandardMaterial, surface: 'wool' | 'face' | 'skin'
       pigment = mix(outgoingLight,pigment,.24) + soft * (.36+.18*cover);`
           : ''
       }
-      outgoingLight=max(vec3(0.),pigment);
+      outgoingLight=onPaper(max(vec3(0.),pigment),p,1.-grazing,${surface === 'wool' ? '1.24' : '.62'});
     }
     #include <opaque_fragment>`,
     );

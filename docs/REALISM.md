@@ -208,3 +208,29 @@ blender -b -t 4 --python-exit-code 1 -P tools/people/mantle.py
 4. The new trim uses the cloth grid. The tunic binding is shaded on the same surface as the shirt. The game no longer builds the separate collar, cowl or veil.
 
 [Matched views and test measurements](benevento/portraits/README.md)
+
+## Ansprand and paper
+
+The illustrative treatment applies to the existing 3D scene. The [studio and street comparisons](benevento/ansprand/README.md) show its effects at the same camera positions.
+
+### Pigment
+
+Curtis, Anderson, Seims, Fleischer and Salesin, [Computer-Generated Watercolor](https://grail.cs.washington.edu/projects/watercolor/), describe the relationship between the paper surface and pigment. This shader approximates granulation, dry brush and edge darkening. It omits the fluid simulation. A seeded 256 × 256 tile stores short curved fibres, their diagonal change in height and a lower-frequency estimate of absorbency. The shader samples two scales. Mipmaps suppress detail as the surface recedes. The tile costs about 341 KiB with mipmaps and adds no draw call.
+
+Residents use the coordinates of the unposed garment or skin, so the marks follow the moving surface. Town materials use a lighter wash in world space. Its strength decreases on wet stone. The pass precedes atmospheric fog and leaves the sky and UI alone.
+
+### The guard
+
+Only the second post of `aureaGuard` uses [this character](../public/models/anso/CREDITS.md). The other residents retain their own faces. The three views in the painted study describe a single individual. The head, eyelids, jaw, eyes and hair are actual geometry. Eye corners, nose and lips are registered to the front view. A separate profile supplies the temples and ears and a third view supplies the nape. Colour weights are fixed to the original pose. Curved strips around the hair volume pick out loose curls using the background colour of the study. Some overlap at the temples is visible at close range.
+
+The glTF uses sparse displacement targets and a single material for each detail level. `_BRUSH` holds mouth and eyelid shadow, a neck influence and a surface index. The expression keys move the jaw, eyelids, brows and smile using the existing movement signals. The eye surfaces carry the painted gaze. Above six metres the game switches to a reduced mesh with the same skeletal binding. Inside 5.3 metres it restores the expressions.
+
+Run these commands from the repository root with Blender 4.3.2 and the project dependencies installed.
+
+```sh
+blender -b -t 3 --python-exit-code 1 -P tools/anso/portrait.py
+npm run build
+npm run dev
+```
+
+Open `npc-test.html?view=lineup&t=1&cast=soldier:0::0&study=0` for the isolated model. In a second shell run `python tools/people/check.py --url http://localhost:5173 --guard` with Playwright and Chromium installed. This exercises the new face on the last member of the standard lineup and leaves the earlier checks active for the other six.

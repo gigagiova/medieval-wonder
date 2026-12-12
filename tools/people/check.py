@@ -9,7 +9,10 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--url", default="http://localhost:5173")
 parser.add_argument("--out", type=Path, help="Optional folder for five fixed camera captures")
 parser.add_argument("--before", action="store_true", help="Capture the previous kit for comparison")
+parser.add_argument("--guard", action="store_true", help="Use the painted guard in the last lineup position")
 args = parser.parse_args()
+if args.guard and args.before:
+    parser.error("--guard is available only in the resident rig")
 
 audit = """
 () => {
@@ -56,10 +59,16 @@ audit = """
         const shirt=p.body.children.find(m=>m.geometry?.attributes.tailor);
         if(!p.face.isSkinnedMesh || p.face.skeleton!==shirt.skeleton) throw Error('Detached portrait');
         const jaw=[], base=[], cloth=[];
-        const {position:v,nape}=p.face.geometry.attributes;
+        const {position:v,nape,_brush}=p.face.geometry.attributes;
         for(let i=0;i<v.count;i++) {
-            if(v.getZ(i)>.066 && v.getY(i)<.003 && Math.abs(v.getX(i))<.037) jaw.push(i);
-            if(nape.getX(i)===1) base.push(i);
+            if(p.study) {
+                // The Blender figure is in rig space. Older portraits use a local origin.
+                if(v.getZ(i)>.078 && v.getY(i)<1.58 && v.getY(i)>1.48 && Math.abs(v.getX(i))<.037) jaw.push(i);
+                if(_brush.getY(i)===1) base.push(i);
+            } else {
+                if(v.getZ(i)>.066 && v.getY(i)<.003 && Math.abs(v.getX(i))<.037) jaw.push(i);
+                if(nape.getX(i)===1) base.push(i);
+            }
         }
         const a=shirt.geometry.attributes.position;
         for(let i=0;i<a.count;i++) {
@@ -139,7 +148,11 @@ audit = """
                                 }
                             }
                         }
-                        track(key+'jaw',p.face.morphTargetInfluences[0]);
+                        if (p.study) {
+                            const morph=p.face.geometry.morphAttributes.position[0];
+                            const depth=Math.max(...neckCases.get(p).jaw.map(i=>-morph.getY(i)));
+                            track(key+'opening',depth*p.face.morphTargetInfluences[0]);
+                        } else track(key+'jaw',p.face.morphTargetInfluences[0]);
                         for(const [i,wrist] of [LeftHand,RightHand].entries()){
                             marker.setFromMatrixPosition(wrist.matrixWorld);
                             p.group.worldToLocal(marker);
@@ -228,6 +241,12 @@ audit = """
     if(!Object.values(movement).every(Number.isFinite)||movement.elbow<.22 ||movement.chest<.12||
        movement.hand<.11||movement.curl<.025||movement.loaded<.064||movement.swing<.04||
        movement.jaw<.54||gripError>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
+    const painted=people.filter(p=>p.study);
+    if(painted.length) {
+        movement.guardJawMetres=minimum('talk/opening');
+        if(!(movement.guardJawMetres>.003 && movement.guardJawMetres<.014))
+            throw Error('Unexpected speech range on the painted guard');
+    }
     const cloth={maxIdleStep,maxOffset,maxStrain,hits,pinned,shoeContacts,toeSamples,minToeClearance};
     if(!hits || !pinned || !shoeContacts || !toeSamples || minToeClearance<0 || !(maxIdleStep<.0015 && maxOffset>.03 && maxOffset<.19 && maxStrain<.12))
         throw Error(JSON.stringify(cloth));
@@ -251,6 +270,22 @@ audit = """
                     total+=influence;
                 }
                 if(!(Math.abs(total-1)<1e-5)) throw Error('Unbound portrait vertex');
+            }
+            if(p.study) {
+                const brush=g.attributes._brush, targets=g.morphAttributes.position;
+                if(![brush,g.attributes.position,g.attributes.normal,g.attributes.uv].every(a=>
+                    a.count===count && a.array.every(Number.isFinite))) throw Error('Invalid figure attributes');
+                const regions=new Set();
+                for(let i=0;i<count;i++)regions.add(brush.getZ(i));
+                if(![0,1,2,3].every(x=>regions.has(x))) throw Error('Missing painted surface');
+                if(distance<3) {
+                    const names=['JawOpen','BlinkLeft','BlinkRight','BrowL','BrowR','Smile'];
+                    if(!g.morphTargetsRelative || targets?.length!==names.length || !names.every((name,i)=>
+                        p.face.morphTargetDictionary[name]===i && targets[i].count===count &&
+                        targets[i].array.every(Number.isFinite) && targets[i].array.some(v=>Math.abs(v)>.001)))
+                        throw Error('Expression keys failed');
+                } else if(targets?.length || g.index.count>9000) throw Error('Bad street mesh');
+                continue;
             }
             if(g.morphAttributes.position[0].count!==count || g.attributes.beard.count!==count ||
                g.attributes.nape.count!==count || !g.attributes.nape.array.every(w=>w>=0 && w<=1) ||
@@ -320,9 +355,11 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(args.url.rstrip("/") + "/npc-test.html?view=lineup&t=1" + ("&npc=b" if args.before else ""))
+    page.goto(args.url.rstrip("/") + "/npc-test.html?view=lineup&t=1" + ("&npc=b" if args.before else "&study=6" if args.guard else ""))
     page.wait_for_function("window.__done", timeout=120000)
     print(page.evaluate("({draws:__stats.calls,triangles:__stats.tris})"))
+    if args.guard and not page.evaluate("!!__api.people[6].study"):
+        raise RuntimeError("Painted guard failed to load")
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
         for name, z, anim, n in [

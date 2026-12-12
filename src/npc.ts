@@ -250,6 +250,7 @@ function tailor(id: OutfitId, body: BodyId): Outfit {
  * things to wear or carry, hung on the body by `equip`.
  */
 export interface Look {
+  ansprand?: boolean;
   name?: string; title?: string; lines?: Line[];
   /** Skin: 0-1 along the existing tan and olive axes, and a lightness factor. */
   skin?: { tan: number; olive: number; light?: number };

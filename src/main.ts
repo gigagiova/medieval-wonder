@@ -335,6 +335,8 @@ function floorBelow(x: number, y: number, z: number, depth: number): number | nu
 function startPoint(){
   const want = params.get('at')?.toLowerCase();
   if (!want) return;
+  // A speaking distance from the inner post, looking back along the gate.
+  if (want === 'ansprand') return { name: 'Ansprand', x: 387.13, y: 39.24, z: -224.05, yaw: 2.0732 };
   const places = getTeleports();
   return places.find(q=>q.name.toLowerCase()===want) ?? places.find(q=>q.name.toLowerCase().includes(want));
 }
@@ -351,7 +353,7 @@ function teleport(t:Teleport) {
   player.pos.set(...land);
   player.resetInput();
   player.yaw = t.yaw;
-  player.pitch = t.name === 'Porta Aurea' ? .32 : t.name === 'Ad Caballum' ? .16 : t.name === 'Nux Sacra' ? -.27 : 0;
+  player.pitch = t.name === 'Ansprand' ? -.125 : t.name === 'Porta Aurea' ? .32 : t.name === 'Ad Caballum' ? .16 : t.name === 'Nux Sacra' ? -.27 : 0;
   shared.uFogBase.value = fastTerrain(land[0],land[2])-1;
   lastSafe.set(...land);
 };

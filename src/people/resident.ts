@@ -1,3 +1,4 @@
+import { Ansprand, loadGuard } from './ansprand';
 import { Swing } from './performance';
 import { paint } from './paint';
 import * as T from 'three';
@@ -23,6 +24,7 @@ const goods: Goods = {};
 let atlas: T.Texture;
 export async function loadResidents(get: Load) {
   await Promise.all([
+    loadGuard(get, sharedGeometry).catch((e) => console.warn('Using regular guard', e)),
     studiesReady.then((t) => {
       atlas = t;
     }),
@@ -93,6 +95,7 @@ export class Resident {
   readonly drape: Drape;
   simulate = true;
   readonly face: T.SkinnedMesh;
+  readonly study?: Ansprand;
   private readonly head: T.BufferGeometry;
   readonly gestureLength = 3.3;
   readonly lamp: Lamp | null;
@@ -103,9 +106,9 @@ export class Resident {
   private readonly jar: T.Object3D | null = null;
   private readonly grip = vec(0.025, -0.08, -0.004);
   private readonly ownMaterials: T.Material[] = [];
-  private gaze: T.Vector2;
-  private expression: { value: number };
-  private lid: { value: number };
+  private gaze!: T.Vector2;
+  private expression!: { value: number };
+  private lid!: { value: number };
   private updateDetail: (distance: number) => void;
   private blinkTime: number;
   private elapsed = 0;
@@ -204,55 +207,63 @@ export class Resident {
     const tone = new T.Color()
       .setRGB(1.04 - 0.09 * tan, 1 - 0.105 * tan + 0.035 * (skin?.olive ?? 0), 0.985 - 0.15 * tan)
       .multiplyScalar(skin?.light ?? 1);
-    const facialHair = female || monk || persona.headScale ? 0 : (persona.beard ?? 0.46);
-    const source = meshes.get(portrait)!;
-    const {
-      material: mat,
-      lid,
-      expression,
-      gaze,
-    } = portraitMaterial(
-      source.material,
-      portrait,
-      persona.grey ?? 0,
-      !!(gear.cap || gear.helmet),
-      seed,
-      facialHair,
-      atlas,
-    );
-    this.lid = lid;
-    this.gaze = gaze.value;
-    this.expression = expression;
     this.blinkTime = 1.2 + 4 * seed;
-    mat.normalScale.set(0.39, 0.39);
-    mat.color.copy(tone);
-    const beard = new T.Color(persona.hair ?? 0x30251e).lerp(new T.Color(0x867767), persona.grey ?? 0);
-    mat.userData.uBeard = {
-      value: new T.Vector4(Math.min(0.48, facialHair * 0.45), beard.r, beard.g, beard.b),
-    };
-    this.head = source.geometry;
-    skinPortrait(this.head, rig);
-    this.face = new T.SkinnedMesh(this.head, mat);
-    this.face.frustumCulled = false;
-    this.face.scale.set(hs * (0.973 + 0.056 * seed), hs, hs);
-    this.face.position.set(0, rig.rest.Head.y - 0.026, 0.018);
-    if (persona.headScale) {
-      // A shorter lower face and rounder cheeks for the two young roles.
-      this.face.scale.y *= 0.949;
-      this.face.scale.x *= 1.053;
+    if (persona.ansprand && Ansprand.ready) {
+      this.study = new Ansprand(rig);
+      this.face = this.study.face;
+      this.head = this.face.geometry;
+      this.ownMaterials.push(this.study.face.material);
+    } else {
+      const facialHair = female || monk || persona.headScale ? 0 : (persona.beard ?? 0.46);
+      const source = meshes.get(portrait)!;
+      const {
+        material: mat,
+        lid,
+        expression,
+        gaze,
+      } = portraitMaterial(
+        source.material,
+        portrait,
+        persona.grey ?? 0,
+        !!(gear.cap || gear.helmet),
+        seed,
+        facialHair,
+        atlas,
+      );
+      this.lid = lid;
+      this.gaze = gaze.value;
+      this.expression = expression;
+      mat.normalScale.set(0.39, 0.39);
+      mat.color.copy(tone);
+      const beard = new T.Color(persona.hair ?? 0x30251e).lerp(new T.Color(0x867767), persona.grey ?? 0);
+      mat.userData.uBeard = {
+        value: new T.Vector4(Math.min(0.48, facialHair * 0.45), beard.r, beard.g, beard.b),
+      };
+      this.head = source.geometry;
+      skinPortrait(this.head, rig);
+      this.face = new T.SkinnedMesh(this.head, mat);
+      this.face.frustumCulled = false;
+      this.face.scale.set(hs * (0.973 + 0.056 * seed), hs, hs);
+      this.face.position.set(0, rig.rest.Head.y - 0.026, 0.018);
+      if (persona.headScale) {
+        // A shorter lower face and rounder cheeks for the two young roles.
+        this.face.scale.y *= 0.949;
+        this.face.scale.x *= 1.053;
+      }
+      rig.root.add(this.face);
+      this.face.updateMatrix();
+      this.face.bind(rig.skeleton, this.face.matrix);
+      paint(mat, 'face');
+      this.ownMaterials.push(mat);
     }
-    rig.root.add(this.face);
-    this.face.updateMatrix();
-    this.face.bind(rig.skeleton, this.face.matrix);
     const hand = meshes.get('hand')!;
     const palm = withAtmos(
       new T.MeshStandardMaterial({ map: hand.material.map, color: tone.clone().multiplyScalar(0.84), roughness: 0.88 }),
       { skin: true },
     );
     paint(mesh.material, 'wool');
-    paint(mat, 'face');
     paint(palm, 'skin');
-    this.ownMaterials.push(mat, palm);
+    this.ownMaterials.push(palm);
     for (const s of sides) {
       const m = new T.Mesh(hand.geometry, palm);
       const size = female ? 0.91 : 1;
@@ -337,11 +348,13 @@ export class Resident {
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
 
     this.updateDetail(this.dist);
-    const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
-    if (this.face.geometry !== face) {
-      sharedGeometry.add(face);
-      skinPortrait(face, this.rig);
-      this.face.geometry = face;
+    if (!this.study) {
+      const face = this.dist < (this.face.geometry === this.head ? 3.1 : 3.6) ? refinePortrait(this.head) : this.head;
+      if (this.face.geometry !== face) {
+        sharedGeometry.add(face);
+        skinPortrait(face, this.rig);
+        this.face.geometry = face;
+      }
     }
     const geometry = meshes.get(this.dist > 7 ? 'hand_far' : 'hand')!.geometry;
     for (const hand of this.hands) hand.geometry = geometry;
@@ -362,11 +375,15 @@ export class Resident {
     this.blinkTime -= this.elapsed;
     if (this.blinkTime < -0.25) this.blinkTime = 2.8 + 1.8 * (1 + Math.sin(this.motion.time * 7.31));
     const blink = -this.blinkTime;
-    this.expression.value = this.motion.brow;
-    this.gaze.set(this.motion.gazeX, this.motion.gazeY);
-    this.lid.value = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
+    const close = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
+    if (this.study) this.study.tick(this.motion, this.dist, close);
+    else {
+      this.expression.value = this.motion.brow;
+      this.gaze.set(this.motion.gazeX, this.motion.gazeY);
+      this.lid.value = close;
+      this.face.morphTargetInfluences![0] = this.motion.mouth;
+    }
     this.elapsed = 0;
-    this.face.morphTargetInfluences![0] = this.motion.mouth;
     for (const [i, hand] of this.hands.entries()) hand.morphTargetInfluences![0] = this.motion.fingers[i];
     return true;
   }

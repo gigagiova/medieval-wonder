@@ -344,7 +344,7 @@ function equipExtras(list: Extra[], h: EquipHooks) {
 }
 
 /** Make one person of a group (seeded: the same seed, the same person). */
-export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { name?: string; lines?: typeof PEOPLE_LINES[GroupId]; outfit?: number } = {}) {
+export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { name?: string; lines?: typeof PEOPLE_LINES[GroupId]; outfit?: number; ansprand?: boolean } = {}) {
   const g = G[id];
   const r = mulberry(seed);
   // Tailoring a new outfit/body pairing takes a few tenths of a second (on first use, src/npc.ts):
@@ -359,6 +359,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   const extras = (g.extras?.(r, outfitId) ?? []).filter((e) => e !== 'fibula' || outfitId === outfitId0);
   if (g.belt === 'leather' && g.buckle) extras.push(g.buckle === 'bronze' ? 'buckleBronze' : 'buckleIron');
   const look: Look = {
+    ansprand: o.ansprand,
     name: g.prefix ? `${g.prefix} ${name}` : name, title: g.title, lines: o.lines ?? PEOPLE_LINES[id],
     skin: { tan: span(r, [g.skin[0], g.skin[1]]), olive: span(r, [g.skin[2], g.skin[3]]) },
     colors: g.dress(r),
@@ -374,6 +375,10 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   };
   // (Gear as chosen for the outfit as cast: a smith in a cloak keeps his cap without it.)
   const gear = g.gear?.(r, outfitId0);
+  if (o.ansprand && gear) {
+    gear.cap = false;
+    gear.helmet = false;
+  }
   // Children never get the older scanned face; the old may.
   const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
   const p = makePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face });
@@ -611,7 +616,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
     spots.forEach((s, i) => queue.push(() => {
       if (live.get(st.id) !== l || l.people.length > i) return;
       const id = st.who[i];
-      const { person, speed } = timed(() => makeOfGroup(scene, id, hash(st.id) + i * 7919, { name: st.names?.[i] }));
+      const { person, speed } = timed(() => makeOfGroup(scene, id, hash(st.id) + i * 7919, { name: st.names?.[i], ansprand: st.id === 'aureaGuard' && i === 1 }));
       T.add({ person, kind: s.kind, at: new THREE.Vector3(s.x, 0, s.z), yaw: s.yaw, pose: s.pose, speed, groupIndex: s.gi });
       l.people.push(person);
       if (s.prop && st.prop) {

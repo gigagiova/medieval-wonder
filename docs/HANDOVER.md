@@ -8,11 +8,16 @@ src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
 mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
-The game now uses the resident rig in src/people. See the
+The game uses the resident rig in src/people. The inner post at Porta Aurea
+has a separate [painted guard](benevento/ansprand/README.md). Use
+`?at=Ansprand` to start near him. The paper shader in src/people/paper.ts
+is shared by residents and town surfaces. See the [rendering notes](REALISM.md#ansprand-and-paper).
+For the other portraits see the
 [neck and jaw study](benevento/neck/README.md) for current captures.
 Resident portraits use the garment skeleton. Keep the Head, Neck and Spine2
-indices in the same order on every rig. Both detail levels share the same
-attachment and jaw morph. See [the joint setup](REALISM.md#neck-and-jaw).
+indices in the same order on every rig. The older portraits share the same
+attachment and jaw morph at both detail levels. The painted guard keeps
+the attachment and drops the expression keys in the distance. See [the joint setup](REALISM.md#neck-and-jaw).
 Run `python tools/people/check.py --url http://localhost:5173` with Vite
 running to verify the neckline against the moving garment and the collar
 against the spine. Inspect the nape, including the cropped tie, from behind.

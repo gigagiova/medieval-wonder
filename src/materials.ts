@@ -1,3 +1,4 @@
+import { stock, paperGLSL } from './people/paper';
 import { eveningSky } from './atmosphere';
 import * as THREE from 'three';
 import { NLAMP, noiseGLSL, atmosGLSL, surfaceGLSL } from './shaders';
@@ -138,7 +139,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   (m as unknown as { defines: Record<string, string | number> }).defines = defines;
   m.customProgramCacheKey = () => 'surf4-' + id;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared, uniforms);
+    Object.assign(sh.uniforms, shared, uniforms, {uPaper:{value:stock}});
     const misc = id === MAT.misc;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
@@ -166,7 +167,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;${misc ? '\nvarying float vMat;' : ''}\n${noiseGLSL}\n${atmosGLSL}\n${surfaceGLSL}`,
+        `#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;${misc ? '\nvarying float vMat;' : ''}\n${noiseGLSL}\n${atmosGLSL}\n${surfaceGLSL}\n${paperGLSL}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -202,6 +203,12 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
           float so = clamp(pow(nv + sAO, exp2(-16.0 * roughnessFactor - 1.0)) - 1.0 + sAO, 0.0, 1.0);
           reflectedLight.indirectSpecular *= specK * so;
         }`)
+      .replace('#include <opaque_fragment>', `
+        // The town takes a lighter wash than the figures. Pigment collects
+        // in dry stone joints, leaving wet reflections and the sky clear.
+        float toothStrength = (.42+.23*(1.-sAO))*(1.-.8*S.wet);
+        outgoingLight = onPaper(outgoingLight, vWPos*.117, abs(dot(normal,normalize(vViewPosition))), toothStrength);
+        #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWPos);');
   };
   return m;
