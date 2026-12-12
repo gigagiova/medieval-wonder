@@ -2,7 +2,7 @@
 // Isolate the plot foliage at near detail and test each blade's lower
 // edge against the real displaced terrain, including adjacent chunks.
 // Mid detail omits these blades altogether.
-import { Builder } from '../src/builder';
+import { Builder, DETAIL } from '../src/builder';
 import { initLayout } from '../src/world';
 import { makeChunks, ground, CHUNK, chunkKey } from '../src/benevento/fabric';
 import { buildPlan } from '../src/benevento/plotbuild';
@@ -10,13 +10,42 @@ import { planPlot, PLANNED } from '../src/benevento/plotfill';
 const {lay,holes}=initLayout();
 const chunks=makeChunks(lay,holes);
 const roots:{x:number,y:number,z:number}[]=[];
-let plots=0, faces=0;
+let plots=0, faces=0, rows=0, caneFaces=0;
+// A single open edge means a missing triangle, an unwelded joint or a
+// loose card. Compare positions so hard normals do not split the mesh.
+function checkCanes(p: ArrayLike<number>) {
+  const edges=new Map<string,number>();
+  const key=(i:number)=>[p[i],p[i+1],p[i+2]].join('/');
+  for(let i=0;i<p.length;i+=9) {
+    caneFaces++;
+    const a=key(i),b=key(i+3),c=key(i+6);
+    if(a===b||b===c||a===c) throw new Error('Collapsed vine triangle');
+    for(const [u,v] of [[a,b],[b,c],[c,a]]) {
+      const edge=u<v?u+'/'+v:v+'/'+u;
+      edges.set(edge,(edges.get(edge)??0)+1);
+    }
+  }
+  for(const [edge,n] of edges)if(n!==2)throw new Error('Open vine edge '+edge);
+}
 for(const it of chunks.values())for(const p of it.plots) {
   if(!PLANNED.has(p.kind))continue;
   const plan=planPlot(p);
   if(!plan.tufts.length && !plan.vines.length)continue;
   const b=new Builder(); b.mode='render';
-  buildPlan(b,{...plan,huts:[],beds:[],ruins:[],shells:[],middens:[],carts:[],woodpiles:[],spoil:[],graves:[],pens:[],floor:undefined,kiln:undefined},p.seed);
+  const onlyPlants={...plan,huts:[],beds:[],ruins:[],shells:[],middens:[],carts:[],woodpiles:[],spoil:[],graves:[],pens:[],floor:undefined,kiln:undefined};
+  buildPlan(b,onlyPlants,p.seed);
+  if(plan.vines.length) {
+    rows+=plan.vines.length;
+    const middle=new Builder();middle.mode='render';
+    DETAIL.mid=true;
+    buildPlan(middle,onlyPlants,p.seed);
+    DETAIL.mid=false;
+    for(const builder of [b,middle]){
+      const wood=builder.parts.get('wood')??[];
+      if(wood.length!==plan.vines.length)throw new Error('Missing row');
+      for(const g of wood)checkCanes(g.attributes.position.array);
+    }
+  }
   plots++;
   const foliage=b.parts.get('leaf')??[];
   if(plan.tufts.length && !foliage.length)throw new Error('Missing foliage in plot '+p.seed);
@@ -36,7 +65,7 @@ for(const it of chunks.values())for(const p of it.plots) {
     }
   }
 }
-console.log({plots,rootEdges:roots.length,faces});
+console.log({plots,rootEdges:roots.length,faces,rows,caneFaces});
 const shelves=new Map<number,typeof roots>();
 for(const root of roots) {
   const key=chunkKey(Math.floor(root.x/CHUNK),Math.floor(root.z/CHUNK));

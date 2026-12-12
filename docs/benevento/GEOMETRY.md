@@ -23,8 +23,8 @@ for lower peak memory. The scans stay out of the game's frame loop.
 - `npx tsx tools/scan-loose-faces.ts` checks the folds of each grass blade
   and samples the middle of its root against the actual ground triangles.
   Across 482 plots, all 30,956 blades reach the terrain. The tolerance is
-  2 mm. A pruned winter vine now follows the supports without scattered
-  leaf cards.
+  2 mm. The 89 rows of winter vines have closed, tapered trunks and
+  spurs. The edge check covers 277,532 triangles at both resolutions.
 
 The first ground pass covered 19,191,492 faces. Of 25 possible islands,
 one joined the next chunk. The other 24 resulted from skipping too much
@@ -47,7 +47,12 @@ attributes. One unusually narrow triangle follows the rim of a well near
   corner checks.
 - `npx tsx tools/check-town-faces.ts` repeats the shared corner check for
   the houses, outbuildings, wall sections, gates and plot furnishings
-  built by the streaming worker at near and middle detail.
+  built by the streaming worker at near and middle detail. The raw scan
+  of all 359 populated chunks counted 17,878,797 faces, 11,662 of them
+  collapsed, with no isolated single triangles. This was before the
+  worker cleanup and the final vine pass. Subsequent runs also report
+  the number removed. The vine meshes were checked separately after
+  that pass.
 - `npx tsx tools/check-hilarius.ts` checks the vault from inside, including
   oblique views across the spring of the arch. `npx tsx tools/check-sacramenti.ts`
   tests 1,443 sightlines through the passage and walks the descent.
@@ -61,3 +66,12 @@ vertices. Connected fragments, doubled surfaces, moving figures, texture
 artifacts and view-dependent clipping can evade that test. For a visible
 gap, add rays from the actual viewing angle and inspect the corresponding
 [paired images](life/README.md).
+
+## Render checks
+
+In paired 680 × 425 Chromium captures the vineyard changed from 109k
+triangles and 38 draw calls to 110k and 38. The view uphill towards
+Sacramenti used 341k and 123. The cathedral aisle used 212k and 156,
+over the draw-call target in this view. The winter woodland at a 390 × 844
+viewport used 268k and 30. These are individual views from the repair
+passes. Frame rate on a physical phone remains unmeasured.

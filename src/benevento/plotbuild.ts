@@ -54,19 +54,40 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     const L = Math.hypot(row.b[0] - row.a[0], row.b[1] - row.a[1]);
     if (L < 1.5) continue;
     const ex = (row.b[0] - row.a[0]) / L, ez = (row.b[1] - row.a[1]) / L;
-    const ry = Math.atan2(ex, ez), spans = Math.ceil(L / 1.74);
-    // Short spans follow the warp between posts. All joints share
-    // the same height and x/z before displacement, even on a slope.
-    for (let i=0; i<=spans; i++) {
-      const t=i*L/spans, x=row.a[0]+ex*t, z=row.a[1]+ez*t;
-      flat(b, 'wood', .064, 1.57, .064, x, -.23, z, ry);
-      if (i===spans) break;
-      const d=L/spans;
-      flat(b, 'wood', .057, .056, d+.04, x+ex*d*.5, 1.21, z+ez*d*.5, ry);
-      const lean=R(-.14,.14);
-      flat(b, 'wood', .072, 1.48, .067, x+ex*lean*.5, -.18, z+ez*lean*.5,
-        ry, false, -Math.atan2(lean,1.4));
+    const spans = Math.ceil(L / 1.74), d = L / spans;
+    const wood = new Acc(), mid = DETAIL.mid;
+    // Share the rail joints and the vine's elbow with the upright
+    // before displacement. Each winter spur starts inside a cane.
+    const pt = (along: number, h: number, side = 0) =>
+      new THREE.Vector3(row.a[0]+ex*along+ez*side, h, row.a[1]+ez*along-ex*side);
+    const joint = (i: number) => pt(i*d, 1.16 + .055*Math.sin(i*1.9+seed), .05*Math.sin(i*2.4));
+    for (let i = 0; i <= spans; i++) {
+      const t = i*d, post = joint(i);
+      const bottom = pt(t+.045*Math.sin(i*1.6), -.32);
+      const crown = post.clone().lerp(bottom, -.104-.025*Math.sin(i*2.3));
+      stroke(wood, 'wood', [bottom,post,crown], .048, .032, mid ? 4 : 6);
+      if (i === spans) break;
+      const next = joint(i+1), lean = R(-.14,.14);
+      const sag = post.clone().lerp(next, .48);
+      sag.y -= .045;
+      stroke(wood, 'wood', [post,sag,next], .028, .024, mid ? 4 : 5);
+      const root = pt(t+.22+lean, -.32, .12);
+      if (mid) {
+        stroke(wood, 'wood', [root,pt(t+.13,.79,.09),post], .065, .037, 4);
+        continue;
+      }
+      const head = pt(t+.09,.98,.105);
+      stroke(wood, 'wood', [root,pt(t+.16+lean,.19,.14),pt(t+.245,.52,.095),
+        pt(t+.12+lean*.4,.74,.15),head,post], .069, .038, 6);
+      const elbow = pt(t+.28, post.y+.072, .09);
+      const tie = sag.clone().lerp(next, .43);
+      const tip = pt(t+d*.88, next.y+.12+lean*.46, -.04);
+      stroke(wood, 'wood', [post,elbow,sag,tie,tip], .039, .012);
+      stroke(wood, 'wood', [elbow,pt(t+.38,post.y+.19,.13),
+        pt(t+.4+lean,post.y+.28,.19)], .021, .009);
+      stroke(wood, 'wood', [tie,pt(t+d*.69,tie.y+.14,-.11)], .018, .008);
     }
+    wood.flush(b);
   }
   // Tussocks of grass and weeds on the unworked ground.
   if (!DETAIL.mid) for (let i = 0; i < plan.tufts.length; i += 3) {
