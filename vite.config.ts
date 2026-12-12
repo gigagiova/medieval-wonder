@@ -23,6 +23,10 @@ function residentBackup() {
   for (const name of readdirSync('public/models/anso').sort()) {
     if (name !== 'study.webp' && /\.(json|webp)$/.test(name)) add('models/anso/' + name);
   }
+  for (const name of ['cat','dog']) {
+    add('models/animals/'+name+'.json');
+    add('models/animals/'+name+'.webp');
+  }
   return JSON.stringify(files);
 }
 

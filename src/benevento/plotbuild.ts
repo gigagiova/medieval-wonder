@@ -5,7 +5,7 @@ import { breachedBay, shaft } from '../arch/carve';
 import { fuel } from '../arch/workshop';
 import { Acc, Frame, reseedKit } from '../arch/kit';
 import { tiledGable, tiledLeanTo } from '../arch/roof';
-import { ruin, reseedShapes } from '../shapes';
+import { fragment, collapse } from '../arch/remains';
 import type { P2 } from './geo';
 import type { PlotPlan, Hut } from './plotfill';
 
@@ -24,18 +24,19 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   const coll = b.mode === 'collide';
   const fol = new Foliage(r);
   for (const h of plan.huts) hut(b, h);
-  const arches=new Acc();
+  const arches=new Acc(), shells=new Acc();
   for (const w of plan.ruins) {
-    reseedShapes(Math.floor(w.x * 131 + w.z * 17));
-    if(w.open) {
+    if(w.open && !w.profile) {
       const c=Math.cos(w.ry),s=Math.sin(w.ry);
       breachedBay(arches,Frame.facade(w.x,w.z,c,-s,s,c,-.3),w.brick?'brick':'rubble',
         w.L,w.h,.71,2.17,w.open/2,Math.floor(w.x*131+w.z*17),coll);
       continue;
     }
-    ruin(b, w.brick ? 'brick' : 'rubble', w.L, w.h, 0.62, w.x, -0.3, w.z, w.ry, 0.55);
+    fragment(b,shells,w);
   }
   arches.flush(b,true);
+  if(!coll) for(const home of plan.shells)collapse(shells,home);
+  shells.flush(b);
   for (const s of plan.stacks) {
     // A haystack round a pole: a bulging drum of straw under a pointed top, ragged at the edges.
     if (coll) { b.geo('straw', new THREE.CylinderGeometry(s.r, s.r, s.h * 0.6, 8, 1), s.x, s.h * 0.3 - 0.1, s.z, 0, true, 0, 0, true); continue; }
@@ -147,7 +148,7 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     // A sawn drum with a torus or a shaft broken across the flutes.
     // Lower courses sink into the soil. Keep the centre of the pile clear
     // of loose blocks where the shaft stands.
-    if (Math.sin(sp.x*3.2 + sp.z*1.3) > -.28) {
+    if (plan.kiln && Math.sin(sp.x*3.2 + sp.z*1.3) > -.28) {
       const ry = sp.ry, h = R(.55,1.26), lean = R(-.15,.15);
       shaft(spoil,Frame.facade(sp.x,sp.z,Math.cos(ry),-Math.sin(ry),Math.sin(ry),Math.cos(ry),-.08),
         0,0,h+.46,.283,Math.floor(142*sp.x+lean*200),true);

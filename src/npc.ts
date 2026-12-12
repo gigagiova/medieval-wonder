@@ -109,11 +109,11 @@ export const npcDebug = { beard: null as number | null, prof: { anim: 0, logic: 
 // ------------------------------------------------------------------ loading
 
 /** Load bodies, animations and props, retarget, and tailor every outfit. */
-export function loadNpcAssets(): Promise<void> {
+export function loadNpcAssets(assets?: import('./people/assets').ResidentAssets): Promise<void> {
   loading ??= (async () => {
     const loader = new GLTFLoader();
     const get = (u: string) => loadGltf(u, loader);
-    if (residents) return loadResidents(get);
+    if (residents) return loadResidents(get, assets);
     // Only request legacy scans for outfits the current pack cannot provide.
     const [ual, walk] = await Promise.all([get(DIR+'ual.json'), NPC_V2 ? get(DIR+'walk-cmu.json') : null]);
     const t0 = performance.now();

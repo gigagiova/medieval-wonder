@@ -20,8 +20,7 @@ const sharedGeometry = new WeakSet<T.BufferGeometry>();
 type Load = (url: string) => Promise<GLTF>;
 type Goods = Partial<Record<'jar' | 'basket' | 'bucket', T.Object3D>>;
 const goods: Goods = {};
-export async function loadResidents(get: Load) {
-  const assets = residentAssets();
+export async function loadResidents(get: Load, assets = residentAssets()) {
   await Promise.all([
     assets
       .texture('models/people/folds.webp')

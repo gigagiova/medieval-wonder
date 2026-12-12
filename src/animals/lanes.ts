@@ -1,135 +1,59 @@
 import * as T from 'three';
 import { rng } from '../builder';
-import { withAtmos } from '../npc/rig';
-import catMesh from './cat.json';
-import dogMesh from './dog.json';
+import { residentAssets, type ResidentAssets } from '../people/assets';
+import { coatMaterial } from './paint';
 
 const tau = 2 * Math.PI;
 const smooth = T.MathUtils.smoothstep;
-// Rest-space brushwork stays attached through the gait. Small strokes
-// follow the direction of the coat over the spine and down the forelegs.
-function coatMaterial(cat: boolean) {
-  const fur = withAtmos(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 }));
-  const atmos = fur.onBeforeCompile;
-  fur.customProgramCacheKey = () => (cat ? 'tabby' : 'hound');
-  fur.onBeforeCompile = (shader, renderer) => {
-    atmos.call(fur, shader, renderer);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `
-      #include <common>
-      attribute vec4 brush;
-      varying vec4 vBrush;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `
-      #include <begin_vertex>
-      vBrush=brush;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `
-      #include <common>
-      varying vec4 vBrush;`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      vec3 p=vBrush.xyz;
-      float a=abs(p.x);
-      float sweep=smoothstep(230.,375.,p.y);
-      vec3 strand=vec3(a*.28,(p.y*sweep-p.z*(1.-sweep))*.31,(p.z*sweep+p.y*(1.-sweep))*.048);
-      strand.y+=.026*p.z+1.15*sin(.071*p.x);
-      float nearCoat=1.-smoothstep(800.,2200.,length(vViewPosition)*${cat ? '1900.' : '1000.'});
-      float bristle=(vnoise(strand)-.5)*nearCoat;
-      float mask=0.;
-      float blaze=0.;
-      ${
-        cat
-          ? `
-        // Tapering mackerel bars with a cheek hook and a forked brow.
-        float line=p.z*.074+sin(.033*p.y+.008*a)+.000055*(p.y-495.)*(p.y-495.)+bristle*.85;
-        float back=smoothstep(331.,459.,p.y+.49*a)*(1.-smoothstep(221.,292.,p.z))*smoothstep(-373.,-310.,p.z);
-        mask=back*smoothstep(.08,.85,cos(line));
-        mask=max(mask,(1.-smoothstep(-430.,-380.,p.z))*smoothstep(-.28,.44,cos((p.y-p.z)*.062)));
-        float brow=smoothstep(644.,679.,p.y)*smoothstep(378.,452.,p.z)*(1.-smoothstep(40.,80.,a));
-        mask=max(mask,brow*smoothstep(.17,.83,cos(.18*a+(p.y-656.)*.054+bristle)));
-        float cheek=smoothstep(49.,76.,a)*smoothstep(389.,435.,p.z)*smoothstep(572.,617.,p.y)*(1.-smoothstep(636.,655.,p.y));
-        mask=max(mask,cheek*smoothstep(-.23,.5,cos(.223*(p.y+.35*p.z)+bristle)));
-        blaze=smoothstep(446.,473.,p.z)*(1.-smoothstep(600.,618.,p.y));
-      `
-          : `
-        float brow=length(vec2((a-49.)*.65,p.y-668.+bristle*6.));
-        blaze=(1.-smoothstep(7.,17.,brow))*smoothstep(401.,423.,p.z);
-        mask=smoothstep(523.,560.,p.z)*smoothstep(578.,607.,p.y);
-      `
-      }
-      vec3 base=diffuseColor.rgb;
-      vec3 stroked=mix(base,base*vec3(.31,.194,.206),mask);
-      stroked=mix(stroked,vec3(.88,.57,.285),blaze*.47);
-      diffuseColor.rgb=mix(base,stroked*(1.+bristle*.42),vBrush.w);`,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `
-        float rim=1.-abs(dot(normal,normalize(vViewPosition)));
-        outgoingLight*=mix(vec3(.74,.85,1.13),vec3(1.12,1.,.88),smoothstep(-.36,.45,normal.y));
-        outgoingLight+=vBrush.w*pow(max(0.,rim),3.)*vec3(.061,.074,.098)*smoothstep(-.18,.7,normal.y);
-        #include <opaque_fragment>`,
-      );
-  };
-  return fur;
-}
-const fur = [coatMaterial(true), coatMaterial(false)];
-const coats = [
-  [0xd17b3e, 0xffe1bb, 0x763620],
-  [0x685858, 0xffedd0, 0x251f27],
-  [0x473b39, 0xf7ddbe, 0x291e22],
-  [0xb37649, 0xf4dfbf, 0x403334],
-  [0xd6b08a, 0xffedce, 0x88462d],
-  [0x736158, 0xe9cda6, 0x30252a],
-];
+type Study = { near: T.BufferGeometry; far: T.BufferGeometry; map: T.Texture };
+const studies = new Map<boolean, Study>();
 
-// Distance along the ground drives the footfalls. Offsets for four-beat lateral walk,
-// with a longer planted phase and a flexed wrist / hock on the return stroke.
-export function animal(cat: boolean, variant: number) {
-  const data = cat ? catMesh : dogMesh;
-  const geo = new T.BufferGeometry();
-  const bind = data.points;
-  const pos = new T.Float32BufferAttribute(bind, 3);
-  pos.setUsage(T.DynamicDrawUsage);
-  const palette = [
-    ...coats[(cat ? 0 : 3) + (variant % 3)],
-    0xb26b62,
-    0x1a1116,
-    cat ? 0xd9bc65 : 0x985533,
-    0xfffce1,
-  ].map((c) => new T.Color(c));
-  const colors = data.coat.flatMap((c, i) => {
-    const y = bind[3 * i + 1];
-    return palette[c]
-      .clone()
-      .multiplyScalar(c > 2 ? 1 : 0.66 + 0.34 * smooth(y, 50, 480))
-      .toArray();
-  });
-  geo.setIndex(data.faces);
-  geo.setAttribute('position', pos);
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  geo.setAttribute(
-    'brush',
-    new T.Float32BufferAttribute(
-      data.coat.flatMap((_, i) => [bind[3 * i], bind[3 * i + 1], bind[3 * i + 2], i < data.eyes[0] ? 1 : 0]),
-      4,
-    ),
+export async function loadAnimals(assets: ResidentAssets = residentAssets()) {
+  await Promise.all(
+    [true, false].map(async (cat) => {
+      if (studies.has(cat)) return;
+      const root = 'models/animals/' + (cat ? 'cat' : 'dog');
+      const [model, map] = await Promise.all([assets.model(root + '.json'), assets.texture(root + '.webp')]);
+      map.flipY = false;
+      map.anisotropy = 4;
+      const part = (name: string) => (model.scene.getObjectByName(name) as T.Mesh).geometry;
+      studies.set(cat, { near: part('Figure'), far: part('Far'), map });
+    }),
   );
-  const mesh = new T.Mesh(geo, fur[cat ? 0 : 1]);
+}
+
+function body(source: T.BufferGeometry) {
+  // Keep UV seams invisible by rotating the baked, welded normals. Each
+  // instance owns only the two mutable attributes, including across LODs.
+  const geometry = new T.BufferGeometry();
+  const rest = source.getAttribute('position') as T.BufferAttribute;
+  const normal = source.getAttribute('normal') as T.BufferAttribute;
+  const pos = rest.clone().setUsage(T.DynamicDrawUsage);
+  const directions = normal.clone().setUsage(T.DynamicDrawUsage);
+  geometry.setIndex(source.index);
+  geometry.setAttribute('position', pos);
+  geometry.setAttribute('normal', directions);
+  geometry.setAttribute('rest', rest);
+  geometry.setAttribute('_ink', source.getAttribute('_ink'));
+  geometry.setAttribute('uv', source.getAttribute('uv'));
+  geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 397, 0), 975);
+  return { geometry, pos, directions, bind: rest.array, n: normal.array };
+}
+
+export function animal(cat: boolean, variant: number) {
+  const study = studies.get(cat);
+  if (!study) throw new Error('Animal studies are not loaded');
+  const { mat, lid, gaze } = coatMaterial(cat, variant, study.map);
+  const near = body(study.near),
+    far = body(study.far);
+  const mesh = new T.Mesh(near.geometry, mat);
   mesh.scale.setScalar(cat ? 0.00053 : 0.001);
-  geo.boundingSphere = new T.Sphere(new T.Vector3(0, 397, 0), 935);
-  const pose = (stride: number, t: number, moving: number, sniff: number, look: number) => {
+  let close = true;
+  const pose = (stride: number, t: number, moving: number, sniff: number, look: number, distance = 0) => {
+    // Projected size, with hysteresis to avoid flicker at the boundary.
+    close = distance < (cat ? 4.3 : 7.6) * (close ? 1.1 : 1);
+    const { geometry, pos, directions, bind, n } = close ? near : far;
+    mesh.geometry = geometry;
     const phase = stride / (cat ? 0.31 : 0.585);
     const sway = Math.sin(tau * phase) * moving,
       bob = -Math.cos(2 * tau * phase) * moving * 9;
@@ -147,14 +71,23 @@ export function animal(cat: boolean, variant: number) {
       cp = Math.cos(pitch),
       sp = Math.sin(pitch);
     const blink = 0.93 * (1 - smooth(Math.abs(((t + variant * 0.48) % 4.63) - 1.82), 0.017, 0.117));
+    lid.value = blink;
+    gaze.set(0.168 * look + 0.048 * Math.sin(t * 2.3), -0.075 * sniff + 0.07 * Math.sin(t * 1.29));
+    const earFlick = Math.pow(Math.max(0, Math.sin(t * 1.92)), 12);
     for (let i = 0; i < bind.length; i += 3) {
       let x = bind[i],
         y = bind[i + 1],
         z = bind[i + 2];
-      if (blink > 0 && i >= data.eyes[0] * 3 && i < data.eyes[1] * 3) {
-        y += blink * ((cat ? 641 : 646) + 0.14 * (Math.abs(x) - (cat ? 48 : 54)) - y);
-      }
-      const head = smooth(z + y * 0.66, 491, 708);
+      let nx = n[i],
+        ny = n[i + 1],
+        nz = n[i + 2];
+      const ear = cat
+        ? smooth(y, 700, 808) * smooth(Math.abs(x), 60, 101)
+        : smooth(Math.abs(x), 107, 141) * (1 - smooth(y, 520, 682)) * smooth(z, 244, 305);
+      const impulse = cat ? earFlick * (x > 0 ? -26 : 11) : sway * 16 + Math.sin(2 * t) * 4;
+      x += ear * impulse;
+      z += ear * (cat ? 14 * earFlick : -9 * sniff - 12 * sway);
+      const head = smooth(z + y * 0.66, 484, 618);
       const tail = smooth(-z, 320, cat ? 425 : 590);
       const back = z < 0;
       const { lift, travel } = feet[Number(x > 0) + (back ? 2 : 0)];
@@ -163,7 +96,13 @@ export function animal(cat: boolean, variant: number) {
       z += limb * travel * (1 - 0.76 * smooth(y, 32, 290)) + bend * lift * (back ? 65 : -50);
       y += limb * lift * 75 + (1 - limb) * (bob + 3 * Math.sin(t * 3.1));
       x += (1 - limb) * sway * (back ? 12 : -8);
+      const normalTilt = bend * ((0.49 * travel) / 165 + (back ? -0.16 : 0.16) * lift);
+      ny += normalTilt * nz;
       if (head > 0) {
+        const nf = nz * cp + ny * sp;
+        ny += head * (ny * (cp - 1) - nz * sp);
+        nz += head * (nf * cy - nx * sy - nz);
+        nx += head * (nf * sy + nx * (cy - 1));
         const dz = z - 187,
           dy = y - 429,
           forward = dz * cp + dy * sp;
@@ -177,10 +116,11 @@ export function animal(cat: boolean, variant: number) {
         if (cat) z += tail * Math.cos(a) * Math.max(0, y - 510) * 0.22;
         else y += tail * (34 * Math.sin(a * 0.76) + 65 * moving);
       }
+      directions.setXYZ(i / 3, nx, ny, nz);
       pos.setXYZ(i / 3, x, y, z);
     }
     pos.needsUpdate = true;
-    geo.computeVertexNormals();
+    directions.needsUpdate = true;
   };
   pose(0, 0, 0, 0, 0);
   return { mesh, pose };
@@ -347,6 +287,7 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         walk,
         (1 - walk) * smooth(Math.sin(a.t * 1.64), -0.3, 0.88),
         Math.sin(a.t * 1.18) * (0.84 - 0.6 * walk),
+        p.distanceTo(eye),
       );
     }
   };

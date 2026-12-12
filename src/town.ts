@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, DETAIL } from './builder';
 import type { MatName } from './materials';
-import { arcadeGeo, ruin } from './shapes';
+import { fragment } from './arch/remains';
+import { arcadeGeo } from './shapes';
 import { brazier } from './lights';
 import { Acc, Frame, box as kbox, voussoirs, coppo } from './arch/kit';
 import { tiledGable, tiledLeanTo } from './arch/roof';
@@ -220,7 +221,8 @@ function ruinHouse(b: Builder, lot: Lot) {
     // A doorway in one wall now and then; some walls almost gone.
     const hw = lot.h * R(0.45, 1.0) * (rand() < 0.2 ? 0.4 : 1);
     const door = L > 2.6 && rand() < 0.35;
-    ruin(b, m, L + 0.2, hw + 0.3, T, mid.x, -0.3, mid.y, ryOf(e), R(0.35, 0.7), door ? R(0.9, 1.2) : 0, door ? R(1.3, 1.7) : 0);
+    fragment(b,acc,{x:mid.x,z:mid.y,L:L+.16,h:hw,ry:ryOf(e),brick:m==='brick',
+      open:door?R(1.18,1.62):0,lintel:door&&hw>2.45,window:!door&&hw>2.87&&L>2.6},T);
   }
   // Rafters still hanging from a wall top, a beam fallen across, heaps of rubble.
   const f = Frame.facade(cx, cz, 1, 0, 0, 1);

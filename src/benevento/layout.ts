@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { traianaRooms } from './remains';
+import { fitPartyWalls } from './party-walls';
 import { rng } from '../builder';
 import { GEO_STREETS, GEO_PARCELS, GEO_STREET_AREAS, DECUMANUS, WALL700, BOUNDS, insideness, inPoly, distPolyline, type P2 } from './geo';
 import { SITES, GATES, ROADS, EXPLORE_TARGETS, FIXED_EXPLORE_LOTS, siteToWorld, type ExploreKind } from './sites';
@@ -13,6 +15,20 @@ export type { PlotKind } from './plotfill';
 // docs/benevento/PLAN-TRACE.md): the plan's drawn building footprints are the
 // houses, its yards and large open cells the courtyards, gardens and squares,
 // its street spaces the lanes, at their drawn widths.
+
+// Keep the procedural plots clear of the authored gate rooms, including
+// their broken roof edges. This is also used for unworn street islands.
+const gateCourts = traianaRooms().shells.filter(q=>q.z>0).map(q=>{
+  const [x,z]=siteToWorld(SITES.arcusTraiani,q.x,q.z);
+  return {x,z,r:Math.hypot(q.w,q.d)/2+.53};
+});
+function courtDistance(x:number,z:number){
+  const gate=SITES.arcusTraiani;
+  if(Math.abs(x-gate.x)>45 || Math.abs(z-gate.z)>45)return Infinity;
+  let d=Infinity;
+  for(const q of gateCourts)d=Math.min(d,Math.hypot(x-q.x,z-q.z)-q.r);
+  return d;
+}
 
 export const FREE = 0, STREET = 1, RESERVED = 2, HOUSE = 3, OUTSIDE = 4, PLOT = 5;
 type V2 = THREE.Vector2;
@@ -159,9 +175,8 @@ const areaOf = (c: V2[]) => { let a = 0; for (let k = 0; k < c.length; k++) { co
  * The town of AD 700 on the owner's plan, cell by cell (docs/benevento/PLAN-TRACE.md):
  * every building footprint drawn on the plan is one house standing on exactly that
  * footprint; the cells drawn as yards and the large open cells are courtyards, gardens
- * and squares; the lanes are the plan's street spaces at their drawn width. Nothing is
- * added to or cut out of the drawn footprints, except where a landmark precinct (built
- * by its own module) takes the ground.
+ * and squares. Landmark precincts take their own ground. At sub-player widths,
+ * adjacent walls are fitted together or set back to clear a mapped lane.
  */
 export function layoutTown(seed = 700): Layout {
   const rand = rng(seed);
@@ -490,6 +505,16 @@ export function layoutTown(seed = 700): Layout {
     const hr = rng(seed + 4111), HR = (a: number, b: number) => a + (b - a) * hr();
     for (const [p, pid] of hallIds) makeHouse(p, pid, HR, hr);
   }
+  // Fit the shared walls only after doors, heights, bridges and wells are fixed.
+  // Update occupancy for walkers and dressing, leaving all yards and precincts alone.
+  const { changed, vacated } = fitPartyWalls(lay.lots, lay.streets);
+  for (const { parcel, pts } of vacated) r.fill(pts, k => {
+    if (r.parcel[k] === parcel && r.grid[k] === HOUSE && !precinct[k]) r.grid[k] = STREET;
+  });
+  for (const l of changed) r.fill(l.c.map(p => [p.x, p.y]), k => {
+    if (r.grid[k] === STREET && !precinct[k]) r.grid[k] = HOUSE;
+  });
+
   // 8c. The open ground, filled as the period's towns filled it (docs/benevento/OPEN-GROUND.md).
   openGround(lay, parcels, lastDrawn, reservedShare);
 
@@ -566,6 +591,7 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
         c = Math.min(c, laneClear(x, z, x0, z0, x1, z1));
         for(const s of markets) c=Math.min(c,Math.hypot(x-s.x,z-s.z)-(s.clear??0));
       }
+      c = Math.min(c,courtDistance(x,z));
       if (c < 0.3) continue;
       out.push(x, z, Math.round(c * 10) / 10);
     }
@@ -668,7 +694,7 @@ function vergeIslands(lay:Layout,precinct:Uint8Array) {
     if(!d[k]) continue;
     const x=r.x0+(k%nx+.5)*.5,z=r.z0+(Math.floor(k/nx)+.5)*.5;
     const radius=Math.min(3.6,d[k]*.5-.87);
-    if(lay.wells.some(w=>Math.hypot(w.x-x,w.z-z)<radius+2) ||
+    if(courtDistance(x,z)<radius || lay.wells.some(w=>Math.hypot(w.x-x,w.z-z)<radius+2) ||
        GATES.some(g=>Math.hypot(g.at[0]-x,g.at[1]-z)<radius+14)) continue;
     // No new boundary or filled land on the parchment.
     lay.plots.push({pts:[[x,z]],cx:x,cz:z,kind:'verge',open:true,free:[x,z,radius],seed:1000000000+k});

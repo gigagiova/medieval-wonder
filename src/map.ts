@@ -278,6 +278,26 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     for(let j=-r;j<r;j+=2.6*k){ctx.moveTo(j,0);ctx.lineTo(j+k,r);}
     ctx.stroke();ctx.restore();
   }
+  // Earth wash within the broken rooms, red ochre under surviving tiles.
+  // Keep the copperplate line at its true footprint and break it at doors.
+  const remains=[...d.plots,d.gateRooms];
+  for(const plot of remains) for(const room of plot.shells) {
+    const {x,z,w,h,d:depth,ry,roof}=room;
+    if(w<2.95 || h<2.8)continue;
+    ctx.save();ctx.translate(...P(x,z));ctx.rotate(-ry);ctx.scale(k,k);
+    ctx.fillStyle='#88502c34';
+    ctx.fillRect(-w/2,-depth/2,w,depth);
+    if(roof){
+      ctx.fillStyle='#91381d99';
+      ctx.beginPath();ctx.moveTo(0,-depth/2);
+      ctx.lineTo(Math.sign(roof)*w*.54,-depth/2);
+      ctx.lineTo(Math.sign(roof)*w*.52,depth*(Math.abs(roof)*.5-.5));
+      ctx.lineTo(Math.sign(roof)*w*.21,depth*(Math.abs(roof)*.41-.5));
+      ctx.lineTo(0,depth*(Math.abs(roof)*.75-.5));
+      ctx.closePath();ctx.fill();
+    }
+    ctx.restore();
+  }
   // Short broken strokes for the surviving Roman walls. Leave actual
   // gaps in the ink for the openings, and keep the survey legible below.
   ctx.save();
@@ -285,7 +305,7 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   ctx.lineWidth=Math.max(.68,k*.79);
   ctx.lineCap='round';
   ctx.beginPath();
-  for(const plot of d.plots) for(const w of plot.ruins) {
+  for(const plot of remains) for(const w of plot.ruins) {
     const end=(u:number)=>P(w.x+Math.cos(w.ry)*u,w.z-Math.sin(w.ry)*u);
     ctx.moveTo(...end(-w.L/2));
     if(w.open) {

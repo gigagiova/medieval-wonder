@@ -302,3 +302,36 @@ to drive four phase offsets, with wrist and hock bends during the swing.
 Local steering follows the principle of [Reynolds’ wander](https://www.red3d.com/cwr/steer/Wander.html)
 with short ground probes and a home radius. Three animals at most are active.
 The six coat variants share two materials. See the [street comparisons](benevento/lanes/README.md).
+
+## Animal portraits and occupied ruins
+
+The lane animals use the same hair, iris and final light functions as the
+residents in `src/people/portrait-light.ts`. Fur uses a lower amplitude
+than long combed hair. The blue channel of the two 512 px WebP maps carries
+pigment, with the first two channels reserved for short and long fibres.
+See [xatlas](https://github.com/jpcy/xatlas) for the UV parametrisation.
+The painter in `tools/anso/groom.py` works on the continuous surface in
+object space before the charts split the final vertices.
+
+Run `python tools/animals.py` with NumPy, SciPy, VTK, xatlas and Pillow.
+The models are original sculpts. Cupped and folded ears share a distance
+field with the head. [Flying Edges](https://vtk.org/doc/nightly/html/classvtkFlyingEdges3D.html)
+extracts the surface and [quadric decimation](https://vtk.org/doc/nightly/html/classvtkQuadricDecimation.html)
+produces both meshes before the lid and nose details are fitted. The eyes
+have mirrored coordinates and opposite winding. `npx tsx tools/check-lanes.ts`
+checks for forward-facing iris vertices on each side and exercises both
+meshes. The near meshes have 13,788 and 13,356 triangles. Each distance
+mesh has 2,876. No surface extraction or coat baking runs in the game.
+
+The building rules follow the subdivision principle in the
+[CityEngine shape grammar reference](https://doc.arcgis.com/en/cityengine/latest/cga/cityengine-cga-introduction.htm).
+One footprint sets the ridge, eaves and adjoining walls. Sampling the wall
+cross-section along that footprint produces a closed top and broken ends
+without constructing courses of disconnected solid blocks. An actual gap
+across the footing, with two collision pieces, marks each door. The map
+draws the same line break. Roof fragments get a tile surface, timber
+underside and exposed rafters. The collision representation simplifies the
+battered faces to their footprints. The loose chips and high rafters are
+decorative. The distant silhouette omits small corner remnants.
+
+See the [street comparisons](benevento/courts/README.md) for checks.

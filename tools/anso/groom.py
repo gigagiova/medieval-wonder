@@ -261,6 +261,10 @@ class Groom:
                     noise, ((coords + t * tangent) * freq).T, order=1, mode="grid-wrap"
                 )
             tex[:, :, channel][mask] = (val - val.mean()) / max(0.001, val.std())
+        self.finish(tex, mask, coords)
         nearest = ndimage.distance_transform_edt(~mask, return_distances=False, return_indices=True)
         pixels = tex[tuple(nearest)]
         Image.fromarray(np.clip(128 + pixels * 43, 0, 255).astype(np.uint8)).save(path, lossless=True)
+
+    def finish(self, tex, mask, coords):
+        """Portraits keep the skin distance in blue. Other coats can paint this channel."""

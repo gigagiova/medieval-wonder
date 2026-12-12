@@ -5,9 +5,10 @@ import { MAT, SMALL, type MatName } from '../materials';
 import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
 import { curtainRepairs } from '../arch/patina';
-import { reseedKit } from '../arch/kit';
+import {fragment} from '../arch/remains';
+import { Acc, reseedKit } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
-import { reseedShapes, ruin, arcadeGeo, archRings, quoinBox, pyramidRoof, wellHead, fallenDrum } from '../shapes';
+import { reseedShapes, ruin, arcadeGeo, archRings, quoinBox, pyramidRoof, wellHead } from '../shapes';
 import { fastTerrain } from '../displace';
 import { torch, brazier } from '../lights';
 import { WALL700, BOUNDS, insideness, GEO_TOWERS, type P2 } from './geo';
@@ -258,11 +259,6 @@ function gateway(b: Builder, g: GateSpec) {
 // ---------------------------------------------------------------- gardens, vines, pens, ruins
 function plot(b: Builder, p: PlotData) {
   reseedShapes(p.seed); reseedKit(p.seed + 1);
-  const rand = rng(p.seed + 2);
-  const R = (a: number, c: number) => a + (c - a) * rand();
-  const P = p.pts;
-  let cx = 0, cz = 0;
-  for (const [x, z] of P) { cx += x / P.length; cz += z / P.length; }
   // A garden of the plan with lanes or open ground beside it: rubble walls on those sides.
   if (p.walls) plotWalls(b, p);
   // The open cells: what the period kept in them (plotfill.ts, docs/benevento/OPEN-GROUND.md).
@@ -270,100 +266,17 @@ function plot(b: Builder, p: PlotData) {
     buildPlan(b, planPlot(p), p.seed);
     return;
   }
-  const fence = !p.walls && (p.kind === 'orto' || p.kind === 'stabulum' || p.kind === 'vinea');
-  if (fence) {
-    // Wattle on stakes, set a little inside the plot edge, with gaps for gates.
-    for (let k = 0; k < P.length; k++) {
-      const a = P[k], c = P[(k + 1) % P.length];
-      const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (L < 1.2) continue;
-      const gap = rand() < 0.5 || k === 0 ? R(0.2, 0.7) : -1;
-      const ry = Math.atan2(c[0] - a[0], c[1] - a[1]) - Math.PI / 2;
-      const ix = (cx - (a[0] + c[0]) / 2), iz = (cz - (a[1] + c[1]) / 2), il = Math.hypot(ix, iz) || 1;
-      const off = 0.6;
-      const seg = (t0: number, t1: number) => {
-        if (t1 - t0 < 0.05) return;
-        const len = (t1 - t0) * L, tm = (t0 + t1) / 2;
-        const x = a[0] + (c[0] - a[0]) * tm + (ix / il) * off, z = a[1] + (c[1] - a[1]) * tm + (iz / il) * off;
-        const h = p.kind === 'stabulum' ? 1.15 : 0.9;
-        b.box('wood', len, h, 0.09, x, -0.1, z, ry, true, 0, R(-0.04, 0.04));
-        if (b.mode === 'collide') return;
-        for (let s = 0; s <= len; s += R(1.1, 1.6)) {
-          const t = t0 + (s / L);
-          b.box('wood', 0.07, h + 0.25, 0.07, a[0] + (c[0] - a[0]) * t + (ix / il) * off, -0.2, a[1] + (c[1] - a[1]) * t + (iz / il) * off, R(0, 3), false, R(-0.08, 0.08), R(-0.08, 0.08));
-        }
-      };
-      if (gap > 0 && L > 3) { const gw = 1.4 / L; seg(0, gap - gw / 2); seg(gap + gw / 2, 1); } else seg(0, 1);
-    }
-  }
+  // These small enclosed yards are the only unplanned plot kinds.
   if (p.kind === 'cortis') { yardWalls(b, p); yardThings(b, p); }
-  if (p.kind === 'hortulus') { yardWalls(b, p, true); if (b.mode !== 'collide') hortulus(b, p); return; }
-  if (p.kind === 'orto' || p.kind === 'stabulum') yardThings(b, p);
-  if (b.mode === 'collide' && p.kind !== 'ruina') return;
-  // Interior: rows of beds in the gardens, vine stakes, a shed in the pens,
-  // Roman walls and fallen drums among weeds in the ruins.
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const inside = (x: number, z: number) => {
-    let c = false;
-    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-      const a = P[i], q = P[j];
-      if ((a[1] > z) !== (q[1] > z) && x < ((q[0] - a[0]) * (z - a[1])) / (q[1] - a[1]) + a[0]) c = !c;
-    }
-    return c;
-  };
-  const ang = R(0, Math.PI), ca = Math.cos(ang), sa = Math.sin(ang);
-  if (p.kind === 'orto') {
-    for (let u = -60; u < 60; u += 1.6) {
-      // Beds along one direction across the plot.
-      let run: number[] = [];
-      for (let v = -60; v <= 60; v += 1.0) {
-        const x = cx + ca * u - sa * v, z = cz + sa * u + ca * v;
-        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
-        if (inside(x, z) && inside(x + ca * 0.9, z + sa * 0.9) && inside(x - ca * 0.9, z - sa * 0.9)) run.push(v);
-        else if (run.length) { bed(run); run = []; }
-      }
-      if (run.length) bed(run);
-      function bed(r: number[]) {
-        if (r.length < 2) return;
-        const v0 = r[0] + 0.5, v1 = r[r.length - 1] - 0.5, vm = (v0 + v1) / 2;
-        const x = cx + ca * u - sa * vm, z = cz + sa * u + ca * vm;
-        b.box('ground', 0.85, 0.18, v1 - v0, x, -0.08, z, -ang, false);
-      }
-    }
-  } else if (p.kind === 'vinea') {
-    for (let u = -60; u < 60; u += 1.9) for (let v = -60; v <= 60; v += 1.3) {
-      const x = cx + ca * u - sa * v, z = cz + sa * u + ca * v;
-      if (x < x0 || x > x1 || z < z0 || z > z1 || !inside(x, z)) continue;
-      b.box('wood', 0.06, R(1.2, 1.6), 0.06, x, -0.1, z, R(0, 3), false, R(-0.1, 0.1), R(-0.1, 0.1));
-    }
-  } else if (p.kind === 'stabulum') {
-    // A lean-to shed of planks against one side.
-    const a = P[0], c = P[1 % P.length];
-    const mx = (a[0] + c[0]) / 2 + (cx - (a[0] + c[0]) / 2) * 0.25, mz = (a[1] + c[1]) / 2 + (cz - (a[1] + c[1]) / 2) * 0.25;
-    const ry = Math.atan2(c[0] - a[0], c[1] - a[1]) - Math.PI / 2;
-    b.box('wood', 3.2, 2.0, 0.1, mx, -0.1, mz, ry);
-    b.box('roof', 3.6, 0.08, 2.2, mx + Math.cos(ry) * 0 + (cx - mx) * 0.1, 2.0, mz + (cz - mz) * 0.1, ry, false, 0.25);
-  } else if (p.kind === 'ruina') {
-    // Walls of a Roman house still standing to a few metres, its rooms full of weeds.
-    const n = 2 + Math.floor(rand() * 3);
-    for (let k = 0; k < n; k++) {
-      const x = R(x0 + 2, x1 - 2), z = R(z0 + 2, z1 - 2);
-      if (!inside(x, z)) continue;
-      ruin(b, rand() < 0.5 ? 'brick' : 'rubble', R(3, 8), R(1.2, 4.2), 0.6, x, -0.3, z, ang + (rand() < 0.5 ? 0 : Math.PI / 2), 0.7);
-    }
-    if (b.mode !== 'collide' && rand() < 0.6) {
-      const x = R(x0 + 2, x1 - 2), z = R(z0 + 2, z1 - 2);
-      if (inside(x, z)) fallenDrum(b, x, z, R(0.3, 0.45), R(0.8, 2), R(0, 3));
-    }
-  }
+  if (p.kind === 'hortulus') { yardWalls(b, p, true); if (b.mode !== 'collide') hortulus(b, p); }
 }
 
 /**
  * Rubble walls a little over head height on the edges of a drawn open cell that face a lane
- * or open ground (p.walls), with a coping of flat stones and one gate on the longest of them.
+ * or open ground (p.walls), with one gate on the longest of them.
  */
 function plotWalls(b: Builder, p: PlotData) {
+  const masonry=new Acc();
   const r = rng(p.seed * 7 + 5);
   const P = p.pts, T = 0.45, n = P.length;
   // Gardens, vines, orchards and meadows behind a dry-stone wall a little under eye height
@@ -387,18 +300,18 @@ function plotWalls(b: Builder, p: PlotData) {
     const seg = (t0: number, t1: number) => {
       if (t1 - t0 < 0.05) return;
       const tm = (t0 + t1) / 2;
-      flat(b, 'rubble', (t1 - t0) * L + T, h, T, a[0] + (c[0] - a[0]) * tm + ox, -0.3, a[1] + (c[1] - a[1]) * tm + oz, ry);
-      if (b.mode === 'collide') return;
-      flat(b, 'slab', (t1 - t0) * L + T + 0.05, 0.08, T + 0.1, a[0] + (c[0] - a[0]) * tm + ox, h - 0.3, a[1] + (c[1] - a[1]) * tm + oz, ry, false);
+      fragment(b,masonry,{x:a[0]+(c[0]-a[0])*tm+ox, z:a[1]+(c[1]-a[1])*tm+oz,
+        L:(t1-t0)*L+.12, h:h-.22,ry,profile:'boundary',open:0,brick:false},T);
     };
     if (k === gateK && L > 3) {
       const g = 1.4 / L, t = 0.5 + (r() - 0.5) * Math.max(0, 1 - g - 1.2 / L);
       seg(0, t - g / 2); seg(t + g / 2, 1);
     } else seg(0, 1);
   }
+  masonry.flush(b);
 }
 
-/** A plain box (12 triangles, not tessellated): the yard and garden walls are many and low. */
+/** A plain box (12 triangles, not tessellated): beds, troughs and woodwork. */
 function flat(b: Builder, m: MatName, w: number, h: number, d: number, x: number, y: number, z: number, ry = 0, collide = true, rx = 0, rz = 0) {
   b.geo(m, new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, ry, collide, rx, rz, true);
 }
@@ -409,6 +322,7 @@ function flat(b: Builder, m: MatName, w: number, h: number, d: number, x: number
  * then a tiled coping over it); the house's own front closes the fourth side.
  */
 function yardWalls(b: Builder, p: PlotData, all = false) {
+  const masonry=new Acc();
   const r = rng(p.seed * 7 + 3);
   const P = p.pts, T = 0.45;
   const h = 1.9 + r() * 0.7;
@@ -426,10 +340,8 @@ function yardWalls(b: Builder, p: PlotData, all = false) {
       if (t1 - t0 < 0.05) return;
       const tm = (t0 + t1) / 2;
       const hh = h * (k === 0 ? 1 : 0.92);
-      flat(b, 'rubble', (t1 - t0) * L, hh, T, a[0] + (c[0] - a[0]) * tm + ox, -0.3, a[1] + (c[1] - a[1]) * tm + oz, ry);
-      if (b.mode === 'collide') return;
-      // A coping of flat stones.
-      flat(b, 'slab', (t1 - t0) * L + 0.05, 0.08, T + 0.1, a[0] + (c[0] - a[0]) * tm + ox, hh - 0.3, a[1] + (c[1] - a[1]) * tm + oz, ry, false);
+      fragment(b,masonry,{x:a[0]+(c[0]-a[0])*tm+ox, z:a[1]+(c[1]-a[1])*tm+oz,
+        L:(t1-t0)*L+.12, h:hh-.22,ry,profile:'boundary',open:0,brick:false},T);
     };
     if (k === 0 && L > 2.2) {
       // The gate: 1.2 m, somewhere along the street wall.
@@ -441,6 +353,7 @@ function yardWalls(b: Builder, p: PlotData, all = false) {
       flat(b, 'wood', 1.15, 1.75, 0.07, hx + ox * 2 + (cx - mx) / il * 0.5, -0.2, hz + oz * 2 + (cz - mz) / il * 0.5, ry + Math.PI / 2 - 0.3 + r() * 0.3, false);
     } else seg(0, 1);
   }
+  masonry.flush(b);
 }
 
 /**
@@ -849,6 +762,26 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
       const A1 = Y(cx + Math.cos(a0) * r, cz + Math.sin(a0) * r, h), B1 = Y(cx + Math.cos(a1) * r, cz + Math.sin(a1) * r, h);
       tri(walls, A0, B1, B0); tri(walls, A0, A1, B1);
       tri(walls, A1, Y(cx, cz, h), B1);
+    }
+  }
+  // Keep the broken silhouettes when the streamed interiors disappear.
+  // One gable and two sloping sides, open at the street end.
+  for (const p of it.plots) for (const room of planPlot(p).shells) {
+    const {x,z,w,d,h,ry,roof}=room;
+    if (h < 3) continue;
+    const c=Math.cos(ry), s=Math.sin(ry);
+    const at=(u:number,v:number,y:number)=>Y(x+c*w*u+s*d*v,z-s*w*u+c*d*v,y);
+    inside=at(0,0,1);
+    const ridge=at(0,-.5,h+w*.21);
+    const foot=at(-.5,-.5,-.4), last=at(.5,-.5,-.4);
+    tri(walls,foot,last,ridge);
+    for (const sign of [-1,1]){
+      const u=.5*sign, a=sign<0?foot:last, b=at(u,-.5,h);
+      const low=at(u,.5,-.4), high=at(u,.5,sign*roof>0?h*.76:1.1);
+      tri(walls,a,b,ridge);
+      tri(walls,a,b,low);
+      tri(walls,b,low,high);
+      if(sign*roof>0)tri(roofs,ridge,b,at(u,-.5+.65*Math.abs(roof),h-.65));
     }
   }
   return { walls, roofs };

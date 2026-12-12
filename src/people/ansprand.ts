@@ -1,3 +1,4 @@
+import { portraitLight, portraitPaint } from './portrait-light';
 import * as T from 'three';
 import type { ResidentAssets } from './assets';
 import { withAtmos } from '../npc/rig';
@@ -55,28 +56,7 @@ const portrait = /* glsl */ `
  uniform vec3 uSkin, uHair, uIris;
  uniform sampler2D uFibres;
  uniform float uFeminine, uYears;
- float spot(vec2 d,vec2 r) {
-   vec2 q=d/r;
-   return 1.-smoothstep(0.,1.,dot(q,q));
- }
- vec3 paintEye() {
-   // Physical eye shell in lid space. Keep the corneal highlight off
-   // the eyelid and let the upper rim cast a warm, soft shadow.
-   vec2 q=(vDetail-uGaze)*vec2(.91,1.);
-   float r=length(q);
-   float width=clamp(fwidth(r),.12,1.);
-   float light=1.-smoothstep(-4.,4.,q.y);
-   vec3 iris=mix(vec3(.023,.046,.084),uIris,light);
-   iris*=.92+.1*sin(21.*atan(q.y,q.x)+r*.9);
-   iris=mix(iris,vec3(.012,.018,.032),smoothstep(3.7,5.1,r));
-   iris=mix(vec3(.004,.003,.009),iris,smoothstep(2.55-width*.45,2.55+width*.45,r));
-   vec3 white=mix(vec3(.80,.664,.49),vec3(.37,.17,.10),smoothstep(5.,14.,r));
-   vec3 paint=mix(iris,white,smoothstep(5.2-width*.5,5.2+width*.5,r));
-   paint*=1.-.72*smoothstep(-1.,4.,vDetail.y);
-   float glint=spot(q-vec2(-1.65,1.75),vec2(1.32,1.17));
-   glint+=.6*spot(q-vec2(1.2,2.),vec2(.64));
-   return paint + vec3(2.,1.92,1.76)*glint;
- }
+ ${portraitPaint}
  vec3 paintFace(vec3 normal){
    vec3 p=vPoint;
    float a=abs(p.x);
@@ -85,14 +65,7 @@ const portrait = /* glsl */ `
      // Keep the distant mesh independent of the fine UV layout.
      vec3 map=vDetail.x<0.?vec3(.5,.5,1.):texture2D(uFibres,vDetail).rgb;
      vec2 fibres=map.rg-.5;
-     float sheen=dot(normal,normalize(vec3(-.39,.63,.51)));
-     float brush=dot(fibres,vec2(.81,.61));
-     float grain=smoothstep(.04,.30,brush);
-     vec3 locks=uHair*(.84+brush);
-     locks+=uHair*(.17+.30*grain)*smoothstep(.36,.99,sheen);
-     if(vInk.z>3.5)locks*=vInk.z<4.5?vec3(.56,.53,.60):vec3(.86,.82,.82);
-     locks*=1.-.78*vInk.x;
-     locks+=vec3(.038,.025,.019)*grain*smoothstep(-.32,.76,sheen)*(1.-vInk.x);
+     vec3 locks=portraitHair(normal,fibres,uHair,vInk.z,vInk.x);
      // Blue encodes distance from the skin to the hair surface in 7 mm.
      // The filaments break up the edge without transparent polygons.
      float width=vInk.z<3.5?.72:vInk.z<4.5?.19:.55;
@@ -100,7 +73,7 @@ const portrait = /* glsl */ `
      vec3 root=uSkin*vec3(.38,.141,.070);
      return mix(locks,root,edge*(vInk.z<3.5?.64:.45));
    }
-   if(vInk.z>.5)return paintEye();
+   if(vInk.z>.5)return paintEye(vDetail,uGaze,uIris,vec3(.80,.664,.49),1.,1.);
    vec2 xy=vec2(a,p.y+uFeminine*7.);
    float front=smoothstep(54.,86.,p.z);
    float cheek=spot(xy-vec2(46.,-24.),vec2(32.,21.))*front;
@@ -228,20 +201,10 @@ export class SculptedPortrait {
           '#include <opaque_fragment>',
           `
         vec3 colour=paintFace(normal);
-        vec3 N=inverseTransformDirection(normal,viewMatrix);
-        float facing=abs(dot(normal,normalize(vViewPosition)));
-        float tilt=dot(N,normalize(vec3(-.41,.78,.47)));
-        float wash=smoothstep(-.48,.54,tilt);
-        vec3 hue=mix(vec3(.56,.58,.91),vec3(1.12,1.02,.88),wash);
-        vec3 light=hue*(.27+.61*reflectedLight.indirectDiffuse)+.93*reflectedLight.directDiffuse;
-        vec3 dye=colour*light;
         float hair=step(1.5,vInk.z);
         float eyes=step(.5,vInk.z)-hair;
-        float gloss=pow(max(0.,dot(normal,normalize(vec3(-.38,.47,.76)))),14.);
-        dye+=vec3(.087,.044,.024)*gloss*(1.-vInk.x)*(1.-eyes)*(.42+.39*hair);
-        float contour=pow(clamp(1.-facing,0.,1.),2.75);
-        vec3 edge=mix(vec3(.035,.008,.004),vec3(.061,.109,.178),smoothstep(-.4,.7,N.y-.54*N.x));
-        outgoingLight=dye*(.77+.33*wash)+edge*contour*(1.-.95*vInk.x)*(1.-.5*hair);
+        float occlusion=vInk.x;
+        ${portraitLight}
         #include <opaque_fragment>`,
         );
     };

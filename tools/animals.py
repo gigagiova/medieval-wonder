@@ -1,197 +1,629 @@
-"""Bake the lane animals. Python with numpy and vtk. Units here are mm for the dog,
-half mm for the cat. +Y up, +Z nose. Output quantised rest meshes, one draw each."""
-from pathlib import Path
+"""Portrait sculpts for Benevento's lane animals.
+
+Run with numpy, scipy, vtk, xatlas and Pillow. All commands below work in
+sculpt units (1 mm on the hound). Y is up and Z points toward the nose.
+"""
+
+import base64
 import json
+from pathlib import Path
+
 import numpy as np
+from scipy import ndimage
+from scipy.interpolate import PchipInterpolator
 import vtk
 from vtk.util.numpy_support import numpy_to_vtk, vtk_to_numpy
+from anso.groom import Groom
+
+OUT = Path(__file__).parents[1] / "public/models/animals"
+OUT.mkdir(exist_ok=True)
+
+
+def smooth(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def unit(v):
+    return v / np.maximum(1e-9, np.linalg.norm(v, axis=-1, keepdims=True))
+
+
+class Wax:
+    def __init__(self):
+        self.origin = np.array([-205, -28, -806])
+        self.step = 2.5
+        self.field = np.full((580, 380, 166), 180, dtype="f")
+
+    def stroke(self, a, b, blend=18, scale=(1, 1, 1), cut=False):
+        a, b = np.asarray(a), np.asarray(b)
+        scale = np.asarray(scale)
+        pad = (max(a[3], b[3]) + blend + 6) * scale
+        low = np.maximum(0, np.floor((np.minimum(a[:3], b[:3]) - self.origin - pad) / self.step).astype(int))
+        high = np.minimum(
+            self.field.shape[::-1],
+            np.ceil((np.maximum(a[:3], b[:3]) - self.origin + pad) / self.step).astype(int),
+        )
+        box = tuple(slice(l, h) for l, h in zip(low[::-1], high[::-1]))
+        view = self.field[box]
+        z, y, x = np.ogrid[box]
+        p = [(axis * self.step + o - i) / s for axis, o, i, s in zip([x, y, z], self.origin, a, scale)]
+        d = (b[:3] - a[:3]) / scale
+        t = np.clip(sum(i * j for i, j in zip(p, d)) / max(1, d @ d), 0, 1)
+        sdf = np.sqrt(sum((i - j * t) ** 2 for i, j in zip(p, d))) - a[3] - (b[3] - a[3]) * t
+        signed = -view if cut else view
+        merged = np.minimum(signed, sdf) - np.maximum(blend - np.abs(signed - sdf), 0) ** 2 / (4 * blend)
+        view[:] = -merged if cut else merged
+
+    def mass(self, x, y, z, w, h, d, k=20, cut=False):
+        p = (x, y, z, w)
+        self.stroke(p, p, k, (1, h / w, d / w), cut)
+
+    def sweep(self, knots, k=12, scale=(1, 1, 1), cut=False):
+        for a, b in zip(knots, knots[1:]):
+            self.stroke(a, b, k, scale, cut)
+
+    def pinna(self, side, cat):
+        # One continuous sheet in the distance field. The lateral axis
+        # describes the width of the leaf and the other its cup or fold.
+        box = np.s_[432:505, 221:350, 6:159]
+        z, y, x = np.ogrid[box]
+        x = (self.origin[0] + x * self.step) * side
+        z = self.origin[2] + z * self.step
+        y = self.origin[1] + y * self.step
+        if cat:
+            # Root behind the orbit, wide at the base, sloping out from
+            # the temple. The margin rolls forward on either side.
+            t = np.clip((y - 657) / (147 + side * 6), 0, 1)
+            u = x - (62 + 54 * t + side * t * 7 + 9 * np.sin(3.5 * t))
+            span = 50 * np.sqrt(1 - t**1.9) * (1 - 0.59 * t) + 3
+            v = np.clip(u / span, -1, 1)
+            back = 353 - 8 * t + 19 * t * t - 0.52 * u
+            cup = (44 * v * v - 14) * (1 - t**1.55)
+            rim = 6 * smooth(abs(v), 0.76, 1) * (1 - t * t)
+            depth = z - back - cup - rim
+            sdf = np.maximum.reduce(
+                np.broadcast_arrays(
+                    abs(u) - span, abs(depth) - (9 + rim * 0.62 - 5 * t), 657 - y, y - 804 - side * 6
+                )
+            )
+            # Fade into the skull only at the root.
+            blend = 5 + 18 * (1 - t) ** 3
+        else:
+            # Short, forward-breaking ear. Sweep a tapered leaf down
+            # over the temple from a high curved fold to a rounded point.
+            t = np.clip((706 - y) / (107 + 10 * side), 0, 1)
+            v = z - (354 + 65 * t - 16 * np.sin(3 * t))
+            span = 48 * np.sqrt(1 - t**1.46) + 4
+            u = np.clip(v / span, -1, 1)
+            arc = 106 + 3 * t + 21 * np.sin(t * 3.08) + side * 4 * t
+            depth = x - arc + v * 0.37 + 14 * u * u * (1 - t)
+            sdf = np.maximum.reduce(
+                np.broadcast_arrays(abs(v) - span, abs(depth) - (12 - 6 * t), 599 - 10 * side - y, y - 706)
+            )
+            blend = 11
+            self.sweep(
+                [(side * 65, 687, 352, 34), (side * 91, 704, 356, 24), (side * 109, 696, 360, 18)],
+                14,
+                (1, 0.86, 1.52),
+            )
+        view = self.field[box]
+        view[:] = np.minimum(view, sdf) - np.maximum(blend - np.abs(view - sdf), 0) ** 2 / (4 * blend)
+
+    def sculpt(self, cat):
+        m, s = self.mass, self.sweep
+        # Different lines of action. The hound's deep breast turns up into
+        # a tucked loin, the cat carries its long spine lower in front.
+        m(0, 419, -220, 93 if cat else 107, 116, 136)
+        m(0, 433, -40, 80 if cat else 89, 94, 214, 50)
+        m(0, 392, 116, 95 if cat else 108, 133 if cat else 158, 171, 45)
+        m(0, 405, 212, 83, 122, 99, 42)
+        s([(0, 454, 183, 109), (0, 514, 255, 91), (0, 596, 333, 81)], 51, (0.83, 1, 1))
+        # Change the shape of the feathering down the tail.
+        if cat:
+            rail = [
+                (0, 471, -288, 35),
+                (0, 506, -374, 35),
+                (0, 605, -437, 39),
+                (4, 735, -455, 41),
+                (25, 810, -498, 37),
+                (38, 829, -561, 34),
+                (34, 799, -612, 27),
+                (29, 772, -620, 13),
+            ]
+        else:
+            rail = [
+                (0, 469, -300, 44),
+                (0, 442, -389, 38),
+                (5, 370, -466, 37),
+                (9, 300, -531, 35),
+                (8, 268, -624, 30),
+                (1, 279, -677, 19),
+                (-4, 316, -720, 5),
+            ]
+            for j in range(5):
+                s(
+                    [
+                        (5, 438 - 41 * j, -378 - 54 * j, 24 - j * 2),
+                        (3, 367 - 35 * j, -410 - 54 * j, 21 - j * 2),
+                        (2, 335 - 29 * j, -446 - 53 * j, 4),
+                    ],
+                    12,
+                    (0.72, 1, 1),
+                )
+        q = np.linspace(0, len(rail) - 1, 26)
+        s(PchipInterpolator(np.arange(len(rail)), rail)(q), 11)
+        for d in [-1, 1]:
+            x = d * (56 if cat else 66)
+            m(x, 380, 183, 52 if cat else 58, 130, 64, 34)
+            s(
+                [
+                    (x, 380, 192, 54),
+                    (x, 264, 153, 36),
+                    (x, 209, 172, 27),
+                    (x, 104, 205, 20),
+                    (x, 69, 208, 21),
+                    (x, 38, 228, 22),
+                ],
+                17,
+            )
+            m(x, 377, -213, 57 if cat else 66, 131, 98, 32)
+            s(
+                [
+                    (x, 365, -220, 70),
+                    (x, 287, -157, 55),
+                    (x, 218, -207, 35),
+                    (x, 152, -259, 24),
+                    (x, 122, -254, 20),
+                    (x, 55, -237, 18),
+                    (x, 34, -219, 23),
+                ],
+                19,
+                (0.86, 1, 1),
+            )
+            for z in (233, -211):
+                m(x, 31, z, 34, 29, 44, 12)
+                for dx in (-20, 0, 20):
+                    m(x + dx, 20, z + 34 - abs(dx) * 0.46, 15, 21, 23, 5)
+        # A single sweeping line from breastbone to throat.
+        s([(0, 520, 239, 65), (0, 433, 263, 49), (0, 341, 262, 35)], 33, (1.33, 1, 1))
+        # Occiput and frontal plane. Leave a step between the brow and
+        # the nose bridge. The jaw recedes under the whisker pads.
+        m(0, 642, 369, 118 if cat else 101, 104 if cat else 101, 112, 27)
+        m(0, 587, 415, 78 if cat else 71, 60, 65 if cat else 87, 34)
+        m(0, 559, 453 if cat else 491, 42 if cat else 46, 27, 47 if cat else 69, 15)
+        if cat:
+            s([(0, 642, 449, 31), (0, 622, 480, 22), (0, 603, 507, 18)], 14, (1, 1, 1))
+        else:
+            s([(0, 635, 440, 44), (0, 604, 501, 38), (0, 602, 552, 35)], 19, (1.14, 0.89, 1))
+        for d in [-1, 1]:
+            m(56 * d, 606, 418, 51 if cat else 42, 48, 55, 27)
+            s(
+                [
+                    (d * 54, 604, 422, 40),
+                    (d * 31, 588, 477, 29),
+                    (d * 19, 587, 495 if cat else 542, 27 if cat else 32),
+                ],
+                14,
+                (1, 0.91, 1),
+            )
+            s(
+                [(d * 24, 667, 451, 18), (d * 54, 678 + (d + 1) * 2, 446, 17), (d * 86, 668, 416, 19)],
+                16,
+                (1, 0.86, 1),
+            )
+            # Broad zygomatic arch, narrowing under the ear.
+            if cat:
+                m(d * 80, 618, 376, 43, 56, 79, 26)
+            self.pinna(d, cat)
+            # Recess the eye before the raised lid is fitted.
+            m(d * 54, 645, 464, 25, 19, 13, 11, True)
+        self.field = ndimage.gaussian_filter(self.field, 0.91)
+
+    def extract(self):
+        grid = vtk.vtkImageData()
+        grid.SetOrigin(*self.origin)
+        grid.SetDimensions(*self.field.shape[::-1])
+        grid.SetSpacing(*([self.step] * 3))
+        grid.GetPointData().SetScalars(numpy_to_vtk(self.field.ravel()))
+        surface = vtk.vtkFlyingEdges3D()
+        surface.SetInputData(grid)
+        surface.ComputeNormalsOff()
+        surface.SetValue(0, 0)
+        largest = vtk.vtkPolyDataConnectivityFilter()
+        largest.SetInputConnection(surface.GetOutputPort())
+        largest.SetExtractionModeToLargestRegion()
+        largest.Update()
+        self.surface = largest.GetOutput()
+
+    def reduce(self, budget):
+        reducer = vtk.vtkQuadricDecimation()
+        reducer.SetInputData(self.surface)
+        reducer.SetTargetReduction(1 - budget / self.surface.GetNumberOfCells())
+        reducer.Update()
+        poly = reducer.GetOutput()
+        normal = vtk.vtkPolyDataNormals()
+        normal.SetInputData(poly)
+        normal.SplittingOff()
+        normal.ConsistencyOn()
+        normal.AutoOrientNormalsOn()
+        normal.Update()
+        surf = normal.GetOutput()
+        points = vtk_to_numpy(surf.GetPoints().GetData()).copy()
+        points[:, 1] = np.maximum(points[:, 1], 0.5)
+        tri = vtk_to_numpy(surf.GetPolys().GetConnectivityArray()).reshape(-1, 3).copy()
+        normals = vtk_to_numpy(surf.GetPointData().GetNormals()).copy()
+        return points, tri, normals
+
+
+def markings(points, cat, rough=0):
+    x, y, z = points.T
+    a = np.abs(x)
+    # Darkness, main coat and milk-white are the three palette stops.
+    cheek = smooth(z, 360, 463) * smooth(y, 535, 605)
+    muzzle = smooth(z, 447, 487) * smooth(y, 626, 594)
+    breast = smooth(z, 238, 312) * smooth(y, 570, 480) * smooth(y, 238, 323)
+    bib = smooth(a + rough * 4, 87 - 14 * np.sin(0.036 * y), 35)
+    socks = smooth(y, 109 + 20 * np.sin(0.036 * x) + rough * 8, 62)
+    if cat:
+        # Unequal tapered markings flowing back from the shoulders.
+        paint = 0.02 + 0.10 * np.cos(z * 0.022 + y * 0.009)
+        for k, (start, end, bow, w) in enumerate(
+            [
+                (-271, 371, 28, 21),
+                (-205, 306, 41, 28),
+                (-131, 352, 32, 20),
+                (-56, 300, 27, 24),
+                (-2, 391, 22, 14),
+                (67, 370, 44, 30),
+                (158, 302, 66, 23),
+                (210, 421, 34, 15),
+            ]
+        ):
+            t = smooth(y, end - 20, 516)
+            curve = start - bow * (1 - t) ** 1.55 + 16 * np.sin(0.02 * y + k * 0.74) + rough * 4
+            paint -= 0.5 * smooth(abs(z - curve), w * t + 7, 2) * t * smooth(z, -360, -304)
+        paint = np.minimum(paint, -0.4 * smooth(y, 459, 537) * smooth(z, 250, 174))
+        # Rings turn around the curved tail and break at its dark tip.
+        tail = smooth(-z, 327, 407)
+        paint = (1 - tail) * paint + tail * (
+            -0.16
+            - 0.62 * smooth(np.sin(0.053 * (0.75 * y - 0.87 * z) + 0.014 * x), -0.16, 0.71)
+            - 0.6 * smooth(-z, 575, 622)
+        )
+        # A forked M on the forehead. Shadows follow each zygomatic arch.
+        brow = smooth(y, 648, 691) * smooth(z, 356, 440)
+        marks = smooth(abs(a - 0.35 * (y - 650) - 7 + rough * 1.9), 15, 2) + smooth(
+            abs(a + 0.21 * (y - 673) - 45 + rough * 2), 14, 1
+        )
+        paint -= 0.62 * brow * marks
+        for k in range(2):
+            line = 642 - 23 * k - 0.53 * (a - 58) + 0.010 * (a - 74) ** 2
+            paint -= 0.58 * smooth(abs(y - line + rough * 2), 12, 2) * smooth(a, 53, 79) * cheek
+        paint -= 0.75 * smooth(y, 730, 793) * smooth(a, 58, 96)
+        paint += 0.34 * smooth(abs(y - 624 + 0.22 * (a - 55)), 14, 5) * cheek
+    else:
+        saddle = smooth(y + 44 * np.cos(0.014 * z) + 0.26 * z + rough * 6, 347, 410) * smooth(z, 243, 88)
+        saddle = np.maximum(saddle, smooth(-z, 335, 430) * smooth(-z, 689, 584) * smooth(y, 293, 355))
+        paint = 0.07 - 0.83 * saddle
+        paint -= 0.82 * smooth(a, 95, 124) * smooth(z, 238, 341) * smooth(z, 458, 391) * smooth(y, 470, 552)
+        paint -= 0.39 * smooth(y, 728, 687) * smooth(y, 589, 635) * smooth(z, 413, 452) * smooth(a, 30, 50)
+        paint += (
+            0.51 * smooth(np.hypot((a - 56) * 0.68, y - 676 + 0.07 * (a - 56) + 2 * rough), 18, 6) * cheek
+        )
+        paint += 0.86 * smooth(-z, 619, 669)
+    white = np.maximum.reduce(
+        [
+            socks,
+            breast * bib,
+            muzzle * 0.93,
+            smooth(a + rough * 3, 18 + 7 * np.cos(0.05 * y), 1) * smooth(z, 413, 461) * smooth(y, 735, 652),
+        ]
+    )
+    return np.clip(paint * (1 - white) + white, -1, 1)
+
+
+class Coat(Groom):
+    def __init__(self, cat, v):
+        super().__init__()
+        self.cat = cat
+        x, y, z = v.T
+        head = smooth(z + 0.48 * y, 535, 640)
+        # Bend the hair flow around the eyes, brisket and flanks.
+        dx = np.sign(x) * head * (0.31 + 0.58 * smooth(z, 403, 480))
+        dy = -0.62 - 0.72 * smooth(y, 324, 130) + head * 0.55 * np.tanh((y - 641) / 27)
+        dy += head * 1.49 * smooth(y, 668, 749)
+        dy += smooth(-z, 327, 423) * (1.72 if cat else -0.16)
+        dz = -0.92 + 0.76 * smooth(y, 345, 120) + 0.47 * head
+        self.guides.append(np.column_stack([dx, dy, dz]))
+        self.distance.append(np.zeros(len(v)))
+
+    def finish(self, tex, mask, coords):
+        rough = tex[:, :, 0][mask] * 0.53 + tex[:, :, 1][mask] * 0.54
+        tex[:, :, 2][mask] = markings(coords, self.cat, rough) * 2.94
+
+
+def fabric(name, v, f, n, cat):
+    atlas = Coat(cat, v)
+    return atlas.unwrap(OUT / (name + ".webp"), v / 1000, n, f, 0)
+
+
+class Front:
+    """Project the sculpted lids and lip line onto the final reduced face."""
+
+    def __init__(self, v, f):
+        tri = v[f][np.min(v[f, 1], axis=1) > 439]
+        a, b, c = tri.transpose(1, 0, 2).astype(float)
+        self.a = a
+        self.u = b - a
+        self.w = c - a
+        u, w = self.u, self.w
+        self.det = u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]
+        self.det[np.abs(self.det) < 1.0e-6] = np.nan
+
+    def __call__(self, x, y):
+        a, u, w, d = self.a, self.u, self.w, self.det
+        dx = x - a[:, 0]
+        dy = y - a[:, 1]
+        i = (dx * w[:, 1] - dy * w[:, 0]) / d
+        j = (dy * u[:, 0] - dx * u[:, 1]) / d
+        z = a[:, 2] + i * u[:, 2] + j * w[:, 2]
+        return np.max(z[(i >= 0) & (j >= 0) & (i + j <= 1)])
+
+
+def ambient(wax, v, n):
+    # Cone sampling of the same distance volume that produced the mesh.
+    side = unit(np.cross(n, np.where(abs(n[:, 1:2]) < 0.85, [0, 1, 0], [1, 0, 0])))
+    up = np.cross(n, side)
+    shadow = np.zeros(len(v))
+    for k in range(18):
+        q = (k + 0.5) / 18
+        direction = n * np.sqrt(1 - q) + np.sqrt(q) * (np.sin(k * 2.4) * side + np.cos(k * 2.4) * up)
+        shade = np.zeros(len(v))
+        for dist in (7, 18, 38, 68):
+            grid = (v + n * 1.5 + direction * dist - wax.origin) / wax.step
+            d = ndimage.map_coordinates(wax.field, grid.T[::-1], order=1, mode="constant", cval=128)
+            shade = np.maximum(shade, smooth(d, dist * 0.33, -1) * (1 - dist / 104))
+        shadow += shade / 18
+    return np.clip(shadow, 0, 1)
+
+
+class Portrait:
+    def __init__(self, v, f, n, shadow, cat, atlas):
+        self.skin = Front(v, f)
+        self.cat = cat
+        self.near = atlas is not None
+        if self.near:
+            order, f, uv = atlas
+            v, n, shadow = v[order], n[order], shadow[order]
+        else:
+            uv = np.stack([-np.ones(len(v)), markings(v, cat)], 1)
+        x, y, z = v.T
+        ear = (
+            smooth(y, 692, 737)
+            * smooth(abs(x), 39, 66)
+            * smooth(z + 0.39 * (abs(x) - 77), 332, 349)
+            * smooth(abs(x - np.sign(x) * (75 + 0.42 * (y - 686))), 44, 17)
+            if cat
+            else np.zeros(len(v))
+        )
+        self.v = v.tolist()
+        self.f = f.tolist()
+        self.n = n.tolist()
+        self.uv = uv.tolist()
+        self.ink = np.column_stack([shadow, np.zeros(len(v)), ear]).tolist()
+
+    def strip(self, rings, region, flip=False, closed=True):
+        # The first ring sinks into the sculpt. Each subsequent loop turns
+        # over the lip or lid so the highlight follows the actual contour.
+        segments = len(rings[0])
+        start = len(self.v)
+        for j, ring in enumerate(rings):
+            for i, (p, uv, tone) in enumerate(ring):
+                self.v.append(p)
+                self.uv.append(uv)
+                self.ink.append([0, region, tone])
+                if j and (i or closed):
+                    d = start + j * segments + i
+                    c = start + j * segments + (i - 1) % segments
+                    self.f.extend(
+                        [[c - segments, d - segments, d], [c - segments, d, c]]
+                        if not flip
+                        else [[c - segments, d, d - segments], [c - segments, c, d]]
+                    )
+        v = np.array(self.v[start:])
+        faces = np.array(self.f[-(len(rings) - 1) * (segments - int(not closed)) * 2 :]) - start
+        a, b, c = v[faces].transpose(1, 0, 2)
+        normals = np.zeros_like(v)
+        np.add.at(normals, faces.ravel(), np.repeat(unit(np.cross(b - a, c - a)), 3, axis=0))
+        self.n.extend(unit(normals).tolist())
+
+    def eye(self, side):
+        cat = self.cat
+        cx = 54 if cat else 57
+        cy = 646 if cat else 650
+        hw = 19 if cat else 16
+        hh = 13.2 if cat else 11.5
+        count = 32 if self.near else 14
+        rings = []
+        # Construct a recessed socket, lid fold, dark waterline and the
+        # convex eye itself. UV on the eye is a local iris coordinate.
+        for j, (r, h, tone) in enumerate(
+            [
+                (1.59, 0, 0.3),
+                (1.37, 2, 0.48),
+                (1.22, 5, 0.32),
+                (1.105, 4, 0.05),
+                (1.016, 3.5, 0),
+                (0.987, 3.4, 0),
+                (0.77, 7, 0),
+                (0.44, 10, 0),
+                (0.02, 11.4, 0),
+            ]
+        ):
+            if not self.near and j in (1, 3, 6):
+                continue
+            ring = []
+            for t in np.linspace(0, 2 * np.pi, count, endpoint=False):
+                c, s = np.cos(t), np.sin(t)
+                dx = r * hw * c
+                dy = (
+                    r * hh * s * (1 - 0.26 * abs(c)) * (1 + 0.11 * s)
+                    + dx * (0.12 if cat else -0.025)
+                    + side * 0.05 * dx
+                )
+                x = side * (cx + dx)
+                y = cy + dy
+                support = self.skin(x, y)
+                cap = 465 - 0.35 * dx - 0.065 * dy + h
+                if j == 0:
+                    z = support - 3
+                elif j == 1:
+                    z = max(support + 0.5, cap - 6)
+                elif j == 2:
+                    z = max(support + 1.1, cap)
+                elif j < 5:
+                    z = max(support + 1, cap)
+                else:
+                    z = max(support + 1, cap)
+                ring.append(([x, y, z], [side * dx / hh, dy / hh], tone * (1 - 0.34 * s)))
+            rings.append(ring)
+        split = 5 if self.near else 3
+        self.strip(rings[: split + 1], 1, side < 0)
+        self.strip(rings[split:], 2, side < 0)
+
+    def nose(self):
+        cat = self.cat
+        width, height, cy = (17, 10.8, 604) if cat else (31, 19, 607)
+        rings = []
+        for k, h in [(1.22, -4), (1.08, 0.6), (1, 3), (0.82, 7), (0.62, 11), (0.3, 13), (0.01, 14)]:
+            ring = []
+            for t in np.linspace(0, np.pi * 2, 26 if self.near else 12, endpoint=False):
+                a, b = k * np.cos(t), k * np.sin(t)
+                x = width * a * (1 + (0.42 if cat else 0.18) * b)
+                y = cy + height * (b + (0.15 if cat else 0.08) * abs(a) - 0.12 * np.exp(-a * a * 11))
+                hollow = np.exp(-((abs(a) - 0.69) ** 2 * 30 + (b - 0.05) ** 2 * 22))
+                if cat:
+                    z = self.skin(x, y) + h - hollow * 4
+                else:
+                    # The bridge turns nearly vertical here. A smooth convex
+                    # cap sunk into it avoids folding over the nostrils.
+                    z = 539 + 64 * np.sqrt(max(0, 1 - (k / 1.21) ** 2)) - hollow * 5
+                    if k > 1.2:
+                        z = min(z, self.skin(x, y) - 4)
+                ring.append(([x, y, z], [a, b], 0))
+            rings.append(ring)
+        self.strip(rings, 3)
+
+    def stroke(self, pts, width, region, tone):
+        rings = []
+        for i, p in enumerate(pts):
+            d = unit(pts[min(i + 1, len(pts) - 1)] - pts[max(0, i - 1)])
+            axis = unit(np.array([d[1], -d[0], 0.0]))
+            q = np.cross(axis, d)
+            radius = width * (0.1 + 0.9 * np.sin(np.pi * (i + 0.18) / (len(pts) - 0.64)) ** 0.64)
+            if region == 5:
+                radius = width * (1 - 0.97 * i / (len(pts) - 1))
+            rings.append(
+                [
+                    (p + radius * (axis * np.cos(t) + q * np.sin(t)), [0, 0], tone)
+                    for t in np.linspace(0, 2 * np.pi, 4, endpoint=False)
+                ]
+            )
+        self.strip(rings, region, True)
+
+    def muzzle(self):
+        cat = self.cat
+        chin = 570 if cat else 565
+
+        def points(x, y):
+            return np.column_stack([x, y, [self.skin(a, b) + 0.46 for a, b in zip(x, y)]])
+
+        self.stroke(points([0] * 6, np.linspace(chin, 600, 6)), 1.4 if cat else 1.9, 4, 0)
+        for side in (-1, 1):
+            t = np.linspace(0, 1, 22 if self.near else 8)
+            x = side * (40 if cat else 63) * t
+            y = chin - 4 * np.sin(t * np.pi) + (1 if cat else 4) * t * t + side * t * 1.52
+            self.stroke(points(x, y), 1.24 if cat else 2.1, 4, 0)
+            if not self.near:
+                continue
+            for j in range(4 if cat else 1):
+                y0 = 596 - 4.3 * j
+                x0 = (31 + j % 2 * 9) * side
+                z0 = self.skin(x0, y0)
+                line = []
+                for t in np.linspace(0, 1, 10):
+                    length = 103 if cat else 32
+                    line.append(
+                        [
+                            x0 + side * t * length,
+                            y0 + (42 - 13 * j) * t - 29 * t * t,
+                            z0 - 1 + t * 39 - t * t * (66 if cat else 34),
+                        ]
+                    )
+                self.stroke(np.array(line), 0.55 if cat else 0.39, 5, 0.68)
+
+    def build(self):
+        for side in (-1, 1):
+            self.eye(side)
+        self.nose()
+        self.muzzle()
+        return self
+
+
+def save(name, models):
+    # Two single-draw levels. Coats and facial detail share the same shader.
+    binary = bytearray()
+    views, access, meshes = [], [], []
+
+    def add(a, dtype, code, kind):
+        v = np.asarray(a, dtype)
+        while len(binary) % 4:
+            binary.append(0)
+        views.append(dict(buffer=0, byteOffset=len(binary), byteLength=v.nbytes))
+        binary.extend(v.tobytes())
+        spec = dict(bufferView=len(views) - 1, componentType=code, count=len(v), type=kind)
+        if kind == "VEC3":
+            spec.update(min=v.min(0).tolist(), max=v.max(0).tolist())
+        access.append(spec)
+        return len(access) - 1
+
+    for model in models:
+        attrib = dict(
+            POSITION=add(model.v, "<f4", 5126, "VEC3"),
+            NORMAL=add(model.n, "<f4", 5126, "VEC3"),
+            TEXCOORD_0=add(model.uv, "<f4", 5126, "VEC2"),
+            _INK=add(model.ink, "<f4", 5126, "VEC3"),
+        )
+        idx = add(np.ravel(model.f), "<u2", 5123, "SCALAR")
+        meshes.append(dict(primitives=[dict(attributes=attrib, indices=idx)]))
+        print(name, len(model.v), len(model.f))
+    uri = "data:application/octet-stream;base64," + base64.b64encode(binary).decode()
+    result = dict(
+        asset=dict(version="2.0"),
+        scene=0,
+        scenes=[dict(nodes=[0, 1])],
+        nodes=[dict(mesh=0, name="Figure"), dict(mesh=1, name="Far")],
+        meshes=meshes,
+        buffers=[dict(uri=uri, byteLength=len(binary))],
+        bufferViews=views,
+        accessors=access,
+    )
+    (OUT / (name + ".json")).write_text(json.dumps(result, separators=(",", ":")) + "\n")
+
 
 def bake(cat):
-    step = 3
-    origin = np.array([-190, -24, -830])
-    field = np.ones((528, 320, 128), np.float32)*200
+    name = "cat" if cat else "dog"
+    wax = Wax()
+    wax.sculpt(cat)
+    wax.extract()
+    levels = []
+    for near in [True, False]:
+        v, f, n = wax.reduce(11500 if near else 2300)
+        atlas = fabric(name, v, f, n, cat) if near else None
+        levels.append(Portrait(v, f, n, ambient(wax, v, n), cat, atlas).build())
+    save(name, levels)
 
-    # Compact smooth union. Only evaluate the small box around each stroke.
-    def stroke(a, b, ra, rb, blend=22, scale=(1,1,1)):
-        a,b=np.array(a),np.array(b)
-        pad = max(ra,rb)*np.array(scale)+blend+8
-        low = np.maximum(0, ((np.minimum(a,b)-origin-pad)/step).astype(int))
-        high = np.minimum(field.shape[::-1], ((np.maximum(a,b)-origin+pad)/step).astype(int))
-        box = tuple(slice(l,h) for l,h in zip(low[::-1], high[::-1]))
-        view = field[box]
-        z,y,x = np.ogrid[box]
-        p=[(axis*step+o-i)/s for axis,o,i,s in zip([x,y,z],origin,a,scale)]
-        d=(b-a)/scale
-        t=np.clip(sum(i*j for i,j in zip(p,d))/max(1,d@d),0,1)
-        dist=np.sqrt(sum((i-j*t)**2 for i,j in zip(p,d)))-ra-(rb-ra)*t
-        view[:] = np.minimum(view,dist)-np.maximum(blend-np.abs(view-dist),0)**2/(4*blend)
 
-    def ball(x,y,z,w,h,d,k=24):
-        stroke((x,y,z),(x,y,z),w,w,k,(1,h/w,d/w))
-
-    def path(knots,k=15,s=(1,1,1)):
-        for a,b in zip(knots,knots[1:]):
-            stroke(a[:3],b[:3],a[3],b[3],k,s)
-
-    # Pelvis, tucked waist, rib cage, breast, taper up into the nape.
-    ball(0,417,-221,105,121,137)
-    ball(0,421,-29,93,104,224,54)
-    ball(0,397,134,108,143,167,53)
-    ball(0,400,224,84,112,99,44)
-    path([(0,466,203,99),(0,535,277,83),(0,611,338,70)],52,(.88,1,1))
-    for side in [-1,1]:
-        x=side*64
-        ball(x,382,193,57,134,77,31)
-        path([(x,326,184,47),(x,255,161,34),(x,115,210,21),(x,65,210,22),(x,31,228,23)],14)
-        # rear leg: stifle forward, heel back, short metatarsus
-        ball(x,387,-213,64,126,104,29)
-        path([(x,377,-219,76),(x,284,-151,52),(x,144,-252,25),(x,46,-232,19),(x,32,-215,23)],18,(.8,1,1))
-        for z in [239,-207]:
-            ball(x,28,z,36,29,53,10)
-            for dx in [-19,0,19]: ball(x+dx,19,z+32-abs(dx)*.43,16,20,23,5)
-    path(([(0,465,-295,36),(0,518,-389,29),(0,630,-436,26),(6,752,-454,25),(18,793,-482,23),(27,798,-518,22),(31,780,-542,17)]
-          if cat else [(0,469,-293,42),(0,434,-396,35),(0,313,-484,29),(0,246,-570,23),(0,238,-661,15),(0,269,-708,7)]),16)
-    # Cranial dome, cheeks, jaw and whisker pads.
-    ball(0,635,372,105 if cat else 85,97,103,25)
-    ball(0,582,418,74 if cat else 62,50,65 if cat else 98,25)
-    stroke((0,646,420),(0,614,484 if cat else 546),45,29 if cat else 42,18)
-    for d in [-1,1]:
-        ball(d*51,608,401,51 if cat else 35,54,54)
-        ball(d*22,594,472 if cat else 534,30,29 if cat else 37,32,13)
-        if cat:
-            path([(d*63,682,359,50),(d*100,799,334,4)],12,(1,1,.56))
-        else:
-            path([(d*64,680,351,44),(d*103,651,328,39),(d*117,554,310,14)],9,(.59,1,1.3))
-        if not cat: stroke((d*26,660,456),(d*65,665,424),13,14,16)
-
-        # Feathered jowls, a broken ruff on the throat and shoulder,
-        # brow ridges tapering toward the bridge of the nose.
-        for k in range(3):
-            stroke((d*61,622-17*k,389),(d*(112-6*k if cat else 89-6*k),606-k*19,355-13*k),24,3,10)
-            stroke((d*62,483-27*k,224),(d*(101-8*k),406-32*k,279),31,3,11)
-        if cat:
-            path([(d*24,661,451,10),(d*49,670,439,13),(d*72,664,419,9)],13)
-            path([(d*44,698,381,11),(d*79,745,361,8),(d*100,800,332,2)],9)
-            path([(d*103,684,360,10),(d*104,728,348,8),(d*100,796,332,3)],8)
-            ball(d*24,587,480,29,26,34,10)
-        else:
-            path([(d*64,683,355,27),(d*118,666,349,20),(d*137,604,338,12),(d*118,539,282,5)],12)
-            for k in range(4):
-                stroke((d*9,395-k*42,-412-32*k),(d*5,269-k*36,-457-32*k),36-k*5,3,11)
-            ball(d*26,589,539,34,30,33,14)
-        for k in range(4):
-            stroke((d*26,493-32*k,292),(d*(36-6*k),412-36*k,336-4*k),22,3,12)
-
-    grid=vtk.vtkImageData()
-    grid.SetOrigin(*origin)
-    grid.SetDimensions(*field.shape[::-1])
-    grid.SetSpacing(*([step]*3))
-    grid.GetPointData().SetScalars(numpy_to_vtk(field.ravel()))
-    surface=vtk.vtkFlyingEdges3D()
-    surface.SetInputData(grid)
-    surface.ComputeNormalsOff()
-    surface.SetValue(0,0)
-    surface.Update()
-    reduce=vtk.vtkQuadricDecimation()
-    reduce.SetInputConnection(surface.GetOutputPort())
-    reduce.SetTargetReduction(1-3980/surface.GetOutput().GetNumberOfCells())
-    reduce.Update()
-    poly=reduce.GetOutput()
-    v=vtk_to_numpy(poly.GetPoints().GetData())
-    # VTK gradients point into the negative volume. Reverse winding.
-    faces=vtk_to_numpy(poly.GetPolys().GetConnectivityArray()).reshape(-1,3)[:,::-1]
-    x,y,z=v.T
-    a=abs(x)
-    # Palette indices. Blaze, bib, stockings, muzzle, saddle, bars.
-    col=np.zeros(len(x),int)
-    col[(y<90+18*np.sin(x*.06))|((z>258)&(y<425+np.cos(x*.026)*87))]=1
-    col[(z>444)&(y<615)]=1
-    col[(z>429)&(y<690)&(a<(y-604)*.24+6)]=1
-    if cat:
-        col[(y>701)&(z>240)&(z>383-a*.32)&(a>56)]=3
-        col[(y>690)&(z<410)&(z>250)&(a>98)]=2
-    else:
-        col[((y>398+np.sin(z*.016)*31)&(z<170)&(z>-375))|((a>79)&(y>500)&(z>242)&(z<386))]=2
-        col[(z<-633)]=1
-        col[(y>620)&(y<669)&(a>32)&(z>408)]=2
-    # +Z ray / triangle intersections. Fit the lines and eyelids to the
-    # actual simplified cheek, including its change of slope at the muzzle.
-    tri=v[faces][np.min(v[faces,1],axis=1)>470]
-    a,b,c=tri.transpose(1,0,2).astype(float)
-    u=b-a
-    w=c-a
-    det=u[:,0]*w[:,1]-u[:,1]*w[:,0]
-    det[np.abs(det)<1.e-6]=np.nan
-    def skin(x,y,limit=700):
-        dx=x-a[:,0]
-        dy=y-a[:,1]
-        i=(dx*w[:,1]-dy*w[:,0])/det
-        j=(dy*u[:,0]-dx*u[:,1])/det
-        z=a[:,2]+i*u[:,2]+j*w[:,2]
-        return np.max(z[(i>=0)&(j>=0)&(i+j<=1)&(z<limit)])
-    v=v.tolist()
-    col=col.tolist()
-    faces=faces.tolist()
-    def sheet(rows,flip=False):
-        n=len(rows[0])
-        for j,row in enumerate(rows):
-            for i,(x,y,z,ink) in enumerate(row):
-                v.append([x,y,z])
-                col.append(ink)
-                if j and i:
-                    d=len(v)-1
-                    r=[d-n-1,d-n,d]
-                    q=[d-n-1,d,d-1]
-                    faces.extend([r[::-1],q[::-1]] if flip else [r,q])
-    def oval(x,y,w,h,profiles,tilt=0,pinch=0,delta=0):
-        loops=[]
-        for scale,depth,ink in profiles:
-            loop=[]
-            for t in np.linspace(0,2*np.pi,17):
-                dx=w*np.cos(t)*scale
-                px=x+dx*(1-.36*pinch*max(0,-np.sin(t)))
-                py=y+h*np.sin(t)*scale*(1-pinch*abs(np.cos(t))*.45)+tilt*dx
-                loop.append((px,py,skin(px,py,700 if cat or y<627 else 514)+depth+delta,ink))
-            loops.append(loop)
-        sheet(loops)
-    def line(points,width,ink,lift=3):
-        rows=[]
-        for i,(x,y) in enumerate(points):
-            dx,dy=np.subtract(points[min(i+1,len(points)-1)],points[max(i-1,0)])
-            d=width*(.28+np.sin(np.pi*i/(len(points)-1))*.78)/np.hypot(dx,dy)
-            rows.append([(x+k*dy*d,y-k*dx*d,skin(x+k*dy*d,y-k*dx*d)+lift,ink) for k in [-1,1]])
-        sheet(rows)
-    eye_start=len(v)
-    for d in [-1,1]:
-        x,y=(48*d,641) if cat else (54*d,646)
-        oval(x,y,19 if cat else 15,13 if cat else 11,
-             [(1.25,1,2),(1.05,5,4),(.91,7,4),(.78,10,5),(.49,12,5),(.01,13,5)],.14*d,.76)
-        oval(x-d*1,y,5 if cat else 9,11 if cat else 9,[(1,13,4),(.08,16,4)])
-        oval(x-4,y+5,3.4,3.1,[(1,18,6),(.05,18,6)])
-        line([(d*(27+7*k),(656 if cat else 667)+np.sin(k*.64)*4) for k in range(7)],2,2)
-    eye_end=len(v)
-    ny=609 if cat else 617
-    oval(0,ny,17 if cat else 28,11 if cat else 16,[(1.18,1,4),(.92,7,3 if cat else 4),(.69,10,3 if cat else 4),(.01,11,3 if cat else 4)],0,1)
-    for d in [-1,1]:
-        oval(d*(10 if cat else 18),ny,3 if cat else 7,2 if cat else 5,[(1,12,4),(.03,12,4)],.18*d)
-        line([(d*i*6,(581 if cat else 573)-5*np.sin(i*.56)+.72*i) for i in range(9)],1.8 if cat else 2.5,4,3)
-        if cat:
-            for x,y in [(20,592),(33,595),(28,586)]:
-                oval(x*d,y,1.65,1.35,[(1,2,2),(.1,3,2)])
-            for k in range(4):
-                rows=[]
-                for t in np.linspace(0,1,9):
-                    x=d*(30+(104+12*np.sin(k*3.6))*t)
-                    y=591-4*k+t*(34-14*k)-24*t*t
-                    z=skin(30*d,591-4*k)+2+t*36-63*t*t
-                    rows.append([(x,y+side*(1.31-1.2*t),z,1) for side in [-1,1]])
-                sheet(rows,d>0)
-    line([(0,ny-7),(0,595),(0,581 if cat else 573)],1.8,4,4)
-    points=np.rint(v).astype(int)
-    points[:,1]=np.maximum(1,points[:,1])
-    path=Path(__file__).parents[1]/'src'/'animals'/('cat.json' if cat else 'dog.json')
-    path.write_text(json.dumps(dict(eyes=[eye_start,eye_end],points=points.flatten().tolist(), coat=col, faces=np.ravel(faces).tolist()),separators=(',',':'))+'\n')
-    print(path, len(faces))
-if __name__=='__main__':
+if __name__ == "__main__":
     bake(True)
     bake(False)

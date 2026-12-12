@@ -1,5 +1,12 @@
 # Beneventum • 12 December 2026
 
+See [animal portraits, courts and street junctions](benevento/courts/README.md).
+Use `npx tsx tools/check-house-gaps.ts` to check the party walls and the four
+mapped passages. `src/benevento/remains.ts` owns the room plans, including
+the gate yard. `src/arch/remains.ts` builds their masonry. Rebuild both
+animal models with `python tools/animals.py`. The matching geometry and
+coat maps ship with the resident backup.
+
 See [street, arch, hair and animal comparisons](benevento/lanes/README.md). Run `npx tsx tools/check-lanes.ts` for masonry, lane clearance and animal movement checks.
 
 See the [street and character comparisons](benevento/evening/README.md) and

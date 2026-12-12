@@ -970,3 +970,25 @@ See Ottoni and colleagues, [The palaeogenetics of cat dispersal in the ancient w
 and Bergström and colleagues, [Origins and genetic legacy of prehistoric dogs](https://doi.org/10.1126/science.aba9572).
 These studies give broad geographical and chronological context. Coats,
 numbers, individual habits and routes around Benevento are artistic choices.
+
+### Roofless houses in the working yards
+
+**Evidence.** See “The open ground inside the walls” and “Working yards and the
+Via Traiana” above for the Benevento sources. Bertelli Buquicchio describes
+reoccupation of ancient buildings in masonry and wood and the survival of
+cultivation. The evidence for dwellings on the Via Traiana early in the
+eighth century supports keeping yards, garden plots and houses together.
+The two ninth-century charters are later parallels.
+
+**Inference.** A partly dismantled building can still give shelter to
+work or form the corner of a garden. The game concentrates high masonry and
+roof remnants on the larger unworked plots. Small plots and most cultivated
+ground retain low foundations. Salvaged drums are concentrated at lime works,
+and standing orders survive in identifiable structures such as the portico.
+
+**Hypothesis.** The number, age and positions of the abandoned rooms,
+roof pitches, timber repairs and reuse of the gate frontage are artistic
+choices. The surviving fabric could include several phases of occupation.
+The parchment shows this reconstruction. The nine small corner setbacks on
+four passages and the closure of hairline seams are gameplay adjustments
+to independently traced outlines. They carry no archaeological claim.

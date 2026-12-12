@@ -2,43 +2,45 @@ import * as T from 'three';
 import { rng, type Builder } from '../builder';
 import { Acc, Frame, box, withStream } from '../arch/kit';
 import { cart, jar } from '../arch/dress';
-import { bough, breachedBay, cornice, shaft } from '../arch/carve';
-import { ruinGeo } from '../shapes';
+import { bough, cornice, shaft } from '../arch/carve';
+import {collapse,fragment} from '../arch/remains';
+import {traianaRooms} from './remains';
 import { fuel, shelter, stroke, trestle } from '../arch/workshop';
-import { torch, hornLantern } from '../lights';
+import { torch, hornLantern, bracketLantern } from '../lights';
 
 // A hypothetical place for setting down a load on the Via Traiana.
 // Local +z runs into town and the axis x=0 remains clear through the gate.
 export function traianaYard(b: Builder) {
   const acc = new Acc(), r = rng(7483);
   withStream(9438, () => {
-    const bay = (x: number, z: number, width: number, height: number, yaw: number, opening: number) => {
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      const f = Frame.facade(x,z,c,-s,s,c);
-      const spring = 2.05;
-      if(opening) {
-        const arch=new Acc();
-        breachedBay(arch,Frame.facade(x,z,c,-s,s,c,-.24),'brick',width,height,.89,spring,opening*.5,Math.floor(z*95));
-        arch.flush(b,true);
-      } else b.geo('brick',ruinGeo(width,height,.78,.49),x,-.24,z,yaw,true,0,0,true);
-      for (let i=0;i<22;i++) {
-        const u = (opening/2+.34+r()*((width-opening)/2-.52))*(r()>.5?1:-1);
-        box(acc,i%5?'brick':'marble',f,u,.02+r()*.1,(.48+r()*.56)*(i%2?1:-1),
-          .11+r()*.18,.07+r()*.1,.124+r()*.1,.062);
-      }
-    };
-    // A surviving opening and the return of a room on the inner verge.
-    bay(7.52,10.9,6.46,4.43,.08,2.05);
-    bay(10.46,9.24,3.2,2.48,1.49,0);
-    torch(b,5.6,1.72,10.63,Math.PI);
-    // Remnants beyond the curtain, off the paved road on opposite sides.
-    bay(-6.65,-14.5,5.9,3.73,-.48,1.88);
-    bay(5.9,-25.7,5.1,2.02,.31,0);
+    const rooms=traianaRooms();
+    for(const w of rooms.ruins)fragment(b,acc,w,.65);
+    for(const home of rooms.shells)collapse(acc,home);
+    torch(b,5.6,1.72,10.87,Math.PI);
     const f=Frame.facade(0,0,1,0,0,1);
-    // Broken lengths of column from a dismantled portico.
-    for (const [x,z,h] of [[4.36,-12.4,2.77],[4.49,-16.6,.86],[4.74,-20.9,1.34],[-4.57,-23.3,.69],[4.83,8.76,1.15]]) {
-      shaft(acc,f,x,z,h+.58,.326,Math.floor(x*z),true);
-      b.collide(new T.CylinderGeometry(.27,.37,h+.63,8).translate(x,h*.5+.3,z));
+    // The cartwright has pressed the broken front into service. The
+    // lintel carries a lamp, and the billets sit beside the opening.
+    bracketLantern(b,4.29,1.98,19.49,Math.PI-.09);
+    const repair=Frame.facade(4.69,19.26,.996,.09,-.09,.996);
+    fuel(acc,repair,0,-.37,1.26,.63,.61,r);
+    b.collide(new T.BoxGeometry(1.22,.64,.59).rotateY(-.09).translate(4.72,.28,18.89));
+    for(let j=0;j<5;j++){
+      const t=j*.304;
+      stroke(acc,'wood',[repair.p(-1.32-t*.11,.04,.63+t),
+        repair.p(-1.01-t*.05,1.06,.65+t),repair.p(-.89,1.63+r()*.74,.72+t)],.063,.039,5);
+    }
+    for(const [u,v,h] of [[-1.65,.27,.66],[-1.32,-.03,.46],[-1.81,.74,.38]]){
+      jar(acc,repair,u,v,h,.345*h,r);
+    }
+    // Spalls collecting at the two feet of the door. Keep the way clear.
+    for(const room of rooms.ruins)if(room.profile==='front'){
+      const c=Math.cos(room.ry),s=Math.sin(room.ry);
+      const wall=Frame.facade(room.x,room.z,c,-s,s,c);
+      for(let i=0;i<34;i++){
+        const u=(room.L*.5-.14-r()*.94)*(i%2?-1:1);
+        const v=.32+r()**2*.74, size=.075+r()*.23;
+        box(acc,i%4?'rubble':'brick',wall,u,.015,v,size,.48*size,.69*size,size*.41,true);
+      }
     }
     cart(acc,Frame.facade(6.34,7.75,.32,-.947,.947,.32),0,0,r);
     b.collide(new T.BoxGeometry(1.25,.77,.88).rotateY(1.245).translate(6.34,.39,7.75));
@@ -63,7 +65,7 @@ export function traianaYard(b: Builder) {
   });
   pollard(b, -4.15,-19.3,-1);
   pollard(b, 5.26,-9.6,1);
-  pollard(b, 9.47,7.33,1);
+  pollard(b, 10.89,8.68,1);
 }
 
 // Twisted, cut-back deciduous trees. Each bough narrows through its
@@ -128,12 +130,8 @@ function porters(b:Builder,x:number,z:number,ry:number,seed:number) {
   }
   cornice(a,f,'block',4.29,0,2.7,.29,.366,seed);
   cornice(a,f,'marble',4.576,0,2.89,.139,.46,seed);
-  // Ragged brick infill ending at the old pier.
-  for(let j=0;j<6;j++) {
-    const w=1.9-j*.22;
-    box(a,j===2?'block':'brick',f,2.47+w/2,.26*j,0,w/2,.14,.34,.033,true);
-  }
-  b.collide(new T.BoxGeometry(1.65,.83,.7).rotateY(ry).translate(...f.p(3.27,.37,0).toArray()));
+  const mid=f.p(3.55,0,0);
+  fragment(b,a,{x:mid.x,z:mid.z,ry,L:2.23,h:1.75,end:.51,profile:'return',open:0,brick:true});
   stroke(a,'wood',[f.p(-2.31,3.2,.26),f.p(2.32,3.16,.26)],.118,.093);
   shelter(a,local(0,.24),0,3.22,4.74,1.87,seed);
   for(const sign of [-1,1]) {

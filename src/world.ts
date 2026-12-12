@@ -1,3 +1,4 @@
+import { traianaRooms } from './benevento/remains';
 import { Acc, Frame } from './arch/kit';
 import { cornice } from './arch/carve';
 import { sanctuary } from './benevento/furnishings';
@@ -443,9 +444,18 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind })),
+    gateRooms: (() => {
+      const {ruins,shells}=traianaRooms();
+      const site=S.arcusTraiani;
+      const place=<T extends {x:number; z:number; ry:number}>(item:T)=>{
+        const [x,z]=siteToWorld(site,item.x,item.z);
+        return {...item,x,z,ry:item.ry+site.rot};
+      };
+      return {ruins:ruins.map(place),shells:shells.map(place)};
+    })(),
     plots: lay.plots.map(p=>{
-      const {ruins,trees,huts,spoil}=planPlot(p);
-      return {pts:p.pts,kind:p.kind,ruins,trees,huts,spoil};
+      const {ruins,shells,trees,huts,spoil}=planPlot(p);
+      return {pts:p.pts,kind:p.kind,ruins,shells,trees,huts,spoil};
     }),
     /** The traced building footprints, as built (the parchment inks them one by one). */
     houses: lay.lots.map((l) => l.c.map((p) => [p.x, p.y] as P2)),

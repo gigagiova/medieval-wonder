@@ -25,7 +25,8 @@ import { loadProps } from './props';
 import { loadForest } from './forest';
 import { updateLibrary, pushOutOfSecretDoor } from './library';
 import { isReading } from './codex';
-import { laneAnimals } from './animals/lanes';
+import { residentAssets } from './people/assets';
+import { laneAnimals, loadAnimals } from './animals/lanes';
 import { loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
 import { registerPopulationOutfits, populationDirector, popDebug } from './npc/population';
 Object.assign(window, { __npc: npcDebug });
@@ -272,10 +273,18 @@ const summonTownsfolk = () => setTimeout(async () => {
   const t0 = performance.now();
   try {
     registerPopulationOutfits();
+    let animalArt: Promise<boolean>;
     for (;;) {
       say('The townsfolk are coming…', true);
+      // Share one recovery download even if both the people and the
+      // animals lose their connection. Recreate the loader on retry.
+      const assets = residentAssets();
+      animalArt = loadAnimals(assets).then(() => true, err => {
+        console.warn('Animal assets unavailable', err);
+        return false;
+      });
       try {
-        await loadNpcAssets();
+        await loadNpcAssets(assets);
         break;
       } catch (e) {
         // Only retry the asset stage. Spawning twice would duplicate people.
@@ -333,19 +342,22 @@ const summonTownsfolk = () => setTimeout(async () => {
       return false;
     };
     spawnTownsfolk(scene, { visibleFrom, streets: md.streets, ground, standable, lamps, places: md.landmarks, director: populationDirector(scene, md), showDist: phoneLike ? 45 : 60 });
-    animals = laneAnimals(scene, {
-      streets: md.streets, ground, visible:visibleFrom,
-      safe(x,z) {
-        const g = ground(x,z);
-        if (npcDebug.people.some(p => p.visible && (p.pos.x-x)**2+(p.pos.z-z)**2<.53)) return false;
-        for (const [dx,dz] of [[0,0],[.21,0],[-.21,0],[0,.21],[0,-.21]]) {
-          const y = top(x+dx,z+dz,g);
-          if (y === null || Math.abs(y-g) > .18) return false;
-        }
-        return true;
-      },
+    void animalArt.then(loaded => {
+      if (!loaded) return;
+      animals = laneAnimals(scene, {
+        streets: md.streets, ground, visible:visibleFrom,
+        safe(x,z) {
+          const g = ground(x,z);
+          if (npcDebug.people.some(p => p.visible && (p.pos.x-x)**2+(p.pos.z-z)**2<.53)) return false;
+          for (const [dx,dz] of [[0,0],[.21,0],[-.21,0],[0,.21],[0,-.21]]) {
+            const y = top(x+dx,z+dz,g);
+            if (y === null || Math.abs(y-g) > .18) return false;
+          }
+          return true;
+        },
+      });
+      if (params.has('debug')) Object.assign(window,{__animals:animals});
     });
-    if (params.has('debug')) Object.assign(window,{__animals:animals});
     say(`The townsfolk are about (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
     Object.assign(window, { __pop: popDebug, __npcDebug: npcDebug, __player: player });
   } catch (e) {
