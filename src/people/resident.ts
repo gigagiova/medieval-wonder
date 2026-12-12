@@ -9,7 +9,9 @@ import { tailor } from './tailor';
 import { LINES, NAMES, TITLE, type Line } from '../npc/lines';
 import type { Look, Role, Gear, OutfitDef } from '../npc';
 import { refinePortrait } from './subdivide';
-import { portraitMaterial, studiesReady } from './portrait';
+import { portraitMaterial } from './portrait';
+import { residentAssets } from './assets';
+import { folds } from './pattern';
 import { withAtmos } from '../npc/rig';
 import { makeStaff } from '../npc/population-props';
 import * as Props from '../npc/props';
@@ -17,19 +19,28 @@ import type { Lamp } from '../builder';
 
 const portraits = ['nathan', 'eric', 'manuel', 'claudia', 'sophia'];
 const meshes = new Map<string, T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>>();
-const sharedGeometry = new Set<T.BufferGeometry>();
+const sharedGeometry = new WeakSet<T.BufferGeometry>();
 type Load = (url: string) => Promise<GLTF>;
 type Goods = Partial<Record<'jar' | 'basket' | 'bucket', T.Object3D>>;
 const goods: Goods = {};
 let atlas: T.Texture;
 export async function loadResidents(get: Load) {
+  const assets = residentAssets();
   await Promise.all([
-    loadGuard(get, sharedGeometry).catch((e) => console.warn('Using regular guard', e)),
-    studiesReady.then((t) => {
+    assets.texture('models/people/folds.webp').then(t => {
+      folds.image = t.image;
+      folds.needsUpdate = true;
+    }).catch(e => console.warn('Cloth detail unavailable', e)),
+    loadGuard(assets, sharedGeometry).catch((e) => console.warn('Using regular guard', e)),
+    assets.texture('models/people/portraits.webp').then((t) => {
+      t.flipY = false;
+      t.colorSpace = T.SRGBColorSpace;
+      t.anisotropy = 4;
       atlas = t;
     }),
     ...[...portraits, 'hand', 'hand_far'].map(async (id) => {
-      const { scene } = await get('./models/people/' + id + '.json' + (portraits.includes(id) ? '?v=cervical2' : ''));
+      if (meshes.has(id)) return;
+      const { scene } = await assets.model('models/people/' + id + '.json' + (portraits.includes(id) ? '?v=cervical2' : ''));
       const mesh = scene.getObjectByProperty('isMesh', true) as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
       if (!mesh) throw Error('Missing portrait ' + id);
       const g = mesh.geometry;

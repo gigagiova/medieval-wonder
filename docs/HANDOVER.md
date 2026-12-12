@@ -8,6 +8,15 @@ src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
 mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new
 dusk lighting, optical diffusion, shared flames and local moving grass.
+For resident loading regressions run `python tools/people/loading.py --case blocked`
+against `npm run preview` after building. The other cases are `normal`, `transient`
+and `offline`. The last one interrupts both the original downloads and the
+first backup request, then taps Try again. Vite generates a hashed backup from
+the resident files and their referenced images at build time. Keep it with
+the build under assets/. Only a repeated failure requests this file.
+The resident loader reads the embedded buffer directly and assumes one
+buffer per glTF as exported by tools/people/bake.py and tools/anso/portrait.py.
+
 The game uses the resident rig in src/people. The inner post at Porta Aurea
 has a separate [painted guard](benevento/ansprand/README.md). Use
 `?at=Ansprand` to start near him. The paper shader in src/people/paper.ts

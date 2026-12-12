@@ -14,8 +14,7 @@ const panels = Object.fromEntries(
   ]),
 ) as Record<string, { start: number; cols: number; rows: number; offset: Int8Array }>;
 
-export const folds =
-  typeof document === 'undefined' ? new T.Texture() : new T.TextureLoader().load('./models/people/folds.webp');
+export const folds = new T.Texture();
 folds.flipY = false;
 folds.wrapS = T.RepeatWrapping;
 folds.anisotropy = 4;

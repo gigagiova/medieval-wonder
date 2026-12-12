@@ -165,7 +165,10 @@ export function loadNpcAssets(): Promise<void> {
     weave = makeWeave();
     // Outfits are tailored when first needed (see outfitFor): the town dresses
     // the people nearest the camera first, one outfit a frame.
-  })();
+  })().catch(e => {
+    loading = null;
+    throw e;
+  });
   return loading;
 }
 

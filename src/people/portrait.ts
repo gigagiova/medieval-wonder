@@ -18,12 +18,6 @@ const studies = [
   [704, 728, 841, 726, 780, 876, 966],
   [1221, 747, 1355, 737, 1293, 878, 968],
 ];
-export const studiesReady = new T.TextureLoader().loadAsync('./models/people/portraits.webp').then((t) => {
-  t.flipY = false;
-  t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-});
 const lips: Record<string, number[]> = {
   nathan: [-2, -9, -52],
   eric: [-4, -9, -50],

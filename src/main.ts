@@ -245,13 +245,43 @@ const say = (t: string, keep = false) => {
   npcStatus.textContent = t; npcStatus.style.opacity = '1';
   if (!keep) setTimeout(() => { npcStatus.style.opacity = '0'; }, 6000);
 };
+async function waitForTownsfolkRetry() {
+  npcStatus.hidden = false;
+  say('Townsfolk could not load. ', true);
+  const retry = document.createElement('button');
+  retry.textContent = matchMedia('(pointer: coarse)').matches ? 'Try again' : 'Try again (R)';
+  retry.style.cssText = 'pointer-events:auto;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;padding:10px;cursor:pointer';
+  retry.onpointerdown = event => event.stopPropagation();
+  npcStatus.append(retry);
+  await new Promise<void>(resolve => {
+    const resume = () => {
+      window.removeEventListener('online', resume);
+      window.removeEventListener('keydown', key);
+      retry.remove();
+      resolve();
+    };
+    const key = (event: KeyboardEvent) => { if (event.code === 'KeyR') resume(); };
+    window.addEventListener('online', resume);
+    window.addEventListener('keydown', key);
+    retry.onclick = resume;
+  });
+}
 const summonTownsfolk = () => setTimeout(async () => {
-  say('The townsfolk are coming…', true);
   const t0 = performance.now();
   try {
-    // The people of AD 700 by group and quarter (src/npc/population.ts): their extra cuts are tailored with the rest.
     registerPopulationOutfits();
-    await loadNpcAssets();
+    for (;;) {
+      say('The townsfolk are coming…', true);
+      try {
+        await loadNpcAssets();
+        break;
+      } catch (e) {
+        // Only retry the asset stage. Spawning twice would duplicate people.
+        console.warn('Townsfolk download interrupted', e);
+        await waitForTownsfolkRetry();
+      }
+    }
+    npcStatus.hidden = !params.has('debug');
     say('The townsfolk are dressing…', true);
     // Townsfolk stand on the ground as drawn (the hill, its bumps and the
     // gutters), not on the bare hill or the coarse collision grid: the

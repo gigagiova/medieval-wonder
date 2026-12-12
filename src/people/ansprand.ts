@@ -1,15 +1,15 @@
 import * as T from 'three';
-import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { ResidentAssets } from './assets';
 import { withAtmos } from '../npc/rig';
 import type { Rig, Movement } from './rig';
 import { stock, paperGLSL } from './paper';
 
 type Kit = { near: T.BufferGeometry; far: T.BufferGeometry; study: T.Texture };
 let kit: Kit | undefined;
-export async function loadGuard(get: (url: string) => Promise<GLTF>, shared: Set<T.BufferGeometry>) {
+export async function loadGuard(assets: ResidentAssets, shared: WeakSet<T.BufferGeometry>) {
   const [g, study] = await Promise.all([
-    get('./models/anso/ansprand.json'),
-    new T.TextureLoader().loadAsync('./models/anso/study.webp'),
+    assets.model('models/anso/ansprand.json'),
+    assets.texture('models/anso/study.webp'),
   ]);
   study.flipY = false;
   study.colorSpace = T.SRGBColorSpace;
