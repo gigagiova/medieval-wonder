@@ -102,7 +102,6 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   float od = haze * L + odG * mix(0.45, 1.55, n);
   // Hide the final LOD cut in distant mist, including on upward slopes.
   od += 4.6 * smoothstep(68.,116.,L);
-  float fogAmt = 1.0 - exp(-od);
   // Colour of the mist: lit by the overcast from above, brighter towards the
   // bright west (forward scattering), cooler and darker away from it and
   // towards the ground.
@@ -121,6 +120,12 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
     float cq = smoothstep(0.8, 3.0, hq.x - q.y);
     float oq = 5.0 / (5.0 + max(hq.y - q.y, 0.0) * 1.6);
     fogC *= (0.35 + 0.65 * oq) * (1.0 - 0.7 * cq);
+    // Drifting veils in open air. Use the existing height integral and
+    // sky test, letting the path ahead and the warm interiors stay clear.
+    float openAir = (1.0-cq)*(1.0-uUnder)*smoothstep(3.5,16.0,L);
+    float bank = smoothstep(.2,.86,n);
+    od += odG * openAir * (.31 + .86*bank);
+    fogC *= mix(vec3(1.),vec3(1.33,1.13,1.04),openAir*(.5+.5*bank));
   }
 #endif
   fogC = mix(fogC, vec3(0.010, 0.008, 0.007), uUnder);
@@ -137,7 +142,7 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
     scat += uLampCol[i] * a * exp(-dens*0.8*clamp(t0, 0.0, L));
   }
   scat *= mix(0.012, 0.016, uUnder) * mix(0.7, 1.3, n);
-  return mix(col, fogC, fogAmt) + scat;
+  return mix(col, fogC, 1.0-exp(-od)) + scat;
 }
 `;
 
@@ -162,9 +167,9 @@ float underAt(vec3 p){ return step(p.y, terrainY(p.xz) - 2.5); }
 #if MAT == 7 || MAT == 8 || MAT == 16 || MAT == 18 || MAT == 15
   #define SPEC_K 1.0
 #elif MAT == 20
-  #define SPEC_K ((abs(vMat - 6.0) < 0.5 || abs(vMat - 11.0) < 0.5 || abs(vMat - 17.0) < 0.5 || abs(vMat - 23.0) < 0.5 || abs(vMat - 24.0) < 0.5) ? 0.1 : 1.0)
+  #define SPEC_K ((abs(vMat - 6.0) < 0.5 || abs(vMat - 11.0) < 0.5 || abs(vMat - 17.0) < 0.5 || abs(vMat - 23.0) < 0.5 || abs(vMat - 24.0) < 0.5 || vMat>26.5) ? 0.045 : 1.0)
 #else
-  #define SPEC_K 0.1
+  #define SPEC_K 0.065
 #endif
 // Scanned roughness maps run as low as ~0.5; dry porous surfaces never are.
 #define POROUS(r) mix(0.86, 1.0, clamp(r, 0.0, 1.0))
@@ -325,8 +330,8 @@ void weather(inout Surf s, vec3 p, vec3 n, float mossAmt){
   float damp = (1.0 - smoothstep(0.0, dampLine, y - hb * 0.8)) * (1.0 - under) * (1.0 - smoothstep(0.5, 0.9, n.y));
   s.alb *= mix(1.0, 0.6, damp);
   s.alb = mix(s.alb, s.alb*vec3(0.82, 0.92, 0.72), damp*0.5);
-  s.rough = mix(s.rough, 0.45, damp*0.6);
-  s.wet = max(s.wet, damp * (1.-smoothstep(.2,.55,s.h)) * 0.5);
+  s.rough = mix(s.rough, 0.76, damp*0.6);
+  s.wet = max(s.wet, damp * (1.-smoothstep(.2,.55,s.h)) * 0.22);
   // Grime: soot and dust in every joint, more of it low on the wall.
   float grime = (1.-smoothstep(.1,.45,s.h)) * (0.5 + 0.5 * (1.0 - smoothstep(0.0, 3.0, y)));
   s.alb *= 1.0 - 0.35 * grime;
@@ -343,7 +348,7 @@ vec3 tintTex(vec3 c, vec3 tint, float k){ return c * mix(vec3(1.0), tint, k); }
 
 // The small untextured materials (iron, horn, embers, shutters...): one function,
 // so that a single draw can carry all of them (MAT 20, the id per vertex).
-#if MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 20 || MAT == 23 || MAT == 24 || MAT == 25
+#if MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 20 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29
 void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   if (id == 6) {
     float g = vnoise(p*40.);
@@ -399,15 +404,28 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     float wear = vnoise(p*39.);
     s.alb = mix(vec3(.42,.195,.049),vec3(.92,.564,.146),wear);
     s.rough = .31+.21*wear;
-  } else if (id == 23) {
-    // Foliage seen at a few metres in the dusk: leaf-sized mottling between a dark winter
-    // green and dry brown, darker in the depths of a clump (no texture, no gloss).
-    float g = vnoise(p*9.), f = vnoise(p*31.), dry = smoothstep(0.35, 0.75, vnoise(p*0.7 + 3.1));
-    vec3 green = vec3(.15,.161,.061), brown = vec3(.23,.146,.069);
-    s.alb = mix(green, brown, dry * 0.8) * (0.6 + 0.55*g) * (0.8 + 0.35*f);
-    s.rough = 1.0;
-    s.nrm=normalize(vec3(n.x,abs(n.y)+.6,n.z));
-    s.ao = 0.78 + 0.22*f;
+  } else if (id == 23 || id >= 27) {
+    // Cool outer leaves, pale hearts and oxblood stems. Keep the curved
+    // leaf normals for modelling. Roll only the backs up towards sky fill.
+    float pigment = vnoise(p*6.1);
+    float flecks = vnoise(p*52.);
+    float tip = smoothstep(.05,.4,p.y-groundY(p));
+    float fade = smoothstep(.44,.81,vnoise(p*1.3));
+    vec3 col = mix(vec3(.042,.108,.059),vec3(.218,.293,.094),pigment);
+    col = mix(col,vec3(.296,.168,.058),fade*.45);
+    if (id==27) col=mix(vec3(.154,.257,.074),vec3(.446,.485,.198),pigment);
+    if (id==28) col=mix(vec3(.172,.024,.036),vec3(.42,.091,.073),pigment);
+    if (id==29) col=mix(vec3(.264,.37,.127),vec3(.586,.557,.316),pigment);
+    // Light shows through the rolled margins. Tint grazing leaves only,
+    // retaining the light level of the garden rather than adding emission.
+    if (id==23 || id==27) {
+      float lip=1.-smoothstep(.04,.55,abs(dot(n,normalize(cameraPosition-p))));
+      col+=vec3(.143,.112,.028)*lip*(.44+.56*tip);
+    }
+    s.alb=col*(.79+.35*flecks)*(.78+.3*tip);
+    s.nrm=normalize(vec3(n.x, max(n.y,.16-.29*n.y), n.z));
+    s.ao=.69+.15*tip+.16*flecks;
+    s.rough=1.;
   } else if (id == 24) {
     // Weathered straw: stalks running down the stack (streaks long in y), greyed and darker
     // where the rain has got in.
@@ -463,7 +481,12 @@ Surf surface(vec3 p, vec3 n){
   #ifdef TINT
   s.alb = tintTex(s.alb, TINT, 1.0);
   #endif
-  #if MAT == 22
+  #if MAT == 26
+    float loam = smoothstep(.12,.78,t.m.b);
+    s.alb=mix(s.alb*vec3(.95,.68,.46),vec3(.19,.095,.043),.37)*(.79+.49*loam);
+    s.ao*=.87+.13*loam;
+    s.rough=1.;
+  #elif MAT == 22
     s.rough = 1.0;
     s.wet = 0.0;
     // Restrained red heat follows only the image's darkest gaps. The charcoal
@@ -542,10 +565,6 @@ Surf surface(vec3 p, vec3 n){
   float gap = (1.-smoothstep(.12,.42,m.b));
   s.alb *= 1.0 - 0.4 * gap;
   s.rough = mix(s.rough, 0.8, gap * 0.5);
-  // Standing water: in the gutters and the low spots of the mud. Dull, not mirrors.
-  // Standing water after the day's rain: the gutters, puddles in the low
-  // parts of the street and the mud, and a film in the gaps between stones.
-  // Only these are wet (glossy); the stones' crowns stay dull.
   // Off the street, B is sward: the turf of the town's meadows, orchards and graveyards,
   // close-cropped and worn through in patches to the mud.
   float sward = tw.b * mud * (1.0 - under);
@@ -559,22 +578,16 @@ Surf surface(vec3 p, vec3 n){
     s.rough = mix(s.rough, 1.0, sward * tuft);
     s.nrm = normalize(mix(s.nrm, n+vec3(tufts.x,0.,tufts.y), sward * tuft));
   }
-  float pud = smoothstep(.54,.71,nz.g + (.4 - m.b)*.53+.05*(nz.a-.5)) * (1.0 - 0.8 * sward);
-  float wet = clamp(pud * (street * 0.8 + mud) + gap * street * 0.5, 0.0, 1.0) * (1.0 - under);
-  s.alb *= 1.0 - .52*wet;
-  // Broken reflections of the sky in shallow water. Occlusion of the
-  // hemisphere prevents blue sky highlights underneath covered galleries.
-  if (wet>.15) {
-    vec3 r=reflect(-vd,normalize(mix(s.nrm,n,wet*.72)));
-    float fresnel=.025+.69*pow(1.-max(0.,vd.y),5.);
-    float sky=worldLight(p,n).y;
-    s.emi += vec3(.072,.083,.114)*wet*wet*fresnel*sky*sky*(.65+.35*r.y);
-  }
-  s.rough = mix(s.rough, 0.22, wet);
-  s.nrm = normalize(mix(s.nrm, n, smoothstep(0.5, 1.0, wet) * 0.8));
+  // Keep water only in broken pools down in the paved joints.
+  // Damp earth absorbs colour but has no sky reflection.
+  float rain = smoothstep(.58,.79,nz.g+.16*(nz.a-.5));
+  float wet = rain*gap*street*(1.-under);
+  s.alb *= (1.-.31*wet)*(1.-.11*rain*mud);
+  s.rough = mix(s.rough,.52,wet);
+  s.nrm = normalize(mix(s.nrm,n,.14+.44*wet));
   s.wet = wet;
   s.alb *= 0.88 + 0.24*nz.b;
-#elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24 || MAT == 25
+#elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29
   smallSurf(MAT, p, n, s);
 #elif MAT == 20
   smallSurf(int(vMat + 0.5), p, n, s);

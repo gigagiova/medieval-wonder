@@ -76,12 +76,13 @@ export const MAT = {
   charcoal: 22,
   /** Untextured foliage: winter greens in the beds, tussocks of grass, the last leaves on the vines (a noise between dark green and dry brown). */
   leaf: 23,
-  /** Untextured straw: haystacks (weathered grey-brown stalks). */
+  /** Weathered stalks, bindings and split timber ends. */
   straw: 24, gilt: 25,
+  soil: 26, heart: 27, beet: 28, leek: 29,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
-export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true };
+export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true, heart:true, beet:true, leek:true };
 
 /**
  * Per material: which texture set, metres per repeat, and gains. ALB scales
@@ -105,6 +106,8 @@ const CFG: Partial<Record<number, MatCfg>> = {
   19: { set: 'block', tile: 1.4, alb: 0.95, moss: 0.5, tint: [0.98, 0.98, 1.04] },
   // Reuses the resident marble textures; no additional texture allocation.
   21: { set: 'marble', tile: 0.65, alb: 1.0, nrm: 0.30, moss: 0.12 },
+  // Reuse the earth maps without the street and water layers.
+  26: { set: 'mud', tile: 1.13, alb: .84, nrm: .87, moss: 0 },
   22: { set: 'charcoal', tile: 0.70, alb: 0.4, rough: 1.0, nrm: 0, moss: 0 },
 };
 const f = (x: number) => x.toFixed(4);
@@ -179,7 +182,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
          totalEmissiveRadiance += S.emi;`,
       )
       .replace('#include <metalnessmap_fragment>',misc
-        ? 'float metalnessFactor = vMat > 24.5 ? .78 : 0.;'
+        ? 'float metalnessFactor = abs(vMat-25.) < .5 ? .78 : 0.;'
         : '#include <metalnessmap_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = S.rough;')
       .replace(
@@ -194,7 +197,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
           // Multi-bounce AO on indirect diffuse (Jimenez et al., GTAO), and
           // specular occlusion (Lagarde, Frostbite) on reflections follow here.
           // Wet stone and puddles keep their gloss; dry porous stone does not.
-          float specK = mix(SPEC_K, 1.0, S.wet);
+          float specK = mix(SPEC_K, .38, S.wet);
           reflectedLight.directSpecular *= specK;
           vec3 alb = diffuseColor.rgb;
           vec3 ga = 2.0404 * alb - 0.3324, gb = -4.7951 * alb + 0.6417, gc = 2.7552 * alb + 0.6903;
@@ -212,14 +215,24 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
         vec3 hue = mix(vec3(.62,.84,1.22),vec3(1.24,1.11,.95),plane);
         float warm = smoothstep(.018,.19,outgoingLight.r-outgoingLight.b);
         float facing = abs(dot(normal,normalize(vViewPosition)));
-        float edge = pow(max(0.,1.-facing),3.) * smoothstep(-.05,.77,lightSide);
+        float edge = pow(max(0.,1.-abs(dot(nW,normalize(cameraPosition-vWPos)))),3.) * smoothstep(-.05,.77,lightSide);
         vec3 body = outgoingLight * mix(hue,vec3(1.08,1.,.87),warm);
         #if MAT == 4
           body *= vec3(1.4,.89,.77);
         #elif MAT == 3
           body *= vec3(1.25,1.025,.88);
         #endif
-        vec3 glint = vec3(.075,.173,.28)*edge*sAO*(1.-uUnder);
+        // Keep the edge colour in proportion to diffuse irradiance.
+        // A long plane viewed at grazing incidence used to turn solid blue.
+        float incident = clamp(dot(body, vec3(.8,1.55,.65)),0.,.38);
+        vec3 glint = vec3(.045,.098,.12)*edge*sAO*incident*(1.-uUnder);
+        #if MAT == 20
+          if(abs(vMat-23.)<.5 || vMat>26.5){
+            // Broad fill on the underside of cupped leaves.
+            body+=S.alb*vec3(.024,.041,.053)*sAO*(1.-uUnder);
+            glint*=.18;
+          }
+        #endif
         #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21
           // Signed normal change per metre, before the fine material normal.
           // Rubbed ridges catch local amber light. Concavities hold the wash.
@@ -229,7 +242,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
           float roll=bend/(3.5+abs(bend))*(1.-smoothstep(.004,.026,area));
           body *= 1.+.36*min(roll,0.)+.15*max(roll,0.);
           glint += mix(vec3(.029,.055,.087),vec3(.173,.093,.032),warm)
-                  *max(0.,roll)*(.24+.76*plane)*sAO*(1.-uUnder);
+                  *max(0.,roll)*(.24+.76*plane)*sAO*(1.-uUnder)*(.11+incident);
         #endif
         outgoingLight = mix(body+glint,outgoingLight,S.wet*.85);
         outgoingLight = onPaper(outgoingLight,vWPos*.117,facing,.15*(1.-S.wet));
@@ -278,45 +291,82 @@ export function makeSky(): THREE.Mesh {
   return sky;
 }
 
-// Slow drifting motes around the camera, lit only by the fog colour and lamps.
-export function makeMotes(count = 580): THREE.Points {
+// One world-space point cloud. Wrap each trajectory past the far fade,
+// so changing direction never drags the flakes along with the camera.
+export function makeSnow(count = 1320) {
   const g = new THREE.BufferGeometry();
-  const pos = new Float32Array(count * 3);
-  for (let i = 0; i < count * 3; i++) pos[i] = Math.random();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const seeds = new Float32Array(count * 3);
+  let seed = 705;
+  for (let i = 0; i < seeds.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    seeds[i] = seed / 4294967296;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
   const m = new THREE.ShaderMaterial({
     uniforms: { ...shared },
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
-      uniform float uTime;
-      varying float vA; varying vec3 vW;
-      ${noiseGLSL}
+      uniform float uTime, uUnder;
+      uniform sampler2D uLF;
+      uniform vec4 uLFBox;
+      varying vec3 vW;
+      varying float vLight, vAngle;
       void main(){
-        vec3 box = vec3(24., 8., 24.);
-        vec3 p = position*box + vec3(uTime*0.25, -uTime*0.05, uTime*0.12);
-        p += vec3(sin(uTime*0.3+position.y*40.), sin(uTime*0.5+position.x*30.)*0.5, cos(uTime*0.4+position.z*20.))*0.6;
-        vec3 c = cameraPosition - box*0.5;
-        p = c + mod(p - c, box);
+        vec3 box = vec3(22.,12.,22.);
+        float mass = fract(position.y * 37.61);
+        float phase = position.z * 37.;
+        float t = uTime;
+        float sway = t * (1.25 - mass*.44) + phase;
+        // A common breeze carries the whole flurry, with a little flutter
+        // around each flake's own terminal velocity.
+        vec3 p = position * box;
+        p.y += .022*sin(sway*1.6) - t*(.44 + mass*.54);
+        p.x += .29*t + .56*sin(.26*t) + .18*sin(sway);
+        p.z += .13*t + .36*sin(.34*t) + .11*cos(sway*1.27);
+        vec3 corner = cameraPosition - .5*box;
+        p = corner + mod(p-corner,box);
+        vec3 delta = p-cameraPosition;
+        float range = length(delta);
+        float fade = smoothstep(.65,1.9,range)*(1.-smoothstep(6.,10.9,range));
+        fade *= 1.-smoothstep(4.4,5.99,abs(delta.y));
+
+        // Reuse the same top-down half-metre roof heights as the sun
+        // shadows. Fade at the paving, lintels, awnings and eaves.
+        vec2 uv = (p.xz - uLFBox.xy)*uLFBox.z;
+        float roof = texture2D(uLF,vec2(uv.x,1.-uv.y)).g;
+        fade *= smoothstep(.08,.47,p.y-roof);
+        fade *= uLFBox.w * (1.-step(.46,max(abs(uv.x-.5),abs(uv.y-.5))));
+        fade *= 1.-smoothstep(.0,.15,uUnder);
+        float gust = .54 + .23*sin(.15*t) + .16*cos(.31*t);
+        fade *= smoothstep(-.18,.12,gust-fract(position.x*31.7));
+        vAngle = .27*sin(sway*1.4) + .28;
         vW = p;
+        vLight = fade*(.33+.38*mass)*(.85+.15*cos(2.*sway));
         vec4 mv = viewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*mv;
-        gl_PointSize = 9.0/max(-mv.z,0.5);
-        vA = smoothstep(12.,3.,length(mv.xyz));
+        gl_PointSize = clamp((8.+9.*mass)/max(.5,-mv.z),1.55,7.);
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uLampPos[${NLAMP}]; uniform vec3 uLampCol[${NLAMP}];
-      varying float vA; varying vec3 vW;
+      uniform vec3 uLampPos[${NLAMP}],uLampCol[${NLAMP}];
+      varying vec3 vW;
+      varying float vLight, vAngle;
       void main(){
-        float d = length(gl_PointCoord-0.5);
-        float a = smoothstep(0.5,0.0,d)*vA;
-        vec3 l = vec3(0.05,0.06,0.08);
-        for(int i=0;i<${NLAMP};i++){ vec3 dd = uLampPos[i]-vW; l += uLampCol[i]*1.5/(1.0+dot(dd,dd)); }
-        gl_FragColor = vec4(l*a*0.4, 1.0);
+        vec2 q = gl_PointCoord-.5;
+        q.x = (q.x + q.y*vAngle)*1.25;
+        float alpha = vLight*(1.-smoothstep(.01,.245,dot(q,q)));
+        vec3 ice = vec3(.28,.37,.46);
+        for(int i=0;i<${NLAMP};i++){
+          vec3 d = uLampPos[i]-vW;
+          ice += uLampCol[i]*1.9/(.9+dot(d,d));
+        }
+        gl_FragColor = vec4(ice,alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
-  const pts = new THREE.Points(g, m);
-  pts.frustumCulled = false;
-  return pts;
+  const flakes = new THREE.Points(g, m);
+  flakes.frustumCulled = false;
+  flakes.name = 'Flurries';
+  return flakes;
 }

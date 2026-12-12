@@ -80,8 +80,6 @@ export class Raster {
 
 export interface Street { pts: V2[]; w: number; main: boolean; kind: 'lane' | 'road'; /** One of the plan's lanes. */ plan?: boolean }
 export interface Plot { pts: P2[]; kind: PlotKind; seed: number; cx: number; cz: number;
-  /** Edges (index k: pts[k]→pts[k+1]) that face a lane or open ground: a rubble wall stands on them. */
-  walls?: number[];
   /** Unwalled ground the lanes run through (a drawn cell joined to the lanes, a wide part of a lane space): things keep clear of the way. */
   open?: boolean;
   /** Free ground on a 1 m grid: x, z, clearance (see plotfill.ts). */
@@ -340,8 +338,8 @@ export function layoutTown(seed = 700): Layout {
     if (reservedShare(p.pts) > 0.08) return;
     makeHouse(p, pid, R, rand);
   });
-  // Courtyards, gardens, pens and ruins: the courtyards are walled by the houses round them;
-  // a garden's sides that face a lane or open ground get a rubble wall with a gate.
+  // Courtyards, gardens, pens and ruins. Keep the parcel as a planning
+  // mask only. Drawn property lines do not imply upstanding masonry.
   parcels.forEach((p, n) => {
     if (p.k === 'house' || p.sq || PLAN_HALLS.has(p.src)) return;
     if (reservedShare(p.pts) > 0.3) return;
@@ -354,25 +352,7 @@ export function layoutTown(seed = 700): Layout {
     else void rand();
     const ring = p.pts.map(([x, z]) => V(x, z));
     const pts = simplifyRing(ring, 0.5).map((q) => [q.x, q.y] as P2);
-    const walls: number[] = [];
-    if (p.k === 'open') for (let k = 0; k < pts.length; k++) {
-      const a = pts[k], b = pts[(k + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (L < 0.8) continue;
-      const ex = (b[0] - a[0]) / L, ez = (b[1] - a[1]) / L;
-      let out = 0, house = 0;
-      for (const t of [0.2, 0.5, 0.8]) {
-        const mx = a[0] + (b[0] - a[0]) * t, mz = a[1] + (b[1] - a[1]) * t;
-        for (const sd of [-1, 1]) {
-          const ox = -ez * sd, oz = ex * sd;
-          if (inPoly(mx - ox * 0.8, mz - oz * 0.8, p.pts)) {
-            const v = r.at(mx + ox * 1.2, mz + oz * 1.2);
-            if (v === HOUSE || v === RESERVED || v === OUTSIDE) house++; else out++;
-          }
-        }
-      }
-      if (out >= 2) walls.push(k);
-    }
-    lay.plots.push({ pts, kind, seed: Math.floor(rand() * 1e9), cx, cz, walls: walls.length ? walls : undefined, src: p.src });
+    lay.plots.push({ pts, kind, seed: Math.floor(rand() * 1e9), cx, cz, src: p.src });
     r.fill(p.pts, (kk) => { if (r.grid[kk] === FREE) r.grid[kk] = PLOT; });
     void n;
   });
@@ -559,7 +539,7 @@ const hash01 = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.54
  * the dukes' curtis, vines on the steep ground; elsewhere gardens, orchards, huts, pens and
  * meadows in the proportions the comparisons suggest (a hypothesis, cell by cell). The drawn
  * cells that open on the lanes and the larger wide parts of the lane spaces get unwalled
- * ground: trees, hay, a threshing floor, clear of the ways through them.
+ * ground: ruined house ranges, trees and threshing floors, clear of the ways through them.
  */
 function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number, reservedShare: (pts: P2[]) => number) {
   const r = lay.r;
@@ -586,8 +566,13 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
       const g = r.at(x, z);
       if (open ? g !== STREET : g !== PLOT && g !== FREE) continue;
       // Off the plot's edge (its wall, or a house's door on open ground).
-      let c = distPolyline(x, z, pts, true) - (open ? 1.6 : 0.6);
+      let c = distPolyline(x, z, pts, true) - (open ? 1.1 : 0.6);
       if (open) {
+        // The footprint raster includes houses which project outside
+        // the nominal parcel edge. Leave their thresholds accessible.
+        for (let j=-3;j<=3;j++) for (let i=-3;i<=3;i++) {
+          if (r.at(x+i*.5,z+j*.5)===HOUSE) c=Math.min(c,.5*Math.hypot(i,j)-1.05);
+        }
         c = Math.min(c, laneClear(x, z, x0, z0, x1, z1));
         for(const s of markets) c=Math.min(c,Math.hypot(x-s.x,z-s.z)-(s.clear??0));
       }
@@ -646,7 +631,7 @@ function openGround(lay: Layout, parcels: typeof GEO_PARCELS, lastDrawn: number,
     if (done.has(q.p)) continue;
     const p = q.p, u = q.u;
     if (p.open) {
-      // Ground the lanes run through: orchards and meadow, hay and threshing floors.
+      // Ground the lanes run through: fallen buildings with orchards and threshing floors.
       // Larger ones: also gardens and a hut or two (the ways through are kept clear).
       p.kind = q.A >= 500 ? (u < 0.3 ? 'pomarium' : u < 0.5 ? 'orto' : u < 0.65 ? 'casalinum' : u < 0.8 ? 'area' : 'pratum') : (u < 0.5 ? 'pratum' : 'pomarium');
       continue;
@@ -693,12 +678,12 @@ function vergeIslands(lay:Layout,precinct:Uint8Array) {
   for(const k of candidates) {
     if(!d[k]) continue;
     const x=r.x0+(k%nx+.5)*.5,z=r.z0+(Math.floor(k/nx)+.5)*.5;
-    const radius=Math.min(3.6,d[k]*.5-.87);
+    const radius=Math.min(5.2,d[k]*.5-.78);
     if(courtDistance(x,z)<radius || lay.wells.some(w=>Math.hypot(w.x-x,w.z-z)<radius+2) ||
        GATES.some(g=>Math.hypot(g.at[0]-x,g.at[1]-z)<radius+14)) continue;
     // No new boundary or filled land on the parchment.
     lay.plots.push({pts:[[x,z]],cx:x,cz:z,kind:'verge',open:true,free:[x,z,radius],seed:1000000000+k});
-    const gap=Math.ceil((radius+3.8)*2);
+    const gap=Math.ceil((radius+Math.min(radius+0.5,5.7))*2);
     for(let j=-gap;j<=gap;j++) d.fill(0,k+j*nx-gap,k+j*nx+gap+1);
   }
 }

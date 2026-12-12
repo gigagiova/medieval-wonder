@@ -534,15 +534,16 @@ export function tailor(rig: Rig, o: Pattern) {
   }
 
   if (draped) {
-    // Read the wool directly from Blender's settled state. Only the
-    // horizontal fit changes with the actor's shoulder measurement.
+    // Adapt the settled wool to the same shoulders and chest as the tunic.
     const falls = Array.from({ length: warp + 1 }, (_, i) => (warp - i) / warp);
     const drape = (i: number, a: number): Point => {
       const [x, y, z] = points[(warp - i) * columns + column(a)];
       const u = x * 0.0001,
         v = y * 0.0001,
         w = z * 0.0001;
-      const arm = ease((abs(u) - 0.078) / 0.16) * ease((1.469 - v) / 0.115);
+      // Keep the cloth over the breastbone still while the sleeves swing.
+      const front = female ? 0.009 * ease((1.42 - v) / 0.1) * ease(w / 0.1) : 0;
+      const arm = ease((abs(u) - 0.111) / 0.145) * ease((1.469 - v) / 0.115);
       const fit = (rig.shoulder - 0.182) * ease((abs(u) - 0.08) / 0.165);
       // Ease the last few centimetres of the mantle into a regular
       // neck curve instead of folding the first simulation row back on itself.
@@ -553,7 +554,7 @@ export function tailor(rig: Rig, o: Pattern) {
       return [
         T.MathUtils.lerp(u + Math.sign(u) * fit, radius * sin(a), join),
         T.MathUtils.lerp(v, rimY - 0.003 * (warp - i), join),
-        T.MathUtils.lerp(w, (radius - 0.007) * cos(a), join),
+        T.MathUtils.lerp(w + front, (radius - 0.007) * cos(a), join),
         blend('Spine2', sideName(u) + 'Mantle', arm * (1 - join)),
         shadow,
       ];

@@ -21,7 +21,6 @@ for (const p of plots) {
       plan.vines,
       plan.trees,
       plan.pens,
-      plan.stacks,
       plan.graves,
       plan.ruins,
       plan.woodpiles,

@@ -1,3 +1,5 @@
+import { petrusCaballi } from './petrus-caballi';
+import { slump } from '../arch/fall';
 import { marketStall, twinVaults, millWheel } from './craft';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
@@ -101,7 +103,7 @@ export function amphitheatrum(b: Builder) {
   for (let i = 0; i < 9; i++) {
     const t = R(0, 6.28), r = R(0.7, 1.15);
     const x = Math.cos(t) * A * r, z = Math.sin(t) * B * r;
-    b.geo('rubble', new THREE.ConeGeometry(R(2, 3.5), R(1.2, 2.2), 9, 2), x, 0.4, z, R(0, 3));
+    b.geo('rubble', slump(R(2, 3.5), R(1.2, 2.2)), x, 0, z, R(0, 3));
     for (let k = 0; k < 4; k++) b.box(rand() < 0.5 ? 'marble' : 'block', R(0.6, 1.2), R(0.4, 0.7), R(0.5, 1), x + R(-3, 3), -0.2, z + R(-3, 3), R(0, 3));
   }
   const kx = A + 9, kz = 6;
@@ -215,7 +217,7 @@ export function bridge(b: Builder, A: [number, number], B2: [number, number], w:
     if (drop > 0.4) {
       if (drop > 5 && i % 3 === 1) {
         b.geo(m, arcadeGeo(STEP * 3 + 0.1, drop + 1.2, w - 0.2, 1, STEP * 3 - 2.6, Math.max(0.5, drop - (STEP * 3 - 2.6) / 2 - 0.6)), x, bed - 1.2, z, ry);
-        archRings(b, m, x, bed - 1.2, z, ry, w - 0.2, STEP * 3 - 2.6, Math.max(0.5, drop - (STEP * 3 - 2.6) / 2 - 0.6) + 1.2, 0.6, 0.4);
+        archRings(b, m, x, bed - 1.2, z, ry, w - 0.2, STEP * 3 - 2.6, Math.max(0.5, drop - (STEP * 3 - 2.6) / 2 - 0.6), 0.6, 0.4);
       } else if (!(drop > 5 && (i % 3 !== 1))) b.box(m, seg, drop + 1.2, w - 0.2, x, bed - 1.2, z, ry);
       else if (i % 3 === 0 || i % 3 === 2) {
         // Piers with cutwaters under the arch springings.
@@ -668,41 +670,8 @@ export function adCaballum(b: Builder) {
     b.box('slab', R(0.9, 1.5), 0.14, R(0.6, 1.1), x, -0.1, z, R(-0.15, 0.15), false, R(-0.03, 0.03), R(-0.03, 0.03));
   }
 
-  // ---- S. Petrus ad Caballum: a small hall with one apse under two domes in a row, of the town's
-  // walling (rubble and river stones with Roman brick), Roman stones built in.
-  const { x: cx, z: cz, L, W } = CABALLUM.church, T = 0.8, H = 5.4;
-  const rub: MatName = 'rubble';
-  b.geo(rub, arcadeGeo(W, H, T, 1, 1.0, 2.4), cx - L / 2 + T / 2, -0.3, cz, Math.PI / 2);
-  archRings(b, 'brick', cx - L / 2 + T / 2, -0.3, cz, Math.PI / 2, T, 1.0, 2.4, 0.36, 0.075);
-  b.box(rub, L, H, T, cx, -0.3, cz - W / 2 + T / 2);
-  b.box(rub, L, H, T, cx, -0.3, cz + W / 2 - T / 2);
-  b.geo(rub, arcadeGeo(W, H, T, 1, 3.0, 3.0), cx + L / 2 - T / 2, -0.3, cz, Math.PI / 2);
-  // A Roman inscription reused upside down as the lintel stone over the door, a column drum each side.
-  b.box('marble', 1.7, 0.42, 0.25, cx - L / 2 - 0.05, 2.75, cz, Math.PI / 2, false);
-  for (const s of [-1, 1]) column(b, cx - L / 2 - 0.45, -0.2, cz + s * 1.15, 1.9, 0.2);
-  // Apse.
-  for (let i = 0; i <= 8; i++) {
-    const a = -Math.PI / 2 + (i / 8) * Math.PI;
-    b.box('brick', 0.95, 4.4, 0.65, cx + L / 2 + Math.cos(a) * 2.0, -0.3, cz + Math.sin(a) * 2.0, -a + Math.PI / 2);
-  }
-  b.geo('roof', new THREE.ConeGeometry(2.7, 1.3, 14, 1, false, 0, Math.PI), cx + L / 2, 4.75, cz, Math.PI / 2, false);
-  twinVaults(b,cx,cz,L,W,H,T);
-  // Altar of a Roman altar stone, candles; a lamp at the door.
-  b.box('marble', 1.2, 0.95, 0.75, cx + L / 2 - 1.0, -0.2, cz);
-  candle(b, cx + L / 2 - 1.0, 0.75, cz - 0.28, 0.38); candle(b, cx + L / 2 - 1.0, 0.75, cz + 0.25, 0.33);
-  lucerna(b, cx - L / 2 + 1.3, 1.4, cz + W / 2 - T - 0.1, Math.PI);
-  markReadable('petrusCaballi', cx + L / 2 - 1.0, 1.1, cz);
-  // The little cemetery on the church's north and south sides: earth mounds, slabs, a Roman sarcophagus.
-  for (let i = 0; i < 12; i++) {
-    const x = R(cx - L / 2, cx + L / 2 + 1.5), z = cz + (rand() < 0.5 ? -1 : 1) * R(W / 2 + 1.0, W / 2 + 4.2);
-    if (rand() < 0.5) b.box('ground', 0.8, 0.28, 1.9, x, -0.1, z, R(-0.25, 0.25) + Math.PI / 2);
-    else b.box('stone', 0.7, 0.15, 1.8, x, -0.05, z, R(-0.25, 0.25) + Math.PI / 2, true, R(-0.05, 0.05));
-  }
-  b.box('marble', 2.1, 0.75, 0.8, cx + 2.5, -0.1, cz - W / 2 - 1.6, 0.05);
-  b.box('marble', 2.2, 0.2, 0.9, cx + 2.5, 0.62, cz - W / 2 - 1.6, 0.08, false);
-  // A low wall of the churchyard on the square's side, with a gap.
-  for (const [z0, z1] of [[cz - W / 2 - 4.6, cz - 1.6], [cz + 1.6, cz + W / 2 + 4.6]]) b.box(rub, 0.5, 1.0, z1 - z0, cx - L / 2 - 1.6, -0.2, (z0 + z1) / 2, 0);
-  placeProp(null, 'nettle_plant', cx - L / 2 - 1.3, 0, cz - W / 2 - 2, 0.4, 3);
+  petrusCaballi(b, CABALLUM.church);
+  placeProp(null, 'nettle_plant', CABALLUM.church.x - 7.3, 0, CABALLUM.church.z - 5.5, 0.4, 3);
   placeProp(null, 'weed_plant_02', sx + 1.4, 0, sz - 1.2, 1.1, 3);
   placeProp(null, 'weed_plant_02', sx - 1.6, 0, sz + 1.0, 2.1, 2.6);
 }

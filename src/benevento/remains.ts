@@ -23,47 +23,38 @@ export interface Shell {
   roof: number; // signed fraction of one pitch that survives
 }
 
-export function houseRemains(
+// Subdivide a surviving range into rooms. The roof has fallen through at
+// different places, but there is one party wall per join, no sliver gaps.
+export function houseRow(
   plan: { shells: Shell[]; ruins: Remnant[] },
-  x: number,
-  z: number,
-  ry: number,
-  radius: number,
-  random: () => number,
+  x: number, z: number, ry: number, bay: number, d: number, count: number, random: () => number,
 ) {
-  // Centreline corners and the outer arrises both stay inside the free disc.
-  // Only corners and foundation returns survive on the smallest plots.
-  const span = radius - 0.41,
-    angle = 0.55 + 0.21 * random();
-  const w = 2 * span * Math.cos(angle),
-    d = 2 * span * Math.sin(angle);
-  const full = w > 2.96 && d > 2.06;
-  const h = full ? 3.05 + random() * 1.77 : Math.min(w * 0.96, 1.15 + random() * 1.75);
-  const roof = full && random() < 0.66 ? (random() < 0.5 ? -1 : 1) * (0.39 + 0.55 * random()) : 0;
-  const shell = { x, z, ry, w, d, h, roof };
-  plan.shells.push(shell);
-  const c = Math.cos(ry),
-    s = Math.sin(ry),
-    brick = random() < 0.46;
+  const c = Math.cos(ry), s = Math.sin(ry);
+  const brick = random() < 0.44;
   const wall = (u: number, v: number, L: number, h: number, turn: number, form: Partial<Remnant>) => {
-    plan.ruins.push({ x: x + c * u + s * v, z: z - s * u + c * v, ry: ry + turn, L, h, brick, open: 0, ...form });
+    plan.ruins.push({ x: x+c*u+s*v, z: z-s*u+c*v, ry: ry+turn, L, h, brick, open: 0, ...form });
   };
-  wall(0, -d / 2, w + 0.3, h, 0, { profile: full ? 'gable' : undefined, window: full && random() < 0.82 });
-  const keep = roof ? Math.sign(roof) : random() < 0.5 ? 1 : -1;
-  for (const sign of [keep, -keep]) {
-    if (!full && sign !== keep && (w < 1.9 || random() < 0.4)) continue;
-    const len = d * (full ? 1 : 0.45 + random() * 0.55);
-    const end = sign === keep && full ? h * (0.69 + random() * 0.28) : 0.47 + random() * 0.87;
-    wall((sign * w) / 2, (len - d) / 2, len + 0.19, h, -Math.PI / 2, { profile: 'return', end });
-  }
-  if (full) {
-    const open = Math.min(1.2 + random() * 0.64, w * 0.49);
-    const lintel = random() < 0.48;
-    wall(0, d / 2, w + 0.24, lintel ? 2.52 + random() * 0.78 : 1.06 + random() * 1.26, 0, {
-      profile: 'front',
-      open,
-      lintel,
+  const cornice = 3.13 + random() * (bay>4 ? 2.05 : 1.16);
+  let left = -count*bay/2;
+  for (let i=0; i<count; i++) {
+    const right = (i+1-count/2)*bay + (i+1<count ? (random()-.5)*.48 : 0);
+    const w = right-left, u = (right+left)/2;
+    const h = cornice + random()*.43;
+    const keep = random()<.5 ? 1 : -1;
+    const roof = random()<.76 ? keep*(.34+random()*.63) : 0;
+    plan.shells.push({x:x+c*u,z:z-s*u,ry,w,d,h,roof});
+    wall(u,-d/2,w+(count===1?.3:0),h,0,{profile:'gable',window:random()<.78});
+    for (const sign of [-1,1]) {
+      if (i && sign<0) continue;
+      const party = sign>0 && i+1<count;
+      const end = party || sign===keep ? h*(.67+random()*.31) : .78+random()*1.18;
+      wall(u+sign*w/2,0,d+.19,h,-Math.PI/2,{profile:'return',end});
+    }
+    const lintel = random()<.56;
+    wall(u,d/2,w+(count===1?.24:0),lintel ? Math.min(h,2.54+random()*1.04) : 1.25+random()*1.08,0,{
+      profile:'front',open:Math.min(1.34+random()*.75,w*.51),lintel
     });
+    left=right;
   }
 }
 

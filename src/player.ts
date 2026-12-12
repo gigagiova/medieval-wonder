@@ -5,6 +5,9 @@ import { Joystick, Pad } from './joystick';
 const RADIUS = 0.35;
 const EYE = 1.65;
 const GRAVITY = 22;
+const MAX_STEP = 0.245;
+const FLOOR_Y = Math.cos(50 * Math.PI / 180);
+const SKIN = 0.0001;
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
 // First-person capsule controller against a static BVH collider.
@@ -15,6 +18,7 @@ export class Player {
   pitch = 0;
   onGround = false;
   enabled = true;
+  mouseLook = false;
   keys = new Set<string>();
   bob = 0;
   stepPhase = 0;
@@ -26,6 +30,9 @@ export class Player {
   private box = new THREE.Box3();
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
+  private normal = new THREE.Vector3();
+  private ground = new THREE.Vector3(0, 1, 0);
+  private eyeOffset = 0;
 
   constructor(collider: THREE.Mesh, spawn: THREE.Vector3, private camera: THREE.PerspectiveCamera, dom: HTMLElement) {
     this.bvh = (collider.geometry as unknown as { boundsTree?: MeshBVH }).boundsTree ?? new MeshBVH(collider.geometry);
@@ -35,11 +42,20 @@ export class Player {
     addEventListener('blur', () => this.resetInput());
     this.joy = new Joystick(dom);
     document.addEventListener('mousemove', (e) => {
-      if (!this.enabled) return;
-      if (document.pointerLockElement === dom) this.look(e.movementX, e.movementY);
-      // Drag-to-look fallback where pointer lock is unavailable; not while steering the stick.
-      else if ((e.buttons & 1) && !this.joy.active && e.target === dom) this.look(e.movementX, e.movementY);
+      if (this.enabled && this.mouseLook && document.pointerLockElement === dom) this.look(e.movementX, e.movementY);
     });
+    // Embedded browsers can deny pointer lock. Use real mouse/trackpad
+    // motion over the scene, never the synthetic mouse events after a tap.
+    dom.addEventListener('pointermove', (e) => {
+      if (this.enabled && this.mouseLook && !document.pointerLockElement && e.pointerType === 'mouse')
+        this.look(e.movementX, e.movementY);
+    });
+    dom.addEventListener('wheel', (e) => {
+      if (!this.enabled || !this.mouseLook || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      const unit = e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 100;
+      this.look(e.deltaX * unit, e.deltaY * unit);
+    }, { passive: false });
     dom.style.touchAction = 'none';
   }
 
@@ -47,7 +63,8 @@ export class Player {
     this.keys.clear();
     this.joy.reset();
     this.vel.set(0, 0, 0);
-    this.bob = 0;
+    this.bob = this.eyeOffset = 0;
+    this.ground.set(0, 1, 0);
     this.pad = new Pad();
   }
 
@@ -79,61 +96,116 @@ export class Player {
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
     if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
-    const accel = this.onGround ? 12 : 2;
-    this.vel.x += (wish.x - this.vel.x) * Math.min(1, accel * dt);
-    this.vel.z += (wish.z - this.vel.z) * Math.min(1, accel * dt);
+    // A planted foot brakes to an actual stop. In air, retain momentum.
+    const accel = this.onGround ? (mag ? 14 : 26) : 2;
+    const dx = wish.x - this.vel.x, dz = wish.z - this.vel.z;
+    const response = this.onGround && !mag
+      ? Math.min(1, accel * dt / (Math.hypot(dx, dz) || 1))
+      : 1 - Math.exp(-accel * dt);
+    this.vel.x += dx * response;
+    this.vel.z += dz * response;
     if (this.onGround && (k.has('Space') || pad.jump)) { this.vel.y = 5.5; this.onGround = false; }
 
+    const { x, y, z } = this.pos;
+    const planted = this.onGround;
     const steps = 5;
     for (let i = 0; i < steps; i++) this.substep(dt / steps);
 
-    const hs = Math.hypot(this.vel.x, this.vel.z);
+    // The feet follow stair treads exactly. The eyes ease through changes
+    // of height without lagging behind jumps or long drops.
+    if (planted && this.onGround) this.eyeOffset += y - this.pos.y;
+    this.eyeOffset = THREE.MathUtils.clamp(this.eyeOffset, -0.15, 0.15) * Math.exp(-16 * dt);
+    const hs = dt ? Math.min(6, Math.hypot(this.pos.x - x, this.pos.z - z) / dt) : 0;
     if (this.onGround && hs > 0.5) {
       const prev = Math.sin(this.stepPhase);
       this.stepPhase += dt * hs * 2.1;
       if (prev > 0 && Math.sin(this.stepPhase) <= 0 || prev < 0 && Math.sin(this.stepPhase) >= 0) this.onStep?.(run);
     }
-    this.bob += (Math.min(hs, 6) / 6 - this.bob) * Math.min(1, dt * 6);
-
+    this.bob += (hs / 6 - this.bob) * Math.min(1, dt * 6);
 
     this.camera.position.copy(this.pos);
-    this.camera.position.y += Math.abs(Math.sin(this.stepPhase)) * 0.06 * this.bob - 0.03 * this.bob;
+    this.camera.position.y += this.eyeOffset + Math.abs(Math.sin(this.stepPhase)) * 0.06 * this.bob - 0.03 * this.bob;
     this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.stepPhase) * 0.004 * this.bob, 'YXZ');
     if (DEBUG) (window as unknown as { __player: Player }).__player = this;
   }
 
   private substep(dt: number) {
-    this.vel.y -= GRAVITY * dt;
-    this.pos.addScaledVector(this.vel, dt);
-    // Capsule from feet+r to head.
-    this.seg.start.set(this.pos.x, this.pos.y - EYE + RADIUS, this.pos.z);
-    this.seg.end.set(this.pos.x, this.pos.y + 0.1 - RADIUS, this.pos.z);
-    const before = this.seg.start.clone();
-    this.box.makeEmpty();
-    this.box.expandByPoint(this.seg.start).expandByPoint(this.seg.end);
-    this.box.min.addScalar(-RADIUS);
-    this.box.max.addScalar(RADIUS);
+    // Ground following and autostep as in the Rapier character controller:
+    // https://rapier.rs/docs/user_guides/javascript/character_controller/
+    // The BVH query handles both the capsule and the short probe below it.
+    const planted = this.onGround && this.vel.y <= 0;
+    const snap = planted ? MAX_STEP : SKIN;
+    if (!planted) this.vel.y -= GRAVITY * dt;
+    const { x: vx, z: vz } = this.vel;
+    const horizontal = Math.hypot(vx, vz);
+    const grade = planted && horizontal > 0
+      ? (vx * this.ground.x + vz * this.ground.z) / (this.ground.y * horizontal) : 0;
+    const stride = dt / Math.hypot(1, grade);
+    this.pos.y += this.vel.y * dt;
+
+    const foot = this.pos.y - EYE;
+    const { start, end } = this.seg;
+    start.set(this.pos.x + vx * stride, foot + RADIUS, this.pos.z + vz * stride);
+    end.set(start.x, this.pos.y + 0.1 - RADIUS, start.z);
+    this.box.set(start, end).expandByScalar(RADIUS + SKIN);
+    this.box.min.y -= snap;
+    this.box.max.y += snap;
+    let floor = -Infinity;
+    let ceiling = Infinity;
     this.bvh.shapecast({
       intersectsBounds: (bx) => bx.intersectsBox(this.box),
       intersectsTriangle: (tri) => {
         const d = tri.closestPointToSegment(this.seg, this.a, this.b);
-        if (d < RADIUS) {
-          const dir = this.b.sub(this.a).normalize();
-          const depth = RADIUS - d;
-          this.seg.start.addScaledVector(dir, depth);
-          this.seg.end.addScaledVector(dir, depth);
+        if (d > RADIUS + snap || d < 1e-8) return;
+        const n = this.b.sub(this.a).multiplyScalar(1 / d);
+        const depth = RADIUS - d;
+        if (n.y > 0 && this.vel.y <= 0) {
+          // At the seam between two sloping triangles the closest edge
+          // normal may be much steeper than either of the actual faces.
+          const step = n.y < FLOOR_Y && planted && this.a.y <= foot + MAX_STEP && depth > 0 &&
+            (Math.abs(tri.getNormal(this.normal).y) >= FLOOR_Y ||
+             Math.max(tri.a.y, tri.b.y, tri.c.y) <= foot + MAX_STEP + SKIN);
+          if (n.y >= FLOOR_Y || step) {
+            // Correct the foot vertically. A push along the surface normal
+            // would turn gravity into sideways motion even at rest.
+            const lift = n.y >= FLOOR_Y ? depth / n.y :
+              Math.sqrt(Math.max(0, RADIUS ** 2 - (n.x ** 2 + n.z ** 2) * d * d)) - n.y * d;
+            if (lift >= -snap && lift > floor) {
+              floor = lift;
+              if (n.y >= FLOOR_Y) this.ground.copy(n);
+              else this.ground.set(0, 1, 0);
+            }
+            return;
+          }
         }
+        if (n.y < -FLOOR_Y) {
+          ceiling = Math.min(ceiling, depth / n.y);
+          return;
+        }
+        if (depth <= SKIN) return;
+        // Walls block only the inward component. Never project a downward
+        // velocity onto a wall or convert a push against one into a climb.
+        const wall = this.normal.set(n.x, 0, n.z).normalize();
+        start.addScaledVector(wall, depth);
+        end.addScaledVector(wall, depth);
+        const inward = this.vel.dot(wall);
+        if (inward < 0) this.vel.addScaledVector(wall, -inward);
       },
     });
-    const delta = this.seg.start.clone().sub(before);
-    this.onGround = delta.y > Math.abs(dt * this.vel.y * 0.25);
-    const off = Math.max(0, delta.length() - 1e-5);
-    delta.normalize().multiplyScalar(off);
-    this.pos.add(delta);
-    if (this.onGround) this.vel.y = 0;
-    else if (delta.lengthSq() > 0) {
-      const n = delta.clone().normalize();
-      this.vel.addScaledVector(n, -n.dot(this.vel));
+    // Check headroom before committing the step under a low lintel.
+    if (planted && floor > ceiling + SKIN) {
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    this.pos.x = start.x;
+    this.pos.z = start.z;
+    this.onGround = floor > -Infinity;
+    if (this.onGround) {
+      this.pos.y += floor;
+      this.vel.y = 0;
+    } else if (ceiling < 0) {
+      this.pos.y += ceiling;
+      this.vel.y = Math.min(0, this.vel.y);
     }
   }
 }

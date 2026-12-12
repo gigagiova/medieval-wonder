@@ -7,7 +7,7 @@ import { Glare } from './glare';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { MeshBVH } from 'three-mesh-bvh';
-import { shared, mat, MAT, makeSurfaceMaterial, makeSky, makeMotes, texturesReady } from './materials';
+import { shared, mat, MAT, makeSurfaceMaterial, makeSky, makeSnow, texturesReady } from './materials';
 import { makeFire, type FireSource } from './fire';
 import { makeBones } from './bones';
 import { NLAMP } from './shaders';
@@ -228,7 +228,8 @@ function updateBones(showAbove: boolean, showUnder: boolean) {
     g.lo.instanceMatrix.needsUpdate = true;
   }
 }
-scene.add(makeMotes());
+const snowfall = makeSnow();
+scene.add(snowfall);
 // Sun shadow and sky occlusion, baked from above around the player.
 const lightField = new LightField(renderer, scene, cells, [sky]);
 Object.assign(window, { __lf: lightField });
@@ -341,7 +342,7 @@ const summonTownsfolk = () => setTimeout(async () => {
       }
       return false;
     };
-    spawnTownsfolk(scene, { visibleFrom, streets: md.streets, ground, standable, lamps, places: md.landmarks, director: populationDirector(scene, md), showDist: phoneLike ? 45 : 60 });
+    spawnTownsfolk(scene, { bvh, visibleFrom, streets: md.streets, ground, standable, lamps, places: md.landmarks, director: populationDirector(scene, md), showDist: phoneLike ? 45 : 60 });
     void animalArt.then(loaded => {
       if (!loaded) return;
       animals = laneAnimals(scene, {
@@ -763,6 +764,7 @@ function frame() {
   if(frames === 1) shared.uFogBase.value = groundHere - 1;
   shared.uFogBase.value += (groundHere - 1.0 - shared.uFogBase.value) * Math.min(1, dt * 2);
   shared.uUnder.value = under;
+  snowfall.visible = under < 0.15 && shared.uLFBox.value.w > 0;
   moon.intensity = look.key * (1 - under);
   hemi.intensity = (envReady ? look.hemi : 1.2) * (1 - under) + 0.015;
   // The sky was captured by day: dusk is about half of it.

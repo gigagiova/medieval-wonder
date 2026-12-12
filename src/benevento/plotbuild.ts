@@ -1,16 +1,19 @@
+import { slump } from '../arch/fall';
+import { gardenBeds } from '../arch/garden';
 import * as THREE from 'three';
 import { rng, DETAIL, type Builder } from '../builder';
 import type { MatName } from '../materials';
 import { breachedBay, shaft } from '../arch/carve';
-import { fuel } from '../arch/workshop';
-import { Acc, Frame, reseedKit } from '../arch/kit';
+import { fuel, jar, stroke } from '../arch/workshop';
+import { cart } from '../arch/dress';
+import { Acc, Frame, reseedKit, withStream } from '../arch/kit';
 import { tiledGable, tiledLeanTo } from '../arch/roof';
 import { fragment, collapse } from '../arch/remains';
 import type { P2 } from './geo';
-import type { PlotPlan, Hut } from './plotfill';
+import { yardStacks, type PlotPlan, type Hut } from './plotfill';
 
 // Geometry for the open cells' plans (plotfill.ts). Plain, untessellated boxes for the many
-// small things (beds, stakes, fences, logs: 12 triangles each); the kit's shingled roofs on the
+// small things (stakes, fences, logs: 12 triangles each); the kit's shingled roofs on the
 // huts; the ruins' jagged walls. Collision only for what one cannot walk through.
 
 /** A plain box standing on y (12 triangles). */
@@ -37,34 +40,13 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   arches.flush(b,true);
   if(!coll) for(const home of plan.shells)collapse(shells,home);
   shells.flush(b);
-  for (const s of plan.stacks) {
-    // A haystack round a pole: a bulging drum of straw under a pointed top, ragged at the edges.
-    if (coll) { b.geo('straw', new THREE.CylinderGeometry(s.r, s.r, s.h * 0.6, 8, 1), s.x, s.h * 0.3 - 0.1, s.z, 0, true, 0, 0, true); continue; }
-    b.geo('straw', haystack(s.r, s.h, r), s.x, -0.12, s.z, R(0, 3), false, 0, 0, true);
-    flat(b, 'wood', 0.08, s.h + 0.7, 0.08, s.x, -0.1, s.z, 0, false, R(-0.04, 0.04));
-  }
   if (plan.kiln) kiln(b, plan.kiln.x, plan.kiln.z, plan.kiln.ry, R);
   for (const p of plan.pens) wattle(b, p, 1.15, R);
-  if (coll) return;
-  // Dug beds: ridges of turned earth.
-  for (const row of plan.beds) {
-    const L = Math.hypot(row.b[0] - row.a[0], row.b[1] - row.a[1]);
-    if (L < 1) continue;
-    const ry = Math.atan2(row.b[0] - row.a[0], row.b[1] - row.a[1]);
-    const mx = (row.a[0] + row.b[0]) / 2, mz = (row.a[1] + row.b[1]) / 2;
-    flat(b, 'ground', 0.95, 0.22, L, mx, -0.08, mz, ry);
-    // Boards along the bed's sides (the beds of the period's garden plans are edged and
-    // walked between: the St Gall plan, c. 820).
-    const cx = Math.cos(ry), sx = Math.sin(ry);
-    for (const sd of [-0.5, 0.5]) flat(b, 'wood', 0.05, 0.2, L, mx + cx * sd, -0.06, mz - sx * sd, ry, false, 0, R(-0.04, 0.04));
-    // Winter greens along the ridge (cabbages, beet, leeks): low clumps, now and then a gap.
-    if (DETAIL.mid) continue;
-    const ex = (row.b[0] - row.a[0]) / L, ez = (row.b[1] - row.a[1]) / L;
-    for (let t = 0.3; t < L - 0.2; t += R(0.42, 0.6)) {
-      if (r() < 0.12) continue;
-      fol.rosette(row.a[0] + ex * t + R(-0.08, 0.08), row.a[1] + ez * t + R(-0.08, 0.08), 0.12, R(0.28, 0.42));
-    }
+  if (b.mode !== 'render') for (const t of yardStacks(plan)) {
+    b.collide(new THREE.BoxGeometry(t.w,t.h+.12,t.d).rotateY(t.ry).translate(t.x,(t.h-.12)/2,t.z));
   }
+  if (coll) return;
+  gardenBeds(b, plan.beds, seed);
   // Vines on stakes, a pole tied along the row at shoulder height.
   for (const row of plan.vines) {
     const L = Math.hypot(row.b[0] - row.a[0], row.b[1] - row.a[1]);
@@ -106,9 +88,8 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     for (let a = 0; a < Math.PI * 2; a += 0.42) flat(b, 'rubble', 1.0, 0.22, 0.34, f.x + Math.cos(a) * (f.r + 0.12), -0.08, f.z + Math.sin(a) * (f.r + 0.12), -a + Math.PI / 2 + R(-0.1, 0.1));
   }
   for (const m of plan.middens) {
-    const g = new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2);
-    g.scale(m.r, 0.5, m.r * R(0.7, 1));
-    b.geo('ground', g, m.x, -0.1, m.z, R(0, 3), false, 0, 0, true);
+    const g = slump(m.r, R(.42, .58));
+    b.geo('soil', g, m.x, 0, m.z, R(0, 3), false, 0, 0, true);
     for (let i = 0; i < 3; i++) flat(b, 'wood', 0.05, 0.05, R(0.5, 1.0), m.x + R(-0.5, 0.5), 0.2, m.z + R(-0.5, 0.5), R(0, 3), false, R(-0.4, 0.4));
   }
   const trim=new Acc();
@@ -120,11 +101,31 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     }
     for (let i = 0; i < 10; i++) {
       const row = Math.floor(i / 4), col = i % 4;
-      if (row === 2 && col === 3) continue;
-      const u = (col - 1.5) * 0.15 + row * 0.07;
-      flat(b, 'wood', 0.13, 0.13, R(0.9, 1.1), w.x + c * u, -0.12 + row * 0.13, w.z - s * u, w.ry + R(-0.06, 0.06));
+
+      const u = (col - 1.5) * 0.24 + row * 0.09;
+      flat(b, 'wood', 0.24, 0.24, R(0.84, 1.04), w.x + c * u, -0.025 + row * 0.235, w.z - s * u, w.ry + R(-0.06, 0.06));
     }
   }
+  for(const q of plan.carts) withStream(seed+734,()=>{
+    const c=Math.cos(q.ry),s=Math.sin(q.ry);
+    const f=Frame.facade(q.x,q.z,c,-s,s,c);
+    cart(trim,f,0,0,r);
+    if(DETAIL.mid) return;
+    if(r()<.5) {
+      jar(trim,f,-.24,.03,.84,.283,r,.545);
+      jar(trim,f,.25,-.12,.58,.181,r,.545);
+      jar(trim,f,.25,.21,.39,.115,r,.545);
+    } else {
+      // Pollard cuttings bundled lengthwise with two willow ties.
+      for(let j=0;j<13;j++){
+        const y=.62+.129*Math.floor(j/5),z=(j%5-2)*.133;
+        stroke(trim,'wood',[f.p(-.76-r()*.14,y,z),f.p(.04,y+.03*r(),z),
+          f.p(.75+.27*r(),y+.07*r(),z+.08*r())],.069,.038,6,'straw');
+      }
+      for(const x of [-.35,.37]) stroke(trim,'straw',[f.p(x,.56,-.3),
+        f.p(x,.79,-.33),f.p(x,.97,-.17),f.p(x,.93,.21),f.p(x,.78,.33),f.p(x,.56,.31)],.023);
+    }
+  });
   trim.flush(b);
   const spoil=new Acc();
   // Broken blocks are sections of split rock, buried at their feet.
@@ -195,18 +196,6 @@ class Foliage {
       this.tri([bx - px, -0.03, bz - pz], [bx + px, -0.03, bz + pz], [bx + Math.cos(a) * hh * lean, hh, bz + Math.sin(a) * hh * lean]);
     }
   }
-  /** Greens in a bed: a rosette of broad leaves splaying out low. */
-  rosette(x: number, z: number, y: number, s: number) {
-    const r = this.r, n = 5 + Math.floor(r() * 3);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + r() * 0.5, L = s * (0.7 + 0.5 * r()), w = s * 0.32;
-      const c = Math.cos(a), sn = Math.sin(a);
-      const tip = [x + c * L, y + L * (0.35 + 0.4 * r()), z + sn * L];
-      const m1 = [x + c * L * 0.5 - sn * w, y + L * 0.3, z + sn * L * 0.5 + c * w], m2 = [x + c * L * 0.5 + sn * w, y + L * 0.3, z + sn * L * 0.5 - c * w];
-      const base = [x, y, z];
-      this.tri(base, m1, tip); this.tri(base, tip, m2);
-    }
-  }
   /** A spray of leaves (on the vines): n small leaves round a point. */
   leaves(x: number, y: number, z: number, s: number, n: number) {
     const r = this.r;
@@ -227,31 +216,6 @@ class Foliage {
     b.add(g,'leaf',undefined,false,true,true);
     this.pos = []; this.nor = [];
   }
-}
-
-/** A haystack: a lathe (bulging drum, pointed top) with every vertex pushed in or out a little. */
-function haystack(r0: number, h: number, r: () => number) {
-  const prof: THREE.Vector2[] = [];
-  const n = 9;
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, y = t * h;
-    const rr = t < 0.55 ? r0 * (0.9 + 0.18 * Math.sin((t / 0.55) * Math.PI * 0.8)) : r0 * 1.0 * Math.pow(1 - (t - 0.55) / 0.45, 0.85);
-    prof.push(new THREE.Vector2(Math.max(0.02, rr), y));
-  }
-  const g = new THREE.LatheGeometry(prof, 14);
-  const p = g.attributes.position as THREE.BufferAttribute;
-  // Weld the seam's jitter: the same push for the same (angle, height) on both sides of the seam.
-  const push = new Map<string, number>();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    let an = Math.atan2(z, x); if (an < 0) an += Math.PI * 2;
-    const k = `${Math.round(an * 100) % 628}|${Math.round(y * 100)}`;
-    let f = push.get(k);
-    if (f === undefined) { f = 1 + (r() - 0.5) * 0.14; push.set(k, f); }
-    p.setXYZ(i, x * f, y + (y > 0.05 && y < h - 0.1 ? (r() - 0.5) * 0.06 : 0), z * f);
-  }
-  g.computeVertexNormals();
-  return g;
 }
 
 /** A timber hut (plank walls, shingled gable), a sunken-floored hut (low walls under a steep roof) or an open shed. */
@@ -320,7 +284,7 @@ function kiln(b: Builder, x: number, z: number, ry: number, R: (a: number, c: nu
   flat(b, 'iron', 0.75, 0.85, 0.12, x + s * 1.86, -0.1, z + c * 1.86, ry);
   flat(b, 'block', 1.1, 0.25, 0.4, x + s * 1.9, 0.75, z + c * 1.9, ry);
   const lx = x + c * 2.8, lz = z - s * 2.8;
-  b.geo('plaster', new THREE.ConeGeometry(0.95, 0.65, 10, 1), lx, 0.22, lz, R(0, 3), false, 0, 0, true);
+  b.geo('plaster', slump(0.95, 0.65), lx, 0, lz, R(0, 3), false, 0, 0, true);
   for (let i = 0; i < 6; i++) flat(b, 'marble', R(0.3, 0.6), R(0.15, 0.3), R(0.25, 0.45), x - c * 2.6 + R(-0.6, 0.6), -0.05, z + s * 2.6 + R(-0.6, 0.6), R(0, 3));
 }
 

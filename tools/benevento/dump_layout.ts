@@ -11,7 +11,7 @@ const wp = wallPlan();
 const r2 = (v: number) => Math.round(v * 100) / 100;
 writeFileSync(process.argv[2] ?? 'layout.json', JSON.stringify({
   lots: L.lots.map((l) => ({ id: l.id, c: l.c.map((p) => [r2(p.x), r2(p.y)]), front: !!l.front, explore: l.explore?.id ?? null, h: r2(l.h) })),
-  plots: L.plots.map((p) => ({ kind: p.kind, pts: p.pts, walls: p.walls ?? [] })),
+  plots: L.plots.map((p) => ({ kind: p.kind, pts: p.pts, walls: [] })),
   streets: L.streets.filter((s) => s.kind === 'lane').map((s) => ({ w: s.w, main: s.main, pts: s.pts.map((p) => [r2(p.x), r2(p.y)]) })),
   parcels: GEO_PARCELS.map((p) => ({ k: p.k, sq: !!p.sq, pts: p.pts })),
   wall: WALL700,

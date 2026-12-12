@@ -1,12 +1,75 @@
 import type { Look } from '../npc';
 
-// Fictional people, keyed to fixed station slots. A traveller's provenance
+// Dramatised conversations, keyed to fixed station slots. A traveller's provenance
 // belongs to their story, not to a lookup table of faces or gestures.
 type Story = Required<Pick<Look, 'name' | 'title' | 'lines' | 'manner' | 'hair' | 'grey' | 'beard'>> & {
   body: number;
   dye: number;
+  mantle?: number;
 };
 export const stories: Record<string, Story> = {
+  // Gisulf I and his family are attested (Paul the Deacon, V.25 and
+  // VI.1–2). His words, appearance and reception in the hall are imagined.
+  'gisulf.0': {
+    name: 'Gisulf',
+    title: 'dux Beneventanorum',
+    manner: 'measured',
+    body: 1,
+    hair: 0x4a2d1b,
+    grey: 0.1,
+    beard: 0.88,
+    dye: 0x374566,
+    mantle: 0x892f23,
+    lines: [
+      {
+        la: 'Gisulfus sum, filius Romualdi. Accede. Hinc te melius audio.',
+        en: 'I am Gisulf, son of Romuald. Come closer. I can hear you better here.',
+      },
+      {
+        la: 'Winiperga et ego filio nostro nomen patris mei dedimus. Romualdum vocamus.',
+        en: 'Winiperga and I gave our son my father’s name. We call him Romuald.',
+      },
+      {
+        la: 'Mater mea Theuderada extra muros ecclesiam beati Petri aedificavit. Ibi ancillae Dei pro nobis orant.',
+        en: 'My mother Theuderada built a church of Saint Peter outside the walls. The sisters there pray for us.',
+      },
+      {
+        la: 'Videsne quanta sit aula? Cum duo fratres de uno sulco litigant, vix eos capit.',
+        en: 'See how big this hall is? When two brothers quarrel over a single furrow, it barely holds them.',
+      },
+    ],
+  },
+  // The church at the Horse is inferred for AD 700. This priest is fictional.
+  'caballumPriest.0': {
+    name: 'Vitalis',
+    title: 'presbyter Sancti Petri ad Caballum',
+    manner: 'warm',
+    body: 2,
+    hair: 0x342923,
+    grey: 0.66,
+    beard: 0,
+    dye: 0xcbb994,
+    mantle: 0x503c32,
+    lines: [
+      {
+        la: 'Pax tibi. Sanctum Petrum quaeris? Hic ad Caballum es. Monasterium foris est.',
+        en: 'Peace be with you. Looking for Saint Peter’s? This is the one at the Horse. The monastery is outside the walls.',
+        bless: true,
+      },
+      {
+        la: 'Duae sunt hic testudines. Sub altera canto, ex altera vox mea redit.',
+        en: 'There are two domes here. I sing under one and my voice comes back from the other.',
+      },
+      {
+        la: 'Pueri interrogant cuius sit ille equus. Nomen equitis excidit. Nomen equi totus vicus tenet.',
+        en: 'Children ask whose horse that is. We’ve forgotten the rider’s name. The whole quarter remembers the horse.',
+      },
+      {
+        la: 'Si quis tibi carus obiit, dic mihi nomen eius. Hodie eius memor ero ad altare.',
+        en: 'If you’ve lost someone dear to you, tell me their name. I’ll remember them at the altar today.',
+      },
+    ],
+  },
   'textrinum.0': {
     name: 'Lucia',
     title: 'textrix Beneventana',

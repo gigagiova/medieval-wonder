@@ -1,5 +1,16 @@
 # Beneventum • 12 December 2026
 
+See [the winter walk](benevento/winter/README.md) and [the Santi Quaranta
+gallery survey](benevento/PORTICUS.md). The single parchment view replaces
+the places list. Travel starts by selecting a label or marker. For an
+arrival inside the court, face the dais inside the hall.
+The ruler and presbyter use local floor heights and take precedence in
+the character loading queue. Do not add masonry to parcel boundaries.
+Plot solids, visible ranges, roof silhouettes and collision all use
+`planPlot`. Run `npx tsx tools/check-rooms.ts`, `check-households.ts`,
+`player-motion.ts`, `check-walkers.ts` and `check-porticus.ts` in addition
+to the route checks below.
+
 See [animal portraits, courts and street junctions](benevento/courts/README.md).
 Use `npx tsx tools/check-house-gaps.ts` to check the party walls and the four
 mapped passages. `src/benevento/remains.ts` owns the room plans, including

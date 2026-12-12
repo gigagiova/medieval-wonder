@@ -1,3 +1,4 @@
+import { laneCosts } from './navigation';
 import * as THREE from 'three';
 import { stories } from './stories';
 import { makePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
@@ -16,9 +17,9 @@ import type { getMapData } from '../world';
 //   smith at his forge, the washerwomen at the Sabato, nuns at St Peter's):
 //   their people are made when the player comes within ~100 m and put away
 //   beyond ~125 m. The same station always has the same people (seeded).
-// - *Walkers* fill the streets in between: made on a street 40-95 m away
+// - *Walkers* fill the streets in between: made on a street 20-68 m away
 //   (out of sight where possible), from the groups of the quarter they are
-//   in, kept to that quarter's streets, and put away beyond ~120 m.
+//   in, free to cross quarters and put away beyond ~120 m.
 // At most CAP people at once (fewer on phones), one made per frame or so;
 // bodies and their clothes are the few tailored pairings of src/npc.ts,
 // varied by dye, skin, size, hair, gear and what they carry.
@@ -382,10 +383,13 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   }
   const story = o.stationKey && stories[o.stationKey];
   if (story) {
-    const { body: index, dye, ...character } = story;
+    const { body: index, dye, mantle, ...character } = story;
     Object.assign(look, character);
     body = index;
-    if (look.colors) look.colors.tunic = dye;
+    if (look.colors) {
+      look.colors.tunic = dye;
+      if (mantle !== undefined) look.colors.over = mantle;
+    }
     if (gear) gear.cap = false;
   }
   // Children never get the older scanned face; the old may.
@@ -442,6 +446,8 @@ interface Station {
   names?: Record<number, string>;
   /** Snap to the nearest street (default true for group, guard and work). */
   street?: boolean;
+  /** Authored indoor posts have a level floor above the underlying terrain. */
+  floor?: number;
 }
 const STATIONS: Station[] = [
   // Porta Aurea and the Via Traiana: guards, pilgrims bound for Monte Gargano, the smith inside the gate, the Greek household.
@@ -451,6 +457,11 @@ const STATIONS: Station[] = [
   { id: 'hilariusGreeks', at: 't:Sanctus Hilarius', off: [-1, -5], kind: 'group', who: ['graeca', 'graecus'], street: false },
   { id: 'fabrica', at: 'x:fabricaAurea', kind: 'work', who: ['faber', 'puer'], prop: 'anvil' },
   { id: 'domusGraeca', at: 'x:domusGraeca', kind: 'group', who: ['graecus', 'graeca', 'afer'] },
+  // Two indoor hosts on opposite sides of the court gate. The duke stands
+  // on the floor panel at the foot of the dais. Vitalis greets arrivals
+  // along the north side of the nave, clear of the route to the altar.
+  { id: 'gisulf', at: 'p:513.2135,-147.2411', face: 'p:511.35,-147.974', floor: 44.808, kind: 'post', who: ['gastaldius'] },
+  { id: 'caballumPriest', at: 'p:508.12,-106.25', face: 'p:505.18,-105', floor: 47.312, kind: 'post', who: ['presbyter'] },
   // The curtis: palace guards, the duke's men, his gastald at the granary, the Lombard quarter.
   { id: 'palatium', at: 'l:Palatium', kind: 'guard', who: ['arimannus', 'arimannus'] },
   { id: 'curtisNobles', at: 'l:Curtis Ducis', off: [-30, 18], kind: 'group', who: ['gasindus', 'gasindus', 'langobarda'] },
@@ -500,8 +511,9 @@ const STATIONS: Station[] = [
 // ------------------------------------------------------------------ the director
 
 const ON = 100, OFF = 125; // stations: made within ON metres, put away beyond OFF
-const W_MIN = 40, W_MAX = 95, W_OFF = 120; // walkers
-export const popDebug = { cap: 0, stations: 0, walkers: 0, made: 0, makeMs: 0, maxMakeMs: 0, firstAt: 0, live: [] as string[], player: [0, 0], samples: 0, updMs: 0, updFrames: 0 };
+const W_MIN = 20, W_MAX = 68, W_OFF = 120; // walkers
+interface Travel { name:string; x:number; z:number; walked:number; range:number }
+export const popDebug = { routes: [] as Travel[], cap: 0, stations: 0, walkers: 0, made: 0, makeMs: 0, maxMakeMs: 0, firstAt: 0, live: [] as string[], player: [0, 0], samples: 0, updMs: 0, updFrames: 0 };
 
 interface Placed { x: number; z: number; yaw: number; kind: 'walk' | 'post' | 'group'; pose?: ClipName; gi?: number }
 interface Live { st: Station; people: Person[]; props: THREE.Object3D[] }
@@ -512,10 +524,13 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
   popDebug.cap = CAP;
   let T: TownApi;
   const live = new Map<string, Live>();
-  const walkers: { p: Person; d: string }[] = [];
-  /** Districts' street sets (for keeping walkers in their quarter). */
-  const zones = new Map<string, Set<number> | null>();
-  let samples: { x: number; z: number; st: number; s: number }[] = [];
+  // Reserve station capacity when approaching from a crowded neighbouring
+  // quarter. Walkers may use the slots elsewhere until the hosts are loaded.
+  const hosts = STATIONS.reduce((n, st) => n + (st.floor !== undefined ? st.who.length : 0), 0);
+  const walkers: { p: Person; origin: THREE.Vector3; travel: Travel }[] = [];
+  const blocks = new Map<THREE.Object3D, THREE.Box3>();
+  const samples: { x: number; z: number; st: number; s: number }[] = [];
+  const cost = laneCosts(data.raster,data.codes.street,data.roads);
   let cool = 0, t = 0, walkSeed = 1;
   let centres: { st: Station; c: ReturnType<typeof where> }[] = [];
   const queue: (() => void)[] = [];
@@ -624,11 +639,17 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
     const l: Live = { st, people: [], props: [] };
     live.set(st.id, l);
     if (!spots.length) return;
-    spots.forEach((s, i) => queue.push(() => {
+    const jobs = spots.map((s, i) => () => {
       if (live.get(st.id) !== l || l.people.length > i) return;
       const id = st.who[i];
-      const { person, speed } = timed(() => makeOfGroup(scene, id, stationSeed(st.id, i), { stationKey: st.id + '.' + i, name: st.names?.[i], ansprand: st.id === 'aureaGuard' && i === 1 }));
-      T.add({ person, kind: s.kind, at: new THREE.Vector3(s.x, 0, s.z), yaw: s.yaw, pose: s.pose, speed, groupIndex: s.gi });
+      const { person, speed } = timed(() => makeOfGroup(scene, id, stationSeed(st.id, i), {
+        stationKey: st.id + '.' + i,
+        name: st.names?.[i],
+        ansprand: st.id === 'aureaGuard' && i === 1,
+        outfit: st.floor !== undefined ? 0 : undefined,
+      }));
+      if (st.floor !== undefined) person.line = 0;
+      T.add({ person, kind: s.kind, at: new THREE.Vector3(s.x, 0, s.z), yaw: s.yaw, floor: st.floor, pose: s.pose, speed, groupIndex: s.gi });
       l.people.push(person);
       if (s.prop && st.prop) {
         const pr = makeWorkProp(st.prop, hash(st.id));
@@ -636,13 +657,18 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
         pr.rotation.y = s.prop.yaw;
         scene.add(pr);
         l.props.push(pr);
+        blocks.set(pr,new THREE.Box3().setFromObject(pr).expandByScalar(.35));
       }
-    }));
+    });
+    // A traveller may arrive in a room with a long queue of outdoor jobs
+    // left over from another quarter. Load its named host on the next tick.
+    if (st.floor === undefined) queue.push(...jobs);
+    else { queue.unshift(...jobs); cool = 0; }
   }
   function closeStation(id: string) {
     const l = live.get(id)!;
     for (const p of l.people) T.remove(p);
-    for (const pr of l.props) { scene.remove(pr); pr.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); }
+    for (const pr of l.props) { blocks.delete(pr); scene.remove(pr); pr.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); }
     live.delete(id);
   }
 
@@ -652,35 +678,46 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
     if (!cand.length) return false;
     // Prefer places out of view (behind, or far): people should not appear before one's eyes.
     const r = mulberry(walkSeed++ * 104729 + 7);
-    let s = cand[Math.floor(r() * cand.length)];
-    for (let k = 0; k < 6; k++) {
+    let s: typeof cand[number] | undefined;
+    for (let k = 0; k < 14; k++) {
       const q = cand[Math.floor(r() * cand.length)];
       const dx = q.x - px, dz = q.z - pz, d = Math.hypot(dx, dz), dot = (dx * camF.x + dz * camF.z) / d;
-      if (dot < 0.3 || d > 70) { s = q; break; }
+      if ((dot < .18 || d > 60) && T.canSpawn(q.x,q.z)) {
+        s=q;
+        if(d<46)break;
+      }
     }
+    if(!s)return false;
     const d = districtAt(s.x, s.z), table = WALKERS[d] ?? WALKERS[''];
     if (!table.length) return false;
     const tot = table.reduce((a, [, w]) => a + w, 0);
     let x = r() * tot, gid = table[0][0];
     for (const [g, w] of table) { if ((x -= w) <= 0) { gid = g; break; } }
     const { person, speed } = timed(() => makeOfGroup(scene, gid, Math.floor(r() * 1e9)));
-    T.add({ person, kind: 'walk', start: { st: s.st, s: s.s }, zone: zones.get(d) ?? null, speed });
-    walkers.push({ p: person, d });
+    T.add({ person, kind: 'walk', start: { st: s.st, s: s.s }, speed });
+    const origin=person.pos.clone();
+    walkers.push({p:person,origin,travel:{name:person.name,x:origin.x,z:origin.z,walked:0,range:0}});
     return true;
   }
 
   return {
+    walkMap: {
+      stops:samples, cost,
+      occupied(x,z){
+        for(const b of blocks.values())if(x>=b.min.x && x<=b.max.x && z>=b.min.z && z<=b.max.z)return true;
+        return false;
+      },
+    },
     attach(town) {
       T = town;
-      // Street samples every ~8 m, and the streets of each quarter.
-      samples = [];
-      T.streets.forEach((st, i) => { for (let s = 2; s < st.L - 2; s += 8) { const p = T.pointAt(i, s); samples.push({ x: p.x, z: p.z, st: i, s }); } });
+      samples.length=0;
+      T.streets.forEach((st,i)=>{
+        for(let s=2;s<st.L-2;s+=8){
+          const {x,z}=T.pointAt(i,s);
+          if(cost(x,z)) samples.push({x,z,st:i,s});
+        }
+      });
       popDebug.samples = samples.length;
-      for (const d of data.districts) {
-        const set = new Set<number>();
-        T.streets.forEach((st, i) => { if (st.pts.some((p) => inPoly(p.x, p.y, d.poly as [number, number][]))) set.add(i); });
-        zones.set(d.id, set.size >= 3 ? set : null);
-      }
       centres = STATIONS.map((st) => ({ st, c: where(st.at, st.off) })).filter((q) => q.c.ok);
       const missing = STATIONS.filter((st) => !centres.some((q) => q.st === st)).map((st) => st.id);
       if (missing.length) console.warn('[pop] stations not placed:', missing.join(', '));
@@ -692,8 +729,11 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       // Stations: open the near ones (nearest first), close the far ones.
       const want = centres.map((q) => ({ ...q, d: Math.hypot(q.c.x - px, q.c.z - pz) })).sort((a, b) => a.d - b.d);
       for (const q of want) if (live.has(q.st.id) && q.d > OFF) closeStation(q.st.id);
-      let budget = CAP - 3; // leave room for a few walkers
-      for (const l of live.values()) budget -= l.st.who.length;
+      let budget = CAP - 3 - hosts; // leave room for walkers
+      for (const l of live.values()) if (l.st.floor === undefined) budget -= l.st.who.length;
+      for (const q of want) {
+        if (q.d <= ON && q.st.floor !== undefined && !live.has(q.st.id)) openStation(q.st);
+      }
       for (const q of want) {
         if (q.d > ON || live.has(q.st.id)) continue;
         if (q.st.who.length > budget) break;
@@ -721,6 +761,13 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       popDebug.updFrames++;
       popDebug.updMs += performance.now() - tu;
       popDebug.walkers = walkers.length;
+      popDebug.routes.length=0;
+      for(const {p,travel,origin} of walkers) {
+        travel.walked+=Math.hypot(travel.x-p.pos.x,travel.z-p.pos.z);
+        travel.range=Math.max(travel.range,Math.hypot(origin.x-p.pos.x,origin.z-p.pos.z));
+        travel.x=p.pos.x; travel.z=p.pos.z;
+        popDebug.routes.push(travel);
+      }
     },
     dispose() {
       for (const id of [...live.keys()]) closeStation(id);

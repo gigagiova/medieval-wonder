@@ -1,4 +1,10 @@
-import { traianaRooms } from './benevento/remains';
+import { quadragintaRuins } from './benevento/porticus';
+export { quadragintaRuins };
+import { iseumFind } from './benevento/iseum-find';
+import { forumFind } from './benevento/forum-find';
+import { bathFind } from './benevento/bath-find';
+import { houseRow, traianaRooms, type Remnant, type Shell } from './benevento/remains';
+import { collapse, fragment } from './arch/remains';
 import { Acc, Frame } from './arch/kit';
 import { cornice } from './arch/carve';
 import { sanctuary } from './benevento/furnishings';
@@ -138,7 +144,7 @@ export function getTeleports(): Teleport[] {
   }
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
-  at('Porticus Romanae', S.quadraginta, -52.5, -71, -52.5, -85);
+  at('Porticus Romanae', S.quadraginta, 38, 0, 26, 0);
   const burial = TRIGGIO_BURIALS;
   at('Ad Sepulcra', S.triggioBurials, burial.entry.x, burial.entry.z, burial.stairX, burial.bottom);
   at('Ad Sepulcra Sancti Petri', PACCA_SITE, PACCA.entry.x, PACCA.entry.z, PACCA.stairX, PACCA.bottom);
@@ -273,9 +279,17 @@ function church(b: Builder) {
   b.geo('roof', new THREE.ConeGeometry(ar + 0.7, 1.9, 18, 2, false, Math.PI / 2 + 0.08, Math.PI), acx, 6.9 + 0.95, z0);
   // The nave's east wall above the apse arch, up to the roof.
   b.box('rubble', x1 - x0 + 0.9, H - 6.4, 0.8, cx, 6.6, z0 - 0.1, 0.012);
-  // The collapsed west annex.
-  ruin(b, 'rubble', 10, 4.5, 0.7, x0 - 4.5, -0.3, z0 + 8, 0, 0.8);
-  ruin(b, 'rubble', 7, 3.5, 0.7, x0 - 8.5, -0.3, z0 + 11.5, Math.PI / 2 + 0.1, 0.8);
+  // Two cells backed onto the west wall. Keep both doors towards the
+  // atrium and let the church masonry serve as the eastern return.
+  const annex = new Acc();
+  const plan: {ruins: Remnant[]; shells: Shell[]} = {ruins:[], shells:[]};
+  houseRow(plan,x0-4.65,z0+11.5,0,4.28,6.88,2,rng(435));
+  for(const wall of plan.ruins) {
+    if (wall.profile==='return' && wall.x>x0-1) continue;
+    fragment(b,annex,wall,.63);
+  }
+  if(b.mode!=='collide') for(const room of plan.shells) collapse(annex,room);
+  annex.flush(b);
   // Interior: worn floor slabs, a chancel screen of carved plutei (one fallen),
   // the altar under its ciborium, polykandela.
   b.box('slab', x1 - x0 - 0.5, 0.05, L - 0.8, cx, -0.32, cz, 0.012, false);
@@ -341,46 +355,6 @@ function nunnery(b: Builder) {
   }
   torch(b, -26, 2.6, -17.6, 0);
   candle(b, -8.5, 1.0, -21.2, 0.3);
-}
-
-/**
- * Surviving Roman vaulted passages at the Santi Quaranta, at the existing
- * archaeological anchor. Passage function is source-backed; bay dimensions,
- * surviving elevations and this AD 700 state are reconstruction hypotheses.
- * No burial galleries, ossuary or connecting underground network are implied.
- */
-export function quadragintaRuins(b: Builder) {
-  // Keep the existing ruin frontage. Two bays retain their barrel vaults;
-  // the other bays survive as short arches. Both ends of each covered passage
-  // are open, with the continuous terrain as the walkable floor.
-  for (let i = 0; i < 6; i++) {
-    const x = -60 + i * 7.5;
-    if (i === 1 || i === 2) {
-      const depth = 14, front = -83;
-      const profile = arcadeGeo(7.6, 6.1, depth, 1, 4.6, 2.7);
-      // Regular longitudinal sections bend with the terrain without repeatedly
-      // subdividing long, thin extruded triangles across the entire vault.
-      const vault = new THREE.ExtrudeGeometry(profile.parameters.shapes, {
-        depth, steps: 14, bevelEnabled: false, curveSegments: 12,
-      }).translate(0, 0, -depth / 2);
-      profile.dispose();
-      b.geo('brick', vault, x, -0.4, front - depth / 2, 0, true, 0, 0, true);
-      vault.dispose();
-      // Thin spring courses show the transition from walls to curved soffit.
-      for (const side of [-1, 1])
-        b.box('brick', 0.18, 0.16, depth, x + side * 2.3, 2.22, front - depth / 2, 0, false);
-    } else {
-      b.geo('brick', arcadeGeo(7.6, 6.0 + (i % 2) * 0.5, 2.0, 1, 4.6, 3.2), x, -0.4, -84, 0);
-      ruin(b, 'rubble', 7.6, 1.5, 2.0, x, 5.2, -84, 0, 0.7);
-    }
-  }
-  // Detached wall remnants leave the two passage exits unobstructed.
-  ruin(b, 'brick', 8, 4.2, 1.4, -62, -0.4, -99, 0, 0.6);
-  ruin(b, 'rubble', 18, 3.5, 1.2, -66, -0.4, -70, Math.PI / 2, 0.7);
-  // Fallen architectural fragments stay off the arrival and gallery paths.
-  fallenDrum(b, -61, -73, 0.4, 1.5, 0.7);
-  fallenDrum(b, -34, -76, 0.4, 1.1, 2.1);
-  fallenDrum(b, -28, -69, 0.4, 1.8, 1.4);
 }
 
 /** The temple of the forum (old frame: centre 21, 6), its columns scavenged, houses grown against it. */
@@ -573,18 +547,18 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('Beneath the houses of Triggio', 0.36, S.triggioBurials, () => buildTriggioBurials(b));
   await at('Burials by Sanctus Petrus', 0.365, PACCA_SITE, () => buildPaccaBurials(b));
   await at('At Sanctus Modestus in Triggio', 0.37, S.sanctusModestus, () => buildSanModesto(b));
-  await at('In the old baths', 0.4, S.thermae, (g) => buildBaths(b, g as unknown as THREE.Scene));
+  await at('In the old baths', 0.4, S.thermae, (g) => { buildBaths(b, g as unknown as THREE.Scene); bathFind(b, g); });
   await at('At the nuns of St Peter', 0.45, S.sanctusPetrus, () => { church(b); nunnery(b); });
   await at('Under the Arch of Trajan', 0.5, S.arcusTraiani, () => M.arcusTraiani(b));
   if (opts.reliefs !== false) await addTrajanReliefs(siteGroups.arcusTraiani);
   await at('At the forum', 0.52, S.arcusSacramenti, () => M.arcusSacramenti(b));
   await at('At the forum', 0.53, { ...S.forum, x: S.forum.x - 9, z: S.forum.z - 7, lx: 21, lz: 6 }, () => temple(b));
-  await at('At the forum', 0.54, S.forum, () => M.forumMarket(b));
+  await at('At the forum', 0.54, S.forum, () => { M.forumMarket(b); forumFind(b); });
   await at('In the theatre', 0.56, S.theatrum, () => M.theatrum(b));
   await at('Among the stones of the amphitheatre', 0.6, S.amphitheatrum, () => M.amphitheatrum(b));
   await at('Under the Torre della Catena', 0.63, S.turrisCatenae, () => M.turrisCatenae(b));
   await at('At S. Ilario', 0.65, S.sanctusHilarius, () => M.sanctusHilarius(b));
-  await at('Among the ruins of the Iseum', 0.67, S.iseum, () => M.iseum(b));
+  await at('Among the ruins of the Iseum', 0.67, S.iseum, () => { M.iseum(b); iseumFind(b); });
   await at('By the old horse', 0.675, S.caballus, () => M.adCaballum(b));
   await at('Among the Lombard graves', 0.69, S.necropolis, () => M.necropolis(b));
   await at('By the old walnut', 0.7, S.nux, () => M.nux(b));
@@ -814,6 +788,9 @@ function townTexture(L: Layout): THREE.DataTexture {
   clear(SITES.sanctusHilarius,0,0,20,11);
   clear(SITES.molendinum,0,0,10,10);
   clear(SITES.sanctusModestus,0,0,14,14);
+  clear(SITES.quadraginta,0,0,61,6);
+  clear(SITES.quadraginta,8,-10,5,17);
+  clear(SITES.quadraginta,26,-7,5,12);
   clear(SITES.thermae,-25,26,38,38);
   const tex = new THREE.DataTexture(data, T.w, T.h, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;

@@ -17,7 +17,7 @@ writeFileSync(process.argv[2] ?? 'open_ground.json', JSON.stringify({
   plots: L.plots.map((p) => {
     const plan = PLANNED.has(p.kind) ? planPlot(p) : null;
     return {
-      kind: p.kind, open: !!p.open, src: p.src ?? null, pts: P(p.pts), walls: p.walls ?? [],
+      kind: p.kind, open: !!p.open, src: p.src ?? null, pts: P(p.pts), walls: [],
       solids: plan ? plotSolids(p).map(P) : [],
       trees: plan ? plan.trees.map((t) => [r1(t.x), r1(t.z)]) : [],
       beds: plan ? plan.beds.map((b) => [b.a, b.b].map(([x, z]) => [r1(x), r1(z)])) : [],

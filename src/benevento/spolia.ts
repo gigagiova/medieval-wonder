@@ -309,7 +309,11 @@ function ruins(occ: Occupancy, b: Builder) {
     for (let i = 0; i < n; i++) {
       const id = pick(kinds);
       const sz = SIZE(id);
-      const p = spotNear(occ, s, r0, r1, Math.max(sz.x, sz.z) * 0.6 + 0.3);
+      // The covered galleries and side lane have no free-standing obstacles.
+      // Scatter against the sunny foot of the terrace instead, with the
+      // same two random samples per placement as the other monuments.
+      const foot: P2 | undefined = s === SITES.quadraginta ? [-23 + i * 18, 7.8] : undefined;
+      const p = spotNear(occ, s, r0, r1, Math.max(sz.x, sz.z) * 0.6 + 0.3, foot);
       if (!p) continue;
       // Fallen: torsos and busts on their backs or sides, the rest tipped and sunk.
       const fallen = id.startsWith('torso') || id.startsWith('bust') ? pick([-Math.PI / 2, Math.PI / 2, 1.3]) : R(-0.25, 0.25);
@@ -320,7 +324,7 @@ function ruins(occ: Occupancy, b: Builder) {
   scatter(S.theatrum, 5, 20, 60, 'theatrum');
   scatter(S.amphitheatrum, 4, 30, 70, 'amphitheatrum');
   scatter(S.thermae, 3, 8, 30, 'thermae');
-  scatter(S.quadraginta, 3, 10, 40, 'quadraginta');
+  scatter(S.quadraginta, 3, 0, 2, 'quadraginta');
   scatter(S.sanctusHilarius, 1, 6, 14, 'hilarius', ['capital', 'altar_grave']);
   scatter(S.arcusSacramenti, 2, 5, 14, 'sacramenti', ['capital', 'foot_colossal', 'tondo']);
 

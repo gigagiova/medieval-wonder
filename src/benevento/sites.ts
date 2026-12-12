@@ -60,9 +60,9 @@ export const SITES: Record<string, SiteDef> = {
     // which lies under their walls. (The old single rectangle reached outside the walls, and
     // the town ground was missing there: docs/HOLES-AUDIT.md.) The reserve keeps the precinct.
     floors: [[[-20.75, -63.6], [-13.85, -63.6], [-13.85, -41.4], [-20.75, -41.4]], [[-9.5, -63.3], [-6.3, -63.3], [-6.3, -44.7], [-9.5, -44.7]]] },
-  // Roman cryptoporticus outside the walls: surviving covered public passages.
-  // Exact AD 700 elevations and passage arrangement remain reconstruction hypotheses.
-  quadraginta: { id: 'quadraginta', name: 'Porticus Romanae', x: -548, z: -392, rot: 0.32, lx: -37, lz: -70, flat: [44, 70] },
+  // Santi Quaranta. The longitudinal gallery runs WNW–ESE with north branches.
+  // The surviving 60 m, date and use are discussed in docs/benevento/PORTICUS.md.
+  quadraginta: { id: 'quadraginta', name: 'Porticus Romanae', x: -548, z: -392, rot: -0.38, flat: [44, 70] },
   // Baths between the later Porta S. Lorenzo and Port'Arsa, outside the circuit of 700.
   thermae: { id: 'thermae', name: 'Thermae', x: -419, z: -140, rot: 0.38, lx: -33, lz: 24, flat: [24, 42] },
   // Nunnery of St Peter outside the walls, founded by Theuderada (wife of Romuald I) beyond the Sabato on the Appia.
@@ -204,6 +204,12 @@ export const ROADS: Road[] = [
   { name: 'Semita Nucis', w: 1.8, pts: [[-517, -14], [-492, 40], [-470, 110], [-450, 200], [-418, 300], [-380, 400], [-345, 462]] },
   // The mill lane off the Leproso road.
   { name: 'Semita Molendini', w: 1.8, pts: [[-600, -48], [-640, -20], [-676, 0]] },
+  // Reconstructed surface track from the descending side lane to the Appia.
+  // It is not evidence for a buried connection to Porta S. Lorenzo.
+  { name: 'Semita Porticus', w: 2.65, pts: [
+    siteToWorld(SITES.quadraginta, 30, 0), siteToWorld(SITES.quadraginta, 44, 0),
+    siteToWorld(SITES.quadraginta, 61, 1.8), siteToWorld(SITES.quadraginta, 76, 6.1), [-460, -345],
+  ] },
   // A track from Porta Rectoris down the bluff to the Calore meadows.
   { name: 'Semita Caloris', w: 1.6, pts: [g('rectoris'), [192, -320], [170, -380], [150, -440], [140, -520]] },
 ];

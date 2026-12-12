@@ -51,7 +51,7 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
     if (profile === 'boundary')
       return (
         h * (0.97 - 0.5 * slump * breakage + 0.14 * Math.sin(u * 1.6 + phase)) +
-        Math.min(1.7, L * 0.17) * bell((t - (phase < 3 ? 0.03 : 0.97)) / 0.17)
+        Math.min(0.41, L * 0.07) * bell((t - (phase < 3 ? 0.15 : 0.85)) / 0.23)
       );
     return h * (0.86 - slump * 0.79 * breakage + 0.13 * Math.sin(t * 7 + phase));
   };
@@ -150,7 +150,7 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
 }
 
 // A partial roof: exposed rafters, a sinking ridge and a strip of tile
-// still hanging on the rear gable. The other pitch has fallen into the room.
+// still hanging on the rear gable. Short courses sometimes survive across the ridge.
 export function collapse(a: Acc, home: Shell) {
   const { x, z, w, d, h, roof } = home;
   const f = frame(home),
@@ -163,27 +163,37 @@ export function collapse(a: Acc, home: Shell) {
     const at = (t: number, v: number, dy = 0) =>
       f.p(
         side * t * (w / 2 + 0.21),
-        ridge - t * (w * 0.21 + 0.092) - v * (0.34 + 0.24 * t) - v * v * 0.29 + dy,
+        ridge - Math.abs(t) * (w * 0.21 + 0.092) - v * (0.34 + 0.24 * Math.abs(t)) - v * v * 0.29 + dy,
         back - 0.26 + v * length,
       );
     const n = DETAIL.mid ? 4 : Math.ceil(w / 0.62);
-    let a0 = at(0, 0),
-      a1 = at(0, 1);
-    for (let i = 1; i <= n; i++) {
-      const t = i / n;
-      const jag = 0.52 + r() * 0.53;
-      const b0 = at(t, -0.04 * r()),
-        b1 = at(t, jag);
-      const below = at(t, 0.32, -2);
-      a.quad('roof', a0, b0, b1, a1, below);
-      const drop = new T.Vector3(0, -0.106, 0);
-      const lip = a1.clone().add(drop),
-        edge = b1.clone().add(drop);
-      a.quad('roof', a1, b1, edge, lip, at(t, 0.1, -0.1));
-      a.quad('wood', a0.clone().add(drop), b0.clone().add(drop), edge, lip, at(t, 0.32, 2));
-      if (!DETAIL.mid && i % 2) stroke(a, 'roof', [at(t, -0.02, 0.03), at(t, jag, 0.025)], 0.068, 0.047, 5);
-      a0 = b0;
-      a1 = b1;
+    // A continuous ridge, with the opposite slope breaking off at an
+    // irregular diagonal. Both halves use the same sag at the ridge.
+    const pitch = (breadth:number) => {
+      let a0 = at(0, 0),
+        a1 = at(0, 1);
+      for (let i = 1; i <= n; i++) {
+        const t = breadth * i / n;
+        const jag = (0.52 + r() * 0.53) * (breadth < 0 ? 1.0 - 0.61 * i / n : 1);
+        const b0 = at(t, -0.04 * r()),
+          b1 = at(t, jag);
+        const below = at(t, 0.32, -2);
+        a.quad('roof', a0, b0, b1, a1, below);
+        const drop = new T.Vector3(0, -0.106, 0);
+        const lip = a1.clone().add(drop),
+          edge = b1.clone().add(drop);
+        a.quad('roof', a1, b1, edge, lip, at(t, 0.1, -0.1));
+        a.quad('wood', a0.clone().add(drop), b0.clone().add(drop), edge, lip, at(t, 0.32, 2));
+        if (!DETAIL.mid && i % 2) stroke(a, 'roof', [at(t, -0.02, 0.03), at(t, jag, 0.025)], 0.068, 0.047, 5);
+        a0 = b0;
+        a1 = b1;
+      }
+    };
+    pitch(1);
+    if (roof && Math.sin(12*x + 4*z) > -.08) {
+      const broken = -.4 - .6*r();
+      pitch(broken);
+      stroke(a,'wood',[at(0,.46,-.14),at(broken,.38,-.12)],.098,.071,4);
     }
     stroke(a, 'wood', [at(0, -0.11, -0.09), at(0, 0.71, -0.08), at(0, 1.32, -0.14)], 0.133, 0.078, 5);
     for (const v of [0.12, 0.56, 1.09]) stroke(a, 'wood', [at(-0.07, v, -0.14), at(1.07, v, -0.12)], 0.101, 0.076, 4);
@@ -214,7 +224,7 @@ export function collapse(a: Acc, home: Shell) {
       );
     }
   }
-  if (w > 2.3) {
+  if (w > 2.3 && r() < .63) {
     stroke(
       a,
       'wood',

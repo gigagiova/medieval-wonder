@@ -1,3 +1,4 @@
+import { slump } from './arch/fall';
 import * as THREE from 'three';
 import { Builder, rng } from './builder';
 import type { MatName } from './materials';
@@ -459,8 +460,8 @@ function debris(b: Builder) {
     b.box('brick', R(1.2, 3.2), R(0.5, 1.0), R(1.0, 2.4), x, FL - 0.2, z, R(0, 3), true, R(-0.4, 0.4), R(-0.4, 0.4));
   }
   for (let i = 0; i < 4; i++) {
-    const g = new THREE.ConeGeometry(R(1.4, 2.4), R(0.8, 1.6), 9, 2);
-    b.geo('rubble', g, R(HX0 + 1.5, HX1 - 1.5), FL + 0.3, R(15, 22), R(0, 3), true, R(-0.1, 0.1), R(-0.1, 0.1));
+    const g = slump(R(1.4, 2.4), R(0.8, 1.6));
+    b.geo('rubble', g, R(HX0 + 1.5, HX1 - 1.5), FL, R(15, 22), R(0, 3), true, R(-0.1, 0.1), R(-0.1, 0.1));
   }
   // Column drums rolled about.
   fallenDrumAt(b, -29.6, FL, 21.4, 0.6, 1.4, 0.4);
@@ -584,9 +585,13 @@ function mosaicMaterial(cx: number, cz: number, hx: number, hz: number, motif: n
       uMotif: { value: motif },
     });
     fogVert(sh);
+    // The inlay centre is in the baths' local coordinate system.
+    sh.vertexShader = 'varying vec2 vPaving;\n'+sh.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaving = position.xz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWorldPos;
+        varying vec2 vPaving;
         uniform vec2 uC; uniform vec2 uH; uniform float uMotif;
         ${noiseGLSL}
         ${atmosGLSL}
@@ -686,7 +691,7 @@ function mosaicMaterial(cx: number, cz: number, hx: number, hz: number, motif: n
           return rr > 0.46 && rr < 0.58 ? BLACK : (rr < 0.2 && mod(row, 3.) < 0.5 ? GREY : WHITE);
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 lp = vWorldPos.xz - uC;
+        vec2 lp = vPaving - uC;
         // Real floor tesserae are 1.5-2 cm: small, irregular, each its own stone.
         const float TS = 0.019;
         vec2 cell = lp / TS;

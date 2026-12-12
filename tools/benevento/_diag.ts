@@ -11,4 +11,4 @@ for (const t of [...EXPLORE_TARGETS, ...FIXED_EXPLORE_LOTS]) {
   const m = l.c[0].clone().add(l.c[2]).multiplyScalar(0.5);
   console.log(t.id, Math.hypot(m.x - t.near[0], m.y - t.near[1]).toFixed(0));
 }
-console.log('plots', L.plots.length, 'walled', L.plots.filter(p => p.walls).length, 'bridges', L.bridges.length, 'wells', L.wells.length, 'lanes', L.streets.filter(s => s.kind === 'lane').length);
+console.log('plots', L.plots.length, 'bridges', L.bridges.length, 'wells', L.wells.length, 'lanes', L.streets.filter(s => s.kind === 'lane').length);

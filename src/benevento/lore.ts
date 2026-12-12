@@ -27,6 +27,55 @@ export interface Lore {
 
 const L: Lore[] = [
   {
+    id: 'porticusOil', place:'Porticus Romanae', title:'The last of the oil',
+    kind:'relic', status:'attested', range:3.1,
+    latin:'Date nobis de oleo vestro, quia lampades nostrae exstinguuntur.',
+    english:'“Give us some of your oil, for our lamps are going out.” In the parable, five bridesmaids have forgotten their flasks. Here, deep in the gallery, someone has remembered. A little clay lamp burns beside a jug on an old brick ledge.',
+    source:'Matthew 25:8, Vulgate. The ledge was described by Meomartini. The light, vessels and allusion to the parable are imagined.',
+  },
+  {
+    id: 'horusFalcon',
+    place: 'Iseum',
+    kind: 'relic',
+    status: 'paraphrase',
+    range: 3.1,
+    title: 'The stone falcon',
+    latin: 'HORVS · ISIDIS FILIVS',
+    english:
+      '“Horus, son of Isis.” See the long mark beneath the eye? A carver in Egypt cut the dark streak of a living falcon into the stone. The bird was already centuries old when Domitian built his sanctuary here.',
+    source:
+      'H. W. Müller, Il culto di Iside nell’antica Benevento (1971), nos. 253–254, pp. 47–48. A modern Latin caption. The lamp, location and damage are conjectural.',
+  },
+
+  {
+    id: 'forumTabula',
+    place: 'Forum',
+    title: 'A game of sixes',
+    kind: 'inscription',
+    status: 'attested',
+    range: 2.85,
+    latin: 'VENARI · LAVARI\nLVDERE · RIDERE\nOCC EST · VIVERE',
+    english:
+      '“Hunt, bathe, play, laugh. That’s living!” Count the letters on either side of each flower. Six each time. The words double as spaces on a Roman gaming board. This very joke survives in the forum of Timgad in North Africa. Imagine a player here borrowing it.',
+    source:
+      'Thamugadi, CIL VIII 17938 = ILS 8626f. The Oxford Handbook of Roman Epigraphy, p. 505. Rome, Ostia, Pompeii: Movement and Space, p. 315. Staging in Benevento is conjectural.',
+  },
+
+  {
+    id: 'bathOctopus',
+    place: 'Thermae',
+    title: 'The thief with eight arms',
+    kind: 'relic',
+    status: 'attested',
+    range: 3.65,
+    latin: 'Saepes erant obiectae, sed has transcendebat per arborem.',
+    english:
+      '“They put up fences, but it climbed over them by way of a tree.” The creature on the bath floor has a famous cousin. Pliny tells how an octopus came ashore at Carteia in Spain to raid the vats of salted fish. For all their fencing, the watchmen needed dogs to catch the thief.',
+    source:
+      'Pliny, Natural History IX.92. The quotation belongs to the book. The mosaic is an imagined Campanian marine panel.',
+  },
+
+  {
     id: 'sanctusModestus', place: 'Sanctus Modestus', title: 'A prayer in the Triggio', kind: 'codex', status: 'attested',
     latin: 'DOMINE DILEXI DECOREM DOMVS TVAE',
     english: '“Lord, I have loved the beauty of your house.” The words are read beside an oil lamp. The small church shelters those who come from the houses and gardens nearby.',

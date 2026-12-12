@@ -413,7 +413,18 @@ function glyphs(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
   mark('Porta Aurea', arch, 'Porta Aurea', 0, -1.6);
   mark('Arcus Sacramenti', arch, 'Arcus', 0, -1.6);
   mark('Turris Catenae', tower);
-  mark('Sancti Quadraginta', (x, y) => { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, s * 0.5, 0, Math.PI * 2); ctx.fill(); }, 'SS. Quadraginta');
+  mark('Porticus Romanae', (x, y) => {
+    // The two blind returns open off the north side of the 60 m gallery.
+    ctx.save(); ctx.translate(x, y); ctx.rotate(.38); ctx.scale(k, k);
+    ctx.fillStyle = '#ecd6a9'; ctx.strokeStyle = INK; ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (const [u,v] of [[-30,3],[-30,-3],[5,-3],[5,-19],[11,-19],[11,-3],
+      [23,-3],[23,-14],[29,-14],[29,-3],[30,-3],[30,3]]) ctx.lineTo(u,v);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    for (let i=-28;i<=27;i+=5) { ctx.moveTo(i,2.8); ctx.lineTo(i+1,.8); }
+    ctx.stroke(); ctx.restore();
+  });
   mark('Thermae', (x, y) => { ctx.fillStyle = '#efe3c4'; ctx.beginPath(); ctx.arc(x, y, s, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); });
   mark('Forum', (x, y) => { ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(x - s + i * s * 0.66, y + s * 0.7); ctx.lineTo(x - s + i * s * 0.66, y - s * 0.7); } ctx.stroke(); });
   mark('Iseum', (x, y) => { ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.moveTo(x - s * 0.3, y + s); ctx.lineTo(x - s * 0.2, y - s * 1.4); ctx.lineTo(x, y - s * 1.8); ctx.lineTo(x + s * 0.2, y - s * 1.4); ctx.lineTo(x + s * 0.3, y + s); ctx.closePath(); ctx.fill(); ctx.stroke(); });
@@ -671,28 +682,35 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   const trigger=document.getElementById('mapbtn')!;
   root.hidden=true;
   root.innerHTML=`<header><img src="./seal.svg" alt="" width="33"><strong>Beneventum</strong>
-    <button data-tab="0">Places</button><button data-tab="1">Journal</button>
+    <button class="journal" aria-controls="journal" aria-expanded="false">Journal</button>
     <button class="close" aria-label="Close map">×</button></header>
     <section class="sheet">
-      <canvas id="mapcv"></canvas>
+      <canvas id="mapcv" tabindex="0" aria-label="City map. Select a landmark with the arrow keys."></canvas>
       <div class="maptools"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>
       <button aria-label="Find me" title="Find me">◎</button></div>
       <div class="scale"></div>
-    </section>
-    <aside>
-      <div class="entries"></div>
-      <footer><h3></h3><p></p><div><button class="bearing">Guide me</button><button class="visit gilded">Travel</button></div></footer>
-    </aside>`;
+      <footer hidden>
+        <button class="dismiss" aria-label="Clear selection">×</button>
+        <h3 aria-live="polite"></h3><p></p>
+        <div><button class="bearing">Guide me</button><button class="visit">Travel</button></div>
+      </footer>
+      <section id="journal" aria-label="Journal" hidden>
+        <button class="dismiss" aria-label="Close journal">×</button>
+        <h2>Journal</h2>
+        <div class="entries"></div>
+      </section>
+    </section>`;
   const get = <T extends HTMLElement = HTMLElement>(s:string)=>root.querySelector<T>(s)!;
   const canvas=get<HTMLCanvasElement>('canvas'),context=canvas.getContext('2d')!;
-  const list=get('.entries'), guide=get('.bearing');
+  const journal=get('#journal'), toggle=get('.journal'), list=get('.entries');
+  const detail=get('footer'), guide=get('.bearing');
   const base=document.createElement('canvas');
   const beacon=document.createElement('button');
   beacon.id='waypoint'; beacon.hidden=true;
   beacon.innerHTML='<i>↑</i><span></span> ×';
   beacon.title='Clear bearing';
   document.body.appendChild(beacon);
-  let d:MapData, selected:Teleport, goal:Teleport|undefined, journal=false;
+  let d:MapData, selected:Teleport|undefined, goal:Teleport|undefined;
   let x=0,z=0,k=1,w=0,h=0;
   const dir=new THREE.Vector3(), pos=camera.position;
   const dist=(t:Teleport)=>Math.hypot(pos.x-t.x,pos.z-t.z);
@@ -709,7 +727,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     x=clamp(x,CX-HALF+margin,CX+HALF-margin);z=clamp(z,CZ-HALF+edge,CZ+HALF-edge);
     c.drawImage(base,...screen({x:CX-HALF,z:CZ-HALF}) as [number,number],2*HALF*k,2*HALF*k);
     markers.length=0;targets.length=0;
-    const boxes:number[][]=[];
+    const [playerX,playerY]=screen(pos);
+    const boxes:number[][]=[[playerX,playerY+4,14]];
+    const compassSize=w<600?90:133;
     const labels:[string,number,number,boolean][]=[];
     c.font='16px "IM Fell English", Georgia';
     c.textAlign='center'; c.lineJoin='round';
@@ -717,9 +737,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       c.fillStyle=col;c.strokeStyle=stroke;c.lineWidth=1.6;
       c.beginPath();c.arc(a,b,r,0,Math.PI*2);c.fill();c.stroke();
     };
-    for (const t of [selected,...d.teleports]) {
+    for (const t of selected ? [selected,...d.teleports] : d.teleports) {
       const [a,b]=screen(t), hot=t===selected;
-      if (a<0||a>w||b<0||b>h||(!hot && a<(w<600?88:124) && b<(w<600?88:124))||markers.some(m=>Math.hypot(a-m.x,b-m.y)<13)) continue;
+      if (a<0||a>w||b<0||b>h||(!hot && a<compassSize && b<compassSize)||markers.some(m=>Math.hypot(a-m.x,b-m.y)<13)) continue;
       markers.push({x:a,y:b,t});
       if(hot)circle(a,b,7,RED,'#ffefc8');
       else {
@@ -732,6 +752,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       const sw=c.measureText(t.name).width/2+6;
       const u=clamp(a,sw+4,w-sw-4);
       for (const v of [b-18,b+28]) {
+        if(u-sw<compassSize && v<compassSize+12)continue;
         if (v<18 || v>h-8 || (u+sw>w-60 && v<184) || boxes.some(([p,q,r])=>Math.abs(u-p)<r+sw && Math.abs(v-q)<29)) continue;
         targets.push({x:u,y:v-5,width:sw,t});boxes.push([u,v,sw]); labels.push([t.name,u,v,hot]); break;
       }
@@ -757,47 +778,59 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     const left=screen({x:CX-HALF+54,z:CZ})[0];
     scale.classList.toggle('off-sheet', bottom<h-12 || left>12);
   }
+  const overview=(width:number,height:number)=>Math.max(.51,width/1400,height/1900);
   function resize() {
     if(root.hidden) return;
     const ratio=Math.min(2,devicePixelRatio);
+    const relativeZoom=k/overview(w,h);
     w=canvas.clientWidth;h=canvas.clientHeight;
+    k=clamp(relativeZoom*overview(w,h),.22,5);
     canvas.width=w*ratio;canvas.height=h*ratio;
     context.setTransform(ratio,0,0,ratio,0,0);
     paint();
   }
-  function pick(t:Teleport,center=true){
+  function clearSelection(){
+    selected=undefined;
+    detail.hidden=true;
+    paint();
+  }
+  function pick(t:Teleport){
+    setJournal(false);
     selected=t;
+    detail.hidden=false;
     get('h3').textContent=t.name+' · '+Math.round(dist(t))+' m';
     get('footer p').textContent=describe(t.name);
     guide.textContent=goal===t?'Clear bearing':'Guide me';
-    list.querySelectorAll('button').forEach(b=>b.classList.toggle('chosen',b.dataset.name===t.name));
-    if(center){ x=t.x;z=t.z; }
+    x=t.x;
+    // Leave the chosen marker above the floating travel controls.
+    z=t.z+(detail.offsetHeight+20)/(2*k);
     paint();
   }
-  function entries(){
+  function setJournal(show:boolean){
+    toggle.setAttribute('aria-expanded',String(show));
+    journal.hidden=!show;
+    canvas.inert=show;
+    get('.maptools').inert=show;
+    if(!show) return;
+    clearSelection();
     list.replaceChildren();
-    root.querySelectorAll('header [data-tab]').forEach((b,i)=>b.setAttribute('aria-pressed',String(Number(journal)===i)));
     function row(title:string,sub:string,action:()=>void){
-      const b=document.createElement('button'), detail=document.createElement('small');
-      b.textContent=title;b.dataset.name=title;detail.textContent=sub;b.append(detail);b.onclick=action;
+      const b=document.createElement('button'), note=document.createElement('small');
+      b.textContent=title;note.textContent=sub;b.append(note);b.onclick=action;
       list.append(b);return b;
     }
-    if(journal){
-      const ids=[...discovered()].filter(id=>LORE[id]);
-      const pending=VIPER_TRAIL.findIndex(id=>!ids.includes(id));
-      const count=VIPER_TRAIL.filter(id=>ids.includes(id)).length;
-      const next=d.teleports.find(t=>t.name===trailStops[pending]);
-      const trail=row('The golden viper · '+count+'/5',next?'Next clue · '+next.name:'Trail complete · The gold became a chalice',()=>{if(next)pick(next)});
-      trail.disabled=!next;
-      if(!ids.length) list.insertAdjacentHTML('beforeend','<p>Read an inscription or examine a relic to keep its words here.</p>');
-      for(const id of ids.reverse()) row(LORE[id].title,'Read again',()=>{close();reread(id)});
-    } else {
-      for(const t of [...d.teleports].sort((a,b)=>dist(a)-dist(b))){
-        const b=row(t.name,describe(t.name),()=>pick(t));
-        b.classList.toggle('chosen',t===selected);
-      }
-    }
+    const ids=[...discovered()].filter(id=>LORE[id]);
+    const pending=VIPER_TRAIL.findIndex(id=>!ids.includes(id));
+    const count=VIPER_TRAIL.filter(id=>ids.includes(id)).length;
+    const next=d.teleports.find(t=>t.name===trailStops[pending]);
+    const trail=row('The golden viper · '+count+'/5',next?'Next clue · '+next.name:'Trail complete · The gold became a chalice',()=>{
+      if(next){pick(next);guide.focus()}
+    });
+    trail.disabled=!next;
+    if(!ids.length) list.insertAdjacentHTML('beforeend','<p>Read an inscription or examine a relic to keep its words here.</p>');
+    for(const id of ids.reverse()) row(LORE[id].title,'Read again',()=>{close();reread(id)});
     list.scrollTop=0;
+    get('#journal .dismiss').focus({preventScroll:true});
   }
   function open(){
     if(document.pointerLockElement) document.exitPointerLock();
@@ -809,14 +842,14 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       drawBase(base.getContext('2d',{willReadFrequently:true})!,base.width,d);
     }
     trigger.setAttribute('aria-expanded','true');
-    selected=goal??d.teleports.reduce((a,b)=>dist(a)<dist(b)?a:b);
+    selected=undefined;detail.hidden=true;setJournal(false);
     root.hidden=false;
     x=goal?.x??pos.x;z=goal?.z??pos.z;
-    k=Math.max(.51,canvas.clientWidth/1400);
+    k=overview(w,h);
     if(!goal && Math.abs(pos.x)<750 && Math.abs(pos.z)<400){
       x=canvas.clientWidth<600?pos.x*.48:0;z=-105;
     }
-    journal=false;entries();resize();pick(selected,false);
+    resize();
     root.tabIndex=-1;root.focus({preventScroll:true});
   }
   function close(){
@@ -824,19 +857,46 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   }
   trigger.onclick=open;
   get('.close').onclick=close;
-  root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b,i)=>b.onclick=()=>{journal=!!i;entries()});
-  get('.visit').onclick=()=>{close();goal=undefined;beacon.hidden=true;travel(selected)};
+  toggle.onclick=()=>setJournal(!!journal.hidden);
+  get('.sheet').onclick=e=>{
+    if(!journal.hidden && e.target===e.currentTarget){setJournal(false);toggle.focus()}
+  };
+  get('#journal .dismiss').onclick=()=>{setJournal(false);toggle.focus()};
+  get('footer .dismiss').onclick=()=>{clearSelection();canvas.focus()};
+  get('.visit').onclick=()=>{
+    if(!selected)return;
+    close();goal=undefined;beacon.hidden=true;travel(selected);
+  };
   guide.onclick=()=>{goal=goal===selected?undefined:selected;close();update()};
   beacon.onclick=()=>{goal=undefined;beacon.hidden=true};
   addEventListener('resize',resize);
   addEventListener('keydown',e=>{
     if(root.hidden||e.repeat) return;
-    if(e.code==='Escape'||e.code==='KeyM'){close();e.preventDefault();e.stopImmediatePropagation()}
+    if(e.code==='Escape'||e.code==='KeyM'){close();e.preventDefault();e.stopImmediatePropagation();return}
     if(e.code==='Tab'){
-      const nodes=Array.from(root.querySelectorAll<HTMLElement>('button:enabled'));
+      const nodes=Array.from(root.querySelectorAll<HTMLElement>('canvas,button:enabled')).filter(b=>b.getClientRects().length && !b.closest('[inert]'));
       const from=nodes.indexOf(document.activeElement as HTMLElement);
-      nodes[(from+(e.shiftKey?-1:1)+nodes.length)%nodes.length]?.focus();e.preventDefault();
+      const index=from<0 ? (e.shiftKey?nodes.length-1:0) : (from+(e.shiftKey?-1:1)+nodes.length)%nodes.length;
+      nodes[index]?.focus();e.preventDefault();
     }
+    if(!journal.hidden || (e.target!==canvas && e.target!==root))return;
+    if(e.code==='Enter' && selected){guide.focus();e.preventDefault();return}
+    if(!e.code.startsWith('Arrow'))return;
+    // Score nearby landmarks in the requested direction, including ones
+    // whose labels were suppressed at the current zoom level.
+    const dx=Number(e.code==='ArrowRight')-Number(e.code==='ArrowLeft');
+    const dz=Number(e.code==='ArrowDown')-Number(e.code==='ArrowUp');
+    const origin=selected??{x,z};
+    let best=Infinity, choice:Teleport|undefined;
+    for(const t of d.teleports){
+      const a=t.x-origin.x,b=t.z-origin.z;
+      const along=a*dx+b*dz;
+      if(along<=0)continue;
+      const score=along+2*Math.abs(a*dz-b*dx);
+      if(score<best){best=score;choice=t}
+    }
+    if(choice){pick(choice);canvas.focus()}
+    e.preventDefault();
   },true);
   function zoom(f:number,u=w/2,v=h/2){
     const n=clamp(k*f,.22,5);
@@ -844,7 +904,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   }
   const tools=root.querySelectorAll<HTMLButtonElement>('.maptools button');
   tools[0].onclick=()=>zoom(1.5); tools[1].onclick=()=>zoom(1/1.5);
-  tools[2].onclick=()=>{x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
+  tools[2].onclick=()=>{setJournal(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
   const point=(e:MouseEvent)=>{const r=canvas.getBoundingClientRect();return new THREE.Vector2(e.clientX-r.left,e.clientY-r.top)};
   canvas.onwheel=e=>{e.preventDefault();const a=point(e);zoom(Math.exp(-e.deltaY*.0015),a.x,a.y)};
   const pointers=new Map<number,THREE.Vector2>();
@@ -871,7 +931,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
         const hit=targets.find(m=>Math.abs(a.x-m.x)<=m.width && Math.abs(a.y-m.y)<13);
         choice=hit?.t;
       }
-      if(choice)pick(choice);
+      if(choice)pick(choice);else clearSelection();
     }
     pointers.delete(e.pointerId);
   };

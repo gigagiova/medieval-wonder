@@ -38,7 +38,7 @@ bm.to_mesh(form.data)
 bm.free()
 form.modifiers.new("Tunic", "COLLISION")
 form.collision.thickness_outer = 0.012
-form.collision.cloth_friction = 6
+form.collision.cloth_friction = 2.0
 
 # Raise the dressed form through the neck of the suspended mantle.
 form.location.z = -0.36
@@ -48,7 +48,7 @@ form.keyframe_insert(data_path="location", frame=32)
 # Cut an annular sector. Joining its two radii along the back forms a
 # cone without stretching the fabric. The flat key supplies rest lengths.
 n, rows = 80, 28
-sweep = 3.62
+sweep = 3.38
 inner = 0.074 * tau / sweep
 verts, flat, faces, seam = [], [], [], []
 for j in range(rows + 1):
@@ -57,7 +57,7 @@ for j in range(rows + 1):
     for k in range(n + 1):
         u = k / n - 0.5
         a = tau * u
-        length = 0.393 + 0.056 * sin(a) - 0.064 * cos(a) + 0.033 * sin(2 * a + 0.6)
+        length = 0.424 - 0.036 * cos(a) + 0.013 * sin(2 * a + 0.6)
         radius = inner + t * length
         flat.append((radius * sin(sweep * u), -radius * cos(sweep * u), 0))
         r = radius * sweep / tau
@@ -139,6 +139,35 @@ def finish(p, n, rows):
 for _ in range(3):
     packed = finish(packed, n, rows)
 packed = [[round(q) for q in v] for v in packed]
+
+# Ease excess flare into the underarm after the form is removed. The
+# lower edge must clear the sleeve at rest, then ride up with it in game.
+for index, v in enumerate(packed):
+    row, col = divmod(index, n)
+    t = row / rows
+    a = tau * (col / n - 0.5)
+    x, y, z = (q * 0.0001 for q in v)
+    excess = max(0, abs(x) - 0.232)
+    x -= (1 if x > 0 else -1) * 0.85 * excess**2 / (0.026 + excess)
+    # Shorten the front over the belt and fold the extra width into
+    # shallow flutes that fade out before the rolled neckline.
+    y += (0.044 * max(0, cos(a)) + 0.014 * max(0, -cos(a)) - 0.013 * sin(a)**4) * t**2
+    depth = max(0, abs(z) - 0.152)
+    z -= (1 if z > 0 else -1) * 0.66 * depth**2 / (0.014 + depth)
+    fold = (0.0055 * sin(10 * a + 1.6 * t) + 0.0032 * sin(15 * a - 1.1 * t)) * t
+    gather = sin(0.5 * tau * t)**2
+    flute = 0.006 * sin(9 * a - 2.1 * t + 0.85 * sin(4 * a)) + 0.004 * sin(14 * a + 2.7 * t)
+    fold += (0.006 + flute) * gather
+    z += fold * cos(a) + 0.009 * cos(a) * t
+    y += (0.003 + 0.48 * flute) * gather * sin(a)**2
+    x += fold * sin(a)
+    packed[index] = [round(q * 10000) for q in (x, y, z)]
+
+# Reject bakes that snag on a sleeve or stand out like a wing. The two
+# side hems should hang within 3 cm of each other on the relaxed form.
+left, right = packed[-n + n // 4], packed[-n // 4]
+assert abs(left[1] - right[1]) < 300, "Mantle caught on one shoulder"
+assert all(2400 < abs(p[0]) < 2850 and 11800 < p[1] < 13200 for p in (left, right))
 out = root / "src/people/mantle.json"
 out.write_text(
     json.dumps(dict(columns=n, rows=rows, points=packed), separators=(",", ":")).replace("],[", "],\n[")

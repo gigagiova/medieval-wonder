@@ -1,0 +1,101 @@
+// npx tsx tools/player-motion.ts
+// Exercise the production controller against a real BVH, without a renderer.
+import { strict as assert } from 'node:assert';
+import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+const target = { addEventListener() {} };
+const stub = { ...target, style: {}, classList: { remove() {} } };
+Object.assign(globalThis, {
+  ...target,
+  location: { search: '' },
+  matchMedia: () => ({ matches: false }),
+  document: { ...target, getElementById: () => stub },
+});
+if (!globalThis.navigator) Object.defineProperty(globalThis, 'navigator', { value: {} });
+const { Player } = await import('../src/player');
+function walker(geo: T.BufferGeometry, x = 0, y = 1.95) {
+  const p = new Player(
+    new T.Mesh(geo),
+    new T.Vector3(x, y, 0),
+    new T.PerspectiveCamera(),
+    stub as unknown as HTMLElement,
+  );
+  for (let i = 0; i < 45; i++) p.update(1 / 60);
+  assert.ok(p.onGround, 'spawn settles');
+  return p;
+}
+
+for (const fps of [20, 60, 120]) {
+  for (const degrees of [-48, -38, -14, 0, 14, 38, 48]) {
+    const angle = (degrees * Math.PI) / 180;
+    const ramp = new T.PlaneGeometry(100, 12, 80, 8).rotateX(-Math.PI / 2).rotateZ(angle);
+    const p = walker(ramp);
+    const home = p.pos.clone();
+    for (let i = 0; i < 3 * fps; i++) p.update(1 / fps);
+    assert.ok(p.pos.distanceTo(home) < 0.0001, 'no idle drift');
+    p.keys.add('KeyD');
+    for (let i = 0; i < fps * 2; i++) {
+      p.update(1 / fps);
+      assert.ok(p.onGround, 'feet stay on ramp');
+    }
+    const walked = p.pos.distanceTo(home);
+    assert.ok(walked > 5.45 && walked < 5.8, `${walked} m walked on ${degrees}° at ${fps} Hz`);
+    const stop = p.pos.clone();
+    p.keys.clear();
+    for (let i = 0; i < fps; i++) p.update(1 / fps);
+    assert.ok(p.pos.distanceTo(stop) < 0.18 && p.vel.length() === 0, 'short braking distance');
+    const rest = p.pos.clone();
+    for (let i = 0; i < fps; i++) p.update(1 / fps);
+    assert.ok(p.pos.distanceTo(rest) < 0.0001, 'no downhill creep');
+  }
+}
+
+const box = (width: number, height: number, x: number, top: number) =>
+  new T.BoxGeometry(width, height, 6).translate(x, top - height / 2, 0);
+const stairs = walker(
+  mergeGeometries([box(10, 1, 0, 0), box(0.45, 0.2, 1, 0.2), box(0.45, 0.4, 1.45, 0.4), box(1.2, 0.6, 2.275, 0.6)]),
+);
+for (const key of ['KeyD', 'KeyA']) {
+  stairs.keys.add(key);
+  for (let i = 0; i < 50; i++) {
+    stairs.update(1 / 60);
+    assert.ok(stairs.onGround, 'continuous stair support');
+  }
+  stairs.keys.clear();
+  assert.ok(Math.abs(stairs.pos.y - (key === 'KeyD' ? 2.25 : 1.65)) < 0.001, 'stairs traversed');
+}
+const wall = walker(mergeGeometries([box(50, 1, 0, 0), box(0.2, 3, 2, 3)]));
+wall.keys.add('KeyD');
+for (let i = 0; i < 180; i++) wall.update(1 / 60);
+assert.ok(Math.abs(wall.pos.x - 1.55) < 0.001 && wall.onGround, 'no wall climbing');
+wall.keys.clear();
+wall.keys.add('Space');
+wall.update(1 / 60);
+wall.keys.clear();
+assert.ok(!wall.onGround && wall.vel.y > 0, 'jump detaches from ground');
+for (let i = 0; i < 60; i++) wall.update(1 / 60);
+assert.ok(wall.onGround && Math.abs(wall.pos.y - 1.65) < 0.001, 'jump lands');
+const lintel = walker(mergeGeometries([box(12, 1, 0, 0), box(4, 0.2, 3, 0.2), box(4, 0.2, 3, 2.08)]));
+lintel.keys.add('KeyD');
+for (let i = 0; i < 45; i++) lintel.update(1 / 60);
+assert.ok(lintel.pos.x < 1 && lintel.onGround, 'no stepping up through a low lintel');
+lintel.keys.clear();
+lintel.keys.add('KeyA');
+for (let i = 0; i < 30; i++) lintel.update(1 / 60);
+assert.ok(lintel.pos.x < 0, 'can back away from lintel');
+
+const drop = walker(mergeGeometries([box(2, 1, 0, 0), box(20, 1, 0, -1.5)]));
+drop.keys.add('KeyD');
+let airborne = 0;
+for (let i = 0; i < 90; i++) {
+  drop.update(1 / 60);
+  if (!drop.onGround) airborne++;
+}
+assert.ok(airborne > 15 && drop.onGround && Math.abs(drop.pos.y - 0.15) < 0.001, 'large drops are not steps');
+
+const crossSlope = walker(new T.PlaneGeometry(40, 40, 60, 60).rotateX(-Math.PI / 2).rotateZ(0.55));
+crossSlope.keys.add('KeyW');
+crossSlope.keys.add('ShiftLeft');
+for (let i = 0; i < 60; i++) crossSlope.update(1 / 60);
+assert.ok(Math.abs(crossSlope.pos.x) < 0.0001 && crossSlope.pos.z < -5.5, 'no drift running across slope');
+console.log('Player motion passed for 21 ramp/frame-rate combinations, stairs, walls and jumps.');

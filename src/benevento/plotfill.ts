@@ -1,5 +1,5 @@
 import { rng } from '../builder';
-import {houseRemains, type Remnant, type Shell} from './remains';
+import {houseRow, type Remnant, type Shell} from './remains';
 import type { P2 } from './geo';
 
 // What stood in the open cells of the plan c. AD 700 (docs/benevento/HISTORY.md, "The open
@@ -8,7 +8,7 @@ import type { P2 } from './geo';
 // compared with it (Rome, Naples, Brescia, Rimini) has kitchen gardens, small vineyards, fruit
 // and nut trees, pens and sheds for sheep, goats and pigs, timber and sunken-floored huts built
 // among and against Roman ruins, roofless Roman walls reused as enclosures, yards where
-// spolia were broken up and burned for lime, threshing floors and hay, middens, wells, and
+// spolia were broken up and burned for lime, threshing floors, middens, wells, and
 // burials near the churches. This module decides, from a plot's outline and the free ground
 // in it, where each of those things stands. It is a pure function of the plot's data (its
 // own random stream), so the render worker, the collision pass, the props and the tools all
@@ -44,7 +44,6 @@ export interface PlotPlan {
   trees: { x: number; z: number; s: number }[];
   /** Wattle pens: closed rings with a gap. */
   pens: P2[][];
-  stacks: { x: number; z: number; r: number; h: number }[];
   graves: { x: number; z: number; ry: number; slab: boolean; marker: boolean }[];
   /** Roofless Roman walls: centre, length, height, rotation; open = a doorway or breach in the middle. */
   ruins: Remnant[];
@@ -52,6 +51,7 @@ export interface PlotPlan {
   kiln?: { x: number; z: number; ry: number };
   floor?: { x: number; z: number; r: number };
   middens: { x: number; z: number; r: number }[];
+  carts: { x:number; z:number; ry:number }[];
   woodpiles: { x: number; z: number; ry: number }[];
   /** Spoil: blocks and broken marble stacked for reuse or the kiln. */
   spoil: { x: number; z: number; ry: number }[];
@@ -61,7 +61,7 @@ export interface PlotPlan {
   tufts: number[];
 }
 
-const empty = (): PlotPlan => ({ huts: [], beds: [], vines: [], trees: [], pens: [], stacks: [], graves: [], ruins: [], shells: [], middens: [], woodpiles: [], spoil: [], props: [], tufts: [] });
+const empty = (): PlotPlan => ({ huts: [], beds: [], vines: [], trees: [], pens: [], graves: [], ruins: [], shells: [], middens: [], carts: [], woodpiles: [], spoil: [], props: [], tufts: [] });
 
 /** The kinds that are given a plan here (courtyards and the small street gardens keep their own fill). */
 export const PLANNED: ReadonlySet<PlotKind> = new Set<PlotKind>(['verge', 'orto', 'vinea', 'pratum', 'ruina', 'stabulum', 'pomarium', 'casalinum', 'calcaria', 'coemeterium', 'area']);
@@ -82,8 +82,8 @@ function makePlan(p: PlotInput): PlotPlan {
   if (p.kind==='verge' && p.free) {
     const [x,z,r]=p.free;
     const rand=rng(p.seed), ry=-.375+(rand()<.5?Math.PI/2:0)+.14*(rand()-.5);
-    if(r>1.55 && rand()<.83) {
-      houseRemains(out,x,z,ry,r,rand);
+    if(r>=2.62) {
+      houseRow(out,x,z,ry,(r-.48)*1.49,(r-.48)*1.26,1,rand);
     } else if(rand()<.37) out.trees.push({x,z,s:.89+rand()*.28});
     else if(rand()<.57) out.spoil.push({x,z,ry});
     else out.woodpiles.push({x,z,ry});
@@ -99,11 +99,17 @@ function makePlan(p: PlotInput): PlotPlan {
   const gk = (x: number, z: number) => (Math.round(x) + 4096) * 8192 + (Math.round(z) + 4096);
   for (let i = 0; i < F.length; i += 3) grid.set(gk(F[i], F[i + 1]), F[i + 2]);
   const taken: { x: number; z: number; r: number }[] = [];
+  const ranges: {x:number;z:number;c:number;s:number;w:number;d:number}[] = [];
   const clearAt = (x: number, z: number) => {
     const c = grid.get(gk(x, z));
     if (c === undefined) return -1;
     let m = c;
     for (const t of taken) m = Math.min(m, Math.hypot(t.x - x, t.z - z) - t.r);
+    for (const q of ranges) {
+      const dx=x-q.x, dz=z-q.z;
+      const u=Math.abs(dx*q.c-dz*q.s)-q.w, v=Math.abs(dx*q.s+dz*q.c)-q.d;
+      m=Math.min(m,Math.max(u,v)-.89);
+    }
     return m;
   };
   const area = F.length / 3;
@@ -163,7 +169,6 @@ function makePlan(p: PlotInput): PlotPlan {
     take(s.x, s.z, r + 0.6);
     return h;
   };
-  const stack = () => { const s = pick(1.8); if (!s) return; const r = R(1.2, 1.6); out.stacks.push({ x: s.x, z: s.z, r, h: R(2.2, 3.2) }); take(s.x, s.z, r + 0.4); };
   const midden = () => { const s = pick(1.4, 'wall'); if (!s) return; const r = R(0.9, 1.4); out.middens.push({ x: s.x, z: s.z, r }); take(s.x, s.z, r + 0.2); };
   const woodpile = (near?: Hut | null) => {
     let s: { x: number; z: number } | null = null;
@@ -242,28 +247,40 @@ function makePlan(p: PlotInput): PlotPlan {
   if (p.well) take(p.well[0], p.well[1], 1.6);
 
   const big = area > 900, mid = area > 380;
-  // Traces of an earlier room put back to work as yard boundaries.
-  // Keep the long axis of the parcel and reserve a whole circle before
-  // laying out the beds, trees or huts. F already excludes roads and doors.
   const working = p.kind !== 'coemeterium' && p.kind !== 'ruina' && p.kind !== 'calcaria';
-  // A cattle pen or occupied hut needs the largest continuous space.
-  // In these plots fit the remains only after those uses have a place.
-  const husbandry = p.kind === 'stabulum' || p.kind === 'casalinum';
-  if (working && !husbandry && area > 35) {
-    // Keep the drawn planted ground productive. Old foundations trace
-    // the beds here, with taller fabric concentrated on open lane cells.
-    const planted=!p.open && ['orto','vinea','pomarium','pratum'].includes(p.kind);
-    const count = Math.min(16, Math.ceil(area / (planted?195:128)));
-    const ry = -Math.atan2(lz, lx);
-    for (let i = 0; i < count; i++) {
-      const radius = planted?R(1.65,2.25):R(2.85, 4.9);
-      const q = pick(radius, 'wall', 48) ?? pick(2.25, 'centre', 44) ?? pick(1.58, 'wall', 44);
-      if (!q) break;
-      const a = Math.min(radius, clearAt(q.x,q.z) - .18);
-      houseRemains(out,q.x,q.z,ry+(rand()<.5?Math.PI:0),a,rand);
-      take(q.x,q.z,a);
+  // Test complete tilted plans against the free raster, including interiors
+  // (a diagonal road or well could cut right through a clear perimeter).
+  // Prefer ranges with shared walls, then fit smaller single houses.
+  function rangesInParcel() {
+    const cells = [];
+    for(let k=0;k<F.length;k+=3) if(F[k+2]>=1.55) cells.push(k);
+    cells.sort((a,b)=>F[b+2]-F[a+2]);
+    const axis = -Math.atan2(lz,lx) + R(-.046,.046);
+    const cap = Math.ceil(area/31);
+    for (const [n,bay,d] of [[3,R(4.1,5),R(4.5,6)], [2,R(3.8,4.8),R(3.6,4.9)],
+                               [1,R(4.25,5.6),R(3.44,4.69)], [1,R(3.16,3.76),R(2.75,3.12)]]) {
+      const w=bay*n, nu=Math.ceil(w/.83), nv=Math.ceil(d/.83);
+      for(const k of cells) {
+        if(out.shells.length>=cap) return;
+        const x=F[k],z=F[k+1];
+        if(clearAt(x,z)<Math.min(w,d)/2) continue;
+        turn: for(const ry of [axis,axis+Math.PI/2]) {
+          const c=Math.cos(ry),s=Math.sin(ry);
+          for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++) {
+            const u=w*(i/nu-.5),v=d*(j/nv-.5);
+            if(clearAt(x+c*u+s*v,z-s*u+c*v)<.68) continue turn;
+          }
+          // Put the doors on the side with the more open approach.
+          const dx=s*(d/2+1.4),dz=c*(d/2+1.4);
+          const flip=clearAt(x-dx,z-dz)>clearAt(x+dx,z+dz);
+          houseRow(out,x,z,ry+(flip?Math.PI:0),bay,d,n,rand);
+          ranges.push({x,z,c,s,w:w/2,d:d/2});
+          break;
+        }
+      }
     }
   }
+  if(p.open && working) rangesInParcel();
   switch (p.kind) {
     case 'orto': {
       // A kitchen garden: dug beds of winter greens (cabbage, leeks, beet), a tool shed
@@ -293,7 +310,6 @@ function makePlan(p: PlotInput): PlotPlan {
       const h = mid && !p.open ? hut('shed', R(3, 3.8), R(2.2, 2.7)) : null;
       woodpile(h);
       trees(Math.min(18, Math.max(1, Math.floor(area / 55))), p.open ? 1.9 : 3.2, 'any');
-      if (big && rand() < 0.6) stack();
       weeds(Math.min(6, Math.floor(area / 160)), ['grass_medium_02', 'weed_plant_02']);
       tufts(0.4);
       break;
@@ -317,6 +333,7 @@ function makePlan(p: PlotInput): PlotPlan {
         take(g.x, g.z, Math.hypot(w, d) / 2 + 0.3);
         for (let v = -d / 2 + 0.8; v < d / 2 - 0.5; v += 1.1) out.beds.push({ a: [g.x + c * (-w / 2 + 0.6) - s * v, g.z + s * (-w / 2 + 0.6) + c * v], b: [g.x + c * (w / 2 - 0.6) - s * v, g.z + s * (w / 2 - 0.6) + c * v] });
       }
+      if (!p.open) rangesInParcel();
       midden();
       trees(Math.min(3, Math.floor(area / 400)), 2.6);
       weeds(4);
@@ -325,7 +342,7 @@ function makePlan(p: PlotInput): PlotPlan {
     }
     case 'stabulum': {
       // Pens for sheep and goats (which outnumber pigs in Naples' bones of the 6th-8th
-      // centuries), an open shed with a manger, hay, the dung heap.
+      // centuries), an open shed with a manger, the dung heap.
       const h = hut('shed', R(4.5, 6), R(2.8, 3.4));
       near(h, ['wooden_bucket_01', 'wooden_bucket_02', 'wicker_basket_02'], 2);
       const npen = big ? 2 : 1;
@@ -337,7 +354,7 @@ function makePlan(p: PlotInput): PlotPlan {
         out.pens.push([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [g.x + c * u - s * v, g.z + s * u + c * v] as P2));
         take(g.x, g.z, Math.hypot(w, d) / 2 + 0.3);
       }
-      stack(); if (big) stack();
+      if (!p.open) rangesInParcel();
       midden();
       trees(Math.min(2, Math.floor(area / 600)), 2.6);
       weeds(3);
@@ -346,12 +363,25 @@ function makePlan(p: PlotInput): PlotPlan {
     }
     case 'pratum':
     case 'area': {
-      // Meadow and hay; on many, a threshing floor of beaten earth and stones.
+      // Meadow; on many, a threshing floor of beaten earth and stones.
       if (p.kind === 'area' || (mid && rand() < 0.5)) {
         const s = pick(5, 'centre', 80);
         if (s) { out.floor = { x: s.x, z: s.z, r: R(3.8, 4.8) }; take(s.x, s.z, out.floor.r + 1.2); }
       }
-      stack(); if (mid) stack(); if (big) stack();
+      // A loading place on the meadow edge, where a cart can be
+      // turned clear of the threshing floor. Never build over the grass.
+      if (!p.open && area>160) {
+        // The north meadow has a level pull-in between its floor and
+        // the curtain. Keep the shared approach on the south clear.
+        const pullIn = p.seed===118330732 && clearAt(-102,-290)>2.15;
+        const q=pullIn ? {x:-102,z:-290} : pick(1.9,'wall',80);
+        if(q){
+          const e=edge(q.x,q.z);
+          const ry=pullIn ? .41 : -Math.atan2(e.ez,e.ex)+R(-.32,.32);
+          out.carts.push({...q,ry});
+          take(q.x,q.z,1.96);
+        }
+      }
       if (mid && !p.open) { const h = hut('shed', R(3.4, 4.2), R(2.4, 2.8)); woodpile(h); }
       trees(Math.min(8, Math.max(1, Math.floor(area / 160))), p.open ? 1.9 : 2.8, 'any');
       weeds(Math.min(6, Math.floor(area / 150)), ['grass_medium_02', 'weed_plant_02', 'nettle_plant']);
@@ -360,38 +390,15 @@ function makePlan(p: PlotInput): PlotPlan {
     }
     case 'ruina':
     case 'calcaria': {
-      // A Roman building fallen in: its walls stand roofless to a few metres and make an
-      // enclosure; someone has built a hut against them inside. In a calcaria the stones are
-      // being taken: blocks and broken marble stacked by a lime kiln.
-      const s = pick(Math.min(7, Math.max(3.5, Math.sqrt(area) * 0.3)), 'centre', 80);
-      if (s) {
-        const W = Math.min(14, Math.max(6, Math.sqrt(area) * 0.45)), D = W * R(0.55, 0.85);
-        const a = Math.atan2(lz, lx) + (rand() < 0.5 ? 0 : Math.PI / 2), c = Math.cos(a), sn = Math.sin(a);
-        const brick = rand() < 0.5;
-        const H = R(2.6, 4.8);
-        // Four walls of the room; one is mostly gone.
-        const gone = Math.floor(rand() * 4);
-        const sides: [number, number, number, number][] = [[0, -D / 2, W, 0], [W / 2, 0, D, Math.PI / 2], [0, D / 2, W, 0], [-W / 2, 0, D, Math.PI / 2]];
-        sides.forEach(([u, v, L, rr], k) => {
-          const x = s.x + c * u - sn * v, z = s.z + sn * u + c * v;
-          const h = k === gone ? R(0.6, 1.2) : H * R(0.7, 1.05);
-          out.ruins.push({ x, z, L: L + 0.6, h, ry: -a - rr, open: k === gone ? 0 : rand() < 0.6 ? R(1.4, 2.2) : 0, brick });
-        });
-        take(s.x, s.z, Math.hypot(W, D) / 2 + 0.8);
-        // The hut against the inside of the back wall.
-        const back = (gone + 2) % 4, bv = sides[back];
-        const off = Math.abs(bv[0]) + Math.abs(bv[1]), f = Math.max(0, (off - 1.65) / off);
-        const iu = bv[0] * f, iv = bv[1] * f;
-        const hw = Math.min(W, D) * 0.45;
-        // Door (local +z) towards the room's middle: walls 0 and 1 face it as they are, 2 and 3 turned round.
-        out.huts.push({ x: s.x + c * iu - sn * iv, z: s.z + sn * iu + c * iv, w: Math.max(2.6, hw), d: 2.4, ry: -a - bv[3] + (back >= 2 ? Math.PI : 0), kind: 'shed', h: R(2.0, 2.4), seed: Math.floor(rand() * 1e9) });
-      }
+      // Reserve the kiln before subdividing the usable ground.
       if (p.kind === 'calcaria') {
         const k = pick(2.6, 'any', 80);
         if (k) { out.kiln = { x: k.x, z: k.z, ry: R(0, 6.28) }; take(k.x, k.z, 2.6); }
+        rangesInParcel();
         for (let i = 0; i < 3; i++) { const q = pick(1.2, 'any'); if (q) { out.spoil.push({ x: q.x, z: q.z, ry: R(0, 3.14) }); take(q.x, q.z, 1.2); } }
         woodpile(null); woodpile(null);
       } else {
+        rangesInParcel();
         for (let i = 0; i < 2; i++) { const q = pick(1.2, 'any'); if (q) { out.spoil.push({ x: q.x, z: q.z, ry: R(0, 3.14) }); take(q.x, q.z, 1.2); } }
       }
       midden();
@@ -439,15 +446,11 @@ function makePlan(p: PlotInput): PlotPlan {
       if(!q) break;
       const {x,z}=q;
       const a=Math.min(3.1,clearAt(x,z)-.18), ry=-Math.atan2(lz,lx)+(rand()<.5?Math.PI/2:0);
-      if(a>1.58 && (a>2.25||rand()<.59)) {
-        const footings=!p.open && (p.kind==='pratum'||p.kind==='pomarium');
-        houseRemains(out,x,z,ry,footings?Math.min(a,2.12):a,rand);
-      }
-      else if(rand()<.51) out.trees.push({x,z,s:R(.7,1.05)});
+      if(rand()<.51) out.trees.push({x,z,s:R(.7,1.05)});
       else out.spoil.push({x,z,ry});
       take(x,z,a);
     }
-    if(!taken.length) {
+    if(!taken.length && !ranges.length) {
       let k=0;
       for(let i=3;i<F.length;i+=3) if(F[i+2]>F[k+2]) k=i;
       if(F[k+2]>=.78) {
@@ -480,7 +483,17 @@ function makePlan(p: PlotInput): PlotPlan {
   return out;
 }
 
-/** Footprints of the solid things in a plot (huts, ruin walls, kiln, stacks): for tools that check where a person can stand. */
+// Only the high pieces are solid. Low chips stay walkable.
+export function yardStacks(plan: PlotPlan) {
+  const solids = plan.woodpiles.map(q=>({...q,w:.9,d:.81,h:.7}));
+  for(const q of plan.carts) solids.push({...q,w:1.32,d:1.06,h:.84});
+  if (plan.kiln) for (const q of plan.spoil) {
+    if (Math.sin(q.x*3.2+q.z*1.3)>-.28) solids.push({...q,w:.56,d:.56,h:1.2});
+  }
+  return solids;
+}
+
+/** Footprints of the solid things in a plot (huts, ruin walls, kiln): for tools that check where a person can stand. */
 export function plotSolids(p: PlotInput): P2[][] {
   const plan = planPlot(p), out: P2[][] = [];
   const rect = (x: number, z: number, w: number, d: number, ry: number): P2[] => {
@@ -496,7 +509,7 @@ export function plotSolids(p: PlotInput): P2[][] {
       out.push(rect(r.x+Math.cos(r.ry)*offset, r.z-Math.sin(r.ry)*offset, (r.L-r.open)/2,.7,r.ry));
     }
   }
+  for (const q of yardStacks(plan)) out.push(rect(q.x,q.z,q.w,q.d,q.ry));
   if (plan.kiln) out.push(disc(plan.kiln.x, plan.kiln.z, 1.9));
-  for (const s of plan.stacks) out.push(disc(s.x, s.z, s.r));
   return out;
 }

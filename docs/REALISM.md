@@ -59,6 +59,23 @@ Plastic is rarely specular in this game (world specular is already ~0):
 | Analytic lamp halos (1/(h²+t²) integrated in closed form) | warm pools in the cold mist | per lamp ALU, skipped for dark lamps | kept |
 | Mist dimmed by sky visibility | interiors not filled with outdoor haze | 1 fetch | adopted |
 
+### Winter streets
+
+The moving veils in `applyAtmos` reuse the height integral, both noise lookups and
+the existing sky test. Extra haze begins 3.5 m from the eye and fades under
+cover. The lamp halos and underground fog keep their original response.
+
+`makeSnow` in `src/materials.ts` replaces the outdoor dust draw with a single
+world-space point cloud. Each flake drifts at its own speed. The vertex shader
+samples the existing top-down light field once per point and fades the flake
+as it reaches a roof or the street. The game skips the draw underground.
+No snow texture, new render target or per-frame particle upload is required.
+
+The implementation draws on the [Three.js point sprite example](https://threejs.org/examples/webgl_points_sprites.html)
+and the [Unity Visual Effect Graph depth buffer collision technique](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@14.0/manual/Block-CollideWithDepthBuffer.html).
+Here the depth comes from above town, so roofs still shield rooms when the
+player looks horizontally.
+
 ## Sky
 
 - Domain-warped cloud deck from the shared noise texture (3 fetches), with
@@ -335,3 +352,27 @@ battered faces to their footprints. The loose chips and high rafters are
 decorative. The distant silhouette omits small corner remnants.
 
 See the [street comparisons](benevento/courts/README.md) for checks.
+
+### Occupied rooms, winter crops and footing
+
+The ruined ranges use the parcel's long axis, sweep a two-dimensional
+footprint over the clearance raster and admit a whole plan at a time.
+This uses the same configuration-space idea as expanding obstacles for a
+walker, with a rectangular footprint for each range. See
+[LaValle, *Planning Algorithms*, chapter 4](https://lavalle.pl/planning/ch4.pdf).
+Neighbouring bays share one wall. Fractured stone caps and sheared plaster
+use the same section. Broken pitches meet at a ridge. The city no longer
+raises an arbitrary wall along drawn property lines. The gateway bevels
+roll into the reveals, keeping the clear span and the arch spring aligned.
+
+Vegetable leaves follow spiral phyllotaxis as described in Prusinkiewicz
+and Lindenmayer, [*The Algorithmic Beauty of Plants*, chapter 4](https://algorithmicbotany.org/papers/abop/abop-ch4.pdf).
+Separate normals across the fold preserve the leaf shape. Dirt reuses the
+mud maps, with the sky reflection restricted to small portions of paving.
+The current soil and leaf treatments use existing material batches and maps.
+
+The pedestrian controller borrows ground snapping and autostep from the
+[Rapier character controller](https://rapier.rs/docs/user_guides/javascript/character_controller/).
+Ground contact corrects height, with a separate horizontal wall response.
+Walker routes use [A* search](https://www.redblobgames.com/pathfinding/a-star/introduction.html)
+on a street cost field and check obstacles with short capsule probes.

@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import { Builder, rng } from '../builder';
+import { Builder, DETAIL, rng } from '../builder';
 import type { MatName } from '../materials';
 import { arcadeGeo, archRings } from '../shapes';
 import { prismWalls } from '../town';
-import { household } from './furnishings';
+import { household, roomPlan } from './furnishings';
 import { openLeaves } from '../arch/patina';
 import { Acc, Frame } from '../arch/kit';
 import { tiledGable } from '../arch/roof';
-import { lucerna, candle } from '../lights';
 import type { LotData } from './fabric';
 import { buildSynagogue, synagogueLayout } from './synagogue';
 import { buildUrbanChurch, urbanChurchLayout } from './urban-church';
@@ -62,6 +61,15 @@ export function interiorCollider(b: Builder, l: LotData) {
   { const [x, z] = at(f, L / 2, D / 2); b.box('wood', L, 0.2, D, x, H1, z, ry); }
   if (l.explore?.kind === 'synagoga') buildSynagogue(b, f, true);
   if (l.explore?.kind === 'ecclesia') buildUrbanChurch(b, f, true);
+  if (l.explore && l.explore.kind !== 'synagoga' && l.explore.kind !== 'ecclesia') {
+    const { jars, ...pieces } = roomPlan(f, l.explore.kind);
+    for (const item of [...Object.values(pieces), ...jars]) {
+      if (!item) continue;
+      const [u, w, width, depth, height] = item;
+      const [x, z] = at(f, u, w);
+      b.box('wood', width, height, depth, x, 0, z, ry);
+    }
+  }
 }
 
 const KIND_MATS: Record<string, MatName> = { fabrica: 'rubble', figulina: 'brick', pistrinum: 'brick', oratorium: 'plaster', scola: 'plaster', medicus: 'plaster', synagoga: 'plaster', ecclesia: 'plaster' };
@@ -95,14 +103,19 @@ export function buildInterior(b: Builder, l: LotData) {
   box(wm, T, l.h + 0.3, D - T, L - T / 2, -0.3, (D + T) / 2);
   box(wm, L - 2 * T, l.h + 0.3, T, L / 2, -0.3, D - T / 2);
   // Inner plaster skin, fallen in patches.
-  if (inner === 'plaster') {
+  const sacred = kind === 'ecclesia' || kind === 'synagoga';
+  if (sacred && inner === 'plaster') {
     box('plaster', 0.05, H1 - 0.2, D - 2 * T - 0.1, T + 0.03, 0, D / 2);
     box('plaster', 0.05, H1 - 0.2, D - 2 * T - 0.1, L - T - 0.03, 0, D / 2);
     box('plaster', L - 2 * T - 0.1, H1 - 0.2, 0.05, L / 2, 0, D - T - 0.03);
   }
   // Ceiling: beams and boards; the storey above is only its outer walls.
   const nb = Math.max(2, Math.round((L - 2 * T) / 1.1));
-  for (let i = 0; i < nb; i++) box('wood', 0.2, 0.24, D - 2 * T + 0.3, T + ((i + 0.5) * (L - 2 * T)) / nb, H1 - 0.24, D / 2, R(-0.02, 0.02));
+  for (let i = 0; i < nb; i++) {
+    const lean = R(-0.02, 0.02);
+    // Domestic rooms use shaped timbers in the close mesh (furnishings.ts).
+    if (sacred || DETAIL.mid) box('wood', 0.2, 0.24, D - 2 * T + 0.3, T + ((i + 0.5) * (L - 2 * T)) / nb, H1 - 0.24, D / 2, lean);
+  }
   box('wood', L - 2 * T, 0.08, D - 2 * T, L / 2, H1, D / 2);
   if (l.h > H1 + 0.6) b.add(prismWalls(l.c.map(([x, z]) => V(x, z)), H1, l.h - H1, 0.8), rand() < 0.5 ? 'plaster' : wm, undefined, false, true);
   // Roof.
@@ -126,115 +139,5 @@ export function buildInterior(b: Builder, l: LotData) {
     return; // Prayer room has its own furnishings, without domestic hearth/bed.
   }
 
-  // Hearth in a back corner: a ring of stones, embers and a pot.
-  const hu = T + 0.9, hw = D - T - 0.9;
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * Math.PI * 2;
-    box('stone', 0.24, 0.16, 0.18, hu + Math.cos(a) * 0.45, -0.05, hw + Math.sin(a) * 0.45, a);
-  }
-  box('ember', 0.55, 0.06, 0.55, hu, 0.0, hw);
-  { const [x, z] = at(f, hu, hw); b.lamp('torch', new THREE.Vector3(x, 0.15, z), false, 'brazier', 0.55); }
-  household(b,f,l.seed,kind);
-
-  // Table with the readable thing, bench, shelf, chest, pallet bed.
-  const ru = L - T - 0.55, rw = D * 0.55;
-  box('wood', 0.9, 0.06, 1.5, ru, 0.82, rw);
-  for (const [du, dw] of [[-0.35, -0.6], [0.35, -0.6], [-0.35, 0.6], [0.35, 0.6]]) box('wood', 0.08, 0.82, 0.08, ru + du, 0, rw + dw);
-
-  { const [x, z] = at(f, ru, rw - 0.45); lucerna(b, x, 0.88, z, ry); }
-  box('wood', 0.3, 0.05, Math.min(2.2, D - 2 * T - 0.4), T + 0.18, 1.6, D / 2);
-  if (kind === 'domus' || kind === 'hospitium' || kind === 'scola' || kind === 'medicus') box('cloth', 1.0, 0.18, 1.9, T + 0.6, 0, T + 1.3);
-
-  // By trade.
-  const mid = (D - T) / 2 + T / 2;
-  switch (kind) {
-    case 'fabrica': {
-      box('stone', 1.2, 0.9, 1.0, L * 0.35, 0, mid);
-      box('ember', 0.7, 0.08, 0.6, L * 0.35, 0.9, mid);
-      { const [x, z] = at(f, L * 0.35, mid); b.lamp('brazier', new THREE.Vector3(x, 0.95, z), false, 'brazier', 0.7); }
-      box('wood', 0.5, 0.55, 0.5, L * 0.6, 0, mid + 0.4);
-      box('iron', 0.55, 0.22, 0.24, L * 0.6, 0.55, mid + 0.4);
-      for (let i = 0; i < 5; i++) box('iron', 0.04, R(0.4, 0.7), 0.04, T + 0.08, 1.2, mid - 0.6 + i * 0.25, 0, R(-0.1, 0.1));
-      break;
-    }
-    case 'figulina': {
-      const [x, z] = at(f, L * 0.4, mid);
-      b.geo('brick', new THREE.SphereGeometry(1.0, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), x, 0, z, 0, false);
-      b.lamp('brazier', new THREE.Vector3(x, 0.3, z), false, 'brazier', 0.5);
-      box('wood', 0.45, 0.7, 0.45, L * 0.6, 0, mid + 0.7);
-      break;
-    }
-    case 'textrinum': {
-      box('wood', 0.1, 2.2, 0.1, L * 0.3, 0, mid - 0.8); box('wood', 0.1, 2.2, 0.1, L * 0.3, 0, mid + 0.8);
-      box('wood', 0.12, 0.12, 1.8, L * 0.3, 2.1, mid);
-      box('cloth', 0.03, 1.6, 1.5, L * 0.3, 0.4, mid, 0, 0.05);
-      for (let i = 0; i < 6; i++) box('clay', 0.12, 0.1, 0.12, L * 0.3 + 0.05, 0.25, mid - 0.7 + i * 0.28);
-      break;
-    }
-    case 'pistrinum': {
-      const [x, z] = at(f, L * 0.35, mid + 0.4);
-      b.geo('brick', new THREE.SphereGeometry(1.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), x, 0.6, z, 0, false);
-      box('brick', 2.2, 0.6, 2.2, L * 0.35, 0, mid + 0.4);
-      b.lamp('brazier', new THREE.Vector3(x, 0.8, z), false, 'brazier', 0.5);
-      box('wood', 0.7, 0.5, 1.8, L * 0.68, 0.3, mid);
-      break;
-    }
-    case 'horreum': {
-      for (let i = 0; i < 5; i++) {
-        const [x, z] = at(f, T + 0.8 + i * ((L - 2 * T - 1.2) / 4), mid + R(-0.4, 0.4));
-        b.geo('ground', new THREE.ConeGeometry(R(0.7, 1.0), R(0.6, 0.9), 12, 2), x, R(0.3, 0.4), z, R(0, 3), false);
-      }
-      for (let i = 0; i < 6; i++) box('cloth', 0.5, 0.65, 0.4, L - T - 0.4, 0, T + 0.6 + i * 0.5, R(-0.3, 0.3));
-      break;
-    }
-    case 'officina': {
-      box('wood', 1.8, 0.85, 0.7, L * 0.45, 0, mid);
-      box('bronze', 0.3, 0.05, 0.2, L * 0.45 - 0.4, 0.86, mid);
-      box('bronze', 0.12, 0.12, 0.12, L * 0.45 + 0.3, 0.86, mid + 0.1);
-      { const [x, z] = at(f, L * 0.45 + 0.6, mid); candle(b, x, 0.86, z, 0.3); }
-      box('stone', 0.6, 0.7, 0.6, L * 0.2, 0, mid + 0.5);
-      box('ember', 0.35, 0.05, 0.35, L * 0.2, 0.7, mid + 0.5);
-      break;
-    }
-    case 'medicus': {
-      for (const y of [0.9, 1.4, 1.9]) {
-        box('wood', 0.3, 0.04, D - 2 * T - 0.6, L - T - 0.18, y, mid);
-      }
-      for (let i = 0; i < 5; i++) box('cloth', 0.08, 0.5, 0.08, L * 0.5 + R(-0.8, 0.8), H1 - 0.75, mid + R(-0.8, 0.8));
-      break;
-    }
-    case 'oratorium': {
-      box('marble', 1.0, 0.95, 0.6, L / 2, 0, D - T - 0.4);
-      box('wood', 0.7, 0.9, 0.04, L / 2, 1.3, D - T - 0.05);
-      { const [x, z] = at(f, L / 2 - 0.3, D - T - 0.45); candle(b, x, 0.95, z, 0.35); }
-      { const [x, z] = at(f, L / 2 + 0.3, D - T - 0.45); candle(b, x, 0.95, z, 0.3); }
-      break;
-    }
-    case 'cella': {
-      for (let i = 0; i < 4; i++) {
-        const [x, z] = at(f, T + 0.5 + i * 0.9, D - T - 0.5);
-        b.geo('wood', new THREE.CylinderGeometry(0.38, 0.38, 0.9, 12), x, 0.42, z, 0, false, Math.PI / 2, 0);
-      }
-      // A trapdoor in the floor, iron-bound.
-      box('wood', 1.0, 0.05, 0.8, L * 0.45, 0.0, mid + 0.6);
-      box('iron', 1.02, 0.06, 0.06, L * 0.45, 0.0, mid + 0.4);
-      box('iron', 0.06, 0.07, 0.12, L * 0.45, 0.03, mid + 0.35);
-      break;
-    }
-    case 'scola': {
-      box('wood', 1.2, 0.05, 0.65, L * 0.4, 0.95, mid);
-      for (const [du, dw] of [[-0.5, -0.25], [0.5, -0.25], [-0.5, 0.25], [0.5, 0.25]]) box('wood', 0.06, 0.95, 0.06, L * 0.4 + du, 0, mid + dw);
-      for (let i = 0; i < 4; i++) box('bone', 0.22, 0.01, 0.3, L * 0.4 + R(-0.4, 0.4), 1.0 + i * 0.01, mid + R(-0.15, 0.15), R(-0.3, 0.3));
-      { const [x, z] = at(f, L * 0.4 + 0.5, mid - 0.2); candle(b, x, 1.0, z, 0.25); }
-      break;
-    }
-    case 'hospitium': {
-      for (const ww of [mid - 0.9, mid + 0.9]) {
-        box('wood', Math.min(2.6, L - 2 * T - 1.4), 0.07, 0.7, L / 2, 0.8, ww);
-        box('wood', Math.min(2.6, L - 2 * T - 1.4), 0.4, 0.28, L / 2, 0, ww - 0.6);
-      }
-      break;
-    }
-    default: break;
-  }
+  household(b, f, l.seed, kind, l.explore!.id);
 }

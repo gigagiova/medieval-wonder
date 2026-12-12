@@ -13,10 +13,25 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   const loading = element('passage');
   const paused = () => !loading.hidden || !map.hidden || isReading() || isReadingSecret();
   const active = () => title.classList.contains('hidden') && !paused();
+  // Preserve the player's choice across the map, books and travel. Escape
+  // (including the browser's own unlock gesture) cancels until a scene click.
+  let wantsLook = false;
   function capture() {
-    if (active() && !document.pointerLockElement && !document.body.classList.contains('touch')) {
+    if (!active()) return;
+    wantsLook = player.mouseLook = true;
+    canvas.style.cursor = 'none';
+    if (document.pointerLockElement) return;
+    try {
+      // Some engines throw synchronously, others reject, and legacy Safari
+      // returns void. All three retain ordinary pointer and trackpad look.
       canvas.requestPointerLock?.()?.catch?.(() => {});
-    }
+    } catch { /* The browser or embedding frame denied pointer lock. */ }
+  }
+  function release(remember = false) {
+    if (!remember) wantsLook = false;
+    player.mouseLook = false;
+    canvas.style.cursor = '';
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
   }
   function enter(){
     title.classList.add('hidden');
@@ -25,13 +40,28 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     player.resetInput();
   }
   if (shot) enter();
-  canvas.addEventListener('click', capture);
-  start.addEventListener('click', () => { enter(); capture(); });
+  const mouse = (e: MouseEvent) => (e as PointerEvent).pointerType === 'mouse' ||
+    (!(e as PointerEvent).pointerType && !document.body.classList.contains('touch'));
+  canvas.addEventListener('click', e => {
+    if (!active() || !mouse(e)) return;
+    if (player.mouseLook && action && !action.hidden) action.click();
+    else capture();
+  });
+  start.addEventListener('click', e => { enter(); if (mouse(e)) capture(); });
+  window.addEventListener('blur', () => release());
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement === canvas) {
+      if (!active() || !wantsLook) document.exitPointerLock();
+    } else if (active()) release();
+  });
   const sync = () => {
     const enabled = active();
     player.enabled = enabled;
     hud.inert = !enabled;
-    if (!enabled) player.resetInput();
+    if (!enabled) {
+      release(true);
+      player.resetInput();
+    } else if (wantsLook && !player.mouseLook) capture();
   };
   // Reading cards are created lazily. Check them alongside the pause test,
   // even when no new game frame is being rendered.
@@ -62,7 +92,10 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
       case 'KeyF': element('lanternbtn').click(); break;
       case 'KeyM': element('mapbtn').click(); break;
       case 'KeyE': action?.click(); break;
-      case 'Escape': if (element('speech')?.classList.contains('open')) element('talkbtn').click(); break;
+      case 'Escape':
+        release();
+        if (element('speech')?.classList.contains('open')) element('talkbtn').click();
+        break;
       default: return;
     }
     e.preventDefault();

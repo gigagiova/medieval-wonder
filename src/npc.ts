@@ -1,3 +1,5 @@
+import { Navigation, advance, depart, stride, walkerClearance, type Journey, type WalkMap } from './npc/navigation';
+import type { MeshBVH } from 'three-mesh-bvh';
 import { Resident, facesFor, loadResidents } from './people/resident';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -1245,7 +1247,7 @@ function dress(scene: THREE.Scene, c: Casting) {
 
 // ------------------------------------------------------------------ the streets
 
-interface Street { pts: THREE.Vector2[]; w: number; cum: number[]; L: number; junc: { s: number; to: number; toS: number }[] }
+interface Street { pts: THREE.Vector2[]; w: number; cum: number[]; L: number }
 type Mode = 'walk' | 'pause' | 'chat' | 'post' | 'talk';
 interface Agent {
   p: Person;
@@ -1253,13 +1255,12 @@ interface Agent {
   resume: Mode;
   timer: number; // time left in this mode
   nextPause: number;
-  st: number; s: number; dir: number; off: number; // route
-  allowed: Set<number> | null;
   home: THREE.Vector3; homeYaw: number; // posts and groups
   chatCool: number;
   partner: Agent | null;
   talkCycle: number;
-  lastJ: number;
+  trip?: Journey;
+  floor?: () => number;
   maxSpeed: number;
   vel: THREE.Vector2;
   /** Standing still, the clip held instead of idling (e.g. kneeling at prayer or at the washing stones). */
@@ -1270,20 +1271,8 @@ function prepStreets(raw: { pts: THREE.Vector2[]; w: number }[]): Street[] {
   const S: Street[] = raw.filter((r) => r.pts.length > 1).map((r) => {
     const cum = [0];
     for (let i = 1; i < r.pts.length; i++) cum.push(cum[i - 1] + r.pts[i].distanceTo(r.pts[i - 1]));
-    return { pts: r.pts, w: r.w, cum, L: cum[cum.length - 1], junc: [] };
+    return { pts: r.pts, w: r.w, cum, L: cum[cum.length - 1] };
   });
-  // Junctions: wherever one street's end meets another street.
-  for (let j = 0; j < S.length; j++) for (const endS of [0, S[j].L]) {
-    const e = endS === 0 ? S[j].pts[0] : S[j].pts[S[j].pts.length - 1];
-    for (let i = 0; i < S.length; i++) {
-      if (i === j) continue;
-      const n = nearestOn(S[i], e.x, e.y);
-      if (n.d < Math.max(2.5, (S[i].w + S[j].w) / 2)) {
-        S[i].junc.push({ s: n.s, to: j, toS: endS });
-        S[j].junc.push({ s: endS, to: i, toS: n.s });
-      }
-    }
-  }
   return S;
 }
 function nearestOn(st: Street, x: number, z: number) {
@@ -1311,6 +1300,7 @@ function pointAt(st: Street, s: number) {
 }
 
 export interface TownOpts {
+  bvh?: MeshBVH;
   streets: { pts: THREE.Vector2[]; w: number; main?: boolean }[];
   ground: (x: number, z: number) => number;
   /** Whether a person may stand here (nothing solid at the feet: a well's rim, a bench, a brazier). Default: anywhere. */
@@ -1327,12 +1317,12 @@ export interface TownOpts {
   director?: TownDirector;
 }
 
-/** A person handed to the town by a director: walking a street (from `start`, within `zone`), or standing at a post or in a group. */
+/** A person handed to the town by a director: walking from a street sample, or standing at a post or in a group. */
 export interface AgentSpec {
   person: Person; kind: 'walk' | 'post' | 'group';
-  at?: THREE.Vector3; yaw?: number;
+  at?: THREE.Vector3; yaw?: number; floor?: number;
   start?: { st: number; s: number; dir?: number };
-  zone?: Set<number> | null; pose?: ClipName; speed?: number; groupIndex?: number;
+  pose?: ClipName; speed?: number; groupIndex?: number;
 }
 export interface TownApi {
   streets: readonly { pts: THREE.Vector2[]; w: number; L: number }[];
@@ -1340,11 +1330,13 @@ export interface TownApi {
   remove(p: Person): void;
   /** The nearest street to a point: which, how far along, how far away, and the point on it with its direction. */
   spot(x: number, z: number, filter?: (st: number) => boolean): { st: number; s: number; d: number; x: number; z: number; tx: number; tz: number };
+  canSpawn(x:number,z:number): boolean;
   pointAt(st: number, s: number): { x: number; z: number; tx: number; tz: number };
   ground: (x: number, z: number) => number;
   lamps: Lamp[];
 }
 export interface TownDirector {
+  walkMap?: WalkMap;
   attach(town: TownApi): void;
   update(dt: number, player: THREE.Vector3, camera: THREE.Camera): void;
   dispose?(): void;
@@ -1375,16 +1367,9 @@ export function pushOutOfTownsfolk(p: THREE.Vector3, radius = 0.32) {
   }
 }
 
-/** standable(), cached on a 25 cm grid (the collision mesh does not move). */
-const _ob = new THREE.Vector3(), okCache = new Map<number, boolean>();
-function okAt(ok: (x: number, z: number) => boolean, x: number, z: number) {
-  const ix = Math.round(x * 4), iz = Math.round(z * 4), k = ix * 100003 + iz;
-  let v = okCache.get(k);
-  if (v === undefined) { v = ok(ix / 4, iz / 4); if (okCache.size > 200000) okCache.clear(); okCache.set(k, v); }
-  return v;
-}
-
 class Town {
+  private nav: Navigation;
+  private bodies: THREE.Vector3[] = [];
   agents: Agent[] = [];
   streets: Street[];
   ui = makeUI();
@@ -1397,6 +1382,12 @@ class Town {
   constructor(private scene: THREE.Scene, private o: TownOpts) {
     this.streets = prepStreets(o.streets);
     const S = this.streets;
+    const map = o.director?.walkMap ?? {
+      stops: S.flatMap(st => Array.from({ length: Math.ceil(st.L / 6) }, (_, i) => ({ ...pointAt(st, i * 6) }))),
+      cost: (x: number, z: number) => S.some(st => nearestOn(st, x, z).d < st.w * 0.5) ? 1 : 0,
+      occupied: () => false,
+    };
+    this.nav = new Navigation(map, o.bvh ? walkerClearance(o.bvh, o.ground) : o.standable ?? (() => true));
     if (o.director) {
       this.ui.onActivate = () => this.activate();
       o.director.attach(this.api());
@@ -1468,19 +1459,17 @@ class Town {
       const p = { pos: new THREE.Vector3(), yaw: 0 };
       const a: Agent = {
         p: null as unknown as Person, mode: 'walk', resume: 'walk', timer: 0, nextPause: 8 + rnd() * 25,
-        st: 0, s: 0, dir: 1, off: 0, allowed: pl.zone ?? null,
-        home: new THREE.Vector3(), homeYaw: 0, chatCool: 10, partner: null, talkCycle: rnd() * 5, lastJ: -1,
+        home: new THREE.Vector3(), homeYaw: 0, chatCool: 10, partner: null, talkCycle: rnd() * 5,
         maxSpeed: (pl.role === 'monk' ? 1.0 : pl.role === 'soldier' ? 1.3 : 1.15) * (0.9 + rnd() * 0.2), vel: new THREE.Vector2(),
       };
       if (pl.kind === 'walk') {
-        const pool = [...(a.allowed ?? new Set(S.map((_, i) => i)))].filter((i) => S[i].L > 6);
-        a.st = pool.length ? pick(rnd, pool) : 0;
-        a.s = rnd() * S[a.st].L;
-        a.dir = rnd() < 0.5 ? 1 : -1;
-        a.off = (rnd() - 0.5) * Math.max(0, S[a.st].w - 1.2) * 0.6;
-        const c = pointAt(S[a.st], a.s);
-        p.pos.set(c.x - c.tz * a.off, 0, c.z + c.tx * a.off);
-        p.yaw = Math.atan2(c.tx * a.dir, c.tz * a.dir);
+        const pool = [...(pl.zone ?? S.keys())].filter((i) => S[i].L > 6);
+        const st = S[pool.length ? pick(rnd, pool) : 0];
+        const c = pointAt(st, rnd() * st.L);
+        const dir = rnd() < 0.5 ? 1 : -1;
+        const off = (rnd() - 0.5) * Math.max(0, st.w - 1.2) * 0.6;
+        p.pos.set(c.x - c.tz * off, 0, c.z + c.tx * off);
+        p.yaw = Math.atan2(c.tx * dir, c.tz * dir);
       } else if (pl.kind === 'post') {
         a.mode = a.resume = 'post';
         a.home.copy(pl.at!);
@@ -1535,6 +1524,7 @@ class Town {
   private api(): TownApi {
     const S = this.streets;
     return {
+      canSpawn: (x, z) => this.nav.clear(x, z) && this.agents.every(({ p }) => Math.hypot(p.pos.x - x, p.pos.z - z) > 1.2),
       streets: S, ground: this.o.ground, lamps: this.o.lamps,
       add: (sp) => this.addAgent(sp),
       remove: (p) => this.removeAgent(p),
@@ -1553,27 +1543,30 @@ class Town {
     const S = this.streets, p = sp.person, rnd = p.rnd;
     const a: Agent = {
       p, mode: 'walk', resume: 'walk', timer: 0, nextPause: 8 + rnd() * 25,
-      st: 0, s: 0, dir: 1, off: 0, allowed: sp.zone ?? null,
-      home: new THREE.Vector3(), homeYaw: 0, chatCool: 10, partner: null, talkCycle: rnd() * 5, lastJ: -1,
+      home: new THREE.Vector3(), homeYaw: 0, chatCool: 10, partner: null, talkCycle: rnd() * 5,
       maxSpeed: (sp.speed ?? 1.15) * (0.9 + rnd() * 0.2), vel: new THREE.Vector2(), pose: sp.pose,
     };
     if (sp.kind === 'walk') {
-      a.st = sp.start?.st ?? 0;
-      a.s = THREE.MathUtils.clamp(sp.start?.s ?? 0, 0, S[a.st].L);
-      a.dir = sp.start?.dir ?? (rnd() < 0.5 ? 1 : -1);
-      a.off = (rnd() - 0.5) * Math.max(0, S[a.st].w - 1.2) * 0.6;
-      const c = pointAt(S[a.st], a.s);
-      p.pos.set(c.x - c.tz * a.off, 0, c.z + c.tx * a.off);
-      p.yaw = Math.atan2(c.tx * a.dir, c.tz * a.dir);
+      const c = pointAt(S[sp.start?.st ?? 0], sp.start?.s ?? 0);
+      const dir = sp.start?.dir ?? (rnd() < 0.5 ? 1 : -1);
+      p.pos.set(c.x, 0, c.z);
+      p.yaw = Math.atan2(c.tx * dir, c.tz * dir);
     } else {
       a.mode = a.resume = 'post';
       // Never inside a prop: the nearest spot within 3 m where one may stand.
       const ok = this.o.standable;
-      if (ok && !ok(sp.at!.x, sp.at!.z)) {
+      // Surveyed interior stations are on raised floors. Testing the outdoor
+      // ground here can move a host off the dais or through a chancel screen.
+      if (sp.floor === undefined && ok && !ok(sp.at!.x, sp.at!.z)) {
         search: for (let r = 0.25; r <= 3; r += 0.25) for (let k = 0; k < 12; k++) {
           const t = (k / 12) * Math.PI * 2, x = sp.at!.x + Math.cos(t) * r, z = sp.at!.z + Math.sin(t) * r;
           if (ok(x, z)) { sp.at!.set(x, sp.at!.y, z); break search; }
         }
+      }
+      const floor = sp.floor;
+      if (floor !== undefined) {
+        a.floor = () => floor;
+        sp.at!.y = floor;
       }
       a.home.copy(sp.at!);
       a.homeYaw = sp.yaw ?? 0;
@@ -1581,7 +1574,7 @@ class Town {
       p.yaw = a.homeYaw;
       if (sp.kind === 'group') { a.talkCycle = (sp.groupIndex ?? 0) * 3.1; a.chatCool = -1; }
     }
-    p.pos.y = this.o.ground(p.pos.x, p.pos.z);
+    p.pos.y = a.floor?.() ?? this.o.ground(p.pos.x, p.pos.z);
     if (p.lamp) this.o.lamps.push(p.lamp);
     this.agents.push(a);
   }
@@ -1612,88 +1605,10 @@ class Town {
     this.ui.close();
   }
 
-  private allowed(a: Agent, st: number) { return !a.allowed || a.allowed.has(st); }
-
-  /** Steering: follow the street, keep clear of others and of the player. */
   private walk(a: Agent, dt: number, player: THREE.Vector3) {
-    const S = this.streets, st = S[a.st], p = a.p;
-    const x0 = p.pos.x, z0 = p.pos.z;
-    // Junctions.
-    for (let j = 0; j < st.junc.length; j++) {
-      const J = st.junc[j];
-      if (Math.abs(J.s - a.s) > 0.7 || a.lastJ === J.to * 1000 + Math.round(J.toS) || !this.allowed(a, J.to)) continue;
-      const atEnd = (a.dir > 0 && a.s > st.L - 1) || (a.dir < 0 && a.s < 1);
-      a.lastJ = J.to * 1000 + Math.round(J.toS);
-      if (atEnd || p.rnd() < 0.35) {
-        const back = a.st * 1000 + Math.round(J.s);
-        a.st = J.to; a.s = J.toS;
-        const L = S[J.to].L;
-        a.dir = J.toS < 0.5 ? 1 : J.toS > L - 0.5 ? -1 : p.rnd() < 0.5 ? 1 : -1;
-        a.lastJ = back;
-        a.off = THREE.MathUtils.clamp(a.off, -(S[a.st].w / 2 - 0.5), S[a.st].w / 2 - 0.5);
-        return;
-      }
-    }
-    const cur = S[a.st];
-    if ((a.dir > 0 && a.s > cur.L - 0.3) || (a.dir < 0 && a.s < 0.3)) {
-      a.dir = -a.dir;
-      a.lastJ = -1;
-      if (p.rnd() < 0.6) { a.mode = 'pause'; a.timer = 2 + p.rnd() * 4; }
-      return;
-    }
-    const c = pointAt(cur, a.s + a.dir * 1.6);
-    const half = Math.max(0.15, cur.w / 2 - 0.45);
-    const tx = c.tx * a.dir, tz = c.tz * a.dir;
-    let gx = c.x - c.tz * a.off - p.pos.x, gz = c.z + c.tx * a.off - p.pos.z;
-    const gl = Math.hypot(gx, gz) || 1;
-    gx /= gl; gz /= gl;
-    // Others ahead push us aside; someone right in front makes us wait.
-    let want = a.maxSpeed, sx = 0, sz = 0;
-    const consider = (q: THREE.Vector3, R: number, strong: number) => {
-      const dx = q.x - p.pos.x, dz = q.z - p.pos.z, d = Math.hypot(dx, dz);
-      if (d > R || d < 1e-4) return;
-      const ahead = (dx * gx + dz * gz) / d;
-      if (ahead > 0.3) {
-        // Sidestep: to whichever side the other is not.
-        const lat = dx * -gz + dz * gx;
-        const k = (1 - d / R) * strong;
-        sx += gz * Math.sign(lat || 1) * k; sz += -gx * Math.sign(lat || 1) * k;
-        if (d < 0.9) want = Math.min(want, a.maxSpeed * Math.max(0, (d - 0.5) / 0.4));
-      }
-      if (d < 0.6) { sx -= (dx / d) * (0.6 - d) * 3; sz -= (dz / d) * (0.6 - d) * 3; }
-    };
-    for (const b of this.agents) if (b !== a && b.p.dist < 30) consider(b.p.pos, 2.2, 1.2);
-    consider(player, 2.6, 2);
-    // A prop ahead (a well, a bench) is walked round like a person standing there.
-    const ok = this.o.standable;
-    if (ok) for (const ahead of [0.8, 1.5]) {
-      const qx = p.pos.x + gx * ahead, qz = p.pos.z + gz * ahead;
-      if (!okAt(ok, qx, qz)) consider(_ob.set(qx, 0, qz), 2.2, 1.6);
-    }
-    let vx = gx + sx, vz = gz + sz;
-    // Anticipate a corner with the shoulders before committing the feet.
-    // The old velocity interpolation could carry a walker backwards through
-    // a turn, with the walk cycle still at full speed.
-    const heading = Math.atan2(vx,vz);
-    const bend = Math.cos(heading-p.yaw);
-    want *= THREE.MathUtils.smoothstep(bend,-.35,.81);
-    p.yaw=turn(p.yaw,heading,dt*6.4,dt*2.85);
-    const vl = Math.hypot(vx, vz) || 1;
-    vx = (vx / vl) * want; vz = (vz / vl) * want;
-    a.vel.x += (vx - a.vel.x) * Math.min(1, dt * 3);
-    a.vel.y += (vz - a.vel.y) * Math.min(1, dt * 3);
-    const px = p.pos.x, pz = p.pos.z;
-    p.pos.x += a.vel.x * dt; p.pos.z += a.vel.y * dt;
-    if (ok && !okAt(ok, p.pos.x, p.pos.z) && okAt(ok, px, pz)) { p.pos.x = px; p.pos.z = pz; a.vel.multiplyScalar(0.5); a.off = -a.off || 0.6; }
-    a.s = THREE.MathUtils.clamp(a.s + (a.vel.x * tx + a.vel.y * tz) * dt, 0, cur.L);
-    // Stay inside the street.
-    const m = pointAt(cur, a.s);
-    const lat = (p.pos.x - m.x) * -m.tz + (p.pos.z - m.z) * m.tx;
-    if (Math.abs(lat) > half) { const k = Math.sign(lat) * half - lat; p.pos.x += -m.tz * k; p.pos.z += m.tx * k; }
-    // The steps follow how far the body actually went: held back by the
-    // street's edge or by someone in the way, it walks no faster than it moves.
-    p.speed += (Math.min(Math.hypot(a.vel.x, a.vel.y), Math.hypot(p.pos.x - x0, p.pos.z - z0) / Math.max(dt, 1e-4)) - p.speed) * Math.min(1, dt * 12);
-
+    const p = a.p;
+    a.trip ??= depart(p.pos);
+    stride(this.nav, a.trip, p, a.vel, a.maxSpeed, dt, this.bodies, player);
     a.nextPause -= dt;
     if (a.nextPause < 0) { a.mode = 'pause'; a.timer = 3 + p.rnd() * 6; a.nextPause = 15 + p.rnd() * 30; p.look.timer = 0; }
   }
@@ -1727,6 +1642,10 @@ class Town {
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const sphere = new THREE.Sphere();
     // --- behaviour
+    this.nav.beginFrame();
+    this.bodies.length = 0;
+    this.bodies.push(player);
+    for (const a of this.agents) this.bodies.push(a.p.pos);
     for (const a of this.agents) {
       const p = a.p;
       a.chatCool = a.chatCool === -1 ? -1 : a.chatCool - dt;
@@ -1736,7 +1655,7 @@ class Town {
         // Stopping takes a step or two, not an instant.
         a.vel.multiplyScalar(Math.exp(-dt * 7));
         if (a.vel.lengthSq() < 0.0025) a.vel.set(0, 0);
-        p.pos.x += a.vel.x * dt; p.pos.z += a.vel.y * dt;
+        if (a.vel.lengthSq() && !advance(this.nav, p, p.pos.x + a.vel.x * dt, p.pos.z + a.vel.y * dt, this.bodies)) a.vel.set(0, 0);
         p.speed = a.vel.length();
         if (a.mode === 'pause' || a.mode === 'chat') {
           a.timer -= dt;
@@ -1754,7 +1673,7 @@ class Town {
           p.yaw = turn(p.yaw, Math.atan2(player.x - p.pos.x, player.z - p.pos.z), dt * 4, dt * 1.6);
         }
       }
-      p.pos.y = this.o.ground(p.pos.x, p.pos.z);
+      p.pos.y = a.floor?.() ?? this.o.ground(p.pos.x, p.pos.z);
       p.dist = p.pos.distanceTo(cam);
     }
     // Two walkers meeting may stop to talk.
@@ -1798,7 +1717,7 @@ class Town {
         ? _v3.copy(partner.pos).addScaledVector(UP, 1.59 * partner.scale)
         : attentive ? player : null;
       if (p instanceof Resident) p.simulate = near;
-      const moved = p.animate(dt, every, lookAt, this.o.ground);
+      const moved = p.animate(dt, every, lookAt, a.floor ?? this.o.ground);
       if (!p.visible) continue;
       if (p instanceof Resident) { if (moved) p.carry(dt); continue; }
       p.cloth.setSimulating(near);

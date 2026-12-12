@@ -1,3 +1,4 @@
+import { gardenBeds } from '../arch/garden';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, DETAIL, type Lamp } from '../builder';
@@ -5,8 +6,7 @@ import { MAT, SMALL, type MatName } from '../materials';
 import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
 import { curtainRepairs } from '../arch/patina';
-import {fragment} from '../arch/remains';
-import { Acc, reseedKit } from '../arch/kit';
+import { reseedKit } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
 import { reseedShapes, ruin, arcadeGeo, archRings, quoinBox, pyramidRoof, wellHead } from '../shapes';
 import { fastTerrain } from '../displace';
@@ -86,7 +86,7 @@ export function lotForm(c: P2[], front: boolean, seed: number): { form?: 'tower'
 export interface WallPiece { a: P2; b: P2; out: P2; h: number; seed: number }
 export interface TowerSpec { id?: string; name?: string; radius?: number; visit?: P2; x: number; z: number; ox: number; oz: number; kind: 0 | 1 | 2; h: number; seed: number; roof: boolean; torch: boolean }
 export interface GateSpec { id: string; x: number; z: number; dx: number; dz: number; main: boolean; seed: number }
-export interface PlotData extends PlotInput { walls?: number[] }
+export type PlotData = PlotInput;
 export interface Hole { pts: P2[] }
 export interface WellSpec { x: number; z: number; seed: number }
 export interface ChunkItems {
@@ -248,7 +248,7 @@ function gateway(b: Builder, g: GateSpec) {
   const ry = Math.atan2(-g.dz, g.dx);
   b.geo('rubble', arcadeGeo(span + 2.4, g.main ? 10 : 7.5, 3.0, 1, open, spring), g.x, -0.8, g.z, ry);
   if (b.mode === 'collide') return;
-  archRings(b, g.main ? 'bigstone' : 'block', g.x, -0.8, g.z, ry, 3.0, open, spring + 0.8, g.main ? 0.6 : 0.45, g.main ? 0.34 : 0.26);
+  archRings(b, g.main ? 'bigstone' : 'block', g.x, -0.8, g.z, ry, 3.0, open, spring, g.main ? 0.6 : 0.45, g.main ? 0.34 : 0.26);
   // Iron-strapped leaves stand open against the reveal.
   const nx = -g.dz, nz = g.dx;
   b.box('wood', 0.12, spring + 0.6, open / 2, g.x + nx * 1.2 + g.dx * (open / 2 - 0.05), -0.2, g.z + nz * 1.2 + g.dz * (open / 2 - 0.05), ry + Math.PI / 2 + 0.4, false);
@@ -259,56 +259,15 @@ function gateway(b: Builder, g: GateSpec) {
 // ---------------------------------------------------------------- gardens, vines, pens, ruins
 function plot(b: Builder, p: PlotData) {
   reseedShapes(p.seed); reseedKit(p.seed + 1);
-  // A garden of the plan with lanes or open ground beside it: rubble walls on those sides.
-  if (p.walls) plotWalls(b, p);
+  // The plan records land use, not an intervening wall. Only model
+  // buildings, pens and yard fixtures with their own footprints.
   // The open cells: what the period kept in them (plotfill.ts, docs/benevento/OPEN-GROUND.md).
   if (PLANNED.has(p.kind)) {
     buildPlan(b, planPlot(p), p.seed);
     return;
   }
-  // These small enclosed yards are the only unplanned plot kinds.
-  if (p.kind === 'cortis') { yardWalls(b, p); yardThings(b, p); }
-  if (p.kind === 'hortulus') { yardWalls(b, p, true); if (b.mode !== 'collide') hortulus(b, p); }
-}
-
-/**
- * Rubble walls a little over head height on the edges of a drawn open cell that face a lane
- * or open ground (p.walls), with one gate on the longest of them.
- */
-function plotWalls(b: Builder, p: PlotData) {
-  const masonry=new Acc();
-  const r = rng(p.seed * 7 + 5);
-  const P = p.pts, T = 0.45, n = P.length;
-  // Gardens, vines, orchards and meadows behind a dry-stone wall a little under eye height
-  // (a maceria); yards with huts, pens and ruins behind a taller one.
-  const low = p.kind === 'orto' || p.kind === 'vinea' || p.kind === 'pomarium' || p.kind === 'pratum' || p.kind === 'area' || p.kind === 'coemeterium';
-  const h = low ? 1.25 + r() * 0.3 : 2.0 + r() * 0.6;
-  let cx = 0, cz = 0;
-  for (const [x, z] of P) { cx += x / n; cz += z / n; }
-  let gateK = -1, gl = 0;
-  for (const k of p.walls!) { const a = P[k], c = P[(k + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L > gl) { gl = L; gateK = k; } }
-  for (const k of p.walls!) {
-    const a = P[k], c = P[(k + 1) % n];
-    const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    if (L < 0.6) continue;
-    const ry = Math.atan2(c[0] - a[0], c[1] - a[1]) - Math.PI / 2;
-    // inward normal of this edge (towards the plot), whichever way the ring winds
-    let ix = -(c[1] - a[1]) / L, iz = (c[0] - a[0]) / L;
-    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
-    if (ix * (cx - mx) + iz * (cz - mz) < 0) { ix = -ix; iz = -iz; }
-    const ox = ix * T / 2, oz = iz * T / 2;
-    const seg = (t0: number, t1: number) => {
-      if (t1 - t0 < 0.05) return;
-      const tm = (t0 + t1) / 2;
-      fragment(b,masonry,{x:a[0]+(c[0]-a[0])*tm+ox, z:a[1]+(c[1]-a[1])*tm+oz,
-        L:(t1-t0)*L+.12, h:h-.22,ry,profile:'boundary',open:0,brick:false},T);
-    };
-    if (k === gateK && L > 3) {
-      const g = 1.4 / L, t = 0.5 + (r() - 0.5) * Math.max(0, 1 - g - 1.2 / L);
-      seg(0, t - g / 2); seg(t + g / 2, 1);
-    } else seg(0, 1);
-  }
-  masonry.flush(b);
+  if (p.kind === 'cortis') yardThings(b, p);
+  if (p.kind === 'hortulus' && b.mode !== 'collide') hortulus(b, p);
 }
 
 /** A plain box (12 triangles, not tessellated): beds, troughs and woodwork. */
@@ -316,49 +275,8 @@ function flat(b: Builder, m: MatName, w: number, h: number, d: number, x: number
   b.geo(m, new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, ry, collide, rx, rz, true);
 }
 /**
- * A walled yard in front of a house, taken out of the old street (layout.ts §7b): pts are
- * [street-left, street-right, house-right, house-left]. Rubble walls a little over head height on
- * the street and the two sides, the gate in the street wall (a plank leaf standing open, now and
- * then a tiled coping over it); the house's own front closes the fourth side.
- */
-function yardWalls(b: Builder, p: PlotData, all = false) {
-  const masonry=new Acc();
-  const r = rng(p.seed * 7 + 3);
-  const P = p.pts, T = 0.45;
-  const h = 1.9 + r() * 0.7;
-  let cx = 0, cz = 0;
-  for (const [x, z] of P) { cx += x / 4; cz += z / 4; }
-  for (const k of all ? [0, 1, 2, 3] : [0, 1, 3]) {
-    const a = P[k], c = P[(k + 1) % 4];
-    const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    if (L < 0.6) continue;
-    const ry = Math.atan2(c[0] - a[0], c[1] - a[1]) - Math.PI / 2;
-    // Set the wall inside the yard's edge by half its thickness.
-    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, il = Math.hypot(cx - mx, cz - mz) || 1;
-    const ox = ((cx - mx) / il) * T / 2, oz = ((cz - mz) / il) * T / 2;
-    const seg = (t0: number, t1: number) => {
-      if (t1 - t0 < 0.05) return;
-      const tm = (t0 + t1) / 2;
-      const hh = h * (k === 0 ? 1 : 0.92);
-      fragment(b,masonry,{x:a[0]+(c[0]-a[0])*tm+ox, z:a[1]+(c[1]-a[1])*tm+oz,
-        L:(t1-t0)*L+.12, h:hh-.22,ry,profile:'boundary',open:0,brick:false},T);
-    };
-    if (k === 0 && L > 2.2) {
-      // The gate: 1.2 m, somewhere along the street wall.
-      const g = 1.2 / L, t = g / 2 + 0.1 / L + r() * Math.max(0, 1 - g - 0.2 / L);
-      seg(0, t - g / 2); seg(t + g / 2, 1);
-      if (b.mode === 'collide') continue;
-      // One leaf standing open into the yard.
-      const hx = a[0] + (c[0] - a[0]) * (t - g / 2), hz = a[1] + (c[1] - a[1]) * (t - g / 2);
-      flat(b, 'wood', 1.15, 1.75, 0.07, hx + ox * 2 + (cx - mx) / il * 0.5, -0.2, hz + oz * 2 + (cz - mz) / il * 0.5, ry + Math.PI / 2 - 0.3 + r() * 0.3, false);
-    } else seg(0, 1);
-  }
-  masonry.flush(b);
-}
-
-/**
- * Inside a little walled garden taken out of a wide street (layout.ts §7b): beds of greens, or a
- * pen's trodden floor with a manger; boxes only.
+ * Inside a little garden taken out of a wide street (layout.ts §7b): beds of greens, or a
+ * pen's trodden floor with a manger.
  */
 function hortulus(b: Builder, p: PlotData) {
   const r = rng(p.seed * 3 + 11);
@@ -368,10 +286,9 @@ function hortulus(b: Builder, p: PlotData) {
   const ry = Math.atan2(ex[0], ex[1]) - Math.PI / 2;
   const at = (u: number, w: number): P2 => [a[0] + (ex[0] * u) / L + (ez[0] * w) / W, a[1] + (ex[1] * u) / L + (ez[1] * w) / W];
   if (r() < 0.65) {
-    for (let w = 1.2; w < W - 0.8; w += 1.1) {
-      const [x, z] = at(L / 2, w);
-      flat(b, 'ground', Math.max(0.5, L - 1.6), 0.16, 0.7, x, -0.08, z, ry, false);
-    }
+    const rows = [];
+    for (let w = 1.2; w < W - 0.8; w += 1.1) rows.push({ a: at(0.8, w), b: at(L - 0.8, w) });
+    gardenBeds(b, rows, p.seed);
   } else {
     const [x, z] = at(L * 0.3, W - 0.9);
     flat(b, 'wood', 1.6, 0.5, 0.5, x, 0.1, z, ry, false);
@@ -616,7 +533,7 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
     });
   }
   for (const br of lay.bridges) get(br.x, br.z).bridges.push({ ...br, seed: 50000 + seed++ * 104729 });
-  for (const p of lay.plots) get(p.cx, p.cz).plots.push({ pts: p.pts, kind: p.kind, seed: p.seed, walls: p.walls, open: p.open, free: p.free, well: p.well, church: p.church });
+  for (const p of lay.plots) get(p.cx, p.cz).plots.push({ pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
   for (const w of lay.wells) get(w.x, w.z).wells.push({ x: w.x, z: w.z, seed: 70000 + seed++ * 31 });
   const wp = wallPlan();
   for (const p of wp.pieces) get((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2).walls.push(p);

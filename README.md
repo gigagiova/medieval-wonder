@@ -18,13 +18,13 @@ For a production build, run `npm run build` and then `npm run preview`. The comp
 | Action | Computer | Phone |
 | --- | --- | --- |
 | Move | W A S D or arrow keys, Shift to run, Space to jump | Right thumbstick, push to the rim to run |
-| Look | Click the scene to capture the mouse or drag | Drag outside the stick |
+| Look | Move the pointer or swipe the trackpad after entering | Drag outside the stick |
 | Speak, examine or read | E | Tap the current action |
 | Lantern | F | Lantern icon |
 | Map | M | Folded map icon |
 | Leave a page | Escape | Close icon |
 
-Escape releases the mouse. Click the scene to capture it again. In the map, select a label, a diamond or a name in the Places list. Drag the sheet to pan. Pinch, scroll or use the zoom buttons for a closer view. **Guide me** shows a bearing and distance. Follow streets and find entrances along the way. **Travel** goes straight to the selected place. The round target centres the map on you.
+Escape releases the mouse. Click the scene to capture it again. On the parchment, select a label or diamond to reveal the travel controls. Drag the sheet to pan. Pinch, scroll or use the zoom buttons for a closer view. **Guide me** shows a bearing and distance. Follow streets and find entrances along the way. **Travel** goes straight to the selected place. The round target centres the map on you.
 
 The **Journal** keeps discovered texts and offers the next site in a five-part trail. Inspect the object there to record the clue. You can discover them in any order. Discoveries stay in this browser on this site when local storage is available.
 

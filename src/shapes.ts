@@ -25,8 +25,27 @@ export function arcadeGeo(L: number, h: number, depth: number, n: number, openW:
     s.lineTo(cx + openW / 2, 0);
   }
   s.lineTo(L / 2, 0); s.lineTo(L / 2, h); s.lineTo(-L / 2, h); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 12 });
-  g.translate(0, 0, -depth / 2);
+  // Round the worn shoulders of deep gate passages inside the envelope.
+  // Keep the clear span, the seating of the arch ring and adjoining wall
+  // thickness. Very thin infill gets its relief from the facing alone.
+  const lip = depth >= 1.8 && n===1 ? Math.min(.105,(bay-openW)*.09,(h-spring-openW/2)*.2) : 0;
+  const bevel = Math.max(0,lip);
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: depth-2*bevel, bevelEnabled: bevel>0, bevelSegments: 2,
+    bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, curveSegments: 12
+  });
+  g.translate(0, 0, bevel-depth/2);
+  if (bevel) {
+    const p = g.getAttribute('position');
+    for (let i=0;i<p.count;i++) {
+      const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+      // Same coordinate field on coinciding vertices, to keep the
+      // soffit and its bevel closed under erosion.
+      const wear=bevel*(.15*Math.cos(3.1*y+2.3*x)+.1*Math.sin(5.6*x+3*z));
+      p.setXYZ(i,x+wear,y+wear*.62,z-.78*wear);
+    }
+    g.computeVertexNormals();
+  }
   return g;
 }
 export function arcade(b: Builder, m: MatName, L: number, h: number, depth: number, n: number, openW: number, spring: number, x: number, y: number, z: number, ry: number) {

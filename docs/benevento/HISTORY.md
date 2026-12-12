@@ -992,3 +992,67 @@ choices. The surviving fabric could include several phases of occupation.
 The parchment shows this reconstruction. The nine small corner setbacks on
 four passages and the closure of hairline seams are gameplay adjustments
 to independently traced outlines. They carry no archaeological claim.
+
+## Winter walk, the court and the Roman terrace
+
+### Porticus Romanae
+
+See [the measured gallery, its neighbours and the gate](PORTICUS.md). This
+supersedes the earlier two parallel bays. Meomartini reports surviving traces
+toward Palazzo Pacca and measures a standing length of 60 metres. The model
+uses that axis with two transverse galleries. The approach on foot from the
+Via Appia outside Porta Sancti Laurentii is a hypothesis. A continuous roof
+to the gate in AD 700 is unproved. The lamp on the shelf evokes the parable
+in Matthew 25:8. The quoted words are from the Vulgate.
+
+### Two households of power
+
+* **Attested.** Paul the Deacon, *Historia Langobardorum* VI.1–2 and VI.27,
+  places Gisulf I in the ducal succession. See [people](PEOPLE.md).
+  Benevento in AD 700 was a duchy. The princely title belongs to Arechis II
+  after the fall of the northern kingdom in 774.
+* **Inferred.** The ivory-faced seat and textile use late antique models still
+  visible in Ravenna. See the [chair of Maximian and the mosaics in the
+  archiepiscopal chapel](https://www.ravennamosaici.it/en/st-andrew-chapel-and-archiepiscopal-museum/)
+  and [San Vitale](https://www.ravennamosaici.it/en/basilica-of-san-vitale/).
+  The dais, a pair of peacocks at a vessel, the wax tablets and the
+  imagined conversation are scene design. No furniture is claimed as an
+  excavated ducal possession.
+* **Church.** St Peter ad Caballum is the dedication in Bertelli Buquicchio,
+  *Benevento*, cited above. Its reconstruction uses S. Ilario as a local
+  architectural comparison. The hanging light, chalice, paten and cross use
+  [polycandelon](https://www.metmuseum.org/art/collection/search/472745),
+  [chalice](https://www.metmuseum.org/art/collection/search/466129),
+  [paten](https://www.metmuseum.org/art/collection/search/466152) and
+  [cross](https://www.metmuseum.org/art/collection/search/468349) analogues
+  in the Metropolitan Museum's eastern Mediterranean collections. The
+  starry dome recalls Galla Placidia at Ravenna. The mural programme,
+  furnishings, priest Vitalis and his words are invented.
+
+### Things found in passing
+
+* **Local evidence.** H. W. Müller, *Il culto di Iside nell’antica Benevento*
+  (1971), pp. 47–48, cats. 253–254, records stone falcons. See the
+  [collection photograph](https://commons.wikimedia.org/wiki/File:Reperti_del_Tempio_di_Iside_di_Benevento_22.jpg).
+  The falcon at the Iseum is an interpretation, including its condition,
+  caption, light and position.
+* **Comparisons from other towns.** A six-letter board inscription from
+  Thamugadi (Timgad), CIL VIII 17938 = ILS 8626f, supplies the Forum's
+  joke. See [*The Oxford Handbook of Roman Epigraphy*, p. 505](https://books.google.com/books?id=Z2bDBAAAQBAJ&pg=PA505).
+  Its copy here and the gaming position are fictional. The bath panel
+  combines the marine tradition of [Ostia](https://www.ostia-antica.org/regio2/4/4-2.htm)
+  and Pompeii (House of the Faun, Naples MANN 9997) with
+  [Pliny's story about a thieving octopus](https://penelope.uchicago.edu/Thayer/L/Roman/Texts/Pliny_the_Elder/9*.html#92).
+  Pliny locates his hungry animal at Carteia, Spain. The invented bath
+  mosaic is a visual clue to that story.
+* **Lived ground.** Piazza Sabariani, Naples and Brescia, discussed above,
+  inform the mixture of settlements over older fabric, workshops, planted
+  yards and materials for reuse. The reconstructed ranges of rooms express
+  that pattern. Their count, party walls and roof survivals are an artistic
+  density choice. Neither universal ruin coverage nor a census of houses
+  in 700 can be inferred. The rebuilt workshop tools, plaster repairs,
+  hearths, weaving and food stores are likewise conjectural. Cabbages,
+  leeks and beets are plausible crops by comparison with Diocletian's
+  *Edict on Maximum Prices* VI (301) and the later *Capitulare de villis*
+  70 (ca. 800). The weather evokes a winter evening and makes no claim
+  about a recorded snowfall.
