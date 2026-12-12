@@ -16,22 +16,31 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   // Preserve the player's choice across the map, books and travel. Escape
   // (including the browser's own unlock gesture) cancels until a scene click.
   let wantsLook = false;
+  const locked = () => document.pointerLockElement === canvas;
+  const notice = element('capture-hint');
+  let noticeTimer = 0;
+  function captureFailed() {
+    if (!active() || !wantsLook || locked()) return;
+    notice.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 5500);
+  }
   function capture() {
     if (!active()) return;
-    wantsLook = player.mouseLook = true;
-    canvas.style.cursor = 'none';
-    if (document.pointerLockElement) return;
+    wantsLook = player.wheelLook = true;
+    if (locked()) return;
+    // Request inside the user's gesture. Only the browser may hide and
+    // confine the pointer. Older engines report failure via an event.
+    if (!canvas.requestPointerLock) return captureFailed();
     try {
-      // Some engines throw synchronously, others reject, and legacy Safari
-      // returns void. All three retain ordinary pointer and trackpad look.
-      canvas.requestPointerLock?.()?.catch?.(() => {});
-    } catch { /* The browser or embedding frame denied pointer lock. */ }
+      canvas.requestPointerLock()?.catch(captureFailed);
+    } catch { captureFailed(); }
   }
   function release(remember = false) {
     if (!remember) wantsLook = false;
-    player.mouseLook = false;
-    canvas.style.cursor = '';
-    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    player.wheelLook = false;
+    notice.hidden = true;
+    if (locked()) document.exitPointerLock();
   }
   function enter(){
     title.classList.add('hidden');
@@ -44,13 +53,15 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     (!(e as PointerEvent).pointerType && !document.body.classList.contains('touch'));
   canvas.addEventListener('click', e => {
     if (!active() || !mouse(e)) return;
-    if (player.mouseLook && action && !action.hidden) action.click();
+    if (locked() && action && !action.hidden) action.click();
     else capture();
   });
   start.addEventListener('click', e => { enter(); if (mouse(e)) capture(); });
   window.addEventListener('blur', () => release());
+  document.addEventListener('pointerlockerror', captureFailed);
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement === canvas) {
+    if (locked()) {
+      notice.hidden = true;
       if (!active() || !wantsLook) document.exitPointerLock();
     } else if (active()) release();
   });
@@ -61,7 +72,7 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     if (!enabled) {
       release(true);
       player.resetInput();
-    } else if (wantsLook && !player.mouseLook) capture();
+    } else if (wantsLook && !player.wheelLook) capture();
   };
   // Reading cards are created lazily. Check them alongside the pause test,
   // even when no new game frame is being rendered.

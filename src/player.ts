@@ -18,7 +18,7 @@ export class Player {
   pitch = 0;
   onGround = false;
   enabled = true;
-  mouseLook = false;
+  wheelLook = false;
   keys = new Set<string>();
   bob = 0;
   stepPhase = 0;
@@ -41,17 +41,13 @@ export class Player {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.resetInput());
     this.joy = new Joystick(dom);
+    // Only locked mouse movement is unbounded. Ordinary hover stops at
+    // the window edge and must never steer the camera.
     document.addEventListener('mousemove', (e) => {
-      if (this.enabled && this.mouseLook && document.pointerLockElement === dom) this.look(e.movementX, e.movementY);
-    });
-    // Embedded browsers can deny pointer lock. Use real mouse/trackpad
-    // motion over the scene, never the synthetic mouse events after a tap.
-    dom.addEventListener('pointermove', (e) => {
-      if (this.enabled && this.mouseLook && !document.pointerLockElement && e.pointerType === 'mouse')
-        this.look(e.movementX, e.movementY);
+      if (this.enabled && document.pointerLockElement === dom) this.look(e.movementX, e.movementY);
     });
     dom.addEventListener('wheel', (e) => {
-      if (!this.enabled || !this.mouseLook || e.ctrlKey || e.metaKey) return;
+      if (!this.enabled || !this.wheelLook || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       const unit = e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 100;
       this.look(e.deltaX * unit, e.deltaY * unit);

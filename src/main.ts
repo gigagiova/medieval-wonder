@@ -42,20 +42,24 @@ import { initHolesView, type HolesView } from './holesview';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
-renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.info.autoReset = false;
-document.body.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+canvas.id = 'world';
+document.body.appendChild(canvas);
+let viewWidth = Math.max(1, canvas.clientWidth);
+let viewHeight = Math.max(1, canvas.clientHeight);
+let ratio = Math.min(devicePixelRatio, 1);
+renderer.setDrawingBufferSize(viewWidth, viewHeight, ratio);
 setKtx2Renderer(renderer);
 
 const scene = new THREE.Scene();
 let animals: ReturnType<typeof laneAnimals> | undefined;
 setPoolTarget(renderer, scene);
-const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.05, 900);
+const camera = new THREE.PerspectiveCamera(72, viewWidth / viewHeight, 0.05, 900);
 const sky = makeSky();
 scene.add(sky);
 
@@ -435,12 +439,13 @@ player.onStep = (run) => audio?.step(run, shared.uUnder.value > .5);
 // multisampling them (as before) anti-aliased nothing and cost two 4x HDR
 // buffers. (Multisampling the AO pass's target instead crashed SwiftShader
 // at some views, so it stays off.)
-const postTarget = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType });
+const postTarget = new THREE.WebGLRenderTarget(canvas.width, canvas.height, { type: THREE.HalfFloatType });
 const composer = new EffectComposer(renderer, postTarget);
-composer.setPixelRatio(renderer.getPixelRatio());
+// Pass the exact integer buffer dimensions through to every effect.
+composer.setPixelRatio(1);
 // Ambient occlusion: contact shadows where walls meet the street, under eaves,
 // in reveals, between stones. Its absence is what made everything float.
-const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
+const ao = new N8AOPass(scene, camera, canvas.width, canvas.height);
 Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: 1.2, intensity: 2.6, halfRes: true, screenSpaceRadius: false, gammaCorrection: false,
   // Fixed, so N8AO does not walk the whole scene every frame looking for
   // transparent materials and then redraw the scene twice more for them.
@@ -457,7 +462,7 @@ composer.addPass(shafts);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uUnder: shared.uUnder,
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(canvas.width, canvas.height) }, uUnder: shared.uUnder,
     // contrast (S-curve mix), saturation, saturation of warm light, vignette
     uGrade: { value: new THREE.Vector4(0.39, 1.09, 1.13, 1.06) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -512,13 +517,22 @@ const grade = new ShaderPass({
 });
 composer.addPass(grade);
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  composer.setSize(innerWidth, innerHeight);
-  grade.uniforms.uRes.value.set(innerWidth, innerHeight);
-});
+// The window can change during world construction or while the map is open.
+// Match the actual CSS box before culling, even if no resize event reached us.
+function syncViewport() {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (!width || !height) return;
+  if (width !== viewWidth || height !== viewHeight) {
+    viewWidth = width;
+    viewHeight = height;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  } else if (ratio === renderer.getPixelRatio()) return;
+
+  renderer.setDrawingBufferSize(width, height, ratio);
+  composer.setSize(canvas.width, canvas.height);
+  grade.uniforms.uRes.value.set(canvas.width, canvas.height);
+}
 
 // UI: title card, pointer lock, region names.
 const overlay = document.getElementById('overlay')!;
@@ -694,8 +708,6 @@ function cull(isUnder: boolean, camLocal: number) {
 
 // Adaptive resolution: keep the frame time near 1/45 s by scaling the internal
 // render resolution between 0.55x and 1.5x CSS pixels (never above the screen's).
-const maxRatio = Math.min(devicePixelRatio, 1.5);
-let ratio = Math.min(devicePixelRatio, 1);
 let slow = 0, fast = 0, settle = 0;
 const frameTimes: number[] = [];
 function adaptResolution(frameDt: number) {
@@ -707,13 +719,9 @@ function adaptResolution(frameDt: number) {
   if (avg > 1 / 40) { slow++; fast = 0; } else if (avg < 1 / 55) { fast++; slow = 0; } else { slow = fast = 0; }
   let next = ratio;
   if (slow >= 1) next = Math.max(0.55, ratio * (avg > 1 / 20 ? 0.75 : 0.88));
-  else if (fast >= 3) next = Math.min(maxRatio, ratio * 1.1);
+  else if (fast >= 3) next = Math.min(devicePixelRatio, 1.5, ratio * 1.1);
   if (Math.abs(next - ratio) > 0.02) {
     ratio = next;
-    renderer.setPixelRatio(ratio);
-    composer.setPixelRatio(ratio);
-    renderer.setSize(innerWidth, innerHeight);
-    composer.setSize(innerWidth, innerHeight);
     settle = 2;
     slow = fast = 0;
   }
@@ -737,6 +745,8 @@ function frame() {
     requestAnimationFrame(frame);
     return;
   }
+  if (!params.has('shot')) adaptResolution(rawDt);
+  syncViewport();
   frames++;
   const dt = Math.min(rawDt, 0.05);
   const t = fixedTime ?? clock.elapsedTime;
@@ -844,7 +854,6 @@ function frame() {
       heat=Math.max(heat,(1-THREE.MathUtils.smoothstep(Math.sqrt(d),1.3,8))*Math.min(1,l.intensity*1.55));
     audio.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z),water,heat);
   }
-  if (!params.has('shot')) adaptResolution(rawDt);
   perfAdd('misc', pt); pt = perfT();
   gpuBegin();
   if (holesView) holesView.render(); else composer.render(dt);
