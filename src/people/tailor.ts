@@ -597,7 +597,10 @@ export function tailor(rig: Rig, o: Pattern) {
     // Adapt the settled wool to the same shoulders and chest as the tunic.
     const falls = Array.from({ length: warp + 1 }, (_, i) => (warp - i) / warp);
     const drape = (i: number, a: number): Point => {
-      const [x, y, z] = points[(warp - i) * columns + column(a)];
+      // Start the upper panel at the first settled row outside
+      // the collar. Earlier baked rows fold back through the rim.
+      const row = warp - i;
+      const [x, y, z] = points[Math.max(8, row) * columns + column(a)];
       const u = x * 0.0001,
         v = y * 0.0001,
         w = z * 0.0001;
@@ -607,13 +610,13 @@ export function tailor(rig: Rig, o: Pattern) {
       const fit = (rig.shoulder + depthAtArm - (0.182 + 0.066)) * ease((abs(u) - 0.08) / 0.165);
       // Ease the last few centimetres of the mantle into a regular
       // neck curve instead of folding the first simulation row back on itself.
-      const join = ease((i - warp + 5) / 5);
+      const join = 1 - Math.min(1, row / 8);
       const rimY = 1.48 - 0.012 * cos(a) - 0.003 * ease((cos(a) - 0.56) / 0.44) + 0.0018 * sin(3 * a + phase);
-      const radius = (female ? 0.068 : 0.075) + 0.008 * (warp - i);
+      const radius = female ? 0.068 : 0.075;
       const shadow = i === 0 ? 0.62 : 1 - 0.17 * join;
       return [
         T.MathUtils.lerp(u + Math.sign(u) * fit, radius * sin(a), join),
-        T.MathUtils.lerp(v, rimY - 0.003 * (warp - i), join),
+        T.MathUtils.lerp(v, rimY, join) + 0.026 * join * (1 - join),
         T.MathUtils.lerp(w + front, (radius - 0.007) * cos(a), join),
         blend('Spine2', sideName(u) + 'Mantle', arm * (1 - join)),
         shadow,

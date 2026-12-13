@@ -158,6 +158,8 @@ export class Movement {
   yawRate = 0;
   private heights = [0, 0];
   private stride = 0;
+  private skull = new T.Quaternion();
+  private gazeRotation = new T.Euler();
   private hipsInv = new T.Quaternion();
   private footInv = new T.Quaternion();
   constructor(
@@ -409,40 +411,31 @@ export class Movement {
       ((0.052 + 0.052 * this.voice) * speech * line.nod -
         0.036 * notice * listen +
         (0.65 - 0.15 * this.attention) * move(5));
-    const tilt = load * (0.035 * settle - 0.054 * intent + 0.72 * move(7));
+    const tilt = load * (0.035 * settle - 0.054 * intent + 0.72 * move(7)) - 0.82 * bank;
     const swivel = this.headYaw - chestYaw + 0.07 * intent + 0.54 * move(6);
-    const neck = b.Neck.rotation;
-    neck.set(
-      this.follow.get(22, 0.32 * (load * this.headPitch + nod - lean), 21, dt),
-      this.follow.get(23, 0.37 * swivel, 19, dt),
-      0.38 * tilt - 0.3 * bank,
+    // Limit the combined performance first. Otherwise a bow can keep
+    // pushing the base forward after the chin has reached its limit.
+    const turnHead = 0.73 * Math.tanh(swivel / 0.73);
+    const rollHead = 0.19 * Math.tanh(tilt / 0.19);
+    const requested = load * (0.049 + this.headPitch + 0.019 * breath) + nod - 0.87 * lean + 0.28 * kneel;
+    const limit = (requested < 0 ? 0.25 : 0.21) - 0.065 * Math.abs(turnHead);
+    const nodHead = limit * Math.tanh(requested / limit);
+    b.Spine2.rotation.x += 0.48 * Math.max(0, requested - nodHead);
+
+    // Keep the root of the neck over the chest. Share axial twist, but
+    // let the skull do most of the nodding and side bending. Resolve the
+    // remaining rotation in the moving neck frame, even on diagonal looks.
+    b.Neck.rotation.set(
+      this.follow.get(22, 0.22 * nodHead, 23, dt),
+      this.follow.get(23, 0.48 * turnHead, 25, dt),
+      0.21 * rollHead,
       'YXZ',
     );
-    b.Head.rotation.set(
-      load * (0.049 + this.headPitch + 0.019 * breath) + nod - 0.87 * lean + 0.28 * kneel - neck.x,
-      swivel - neck.y,
-      tilt - 0.82 * bank - neck.z,
-      'YXZ',
-    );
-    // A deep bow comes from the trunk. Leave room below the mandible
-    // as a nod, gaze and recorded performance add up during speech.
-    const pitchDown = b.Head.rotation.x + b.Neck.rotation.x;
-    const limit = 0.185 - 0.043 * Math.abs(b.Head.rotation.y);
-    // Keep the chin from tipping back when an upward look coincides
-    // with a backward lean in the listening take. The eyes finish the look.
-    if (pitchDown < -0.16) {
-      const extra = -0.16 - pitchDown;
-      b.Head.rotation.x += extra - 0.11 * Math.tanh(extra / 0.11);
-    } else if (pitchDown > limit) {
-      const extra = pitchDown - limit;
-      const transfer = extra - 0.056 * Math.tanh(extra / 0.056);
-      b.Head.rotation.x -= transfer;
-      b.Spine2.rotation.x += 0.48 * transfer;
-    }
-    // Subtract the actual nod and turn from the eye target in radians.
+    this.gazeRotation.set(nodHead, turnHead, rollHead, 'YXZ');
+    b.Head.quaternion.copy(b.Neck.quaternion).invert().multiply(this.skull.setFromEuler(this.gazeRotation));
     // The painted iris travels on a shell of about 11 mm radius.
-    const dx = aim - (chestYaw + neck.y + b.Head.rotation.y);
-    const dy = b.Spine2.rotation.x + neck.x + b.Head.rotation.x - pitch;
+    const dx = aim - (chestYaw + turnHead);
+    const dy = b.Spine2.rotation.x + nodHead - pitch;
     const focus = this.attention;
     this.gazeX = mix(this.gazeX, clamp(11 * dx + (1.4 - focus) * this.glanceX, -4, 4), 1 - exp(-dt * 32));
     this.gazeY = mix(this.gazeY, clamp(7.5 * dy + 0.43 * this.glanceY - 0.28, -1.7, 1.55), 1 - exp(-dt * 29));

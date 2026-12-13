@@ -390,7 +390,53 @@ audit = """
         if(held(hz).some((v,i)=>!(Math.abs(v-reference[i])<1e-6))) throw Error('Step mismatch at '+hz);
     }
     if(farTriangles>=nearTriangles || restored!==nearTriangles) throw Error('Detail switch failed');
-    return {residents:people.length,frames,widths,collarSlip,jawGap,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
+    // A fixed collar can still hide a collapsed throat. Sweep the gaze
+    // across and above the speaker, then back below the opposite shoulder.
+    const neckSweep = {minArea:1, maxArea:1, travel:0};
+    __setAnim('talk');
+    step(1/30);
+    for(const p of people) {
+        if(!p.study) continue;
+        const g=p.face.geometry, {position:v,_brush:b}=g.attributes;
+        const bind=[], posed=[], triangles=[];
+        const edge=new THREE.Vector3(), area=new THREE.Vector3();
+        const cross=(points,[i,j,k])=>area.subVectors(points[j],points[i])
+            .cross(edge.subVectors(points[k],points[i]));
+        for(let k=0;k<g.index.count;k+=3) {
+            const ids=g.index.array.slice(k,k+3);
+            if(!ids.every(i=>b.getZ(i)===0 && b.getX(i)===0 && v.getY(i)<1.545 && v.getY(i)>1.426)
+                || !ids.some(i=>b.getY(i)>.08 && b.getY(i)<.98)) continue;
+            for(const i of ids) {
+                bind[i]??=new THREE.Vector3().fromBufferAttribute(v,i);
+                posed[i]??=new THREE.Vector3();
+            }
+            const normal=cross(bind,ids).clone();
+            if(normal.length()>1e-7) triangles.push({ids,normal});
+        }
+        if(!triangles.length) throw Error('No neck surface on '+p.name);
+        const {Head,Spine2}=p.rig.bones;
+        for(let f=0;f<140;f++) {
+            const u=f*Math.PI/35;
+            point.set(1.67*Math.sin(u),1.6+.88*Math.sin((f>70?1:2)*u-.5),.26).add(p.pos);
+            p.animate(1/30,1,point);
+            p.group.updateMatrixWorld(true);
+            local.copy(Spine2.matrixWorld).invert();
+            Head.getWorldPosition(marker).applyMatrix4(local).add(p.rig.rest.Spine2).sub(p.rig.rest.Head);
+            neckSweep.travel=Math.max(neckSweep.travel,Math.abs(marker.z));
+            local.multiply(p.face.matrixWorld);
+            posed.forEach((q,i)=>p.face.getVertexPosition(i,q).applyMatrix4(local));
+            for(const {ids,normal} of triangles) {
+                const current=cross(posed,ids);
+                if(current.dot(normal)<=0) throw Error('Inverted throat on '+p.name);
+                const ratio=current.length()/normal.length();
+                neckSweep.minArea=Math.min(neckSweep.minArea,ratio);
+                neckSweep.maxArea=Math.max(neckSweep.maxArea,ratio);
+            }
+        }
+    }
+    if(!(neckSweep.minArea>.36 && neckSweep.maxArea<2 && neckSweep.travel<.01))
+        throw Error('Neck sweep '+JSON.stringify(neckSweep));
+    return {residents:people.length,frames,neckSweep,widths,collarSlip,jawGap,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
 }
 """
 

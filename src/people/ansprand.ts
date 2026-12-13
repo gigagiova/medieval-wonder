@@ -57,22 +57,76 @@ function bind(g: T.BufferGeometry, rig: Rig, seat: T.Vector2) {
     const flare = arc * (f - 0.6) * (rig.female ? 0.24 : 0.15);
     const nape = 0.009 * arc * f * T.MathUtils.smoothstep(-p.getZ(i), 0, 0.045);
     p.setXYZ(i, p.getX(i) * (1 + flare), p.getY(i) + seat.x * (1 - f), p.getZ(i) + seat.y * (1 - f) + nape);
-    const head = 1 - T.MathUtils.smoothstep(f, 0, 0.68),
-      chest = T.MathUtils.smoothstep(f, 0.28, 0.98);
+    // A broad oblique transition under the jaw. The old nested
+    // smoothsteps put almost the entire twist on two rows of skin.
+    const throat = T.MathUtils.clamp((1.551 - p.getY(i) - Math.max(0, p.getZ(i) - 0.04) * 0.85) / 0.109, 0, 1);
+    const t = T.MathUtils.lerp(f, throat, 0.75 * arc * (1 - T.MathUtils.smoothstep(f, 0.68, 1)));
+    const head = (1 - t) ** 2,
+      chest = t * t;
     indices.set(joints, 4 * i);
-    weights.set([head, 1 - head - chest, chest, 0], 4 * i);
+    weights.set([head, 2 * t * (1 - t), chest, 0], 4 * i);
   }
-  // Preserve the sculpted split normals of the face and hair.
+  finishNeck(g);
+  g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4));
+  g.setAttribute('skinIndex', new T.BufferAttribute(indices, 4));
+}
+
+// Filter only adjacent skin in the neck patch. Large triangles under the
+// chin otherwise dominate the tiny triangles beside them, producing bands
+// that rotate with the jaw. Do this once per shared head at load time.
+function finishNeck(g: T.BufferGeometry) {
+  const brush = g.getAttribute('_brush');
   const original = g.getAttribute('normal');
   g.deleteAttribute('normal');
   g.computeVertexNormals();
-  const neck = g.getAttribute('normal');
-  for (let i = 0; i < n; i++) {
-    if (brush.getY(i) > 0 || brush.getZ(i) < 0) original.setXYZ(i, neck.getX(i), neck.getY(i), neck.getZ(i));
+  const fitted = g.getAttribute('normal');
+  const neighbours = new Map<number, number[]>();
+  const index = g.index!.array;
+  for (let k = 0; k < index.length; k += 3) {
+    for (let j = 0; j < 3; j++) {
+      const i = index[k + j];
+      if (brush.getY(i) <= 0) continue;
+      if (!neighbours.has(i)) neighbours.set(i, []);
+      neighbours.get(i)!.push(index[k + ((j + 1) % 3)]);
+    }
+  }
+  const sum = new T.Vector3(),
+    v = new T.Vector3();
+  const scratch = new Float32Array(fitted.count * 3);
+  for (let pass = 0; pass < 4; pass++) {
+    for (const [i, ring] of neighbours) {
+      sum.set(0, 0, 0);
+      for (const j of ring) sum.add(v.fromBufferAttribute(fitted, j));
+      sum
+        .normalize()
+        .lerp(v.fromBufferAttribute(fitted, i), 0.26)
+        .normalize()
+        .toArray(scratch, i * 3);
+    }
+    for (const i of neighbours.keys()) {
+      v.fromArray(scratch, i * 3);
+      fitted.setXYZ(i, v.x, v.y, v.z);
+    }
+  }
+  const jaw = g.morphAttributes.normal?.[0];
+  const position = g.getAttribute('position');
+  for (let i = 0; i < fitted.count; i++) {
+    if (brush.getZ(i) < 0) original.setXYZ(i, fitted.getX(i), fitted.getY(i), fitted.getZ(i));
+    if (!neighbours.has(i)) continue;
+    const blend = T.MathUtils.smoothstep(brush.getY(i), 0, 0.14);
+    sum.fromBufferAttribute(original, i).lerp(v.fromBufferAttribute(fitted, i), blend).normalize();
+    // Bias the long, narrow central throat triangles towards the
+    // continuous oval of the neck. Keep relief where the jaw turns.
+    const f = brush.getY(i);
+    v.set(position.getX(i), 0.005, position.getZ(i) - 0.005).normalize();
+    sum.lerp(v, 0.67 * T.MathUtils.smoothstep(f, 0.19, 0.72)).normalize();
+    original.setXYZ(i, sum.x, sum.y, sum.z);
+    if (jaw) {
+      v.fromBufferAttribute(jaw, i).multiplyScalar(1 - blend);
+      jaw.setXYZ(i, v.x, v.y, v.z);
+    }
   }
   g.setAttribute('normal', original);
-  g.setAttribute('skinWeight', new T.BufferAttribute(weights, 4));
-  g.setAttribute('skinIndex', new T.BufferAttribute(indices, 4));
 }
 
 const portrait = /* glsl */ `
@@ -160,10 +214,10 @@ const portrait = /* glsl */ `
      skin*=1.+max(0.,uAct.y)*(cheekLift*vec3(.21,.09,.035)-.22*fold);
      skin*=1.-.19*max(0.,-uAct.x)*spot(xy-vec2(9.,12.),vec2(8.,12.))*front;
    }
-   float neck=(1.-front)*(1.-smoothstep(-136.,-77.,p.y));
-   float tendon=spot(vec2(a-(36.+.34*(p.y+117.)),p.y+140.),vec2(11.,56.));
+   float neck=(1.-smoothstep(46.,90.,p.z))*(1.-smoothstep(-141.,-74.,p.y));
+   float tendon=spot(vec2(a-(36.+.34*(p.y+117.)),p.y+140.),vec2(16.,56.));
    float collar=1.-smoothstep(-193.,-151.,p.y+max(p.z,0.)*.36);
-   skin*=1.-neck*(.19+.31*smoothstep(-168.,-84.,p.y)+.32*collar-.11*tendon);
+   skin*=1.-neck*(.16+.25*smoothstep(-171.,-89.,p.y)+.24*collar-.065*tendon);
    skin*=uSkin*(1.-uYears*.26*socket);
    return mix(skin,vec3(.026,.005,.006),vInk.x);
  }
@@ -262,6 +316,10 @@ export class SculptedPortrait {
           '#include <begin_vertex>',
           `#include <begin_vertex>
        vPoint=1000.*(position-vec3(0.,1.627,0.)-vec3(0.,uSeat)*(1.-_brush.y));vInk=_brush;vDetail=uv;
+       // The short cut exposes skin formerly under the long locks.
+       if(_brush.z==0. && uPart>.5 && vPoint.z<0.){
+         vDetail*=smoothstep(-68.,-31.,vPoint.y);
+       }
        if(_brush.z<.5 && uv.y<0.){
          if(uv.y<-1.5)vDetail.y=uFit.z>5.5?uv.y+2.:0.;
          else if(uFit.x>.5)vDetail.y=0.;

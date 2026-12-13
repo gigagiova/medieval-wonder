@@ -2,6 +2,21 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Neck movement and collars
+
+The paired renders use the same cast, light, camera offset, speech clock and gaze targets. The earlier build is dd27259. The close-ups show the spinner, the mother, Natan and Gisulf from the front, side and rear. The turn study replaces Gisulf with Ansprand and moves the listener high to the speaker’s right, low to the left and back to the right.
+
+| Study | Earlier | Revised |
+| --- | --- | --- |
+| Jaw, collar and nape | [Four speakers](neck-close-earlier.webp) | [Four speakers](neck-close-revised.webp) |
+| Diagonal turns | [Three targets](neck-stress-earlier.webp) | [Three targets](neck-stress-revised.webp) |
+
+The head and upper spine share the turn over a wider patch of skin. The rig limits the combined nod, tilt and turn before dividing them between the joints. It solves the remaining skull rotation in the local neck frame using [Three.js quaternions](https://threejs.org/docs/#Quaternion). The base of the throat stays with the chest. At bind time, adjacent skin normals are averaged locally, fading out towards the jaw. This keeps the narrow triangles below the chin from producing alternating streaks. A shorter haircut also fades the old hair contact shadow. The top eight rows of the mantle now curve out from the rolled binding to the settled cloth. These adjustments reuse the same triangles, materials and textures.
+
+The 1,050-frame check in `tools/people/check.py` is followed by a 140-frame moving gaze test per resident at 30 Hz. It compares the CPU-skinned throat triangles with their resting areas and normals in chest space. In the default seven-person lineup the smallest area ratio was 0.506, the largest 1.960 and the maximum fore-and-aft displacement of the head joint was 6.4 mm. No sampled triangle reversed its normal. These are regression checks for these poses, not anatomical limits. They exclude the mouth cavity, very small triangles and final shader displacements.
+
+With a 390 × 844 touch viewport in software Chromium, the production Dianare scene drew 170,470 triangles in 46 calls for the group and 154,708 in 40 calls for the lamp bearer. The test rendered selected frames and checked the return to free exploration. This measures draw cost for those frames only. The seven-character studio remained at 297,887 triangles and 64 calls up close.
+
 ## Portraits and reactions
 
 The spinner, Rodelinda, the lamp bearer and the mother each perform the same exercise. Read each row from left to right. The first frame is at rest. The remaining frames are 0.4, 1.07, 1.5 and 2.37 seconds into a reply. The camera follows the head joint, with the clothes hidden to isolate the facial motion. The lighting, casting, poses and clock match across the three runs.
