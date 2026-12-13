@@ -7,6 +7,7 @@ import { arcadeGeo } from './shapes';
 import { brazier } from './lights';
 import { Acc, Frame, box as kbox, voussoirs, coppo } from './arch/kit';
 import { tiledGable, tiledLeanTo } from './arch/roof';
+import { byCourt } from './benevento/trescene';
 import { facade } from './arch/facade';
 import { planFront, buildFront, sideFace, sideLine } from './arch/dress';
 import { withStream } from './arch/kit';
@@ -138,6 +139,9 @@ export function buildHouse(b: Builder, lot: Lot) {
   // Too little height for a second wall course. Continue the ground
   // floor to the eaves so the sides and rear close against the roof.
   if (h <= h1 + .5) { h1 = h; upper = lower; }
+  const centreFront = c[0].clone().lerp(c[1], .5);
+  const lombard = !tower && byCourt(centreFront.x, centreFront.y);
+  if (lombard && h-h1 > 1.24) upper = rng(seed*47+9)() < .29 ? 'wood' : 'plaster';
   // One plain prism is the whole house as far as collision goes. The street
   // front is a separate thick panel with real openings (see facade()).
   // Back buildings are seen across yards and over roofs, never at arm's length: a coarser grid.
@@ -147,7 +151,7 @@ export function buildHouse(b: Builder, lot: Lot) {
   let jetty = 0;
   if (front) {
     const width = lot.street ?? 2;
-    jetty = facade(b, acc, { a: front.a, b: front.b, out: front.out, base, h1, h: Math.max(h, h1 + 0.01), lower, upper, street: width, lamp: rand() < 0.28, stair: fp?.stair, seed });
+    jetty = facade(b, acc, { a: front.a, b: front.b, out: front.out, base, h1, h: Math.max(h, h1 + 0.01), lower, upper, street: width, lamp: rand() < 0.28, stair: fp?.stair, seed, lombard });
     withStream(seed * 11 + 4, () => buildFront(acc, front, fp!, lower === 'brick' ? 'brick' : 'block', seed));
     if (jetty > 0) c = c.map((p, i) => (i < 2 ? p.clone().addScaledVector(front.out, jetty) : p));
   } else {
@@ -155,12 +159,12 @@ export function buildHouse(b: Builder, lot: Lot) {
   }
   // Side and back walls that stand on a lane: windows, doors and street things there too.
   for (const [k, w] of lot.side ?? []) {
-    withStream(seed * 13 + k * 7 + 1, () => sideFace(acc, sideLine(lot.c, k), w, h, h1, lower, seed + k * 101, (p) => b.lamp('window', p)));
+    withStream(seed * 13 + k * 7 + 1, () => sideFace(acc, sideLine(lot.c, k), w, h, h1, lower, seed + k * 101, (p) => b.lamp('window', p), lombard));
   }
   // A footprint drawn on the plan that is no quad gets a hipped roof that follows it
   // (and so does a tower: a low four-sided roof).
   if (c.length !== 4 || tower) {
-    polyRoof(b, c, h, front ? 0.42 : 0.5, R(0.3, 0.45), acc, front ? 0.37 : 0.55, front ? 3 : 2, !!front);
+    polyRoof(b, c, h, lombard ? .565 : front ? 0.42 : 0.5, R(0.3, 0.45) + (lombard && front ? .105 : 0), acc, front ? 0.37 : 0.55, front ? 3 : 2, !!front);
     acc.flush(b);
     return;
   }
@@ -180,7 +184,7 @@ export function buildHouse(b: Builder, lot: Lot) {
   // Sheds, stables and the poorer back houses are often shingled (scandulae);
   // old roofs sag more along the ridge.
   const shU = rand(), sagU = rand();
-  const shingle = shU < (front ? 0.06 : h < 6 ? 0.3 : 0.12);
+  const shingle = shU < (lombard ? .36 : front ? 0.06 : h < 6 ? 0.3 : 0.12);
   const opts = { pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .122 + sagU * .31, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
   if (rand() < 0.16) {
     const ryL = ryOf(e) + (rand() < 0.5 ? 0 : Math.PI), run = lenV + 0.6, hHigh = h + lenV * 0.28, hLow = h - 0.15;
@@ -195,9 +199,9 @@ export function buildHouse(b: Builder, lot: Lot) {
       acc.quad(gm, new THREE.Vector3(a.x, h - 0.05, a.y), new THREE.Vector3(q.x, h - 0.05, q.y), new THREE.Vector3(q.x, Math.max(h, yq), q.y), new THREE.Vector3(a.x, Math.max(h, ya), a.y), mid);
     }
   } else if (lenU > lenV || rand() < 0.3) {
-    tiledGable(b, acc, lenU, lenV, lenV * R(0.22, 0.326), centre.x, h, centre.y, ryOf(e), R(0.42, 0.76), opts);
+    tiledGable(b, acc, lenU, lenV, lenV * (R(0.22, 0.326) + (lombard ? .085 : 0)), centre.x, h, centre.y, ryOf(e), R(0.42, 0.76), opts);
   } else {
-    tiledGable(b, acc, lenV, lenU, lenU * R(0.22, 0.326), centre.x, h, centre.y, ryOf(n), R(0.42, 0.76), opts);
+    tiledGable(b, acc, lenV, lenU, lenU * (R(0.22, 0.326) + (lombard ? .085 : 0)), centre.x, h, centre.y, ryOf(n), R(0.42, 0.76), opts);
   }
   acc.flush(b);
 }
@@ -258,6 +262,7 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
     const u = THREE.MathUtils.clamp((p.x - cx) * ax.x + (p.y - cz) * ax.y, r0, r1);
     return V(cx + ax.x * u + nx.x * wm, cz + ax.y * u + nx.y * wm);
   };
+  const deck = .13;
   const pos: number[] = [];
   const sgn = area2 > 0 ? 1 : -1;
   // The eave corners: where the eave lines of the two walls meeting at a
@@ -296,7 +301,7 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
     };
     const PA = [A.x, yE, A.y], PQ = [Q.x, yE, Q.y], RA = [ra.x, ridgeH, ra.y], RQ = [rq.x, ridgeH, rq.y];
     tri(PA, PQ, RQ);
-    if (ra.distanceTo(rq) > 0.02) tri(PA, RQ, RA);
+    if (ra.distanceTo(rq) > 1e-6) tri(PA, RQ, RA);
     if (acc) {
       const seen = street && (k === 0 || k === 1 || k === n - 1);
       polyFaceTiles(acc, A, Q, ra, rq, yE, ridgeH, e, out, seen ? rowPitch : 0.55, seen ? seg : 2, seen ? 0.5 : 1.0);
@@ -312,7 +317,7 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
       }
     }
     // Fascia under the eave.
-    const FA = [A.x, yE - 0.18, A.y], FQ = [Q.x, yE - 0.18, Q.y];
+    const FA = [A.x, yE - deck, A.y], FQ = [Q.x, yE - deck, Q.y];
     {
       // Wind the fascia to face outwards.
       const ux = FA[0] - PA[0], uy = FA[1] - PA[1], uz = FA[2] - PA[2], vx = FQ[0] - PA[0], vy = FQ[1] - PA[1], vz = FQ[2] - PA[2];
@@ -329,14 +334,14 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
     const split = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, d: number): void => {
       const lpq = p.distanceToSquared(q), lqr = q.distanceToSquared(r), lrp = r.distanceToSquared(p);
       const mx = Math.max(lpq, lqr, lrp);
-      if (mx < lim * lim || d > 6) {
+      if (mx < lim * lim || d > 10) {
         acc.tri('roof', p, q, r);
-        // The boards under the tiles, 7 cm down, facing down: the eaves seen
+        // The boards under the tiles, 13 cm down, facing down: the eaves seen
         // from the lane, and no roof that one can see the sky through from
         // below (its back faces are culled; docs/HOLES-AUDIT.md).
         // (Not under the fascia strips, which are in the same list.)
         const ny = (q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z);
-        if (Math.abs(ny) > 1e-4) acc.tri('wood', p.clone().setY(p.y - 0.07), r.clone().setY(r.y - 0.07), q.clone().setY(q.y - 0.07));
+        if (Math.abs(ny) > 1e-10) acc.tri('wood', p.clone().setY(p.y - deck), r.clone().setY(r.y - deck), q.clone().setY(q.y - deck));
         return;
       }
       if (mx === lpq) { const m = p.clone().add(q).multiplyScalar(0.5); split(p, m, r, d + 1); split(m, q, r, d + 1); }
@@ -352,7 +357,7 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
   b.add(g, 'roof', undefined, false, false);
   // Its underside (see above).
   const under: number[] = [];
-  for (let i = 0; i < pos.length; i += 9) if (Math.abs((pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2])) > 1e-4) under.push(pos[i], pos[i + 1] - 0.07, pos[i + 2], pos[i + 6], pos[i + 7] - 0.07, pos[i + 8], pos[i + 3], pos[i + 4] - 0.07, pos[i + 5]);
+  for (let i = 0; i < pos.length; i += 9) if (Math.abs((pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2])) > 1e-10) under.push(pos[i], pos[i + 1] - deck, pos[i + 2], pos[i + 6], pos[i + 7] - deck, pos[i + 8], pos[i + 3], pos[i + 4] - deck, pos[i + 5]);
   const gu = new THREE.BufferGeometry();
   gu.setAttribute('position', new THREE.Float32BufferAttribute(under, 3));
   gu.computeVertexNormals();
@@ -369,8 +374,18 @@ function polyFaceTiles(acc: Acc, A: V2, Q: V2, ra: V2, rq: V2, yE: number, yR: n
   // Plan distance from the eave line to the ridge points.
   const dA = ra.clone().sub(A).dot(inw), dQ = rq.clone().sub(A).dot(inw);
   if (dA < 0.3 && dQ < 0.3) return;
-  const slopeK = (yR - yE) / Math.max(0.3, (dA + dQ) / 2);
-  const yAt = (p: V2) => yE + Math.max(0, p.clone().sub(A).dot(inw)) * slopeK;
+  // Match the actual A-Q-rq and A-rq-ra decking planes. The ridge need
+  // not run parallel to this eave. Interpolating a single average pitch
+  // left tiles suspended above one hip and buried at the other.
+  const diag = rq.clone().sub(A), ridge = rq.clone().sub(ra);
+  const cross = ra.clone().sub(A).cross(ridge);
+  const rise = yR - yE;
+  const yAt = (p: V2) => {
+    const v = p.clone().sub(A);
+    const t = v.dot(inw) / dQ;
+    const onFirst = v.dot(e) >= t * diag.dot(e) || Math.abs(cross) < 1e-6;
+    return yE + rise * THREE.MathUtils.clamp(onFirst ? t : v.cross(ridge) / cross, 0, 1);
+  };
   // Exit of the up-slope ray from p through the hips/ridge.
   const segs: [V2, V2][] = [[A, ra], [ra, rq], [rq, Q]];
   const exitS = (p: V2) => {
@@ -381,26 +396,27 @@ function polyFaceTiles(acc: Acc, A: V2, Q: V2, ra: V2, rq: V2, yE: number, yR: n
       if (Math.abs(den) < 1e-6) continue;
       const w = s0.clone().sub(p);
       const s = (w.x * d.y - w.y * d.x) / den, t = (w.x * inw.y - w.y * inw.x) / den;
-      if (s > 0.02 && t >= -0.02 && t <= 1.02) best = Math.min(best, s);
+      if (s > 0.02 && t >= -1e-6 && t <= 1.000001) best = Math.min(best, s);
     }
     return best;
   };
   const L = A.distanceTo(Q);
   // Tile 'up': the face normal, tilted towards the eave (downhill = out).
-  const up3 = new THREE.Vector3(out.x * slopeK, 1, out.y * slopeK).normalize();
+  const up3 = new THREE.Vector3();
   const side = new THREE.Vector3(e.x, 0, e.y);
-  for (let u = R(0.08, 0.2); u < L - 0.08; u += rowPitch + R(-0.02, 0.02)) {
+  for (let u = R(0.08, 0.2); dQ > .15 && u < L - 0.08; u += rowPitch + R(-0.02, 0.02)) {
     const p = A.clone().addScaledVector(e, u);
     const sMax = exitS(p) - 0.06;
     if (!(sMax > 0.25) || sMax > 40) continue;
-    const nC = Math.max(1, Math.round((sMax * Math.hypot(1, slopeK)) / course));
+    const nC = Math.max(1, Math.round(Math.hypot(sMax, yAt(p.clone().addScaledVector(inw,sMax)) - yE) / course));
     for (let k = 0; k < nC; k++) {
       if (rand() < 0.02) continue;
-      // (The eave course starts 6 cm in: its tube, tilted out, hung past the boards and opened from below.)
-      const s0 = (sMax * k) / nC - (k ? 0.03 : -0.06), s1 = (sMax * (k + 1)) / nC;
+      const s0 = (sMax * k) / nC - (k ? .03 : -.04), s1 = (sMax * (k + 1)) / nC;
       const q0 = p.clone().addScaledVector(inw, s0), q1 = p.clone().addScaledVector(inw, s1);
-      const slip = rand() < 0.03 ? R(-0.12, 0.12) : 0;
-      coppo(acc, 'roof', new THREE.Vector3(q0.x + e.x * slip, yAt(q0) + 0.03, q0.y + e.y * slip), new THREE.Vector3(q1.x + e.x * slip, yAt(q1) + 0.01, q1.y + e.y * slip), up3, side, 0.085, 0.07, seg, k === 0 ? 1 : 0, true);
+      const y0 = yAt(q0), y1 = yAt(q1), slope = (y1-y0)/(s1-s0);
+      if (Math.abs(slope) > 2.5) continue;
+      up3.set(out.x*slope, 1, out.y*slope).normalize();
+      coppo(acc, 'roof', new THREE.Vector3(q0.x, y0+.022, q0.y), new THREE.Vector3(q1.x, y1+.005, q1.y), up3, side, .085, .07, seg);
     }
   }
   // Hip / ridge tiles: bigger coppi along the hip from A to ra.
@@ -410,15 +426,14 @@ function polyFaceTiles(acc: Acc, A: V2, Q: V2, ra: V2, rq: V2, yE: number, yR: n
   const hs = new THREE.Vector3(-hd.y, 0, hd.x);
   for (let i = 0; i < nH; i++) {
     const a = A.clone().lerp(ra, i / nH), q = A.clone().lerp(ra, (i + 1) / nH);
-    // (The first hip tile's mouth hangs open at the eave corner: closed, see coppo.)
-    coppo(acc, 'roof', new THREE.Vector3(a.x, yAt(a) + 0.05, a.y), new THREE.Vector3(q.x, yAt(q) + 0.04, q.y), new THREE.Vector3(0, 1, 0), hs, 0.11, 0.1, 3, i === 0 ? 1 : 0);
+    coppo(acc, 'roof', new THREE.Vector3(a.x, yE + rise * i / nH + .025, a.y), new THREE.Vector3(q.x, yE + rise * (i+1) / nH + .015, q.y), new THREE.Vector3(0, 1, 0), hs, 0.11, 0.1, 3);
   }
   if (ra.distanceTo(rq) > 0.3 && ra.clone().sub(A).dot(inw) > 0.2) {
     const nR = Math.max(1, Math.round(ra.distanceTo(rq) / 0.42));
     const rd = rq.clone().sub(ra).normalize();
     for (let i = 0; i < nR; i++) {
       const a = ra.clone().lerp(rq, i / nR), q = ra.clone().lerp(rq, (i + 1) / nR);
-      coppo(acc, 'roof', new THREE.Vector3(a.x, yR + 0.06, a.y), new THREE.Vector3(q.x, yR + 0.05, q.y), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-rd.y, 0, rd.x), 0.12, 0.105, 3, ((i === 0 ? 1 : 0) | (i === nR - 1 ? 2 : 0)) as 0 | 1 | 2 | 3);
+      coppo(acc, 'roof', new THREE.Vector3(a.x, yR + 0.06, a.y), new THREE.Vector3(q.x, yR + 0.05, q.y), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-rd.y, 0, rd.x), 0.12, 0.105, 3);
     }
   }
 }

@@ -69,7 +69,7 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
     const inside = P(0, -5, 0);
     for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
       acc.quad(o.shingle ? 'wood' : 'roof', pt(i, k, 0), pt(i + 1, k, 0), pt(i + 1, k + 1, 0), pt(i, k + 1, 0), inside);
-      acc.quad('wood', pt(i, k, -0.1), pt(i + 1, k, -0.1), pt(i + 1, k + 1, -0.1), pt(i, k + 1, -0.1), P(0, 10, 0));
+      acc.quad('wood', pt(i, k, -0.1), pt(i + 1, k, -0.1), pt(i + 1, k + 1, -0.1), pt(i, k + 1, -0.1), P(0, hr + 5, 0));
     }
     for (let i = 0; i < nx; i++) acc.quad('wood', pt(i, nz, 0), pt(i + 1, nz, 0), pt(i + 1, nz, -0.1), pt(i, nz, -0.1), P(0, top(0, 0) - 0.3, 0));
     // ...and its two ends over the gables, so the boards are a closed slab.
@@ -88,12 +88,10 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
           const dz = s * R(-0.04, 0.03);
           const ya = (x: number, z: number) => top(x, z) - 0.05;
           if (!DETAIL.mid) {
-            // Only what shows: the board's face and its butt end.
             const t0 = P(a, ya(a, z0) + 0.025, z0), t1 = P(c, ya(c, z0) + 0.025, z0), t2 = P(c, ya(c, z1 + dz) + 0.045, z1 + dz), t3 = P(a, ya(a, z1 + dz) + 0.045, z1 + dz);
             const b2 = P(c, ya(c, z1 + dz) - 0.01, z1 + dz), b3 = P(a, ya(a, z1 + dz) - 0.01, z1 + dz);
-            const below = P((a + c) / 2, ya((a + c) / 2, (z0 + z1) / 2) - 3, (z0 + z1) / 2);
-            acc.quad('wood', t0, t1, t2, t3, below);
-            acc.quad('wood', t3, t2, b2, b3, P((a + c) / 2, ya((a + c) / 2, z0), z0 - s * 0.5));
+            const b0 = P(a, ya(a,z0)-.02,z0), b1 = P(c,ya(c,z0)-.02,z0);
+            acc.hexa('wood', [b0,b1,b2,b3,t0,t1,t2,t3], true, true);
           }
           lx += bw;
         }
@@ -108,12 +106,11 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
       const nC = Math.max(1, Math.round(Math.hypot(len, len * tanA) / cS));
       for (let k = 0; k < nC; k++) {
         if (chance(0.025)) continue;
-        // (The eave course stops 6 cm short of the eave: past the boards its open underside showed.)
         const z0 = s * (len * k) / nC - s * 0.03, z1 = s * Math.min((len * (k + 1)) / nC, run - 0.06);
         const lift = 0.025;
-        const p0 = P(lx, top(lx, z0) + lift, z0), p1 = P(lx, top(lx, z1) + 0.005, z1);
+        const p0 = P(lx, top(lx, z0) + lift - .06, z0), p1 = P(lx, top(lx, z1) - .055, z1);
         up.set(0, 1, 0).addScaledVector(Z, s * tanA).normalize();
-        coppo(acc, 'roof', p0, p1, up, side, 0.088, 0.072, sg, k === nC - 1 ? 2 : 0);
+        coppo(acc, 'roof', p0, p1, up, side, 0.088, 0.072, sg);
       }
     }
     // Seat the rafter tops in the boarding and stop inside the shortest eave.
@@ -134,14 +131,15 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
   }
   for (let i = 0; i < nR && !o.shingle; i++) {
     const a = -W / 2 + (W * i) / nR - 0.03, c = -W / 2 + (W * (i + 1)) / nR;
-    coppo(acc, 'roof', P(a, top(a, 0) + 0.04, 0), P(c, top(c, 0) + 0.02, 0), Y, Z, 0.12, 0.105, 3, ((i === 0 ? 1 : 0) | (i === nR - 1 ? 2 : 0)) as 0 | 1 | 2 | 3);
+    coppo(acc, 'roof', P(a, top(a, 0) - .02, 0), P(c, top(c, 0) - .04, 0), Y, Z, 0.12, 0.105, 3);
   }
   // Smoke louvre: a little tiled hood astride the ridge.
   if (o.smoke) {
     const lx = R(-w / 4, w / 4), hw = 0.35;
     for (const s of [-1, 1]) {
-      const z0 = s * 0.05, z1 = s * 0.55;
-      acc.quad('roof', P(lx - hw, top(lx, 0) + 0.45, z0), P(lx + hw, top(lx, 0) + 0.45, z0), P(lx + hw, top(lx, 0) + 0.25, z1), P(lx - hw, top(lx, 0) + 0.25, z1), P(lx, top(lx, 0), 0));
+      const high = top(lx,0) + .45, low = high - .2;
+      const lid = [P(lx-hw,high,0), P(lx+hw,high,0), P(lx+hw,low,s*.55), P(lx-hw,low,s*.55)];
+      acc.hexa('roof', [...lid.map(p => p.clone().setY(p.y-.06)), ...lid], true, true);
     }
     for (const ex of [-1, 1]) acc.hexa('wood', [P(lx + ex * hw - 0.04, top(lx, 0), -0.04), P(lx + ex * hw + 0.04, top(lx, 0), -0.04), P(lx + ex * hw + 0.04, top(lx, 0), 0.04), P(lx + ex * hw - 0.04, top(lx, 0), 0.04),
       P(lx + ex * hw - 0.04, top(lx, 0) + 0.45, -0.04), P(lx + ex * hw + 0.04, top(lx, 0) + 0.45, -0.04), P(lx + ex * hw + 0.04, top(lx, 0) + 0.45, 0.04), P(lx + ex * hw - 0.04, top(lx, 0) + 0.45, 0.04)]);
@@ -154,16 +152,22 @@ export function tiledLeanTo(acc: Acc, len: number, run: number, hHigh: number, h
   const P = (lx: number, ly: number, lz: number) => v3(x + X.x * lx + Z.x * lz, ly, z + X.z * lx + Z.z * lz);
   const z0 = -run / 2, z1 = run / 2;
   const yAt = (lz: number) => hHigh + (hLow - hHigh) * (lz - z0) / (z1 - z0);
-  const inside = P(0, yAt(0) - 4, 0);
-  acc.quad('roof', P(-len / 2, yAt(z0), z0), P(len / 2, yAt(z0), z0), P(len / 2, yAt(z1), z1), P(-len / 2, yAt(z1), z1), inside);
-  acc.quad('wood', P(-len / 2, yAt(z0) - 0.08, z0), P(len / 2, yAt(z0) - 0.08, z0), P(len / 2, yAt(z1) - 0.08, z1), P(-len / 2, yAt(z1) - 0.08, z1), P(0, yAt(0) + 4, 0));
-  // The four edges of the boards, so they are a closed slab: seen from below at
-  // a slant, the open edge showed the tiles' culled underside (docs/HOLES-AUDIT.md).
-  const corner = [P(-len / 2, 0, z0), P(len / 2, 0, z0), P(len / 2, 0, z1), P(-len / 2, 0, z1)];
-  const lz = [z0, z0, z1, z1], mid = P(0, yAt(0) - 0.04, 0);
-  for (let k = 0; k < 4; k++) {
-    const a = corner[k], c = corner[(k + 1) % 4], ya = yAt(lz[k]), yc = yAt(lz[(k + 1) % 4]);
-    acc.quad('wood', v3(a.x, ya, a.z), v3(c.x, yc, c.z), v3(c.x, yc - 0.08, c.z), v3(a.x, ya - 0.08, a.z), mid);
+  // Keep the boarding on the same bend as the cover tiles, including the perimeter.
+  const nx = Math.ceil(len / 1.3), nz = Math.ceil(run / 1.3);
+  const pt = (i:number, j:number, dy=0) => {
+    const lz = z0+run*j/nz;
+    return P(len*(i/nx-.5), yAt(lz)+dy, lz);
+  };
+  const mid = P(0,yAt(0)-.04,0);
+  const rim = (i:number,j:number,k:number,l:number) =>
+    acc.quad('wood',pt(i,j),pt(k,l),pt(k,l,-.08),pt(i,j,-.08),mid);
+  for (let i=0;i<nx;i++) for (let j=0;j<nz;j++) {
+    acc.quad('roof',pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),mid);
+    acc.quad('wood',pt(i,j,-.08),pt(i+1,j,-.08),pt(i+1,j+1,-.08),pt(i,j+1,-.08),mid);
+    if (!i) rim(i,j,i,j+1);
+    if (!j) rim(i,j,i+1,j);
+    if (i+1===nx) rim(nx,j,nx,j+1);
+    if (j+1===nz) rim(i,nz,i+1,nz);
   }
   const up = v3(0, 1, 0).addScaledVector(Z, (hHigh - hLow) / run).normalize();
   const nC = Math.max(1, Math.round(Math.hypot(run, hHigh - hLow) / 0.46));
@@ -171,7 +175,7 @@ export function tiledLeanTo(acc: Acc, len: number, run: number, hHigh: number, h
     for (let k = 0; k < nC; k++) {
       // (The top course starts on the boards, not past them: seen from below its end showed.)
       const a = z0 + (run * k) / nC + (k ? -0.03 : 0.02), c = Math.min(z1 - 0.06, z0 + (run * (k + 1)) / nC + R(-0.03, 0.03) * (k === nC - 1 ? 1 : 0));
-      coppo(acc, 'roof', P(lx, yAt(a) + 0.03, a), P(lx, yAt(c) + 0.005, c), up, X, 0.085, 0.07, 3, ((k === 0 ? 1 : 0) | (k === nC - 1 ? 2 : 0)) as 0 | 1 | 2 | 3);
+      coppo(acc, 'roof', P(lx, yAt(a) + 0.03, a), P(lx, yAt(c) + 0.005, c), up, X, 0.085, 0.07, 3);
     }
   }
 }

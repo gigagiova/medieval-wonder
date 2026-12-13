@@ -47,6 +47,20 @@ TRESCENE = {
     'fountain': '529.16,-,-165.27,-.19,.025',
     'pass': '407.78,-,-102.02,-2.103,.25',
 }
+TIMBERS = {
+    'north': '576.587,-,-113.196,3.07708,0.1662',
+    'eave': '576.822,-,-108.311,3.07708,1.0300',
+    'lane': '598.99,-,-127.8,-.093,.244',
+    'steps': '601.653,-,-140.008,1.46280,0.5100',
+    'court': '551.867,-,-142.252,-1.66849,0.2200',
+    'shop': '544.265,-,-151.923,1.32720,0.2500',
+    'gable': '517.694,-,-99.385,-0.53281,0.4400',
+    'below': '519.874,-,-103.672,-0.53281,1.0700',
+    'weaver': '561.06,-,-101.77,-1.5599,.37',
+    'beam': '562.74,-,-101.97,-1.5599,.99',
+    'west': '383.128,-,-125.320,-0.49806,0.2900',
+    'pass': '407.78,-,-102.02,-2.103,.25',
+}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', help='Root URL of the local game build')
 parser.add_argument('output', type=Path)
@@ -54,6 +68,7 @@ parser.add_argument('--chromium', default='/usr/bin/chromium')
 parser.add_argument('--baseline', action='store_true', help='Use the earlier build’s view sequence and settling time')
 parser.add_argument('--west', action='store_true', help='Revisit western streets from the same eye positions on both builds')
 parser.add_argument('--trescene', action='store_true', help='Revisit the courts and workshops of Trescene')
+parser.add_argument('--timbers', action='store_true', help='Revisit Trescene doorways, boarding and tile undersides')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 
@@ -65,10 +80,10 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    first = TRESCENE['loom'] if args.trescene and not args.baseline else '-528,-,-24.6,-1.96,.28'
+    first = TIMBERS["north"] if args.timbers else TRESCENE['loom'] if args.trescene and not args.baseline else '-528,-,-24.6,-1.96,.28'
     page.goto(args.url.rstrip('/') + '/?shot=' + first + '&debug')
     page.wait_for_function('window.__done && window.__pop')
-    for name, coords in (TRESCENE if args.trescene else WEST if args.west else VIEWS).items():
+    for name, coords in (TIMBERS if args.timbers else TRESCENE if args.trescene else WEST if args.west else VIEWS).items():
         if args.baseline and name in ('baths', 'pilae'):
             continue
         # Allow the nearby residents to finish loading after a teleport.

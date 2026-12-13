@@ -417,7 +417,7 @@ function vault(a: Acc, x: number, z: number, side: number) {
           f.p(u * 3.124, top - 0.11, -0.24),
           above,
         );
-        coppo(a, 'roof', l, apex.clone().lerp(l, 0.058), f.y, f.x, j === -9 ? 0.114 : 0.078, 0.039, 3, 1, true);
+        coppo(a, 'roof', l, apex.clone().lerp(l, 0.058), f.y, f.x, j === -9 ? 0.114 : 0.078, 0.039, 3);
       }
     }
   if (side === 1) cross(a, west(apex.x, apex.z), 0, apex.y + 0.54, 0, 0.506, 'bronze');
@@ -526,8 +526,6 @@ function apse(a: Acc, x: number, z: number) {
       0.103,
       0.042,
       4,
-      1,
-      true,
     );
   }
   skin(1.95, -0.55, 1.95, 1.237, 'brick', true);

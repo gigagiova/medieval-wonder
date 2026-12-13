@@ -60,7 +60,7 @@ function dome(a: Acc, s: number) {
           r = section(j + 1);
         for (let k = 0; k < 3; k++) a.quad(k ? 'brick' : 'rubble', l[k], r[k], r[k + 1], l[k + 1], v(x, h - 0.05, 0));
         a.tri('roof', l[3], r[3], apex, v(x, h - 1, 0));
-        coppo(a, 'roof', l[3], apex.clone().lerp(l[3], 0.073), f.y, f.x, j === -10 ? 0.119 : 0.073, 0.045, 3, 1, true);
+        coppo(a, 'roof', l[3], apex.clone().lerp(l[3], 0.073), f.y, f.x, j === -10 ? 0.119 : 0.073, 0.045, 3);
       }
       // Roof return over the setback where the nave is wider than the drum.
       const reach = axis && sign !== s ? 0.28 : axis ? 0.39 : 0.76;
@@ -109,7 +109,7 @@ function conch(a: Acc) {
   sweep('roof', 3.01, 4.584, 0, 5.94, false);
   for (let i = 0; i <= n; i++) {
     const t = PI * (i / n - 0.5);
-    coppo(a, 'roof', p(3.01, 4.584, i), p(0.16, 5.876, i), v(0, 1, 0), v(-sin(t), 0, cos(t)), 0.092, 0.035, 3, 1, true);
+    coppo(a, 'roof', p(3.01, 4.584, i), p(0.16, 5.876, i), v(0, 1, 0), v(-sin(t), 0, cos(t)), 0.092, 0.035, 3);
   }
 }
 

@@ -68,8 +68,8 @@ function drum(b:Builder,a:Acc) {
   for(let i=0;i<n;i++){
     const side=new Vector3(cos(i*PI/16),0,-sin(i*PI/16));
     const eave=p(i,7.13,R(2.11,2.23)), knee=p(i,7.754,1.29);
-    coppo(a,'roof',knee,eave,F.y,side,.077,.101,3,3,true);
-    if(i%2===0)coppo(a,'roof',p(i,8.84,.22),knee,F.y,side,.05,.086,3,3,true);
+    coppo(a,'roof',knee,eave,F.y,side,.077,.101,3);
+    if(i%2===0)coppo(a,'roof',p(i,8.84,.22),knee,F.y,side,.05,.086,3);
   }
 }
 

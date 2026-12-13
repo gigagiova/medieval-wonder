@@ -1,3 +1,4 @@
+import { upperFrame, storeFrame } from '../arch/lombard';
 import { Acc, Frame, box } from '../arch/kit';
 import { stroke, jar } from '../arch/workshop';
 import { suspendedOil } from '../arch/oil-lamp';
@@ -99,7 +100,7 @@ export function pontile(b: Builder, p: (typeof passages)[number]) {
     const lights = east ? [-1.26, 0.88] : [0.22 * side],
       hw = east ? 0.286 : 0.373;
     const cuts = [-r, ...lights.flatMap((x) => [x - hw, x + hw]), r];
-    const face: MatName = east ? 'rubble' : 'plaster';
+    const face: MatName = 'plaster';
     // A projecting, bowed wall plate closes both changes of coursing.
     const beam = Array.from({ length: 13 }, (_, i) => {
       const u = r * (i / 6 - 1);
@@ -142,6 +143,9 @@ export function pontile(b: Builder, p: (typeof passages)[number]) {
         if (lit && side === 1) wool(a, f, x, y + 0.56, edge(x) + 0.18, hw * 2.17, 0.87, x);
       }
     }
+    const wall = new Frame(f.p(-r,0,side*D), f.x, f.y, f.z.clone().multiplyScalar(side));
+    upperFrame(a,wall,2*r,floor-.05,eave-.068,0,
+      lights.map(x=>({u0:r+x-hw,u1:r+x+hw,v0:floor+.4,v1:floor+1.36})),p.seed,true);
     // Pitched roof. The bed and soffit share the bent eaves.
     const roof = (u: number, t: number, dy = 0) => f.p(u, crest(u) + 0.62 * (1 - t) + dy, (D + 0.37) * t * side);
     const count = near ? Math.ceil((r * 2) / 0.29) : 7;
@@ -152,6 +156,8 @@ export function pontile(b: Builder, p: (typeof passages)[number]) {
       for (const dy of [-0.11, 0.084])
         a.quad(dy < 0 ? 'wood' : 'roof', roof(u, 0, dy), roof(v, 0, dy), roof(v, 1, dy), roof(u, 1, dy), mid);
       a.quad('wood', roof(u, 1, -0.11), roof(u, 1, 0.084), roof(v, 1, 0.084), roof(v, 1, -0.11), mid);
+      for (const end of [u,v]) if(Math.abs(Math.abs(end)-r)<1e-6)
+        a.quad('wood',roof(end,0,-.11),roof(end,0,.084),roof(end,1,.084),roof(end,1,-.11),mid);
       if (near) stroke(a, 'roof', [roof(u, 0, 0.089), roof(u, 0.54, 0.078), roof(u, 1.025, 0.075)], 0.083, 0.061, 6);
     }
   }
@@ -354,6 +360,7 @@ export function cellarium(b: Builder, a: Acc, home: Shell) {
     const u = (W - 0.31) * i;
     stroke(a, 'wood', [f.p(u, lip - 0.8, D + 0.11), f.p(u, lip - 0.24, D + 0.54)], 0.071, 0.081, 6);
   }
+  storeFrame(a,f,W,D,lip);
   // Distinct street goods. Keep the centre of each doorway clear.
   if (use === 'wool') {
     const u = hand * (W - 0.67);

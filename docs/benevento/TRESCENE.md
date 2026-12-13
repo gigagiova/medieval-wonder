@@ -38,3 +38,36 @@ Captured at 390 × 844 in headless Chromium using SwiftShader. The harness skipp
 
 To revisit these views on a local build, run
 `python tools/capture-masonry.py http://127.0.0.1:4173 /tmp/trescene --trescene`.
+
+## Carpentry in the court lanes
+
+**Local evidence.** Rotili’s two accounts above describe the coexistence of timber and masonry and the reuse of older rooms. The [1992 entry](https://www.treccani.it/enciclopedia/benevento_(Enciclopedia-dell%27-Arte-Medievale)/) also discusses early seventh-century belt fittings, a fragmentary round brooch and small gold foil crosses, two decorated with curling serpents. These finds give us a sense of the scale and rhythm of ornament on portable objects.
+
+**Interpretation.** A householder could repair a storey above a retained brick or rubble wall with lighter materials. In the game, substantial posts widen at their heads and feet. Curved knees brace the span above them. Shorter pieces fit the gaps between shutters and doors. Tile continued to be available here. A few roofs have overlapping split boards, while fired clay still covers the two passage houses.
+
+**Artistic choices.** A pair of winding bands in earth colours and small bronze pins draw on the portable objects. Transferring that ornament to a timber tie, choosing which families used it, the roof pitches and the forms of the braces and peaked hoods are all conjectures. No surviving house proves this combination in 700. The game retains the street plan, the ground-floor collision shapes, the stairs and the public route under both rooms.
+
+### Checking the eaves
+
+Run `npx tsx tools/check-roofs.ts` from the repository root. The test checks edges and outward winding after the world deformation for 32 combinations of tile section, slope and handedness. It casts rays from below with back-face culling enabled on tiled and shingled gables, a lean-to and 76 irregular district footprints at both detail levels. The irregular-roof test uses a fixed overhang and accounts for the lean of the building at eave height. These samples cover the shared generators. They cannot certify every seam in every bespoke monument.
+
+The near mesh now closes each tapered cover tile with a chord and flush ends. The broad roofs keep their continuous wooden undersides when the individual courses disappear at distance. The two triangles beneath each irregular run determine its pitch. Boards also close the overhanging floors between the joists. The treatment reuses existing materials and needs no additional texture downloads.
+
+### Street views after the carpentry pass
+
+The same 390 × 844 Chromium setup as above, with four settling frames for every view. Use `python tools/capture-masonry.py http://127.0.0.1:4173 /tmp/timbers --timbers` to revisit the camera positions.
+
+| View | 5eab7a0 calls | Triangles | Revised calls | Triangles |
+|---|---:|---:|---:|---:|
+| Through the arch | 33 | 99k | 33 | 111k |
+| Above the outside stairs | 33 | 37k | 33 | 45k |
+| The eastern crossing | 37 | 86k | 37 | 97k |
+| Beneath the vault | 67 | 179k | 67 | 188k |
+| The lamp at the door | 39 | 151k | 39 | 157k |
+| Above the counter | 58 | 89k | 58 | 109k |
+| On the way to court | 37 | 58k | 37 | 58k |
+| Looking up | 30 | 50k | 30 | 52k |
+| The weaver’s house | 37 | 90k | 37 | 99k |
+| The loom room eaves | 36 | 36k | 36 | 40k |
+| The long house | 39 | 52k | 39 | 62k |
+| The western crossing | 37 | 150k | 37 | 152k |

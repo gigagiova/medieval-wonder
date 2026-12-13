@@ -116,10 +116,10 @@ function walkRoof(a:Acc,x:number,z:number,len:number,rot:number) {
   for(let i=-l+.21;i<l;i+=R(.34,.42)){
     const end=Math.min(1,(l-Math.abs(i))/3);
     if(end<.08)continue;
-    coppo(a,'roof',p(i,0,.02),p(i,end,.02),frame.y,frame.x,.084,.105,3,3,true);
+    coppo(a,'roof',p(i,0,.02),p(i,end,.02),frame.y,frame.x,.084,.105,3);
     if(!DETAIL.mid&&R(0,1)<.38)stroke(a,'wood',[p(i,0,-.156),p(i,end,-.156)],.061,.051);
   }
-  coppo(a,'roof',p(-l,0,.04),p(-e,1,.04),frame.y,frame.x,.17,.18,5,3,true);
+  coppo(a,'roof',p(-l,0,.04),p(-e,1,.04),frame.y,frame.x,.17,.18,5);
 }
 
 function cloister(b:Builder,a:Acc) {

@@ -303,14 +303,11 @@ export function planks(acc: Acc, m: MatName, f: Frame, u0: number, u1: number, v
   }
 }
 
-/** A half-tube strip (a coppo course) between two points, radius tapering r0→r1, faces up. */
-/**
- * A half-round cover tile from p0 to p1. `cap` 1 or 2 closes its mouth at p0
- * or p1 (3: both) (the eave course: seen from the lane, an open half-tube shows its
- * culled inside and the sky through it), flush with its end (set back, its culled inside showed as a crescent).
- */
-export function coppo(acc: Acc, m: MatName, p0: V3, p1: V3, up: V3, side: V3, r0: number, r1: number, seg = 3, cap: 0 | 1 | 2 | 3 = 0, under = false) {
-  if (DETAIL.mid) return; // the underlay's tile texture carries the roof at mid distance
+/** Closed, tapered cover tile. All faces share their actual rim vertices so
+ * the displacement field cannot prise a seam open at a mouth or the soffit. */
+export function coppo(acc: Acc, m: MatName, p0: V3, p1: V3, up: V3, side: V3, r0: number, r1: number, seg = 3) {
+  if (DETAIL.mid || p0.distanceToSquared(p1) < 1e-10) return;
+  seg = Math.max(2, seg);
   const ring = (p: V3, r: number) => {
     const out: V3[] = [];
     for (let k = 0; k <= seg; k++) {
@@ -320,21 +317,12 @@ export function coppo(acc: Acc, m: MatName, p0: V3, p1: V3, up: V3, side: V3, r0
     return out;
   };
   const A = ring(p0, r0), B = ring(p1, r1);
-  const below = v3().copy(p0).add(p1).multiplyScalar(0.5).addScaledVector(up, -1);
-  for (let k = 0; k < seg; k++) acc.quad(m, A[k], A[k + 1], B[k + 1], B[k], below);
-  // `under`: its open underside closed by a chord (hipped roofs of traced
-  // footprints, whose rows run out over the hips and corners: seen from below
-  // or from across the roof, the tube's culled inside showed).
-  if (under) acc.quad(m, A[0], A[seg], B[seg], B[0], v3().copy(p0).add(p1).multiplyScalar(0.5).addScaledVector(up, 1));
-  // (cap 3: both ends.)
-  for (const end of [1, 2] as const) {
-    if (!(cap & end)) continue;
-    const [R, p, q] = end === 1 ? [A, p0, p1] : [B, p1, p0];
-    const back = v3().subVectors(q, p).normalize().multiplyScalar(Math.min(0.004, p.distanceTo(q) * 0.2));
-    const mid = v3().copy(p0).add(p1).multiplyScalar(0.5);
-    const c = v3().copy(p).add(back);
-    for (let k = 0; k < seg; k++) acc.tri(m, c, R[k].clone().add(back), R[k + 1].clone().add(back), mid);
-  }
+  // A witness inside the solid also works for reversed, steep and tapered rows.
+  const inside = p0.clone().lerp(p1, .5).addScaledVector(up, (r0+r1)*.12);
+  for (let k = 0; k < seg; k++) acc.quad(m, A[k], A[k+1], B[k+1], B[k], inside);
+  acc.quad(m, A[0], A[seg], B[seg], B[0], inside);
+  for (const rim of [A,B]) for (let k = 1; k < seg; k++)
+    acc.tri(m, rim[0], rim[k], rim[k+1], inside);
 }
 
 /**

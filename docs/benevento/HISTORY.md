@@ -95,7 +95,10 @@ World coordinates in metres (x, z).
 - **[Trescene](TRESCENE.md)** around the ducal court uses the traditional northeastern district
   name as a locator. The two vaulted street crossings and the distribution of weaving, stores and
   tack rooms on reused Roman footings are conjectural. Local sources attest the building types
-  across a much longer period than the game's date.
+  across a much longer period than the game's date. Rotili describes the use of masonry and timber
+  and records seventh-century personal ornaments in the Benevento area. The forked braces and
+  decorated ties on upper rooms and shopfronts are an artistic reconstruction. See
+  [Carpentry in the court lanes](TRESCENE.md#carpentry-in-the-court-lanes) for the distinction.
 - **Episcopium**: cathedral of **S. Maria** (−14, −98), consecrated 600: a modest basilica with atrium
   (the 8th-c. atrium is attested by tomb slabs), built with the old abbey-church module, the bishop's
   books in the library module beside it (its "secret cabinet" of Hermetic texts stays as fiction).

@@ -1,3 +1,4 @@
+import { upperFrame, porch } from './lombard';
 import { supports, byCourt } from '../benevento/trescene';
 import * as THREE from 'three';
 import type { Builder } from '../builder';
@@ -69,6 +70,7 @@ export interface FacadeSpec {
   lower: MatName; upper: MatName;
   street: number;              // width of the street in front
   lamp: boolean;
+  lombard?: boolean;
   /** An outside stair against this front (see dress.ts planFront). */
   stair?: StairPlan | null;
   /** Seed for the decoration stream (full detail only). */
@@ -141,7 +143,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   if (chance(0.45) && free(slit.u0, slit.u1) && !(st && slit.u1 > st.s0 - 0.2 && slit.u0 < st.s1 + 0.2)) ops.push(slit);
   const lowTop = Math.min(s.h, s.h1 + (s.upper === s.lower ? 0 : 0));
   // Upper floors jut over the lane on joists (timber) or on corbelled beams (masonry): the sky narrows to a strip.
-  let jetty = s.upper !== s.lower && chance((s.upper === 'wood' || s.upper === 'plaster') ? 0.8 : 0.45) ? R(0.3, s.street > 2.6 ? 0.8 : 0.5) : 0;
+  let jetty = s.upper !== s.lower && chance(s.lombard ? .42 : (s.upper === 'wood' || s.upper === 'plaster') ? 0.8 : 0.45) ? R(0.3, s.street > 2.6 ? 0.8 : 0.5) : 0;
   if (st || underPassage) jetty = 0;
   const oneMass = s.upper === s.lower && jetty === 0;
 
@@ -204,9 +206,19 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     panel(b, s.lower, f, L, s.base, lowTop, T, [...ops, ...lowLogs]);
     panel(b, s.upper, f, L, lowTop, s.h, s.upper === 'wood' ? 0.22 : 0.4, [...up, ...upLogs], jetty);
     if (jetty > 0) {
+      // Close the projecting floor between the joists. Continuous courses
+      // along the street keep the outer lip on the same bend as the facade.
+      const n = Math.ceil(L / 1.1);
+      const pt = (i:number, v:number, w:number) => f.p(i*L/n, lowTop+v, w);
+      for(let i=0;i<n;i++){
+        const inside = pt(i+.5, .05, jetty/2);
+        acc.quad('wood', pt(i,-.049,-.11),pt(i+1,-.049,-.11),pt(i+1,-.049,jetty),pt(i,-.049,jetty),inside);
+        acc.quad('wood', pt(i,-.049,jetty),pt(i+1,-.049,jetty),pt(i+1,.09,jetty),pt(i,.09,jetty),inside);
+      }
+      for(const i of [0,n]) acc.quad('wood',pt(i,-.049,-.11),pt(i,-.049,jetty),pt(i,.09,jetty),pt(i,.09,-.11),pt(n/2,0,0));
       // Joists carry the jettied floor; their ends show under the overhang.
       for (let u = R(0.1, 0.3); u < L - 0.05; u += R(0.42, 0.55)) box(acc, 'wood', f, u, lowTop - 0.11, jetty / 2 - 0.1, 0.07, 0.1, jetty / 2 + 0.16, 0.012);
-      box(acc, 'wood', f, L / 2, lowTop + 0.06, jetty - 0.12, L / 2 + 0.02, 0.07, 0.12, 0.01);
+
       for (const u of [0, L]) box(acc, s.upper, f, u + (u ? -0.06 : 0.06), (lowTop + s.h) / 2, jetty / 2 - 0.05, 0.06, (s.h - lowTop) / 2, jetty / 2 + 0.05);
     } else {
       // A string course or a slight set-back where the build changes.
@@ -347,8 +359,15 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     }
   }
 
+  if (s.lombard && !underPassage) upperFrame(acc,f,L,lowTop,s.h,upFace,up,s.seed??1);
+  // A house with a landing or a passage already has a roof over its door.
+  const tie = Math.max(2.41,doorTop+.34);
+  const framedDoor = s.lombard && ops.includes(door) && !st && !underPassage && !balcony && tie+.29 < lowTop;
+  const peaked = framedDoor && !jetty && s.street>2.05 && du>.48 && door.u1<L-.48 &&
+    !up.some(o=>o.u1>du-.57 && o.u0<door.u1+.57 && o.v0<tie+1.06);
+  if (framedDoor) porch(acc,f,du+dw/2,dw/2,tie,peaked ? Math.min(1.18,s.street*.39) : .205,s.seed??1);
   // ---- pentice over the street door
-  if (!underPassage && ops.includes(door) && !balcony && chance(0.4) && s.street > 1.5) {
+  if (!s.lombard && !underPassage && ops.includes(door) && !balcony && chance(0.4) && s.street > 1.5) {
     const c = (door.u0 + door.u1) / 2, run = Math.min(0.85, s.street * 0.4);
     const pc = f.p(c, 0, run / 2);
     const yTop = doorTop + R(0.5, 0.7);
@@ -405,15 +424,17 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
 
   // ---- a lamp by the door
   if (s.lamp && ops.includes(door)) {
-    const p = f.p(door.u1 + 0.45 < L ? door.u1 + 0.4 : door.u0 - 0.4, 0, 0.02);
+    const offset = framedDoor ? .64 : .4;
+    const right = door.u1 + offset + .05 < L;
+    const p = f.p(right ? door.u1+offset : Math.max(.15,door.u0-offset), 0, .02);
     const ry = Math.atan2(s.out.x, s.out.y);
-    if (chance(0.84)) bracketLantern(b, p.x, 2.2, p.z, ry);
+    if (chance(0.84) || framedDoor) bracketLantern(b, p.x, framedDoor ? 2.02 : 2.2, p.z, ry);
     else torch(b, p.x, 2.4, p.z, ry);
   }
   // Pegged outriggers over street doors. Leave clear air for balconies,
   // raised landings and jetties. Only the shelter itself needs brackets.
   if(s.seed!==undefined) withStream(s.seed*13+1,()=>{
-    if(!underPassage&&!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
+    if(!s.lombard&&!underPassage&&!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
       const u=du+dw/2;
       const w=Math.min(2*u-.12,2*(L-u)-.12, R(2.32,3.47));
       if(w>1.64) shelter(acc,f,u,Math.max(2.94,doorTop+.61),w,R(.92,1.44),s.seed!);
@@ -425,7 +446,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     const seed = s.seed;
     withStream(seed * 3 + 1, () => {
       thresholds(acc,f,L,seed,[door.u0,door.u1]);
-      dressWall(acc, { f, L, lower: s.lower, upper: s.upper, lowTop, h: s.h, upFace, oneMass, holes: [...ops, ...up, ...(st ? [{ u0: st.s0, u1: st.s1, v0: 0, v1: st.hL + 1 }] : [])] }, seed);
+      dressWall(acc, { f, L, lower: s.lower, upper: s.upper, lowTop, h: s.h, upFace, oneMass, framed:s.lombard, holes: [...ops, ...up, ...(st ? [{ u0: st.s0, u1: st.s1, v0: 0, v1: st.hL + 1 }] : [])] }, seed);
       const r = rng(seed * 5 + 2);
       const wins = up.filter((o) => o !== stairDoor && o.v1 - o.v0 < 1.4);
       if (wins.length && r() < (s.street < 3.2 ? 0.45 : 0.28)) {

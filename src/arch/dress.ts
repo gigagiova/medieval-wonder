@@ -1,3 +1,4 @@
+import { upperFrame } from './lombard';
 import * as THREE from 'three';
 import type { Builder } from '../builder';
 import { jar, fuel, stroke } from './workshop';
@@ -249,6 +250,7 @@ export function cart(acc: Acc, f: Frame, u: number, w: number, r: () => number) 
 
 /** Wall dressing on a front: lacing courses of brick, render patches, joist heads. */
 export interface WallDress {
+  framed?: boolean;
   f: Frame; L: number; lower: MatName; upper: MatName; lowTop: number; h: number; upFace: number; oneMass: boolean;
   /** Openings (u0,u1,v0,v1) to keep clear. */
   holes: { u0: number; u1: number; v0: number; v1: number }[];
@@ -294,7 +296,7 @@ export function dressWall(acc: Acc, d: WallDress, seed: number) {
   }
   // A timber upper storey: a frame of posts, rails and braces filled with
   // wattle and daub (plaster), or boards with battens over the joints (wood).
-  if (!d.oneMass && d.h - d.lowTop > 1.2 && (d.upper === 'plaster' || d.upper === 'wood')) {
+  if (!d.framed && !d.oneMass && d.h - d.lowTop > 1.2 && (d.upper === 'plaster' || d.upper === 'wood')) {
     const y0 = d.lowTop + 0.02, y1 = d.h - 0.05, w = d.upFace + 0.035;
     const holesUp = d.holes.filter((o) => o.v1 > y0 + 0.2);
     const blocked = (u: number) => holesUp.some((o) => u > o.u0 - 0.12 && u < o.u1 + 0.12);
@@ -419,7 +421,7 @@ export function sideLine(c: (V2 | [number, number])[], k: number): FrontLine {
  * (flush on the wall: the wall itself is not cut), a pentice, the wall's
  * dressing, and the same street things as a front. All on its own stream.
  */
-export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1: number, m: MatName, seed: number, lamps: (p: THREE.Vector3) => void) {
+export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1: number, m: MatName, seed: number, lamps: (p: THREE.Vector3) => void, lombard=false) {
   const r = rng(seed * 19 + 7);
   const R = (a: number, b: number) => a + (b - a) * r();
   const L = fr.a.distanceTo(fr.b);
@@ -490,6 +492,7 @@ export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1:
     }
   }
   // The wall's dressing (no putlog holes: this wall is not cut, and squares stuck on it read as tiles).
+  if(lombard) upperFrame(acc,f,L,h1,h,0,holes,seed);
   dressWall(acc, { f, L, lower: m, upper: m, lowTop: h1, h, upFace: 0, oneMass: true, holes }, seed + 3);
   // Washing out of an upper window over a narrow lane.
   const up = holes.filter((o) => o.v0 > 2.5);
