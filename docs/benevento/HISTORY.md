@@ -1262,3 +1262,10 @@ retain one repaired room apiece. The other rooms lie open to the sky.
 These counts describe the reconstruction. No count of inhabitants or
 occupied properties in 700 was found. Livia and Felix are fictional.
 See [Triggio](TRIGGIO.md) for the evidence, street sources and checks.
+
+**Civitas Nova.** [Palomba (2023), §§ 5–7, figures 2–3](https://doi.org/10.4000/medievalista.6340)
+describes the reuse of earlier Roman street segments in the enlargement
+of 774. The [registered study](TRIGGIO.md#the-western-enclosure) uses
+the space between the circuits to locate the lower quarter. The western
+extension is only shown on the companion sheet. The date of present-day
+Via Bosco Lucarelli and the limits of individual insulae remain open.

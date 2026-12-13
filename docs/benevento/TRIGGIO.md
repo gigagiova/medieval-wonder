@@ -45,6 +45,74 @@ neighbour than about the date of any individual lane.
   [source review](UNDERGROUND-RESEARCH.md) for the dating limits. Modern
   basements supply no direct count of households above ground in 700.
 
+## The western enclosure
+
+[Compare the streets, the mapped circuits and the game plots](https://gigagiova.github.io/medieval-wonder/triggio.html).
+The sheet is a snapshot of game revision 7ed1174. The two GeoJSON downloads
+on it separate the interpretation of the wall circuits from the modern
+geographic reference layer.
+
+[Miriam Palomba, Medievalista 33 (2023), §§ 5–7](https://doi.org/10.4000/medievalista.6340)
+places the western extension in 774 and explicitly describes the reuse
+of stretches of Roman cardines and decumani. [Figure 2](https://journals.openedition.org/medievalista/docannexe/image/6340/img-2.jpg)
+identifies the earlier circuit. [Figure 3](https://journals.openedition.org/medievalista/docannexe/image/6340/img-3.jpg)
+shows the added line in green on a modern aerial base.
+[Figure 6](https://journals.openedition.org/medievalista/docannexe/image/6340/img-6.jpg)
+places San Modesto near the old line and assigns the male community
+to the ninth century. See § 14. The two lines enclose approximately
+12.5 ha, spanning about 650 m east to west and 396 m north to south.
+This is a useful study area for the western Roman quarter. The Roman
+city extended farther west. The game predates the enlargement by 74 years.
+
+### Registering the figure
+
+The [trace](../../tools/benevento/civitas-nova.json) records pixel positions
+from the upper left of the 1156 × 744 Figure 3. Follow the green stroke
+from its northwestern junction to its eastern junction, then return along
+the orange stroke. For each line, sample across the stroke every two pixels,
+take the median position of its colour and simplify to a one-pixel tolerance.
+The two junctions share endpoints. The line widths alone represent several
+metres on the ground. The atlas uses a new vector drawing and links to
+the original illustrations.
+
+Align mapped building outlines in the central and eastern OSM extracts
+listed in [Registration](REGISTRATION.md) to edges on the aerial base.
+Use the western extract as well. In the local rectangle x = −560 to 180 m,
+z = −270 to 205 m, select buildings by mean vertex position and hold
+out the theatre. Sample sides at least 3 m long every 1.5 m, starting
+1 m from a corner. For greyscale intensity averaged over RGB and
+smoothed with a 0.8 px Gaussian, let g be the pixel gradient and n the
+unit normal to the mapped side. Maximise mean (g · n)² / (g · g + 180)
+by fitting two offsets and independent horizontal and vertical scales.
+The horizontal scale agrees with the printed 200 m bar. Using the same
+scale vertically would shorten the registered north–south span.
+
+For local metres in the game frame, u = 434.397 + 0.589683x and
+v = 287.850 + 0.536586z. Invert each axis to reproduce the trace.
+Compare the six later wall ways listed in Registration, sampled at 1 m
+intervals along each section, with the nearest green segment. The
+mean separation is 5.1 m, the 90th percentile 8.0 m and the maximum
+11.0 m. This is an agreement check over 680 m of mapped fragments.
+It gives no dating for the masonry and no error bound for missing sections.
+The northwestern junction on Palomba’s orange line is about 61 m from
+the nearest game wall. Preserve both interpretations for review.
+
+### Implications for Triggio
+
+Run `npx tsx tools/check-civitas-nova.ts` to compare the trace with the
+current game. At 7ed1174 all 69 courtyard rows and all 13 paths fit.
+Seven rows approach within 10 m of the green stroke. The southward
+Bosco Lucarelli spur nearly touches it. Figure 3 cannot date the road
+below San Modesto or its proposed property boundaries.
+
+The comparison sheet highlights intersections of present street
+centrelines with nominal rectangular plots including yards. Ways
+100445645, 107372762, 107372771 and 107372779 intersect 15 older
+western plots. Ways 192771157 and 423501766 meet three newer rows.
+These six ways are a selected comparison. A crossing gives a reason
+to examine continuity, without establishing that the street existed
+in 700. It says nothing about walkability in the game.
+
 ## Which streets survived?
 
 The specific question remains open. A testable hypothesis in the game
