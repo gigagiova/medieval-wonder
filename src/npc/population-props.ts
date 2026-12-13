@@ -43,9 +43,12 @@ export function makeStaff(r: () => number) {
   const pts: THREE.Vector3[] = [];
   for (let k = 0; k <= 6; k++) {
     const t = k / 6;
-    pts.push(new THREE.Vector3(Math.sin(t * 5 + top * 9) * 0.012, -0.805 + t * (0.805 + top), Math.cos(t * 4 + top * 7) * 0.01));
+    // Preserve the crooked ends but leave a straight grip at the origin.
+    const y = -0.805 + t * (0.805 + top);
+    const bend = THREE.MathUtils.smoothstep(Math.abs(y), 0.22, 0.5);
+    pts.push(new THREE.Vector3(Math.sin(t * 5 + top * 9) * 0.012 * bend, y, Math.cos(t * 4 + top * 7) * 0.01 * bend));
   }
-  const shaft = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.016, 6, false);
+  const shaft = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0115, 6, false);
   const knob = at(new THREE.SphereGeometry(0.026, 8, 6), pts[6].x, pts[6].y, pts[6].z);
   const o = new THREE.Group();
   o.add(new THREE.Mesh(merge([shaft, knob]), m.ash));

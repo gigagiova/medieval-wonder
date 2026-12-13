@@ -54,6 +54,13 @@ export function hangOn(bone: THREE.Bone, boneBind: THREE.Matrix4, obj: THREE.Obj
 }
 export const placeAt = (p: THREE.Vector3, q = new THREE.Quaternion(), s = 1) => new THREE.Matrix4().compose(p, q, new THREE.Vector3(s, s, s));
 
+// A flat crown spans the closed hand. Start the bends beyond the
+// knuckles so a hanging load can swing about the fingers.
+function bail(path: number[][], radius: number, segments: number) {
+  const curve = new THREE.CatmullRomCurve3(path.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  return new THREE.TubeGeometry(curve, segments, radius, 6, false);
+}
+
 // ------------------------------------------------------------------ the monk's horn lantern
 
 export function makeLantern() {
@@ -66,7 +73,10 @@ export function makeLantern() {
     at(new THREE.SphereGeometry(0.075, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, -0.105, 0),
     at(new THREE.TorusGeometry(0.045, 0.006, 4, 14), 0, -0.07, 0, Math.PI / 2),
     at(new THREE.CylinderGeometry(0.08, 0.08, 0.02, 14), 0, -0.3, 0),
-    at(new THREE.TorusGeometry(0.045, 0.005, 4, 12, Math.PI), 0, -0.03, 0),
+    bail([
+      [-0.056, -0.062], [-0.064, 0.014], [-0.047, 0.03], [0, 0.03],
+      [0.047, 0.03], [0.064, 0.014], [0.056, -0.062],
+    ], 0.011, 16),
   ];
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
@@ -593,6 +603,24 @@ export function prepScan(root: THREE.Object3D, top = false) {
   return g;
 }
 
+// Keep the scanned bucket and its two pivots. The scan's thin, sharply
+// arched handle cuts through the knuckles, so fit a wider wooden bail
+// between the same pivots, with the origin at its crown after prepScan.
+export function handBucket(root: THREE.Object3D) {
+  const handle = root.getObjectByName('wooden_bucket_01_handle');
+  const radius = 0.0175;
+  if (handle instanceof THREE.Mesh) {
+    handle.geometry = bail([
+      [-0.165, 0], [-0.148, 0.144], [-0.117, 0.21], [-0.084, 0.224], [0, 0.224],
+      [0.084, 0.224], [0.117, 0.21], [0.148, 0.144], [0.165, 0],
+    ], radius, 22);
+    handle.material = propMats().ash;
+  }
+  const bucket = prepScan(root, true);
+  root.position.y += handle instanceof THREE.Mesh ? radius : 0.005;
+  return bucket;
+}
+
 /**
  * A lidded wicker basket for carrying over the forearm: the scanned basket
  * with its lid shut (the scan has it lying open beside it) and a bent-withy
@@ -615,8 +643,11 @@ export function makeArmBasket(scan: THREE.Object3D) {
     if (!lid) mat = m.material as THREE.Material;
     o.add(new THREE.Mesh(g, m.material));
   });
-  const arch = new THREE.CatmullRomCurve3([[-0.098, 0.19], [-0.096, 0.3], [-0.06, 0.385], [0, 0.4], [0.06, 0.385], [0.096, 0.3], [0.098, 0.19]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
-  o.add(new THREE.Mesh(new THREE.TubeGeometry(arch, 20, 0.0085, 6, false), mat ?? propMats().ash));
+  const arch = bail([
+    [-0.098, 0.19], [-0.096, 0.3], [-0.077, 0.382], [-0.05, 0.4], [0, 0.4],
+    [0.05, 0.4], [0.077, 0.382], [0.096, 0.3], [0.098, 0.19],
+  ], 0.0095, 20);
+  o.add(new THREE.Mesh(arch, mat ?? propMats().ash));
   for (const c of o.children) (c as THREE.Mesh).geometry.translate(0, -0.336, 0);
   return o;
 }

@@ -31,9 +31,11 @@ export class Rig {
   readonly skeleton: T.Skeleton;
   readonly shoulder: number;
   readonly hips = 0.918;
+  readonly hipOffset: number;
   constructor(
-    female: boolean,
-    public width: number,
+    readonly female: boolean,
+    readonly width: number,
+    readonly youth = false,
   ) {
     const add = (name: string, parent: string, x: number, y: number, z = 0) => {
       const b = new T.Bone();
@@ -45,12 +47,15 @@ export class Rig {
       this.bones[name] = b;
       this.joints.push(b);
     };
-    this.shoulder = (female ? 0.166 : 0.182) * width;
+    this.shoulder = (female ? 0.158 : 0.182) * width;
+    // Keep the joint centres, the hanging pleats and the foot solver in
+    // the same frame. Foot placement on the street remains independent.
+    this.hipOffset = female && !youth ? 0.098 : 0.091;
     add('Hips', '', 0, this.hips);
     add('Spine2', 'Hips', 0, 1.083);
     add('Neck', 'Spine2', 0, 1.439, 0.005);
     // The occipital pivot sits behind the jaw, below the ears.
-    add('Head', 'Neck', 0, (female ? 1.541 : 1.554) + 0.026, 0.009);
+    add('Head', 'Neck', 0, female ? 1.541 : 1.567, 0.02);
     for (const sign of sides) {
       const side = sideName(sign),
         x = sign * this.shoulder;
@@ -58,22 +63,27 @@ export class Rig {
       add(side + 'Mantle', 'Spine2', x, 1.393);
       add(side + 'ForeArm', side + 'Arm', x, 1.093);
       add(side + 'Hand', side + 'ForeArm', x, 0.837);
-      add(side + 'UpLeg', 'Hips', sign * 0.091, this.hips);
-      add(side + 'Leg', side + 'UpLeg', sign * 0.091, 0.496);
-      add(side + 'Foot', side + 'Leg', sign * 0.091, 0.082);
-      add(side + 'Pleat', 'Hips', sign * 0.091, 0.48);
-      add(side + 'Hem', 'Hips', sign * 0.091, 0.125);
+      add(side + 'UpLeg', 'Hips', sign * this.hipOffset, this.hips);
+      add(side + 'Leg', side + 'UpLeg', sign * this.hipOffset, 0.496);
+      add(side + 'Foot', side + 'Leg', sign * this.hipOffset, 0.082);
+      add(side + 'Pleat', 'Hips', sign * this.hipOffset, 0.48);
+      add(side + 'Hem', 'Hips', sign * this.hipOffset, 0.125);
     }
     this.root.updateMatrixWorld(true);
     this.skeleton = new T.Skeleton(this.joints);
     this.skeleton.calculateInverses();
+  }
+  // Centre of the eyes above the jaw pivot in the two portrait families.
+  // Share a stable gaze target so a nod never makes both actors nod in turn.
+  eyeLevel(kneel = 0) {
+    return this.rest.Head.y + (this.female ? 0.054 : 0.048) + (this.youth ? 0.007 : 0) - 0.443 * kneel;
   }
   measure() {
     const lift = this.rest.Head.y - 0.026 - 1.533;
     return {
       bone: (s: string) => this.rest[s].clone(),
       head: {
-        c: vec(0, 1.608 + lift, 0.02),
+        c: vec(0, 1.608 + lift, this.rest.Head.z + 0.011),
         rx: 0.086,
         rz: 0.108,
         top: 1.722 + lift,
@@ -101,7 +111,7 @@ function step(phase: number, length: number) {
 export class Movement {
   // Optional acting direction. Applied before the rig's joint filters,
   // hand articulation, sleeve deformation and shoulder-cloth simulation.
-  direction?: {open:number, reach:number, lift:number, bow:number, hand:number, grip:number};
+  direction?: { open: number; reach: number; lift: number; bow: number; hand: number; grip: number; tension?: number };
   weights = neutral();
   phase: number;
   time: number;
@@ -110,6 +120,12 @@ export class Movement {
   headPitch = 0;
   mouth = 0;
   brow = 0;
+  round = 0;
+  response = 0;
+  private attention = 0;
+  private fixation: number;
+  private glanceX = 0;
+  private glanceY = 0;
   gazeX = 0;
   gazeY = 0;
   readonly fingers = [0.15, 0.15];
@@ -154,6 +170,7 @@ export class Movement {
     this.speechIndex = Math.floor(seed * 3);
     this.phase = seed;
     this.time = seed * 23;
+    this.fixation = 0.26 + 1.24 * this.carriage;
   }
   tick(
     dt: number,
@@ -228,30 +245,48 @@ export class Movement {
     const settle = 0.68 * sin(0.71 * t) + 0.32 * sin(1.04 * t - 0.73);
     const shift = rest * (0.024 * settle + 0.022 * (style - 0.5)) + 0.01 * lead * emphasis - 0.085 * move(3);
     const sway = gaitWeight * sample('sway') + shift;
-    this.brow = speech * (line.draw + 0.58 * line.lift - 0.64 * line.nod) + 0.14 * settle;
-    this.mouth =
-      speech * line.words * clamp(0.52 + 0.33 * sin(17 * g) + 0.23 * sin(26 * g) + 0.17 * sin(9 * g), 0, 1);
     const glance = eye ? Math.atan2(eye.x - pos.x, eye.z - pos.z) - yaw : look;
     const angle = Math.atan2(sin(glance), cos(glance));
-    const watch = eye && Math.abs(angle) < 1.67;
+    const watch = eye && Math.abs(angle) < 1.67 ? eye : null;
     const aim = watch ? angle : look + 0.17 * this.steer + 0.085 * settle + 0.066 * sin(0.84 * t + 1.3);
-    const pitch = watch ? Math.atan2(pos.y + 1.59 * scale - eye!.y, hypot(eye!.x - pos.x, eye!.z - pos.z)) : 0;
-    // Eyes find the speaker first, then recenter as the head catches up.
-    const glanceBias = watch ? 0.25 : 0.72;
-    this.gazeX = mix(
-      this.gazeX,
-      clamp(
-        (aim - this.headYaw) * 9 + glanceBias * Math.tanh(4 * sin(2.71 * t) + 3 * sin(0.8 * t)) - move(6) * 4,
-        -3.6,
-        3.6,
-      ),
-      1 - exp(-dt * 32),
+    const pitch = watch
+      ? Math.atan2(pos.y + rig.eyeLevel(kneel) * scale - watch.y, hypot(watch.x - pos.x, watch.z - pos.z))
+      : 0;
+    // Acknowledgement on meeting someone's eye. A new line draws the
+    // brows up first, then the cheeks engage as the speaker settles.
+    this.attention = mix(this.attention, watch ? 1 : 0, 1 - exp(-dt * (2.5 + 3.8 * this.voice)));
+    const notice = watch ? 4 * this.attention * (1 - this.attention) : 0;
+    const tension = this.direction?.tension ?? 0;
+    this.brow = this.follow.get(
+      20,
+      speech * (0.68 * line.draw + 0.38 * line.lift - 0.57 * line.nod) +
+        listen * (0.53 * notice - 1.3 * take.listen(5)) +
+        0.11 * settle + 0.23 * tension,
+      29,
+      dt,
     );
-    this.gazeY = mix(
-      this.gazeY,
-      clamp((this.headPitch - pitch) * 7 + move(5) * 3, -1.55, 1.55),
-      1 - exp(-dt * 24),
+    this.response = this.follow.get(
+      21,
+      talk * (0.66 * line.out + 0.33 * line.answer - 0.24 * line.draw) +
+        listen * (0.48 * this.attention + 0.38 * notice + 1.15 * take.listen(7)) - 0.91 * tension,
+      13,
+      dt,
     );
+    // Vowel shapes have a separate rhythm. The lips anticipate the
+    // opening of the jaw and come together between bursts of speech.
+    const syllable = g * (17 + this.voice * 5) + 0.67 * sin(8 * g + this.speechIndex);
+    const words = speech * line.words;
+    const opening = words * smooth(0.53 + 0.42 * sin(syllable) + 0.21 * sin(1.6 * syllable));
+    this.mouth = this.follow.get(3, opening, 46, dt);
+    this.round = words * smooth(0.34 + 0.65 * sin(0.61 * syllable + 0.87));
+    // Held fixations separated by short saccades (Lee et al., Eyes Alive,
+    // SIGGRAPH 2002). Smaller shifts between eyes and mouth in conversation.
+    this.fixation -= dt;
+    if (this.fixation <= 0) {
+      this.fixation = 0.43 + 0.24 * this.voice + 0.49 * (1 + sin(t * 5.37));
+      this.glanceX = sin(t * 7.81);
+      this.glanceY = cos(t * 3.19);
+    }
     this.headYaw = mix(this.headYaw, clamp(aim, -0.88, 0.88), 1 - exp(-dt * 6));
     this.headPitch = mix(this.headPitch, clamp(pitch, -0.34, 0.38), 1 - exp(-dt * 5));
     const feet = sides.map((s, i) => {
@@ -284,7 +319,7 @@ export class Movement {
     const twist = sample('hipYaw') * gaitWeight + 0.054 * rest * settle - 0.052 * emphasis * lead + 0.38 * move(4);
     const roll = sample('hipRoll') * 0.46 * gaitWeight - 0.84 * shift;
     const offsets = feet.map(({ x, z }, i) => {
-      const hipX = 0.091 * sides[i];
+      const hipX = rig.hipOffset * sides[i];
       return {
         x: x - sway - hipX * cos(twist) * cos(roll),
         y: hipX * sin(roll),
@@ -332,30 +367,50 @@ export class Movement {
     const lean = this.follow.get(2, forwardLean, 29, dt);
     b.Spine2.position.z = 0.058 * lean;
     b.Spine2.rotation.set(lean, chestYaw - twist, bank - roll, 'YXZ');
-    b.Neck.rotation.set(-0.28 * lean + 0.024 * speech * line.nod, 0.27 * (this.headYaw - chestYaw), -0.3 * bank);
-    b.Head.rotation.set(
+    // The skull leads a turn. Lower cervical joints take up a share of
+    // all three rotations over the following frames, keeping gaze steady.
+    const nod =
       load *
-        (0.042 +
-          this.headPitch +
-          0.05 * speech * line.nod +
-          0.78 * move(5) +
-          0.026 * sin(t * 1.48) +
-          0.016 * breath) -
-        0.59 * lean +
-        0.28 * kneel,
-      0.69 * (this.headYaw - chestYaw) + 0.044 * sin(t * 1.53) + 0.07 * intent + 0.61 * move(6),
-      load * (0.041 * settle - 0.047 * intent + 0.63 * move(7)) - 0.52 * bank,
+      ((0.052 + 0.052 * this.voice) * speech * line.nod -
+        0.036 * notice * listen +
+        (0.65 - 0.15 * this.attention) * move(5));
+    const tilt = load * (0.035 * settle - 0.054 * intent + 0.72 * move(7));
+    const swivel = this.headYaw - chestYaw + 0.07 * intent + 0.54 * move(6);
+    const neck = b.Neck.rotation;
+    neck.set(
+      this.follow.get(22, 0.32 * (load * this.headPitch + nod - lean), 21, dt),
+      this.follow.get(23, 0.37 * swivel, 19, dt),
+      0.38 * tilt - 0.3 * bank,
+      'YXZ',
+    );
+    b.Head.rotation.set(
+      load * (0.049 + this.headPitch + 0.019 * breath) + nod - 0.87 * lean + 0.28 * kneel - neck.x,
+      swivel - neck.y,
+      tilt - 0.82 * bank - neck.z,
+      'YXZ',
     );
     // A deep bow comes from the trunk. Leave room below the mandible
     // as a nod, gaze and recorded performance add up during speech.
     const pitchDown = b.Head.rotation.x + b.Neck.rotation.x;
     const limit = 0.185 - 0.043 * Math.abs(b.Head.rotation.y);
-    if (pitchDown > limit) {
+    // Keep the chin from tipping back when an upward look coincides
+    // with a backward lean in the listening take. The eyes finish the look.
+    if (pitchDown < -0.16) {
+      const extra = -0.16 - pitchDown;
+      b.Head.rotation.x += extra - 0.11 * Math.tanh(extra / 0.11);
+    } else if (pitchDown > limit) {
       const extra = pitchDown - limit;
       const transfer = extra - 0.056 * Math.tanh(extra / 0.056);
       b.Head.rotation.x -= transfer;
       b.Spine2.rotation.x += 0.48 * transfer;
     }
+    // Subtract the actual nod and turn from the eye target in radians.
+    // The painted iris travels on a shell of about 11 mm radius.
+    const dx = aim - (chestYaw + neck.y + b.Head.rotation.y);
+    const dy = b.Spine2.rotation.x + neck.x + b.Head.rotation.x - pitch;
+    const focus = this.attention;
+    this.gazeX = mix(this.gazeX, clamp(11 * dx + (1.4 - focus) * this.glanceX, -4, 4), 1 - exp(-dt * 32));
+    this.gazeY = mix(this.gazeY, clamp(7.5 * dy + 0.43 * this.glanceY - 0.28, -1.7, 1.55), 1 - exp(-dt * 29));
     for (const s of sides) {
       const side = sideName(s),
         i = s < 0 ? 0 : 1,
@@ -426,19 +481,21 @@ export class Movement {
       let curl = 0.17 + 0.064 * style + 0.037 * sin(t * 1.92 + s) + sweep * (0.048 + 0.14 * bendArm);
       if (laden) {
         a =
-          (carry ? 0.023 : lamp ? -0.19 : -0.085) -
+          (carry ? 0.023 : lamp ? -0.39 : -0.085) -
           0.6 * lean +
           sweep * pitch * (carry ? 0.41 : 0.24) +
           0.035 * quiet -
           0.071 * emphasis;
         flex =
-          (carry ? 0.186 : lamp ? 1.16 : 1.41) +
+          (carry ? 0.186 : lamp ? 0.265 : 1.41) +
           sweep * bendArm * (carry ? 0.26 : 0.38) +
           0.038 * breath +
           0.068 * emphasis;
         spread = (carry ? 0.36 : 0.235) + 0.024 * quiet + s * outward * sweep * 0.35;
-        wrist = carry ? 0.12 : -0.04;
-        curl = 0.975;
+        // A hanging bail runs across a horizontal fist. Reach with the
+        // shoulder and keep the forearm low enough for the wrist to follow.
+        wrist = carry ? -0.07 : lamp ? 0.38 : -0.27;
+        curl = 1;
       } else {
         a += 0.14 * draw - 0.29 * reach - 0.25 * offer - 0.21 * bless * reach;
         if (inwardGesture) a -= 0.25 * lift;
@@ -456,7 +513,10 @@ export class Movement {
       // clearance over the cowl and restrain a loaded hand independently.
       const channel = i ? 12 : 8;
       const sideMotion = take.speak(channel + 1);
-      const action = acting * (laden ? 0.09 : s === lead ? 1 : 0.73 + 0.18 * line.answer);
+      const cue = this.direction;
+      const directed = cue && !laden && (cue.hand === 0 || cue.hand === s);
+      const grasp = directed ? cue.grip : 0;
+      const action = acting * (laden ? 0.09 : mix(s === lead ? 1 : 0.73 + 0.18 * line.answer, 0.15, grasp));
       arm.position.y += 0.013 * move(1) * s + 0.012 * action * sideMotion;
       arm.position.z += 0.014 * action;
       if (!laden) {
@@ -480,14 +540,12 @@ export class Movement {
         a += perform(channel) * 0.13;
         flex += 0.08 * perform(channel + 2);
       }
-      const cue=this.direction;
-      if(cue && !laden && (cue.hand===0 || cue.hand===s)){
-        a -= .53*cue.reach + .24*cue.lift;
-        spread += .45*cue.open;
+      if (directed) {
+        a -= 0.53 * cue.reach + 0.24 * cue.lift;
+        spread += 0.45 * cue.open;
         flex = mix(flex, 1.56, cue.lift);
-        spin = mix(spin, -.26*s, cue.lift);
-        palm += .72*cue.open;
-        curl = mix(curl,.95,cue.grip);
+        spin = mix(spin, -0.26 * s, cue.lift);
+        palm += 0.72 * cue.open;
       }
       const base = 4 + 8 * i;
       a = this.follow.get(base, a, 38, dt);
@@ -502,7 +560,8 @@ export class Movement {
       const cloth = b[side + 'Mantle'];
       cloth.position.copy(arm.position);
       cloth.rotation.set(a < 0 ? a * 1.13 : a * 0.68, 0, s * spread, 'ZXY');
-      this.fingers[i] = clamp(curl, 0.015, 0.975);
+      // A prop is present from the very first frame of a directed scene.
+      this.fingers[i] = laden ? 1 : mix(clamp(curl, 0.015, 1), 1, grasp);
       // Distribute rotation about the upper arm, keeping sleeve caps
       // beneath the shoulder cloth even when the palm turns upwards.
       arm.rotation.set(a, spin * 0.25, s * spread, 'ZXY');

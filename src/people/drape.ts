@@ -13,6 +13,9 @@ export interface Panel {
   apron?: { start: number; first: number; width: number };
 }
 
+// The fitted sleeves and the mantle's collision capsules share a scale.
+export const sleeveFit = (rig: Rig) => (rig.female ? 0.91 : 1);
+
 const h = 1 / 60;
 const vectors = (n: number) => Array.from({ length: n }, () => vec());
 const diff = vec(),
@@ -113,7 +116,8 @@ class Pose {
         elbow = id(side + 'ForeArm');
       this.shoes.push(new Shoe(id(side + 'Foot')));
       this.legs.push(new Capsule(id(side + 'UpLeg'), knee, 0.084), new Capsule(knee, id(side + 'Foot'), 0.081, true));
-      this.arms.push(new Capsule(id(side + 'Arm'), elbow, 0.083), new Capsule(elbow, id(side + 'Hand'), 0.078));
+      const fit = sleeveFit(rig);
+      this.arms.push(new Capsule(id(side + 'Arm'), elbow, 0.083 * fit), new Capsule(elbow, id(side + 'Hand'), 0.078 * fit));
     }
   }
   read() {

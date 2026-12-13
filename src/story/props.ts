@@ -1,28 +1,30 @@
 import * as T from 'three';
 import type { Resident } from '../people/resident';
+import { gripPoint, levelGrip, localGrip, localGripAxis } from '../people/grip';
 
 export function cup(bishop: Resident) {
-  // Hollow hammered cup with a rolled lip and short stem, parented to the left fist.
+  // Radius and height in mm from the grip. Leave the full width of the
+  // curled fingers and thumb between the foot and the bowl.
   const profile = [
-    [0, 0],
-    [45, 0],
-    [49, 3],
-    [45, 7],
-    [15, 13],
-    [9, 20],
-    [9, 43],
-    [16, 48],
-    [14, 57],
-    [36, 63],
-    [56, 82],
-    [64, 112],
-    [68, 137],
-    [66, 141],
-    [63, 140],
-    [60, 115],
-    [52, 86],
-    [31, 68],
-    [0, 66],
+    [0, -68],
+    [45, -68],
+    [49, -65],
+    [45, -61],
+    [15, -55],
+    [10.2, -48],
+    [10.2, 48],
+    [16, 53],
+    [14, 62],
+    [36, 68],
+    [56, 87],
+    [64, 117],
+    [68, 142],
+    [66, 146],
+    [63, 145],
+    [60, 120],
+    [52, 91],
+    [31, 73],
+    [0, 71],
   ];
   const bowl = new T.Mesh(
     new T.LatheGeometry(
@@ -31,16 +33,15 @@ export function cup(bishop: Resident) {
     ),
     new T.MeshStandardMaterial({ color: 0xe6ad56, roughness: 0.43, metalness: 0.42 }),
   );
-  const hand = bishop.rig.bones.LeftHand;
-  const point = new T.Vector3();
-  bishop.group.add(bowl);
+  const axis = new T.Vector3(0, 1, 0);
+  localGrip(bishop.handSize, 1, bowl.position);
+  bowl.quaternion.setFromUnitVectors(axis, localGripAxis);
+  bishop.rig.bones.LeftHand.add(bowl);
   return {
     tick() {
-      hand.updateWorldMatrix(true, false);
-      point.set(-0.014, -0.081, 0.012).applyMatrix4(hand.matrixWorld);
-      bowl.position.copy(bishop.group.worldToLocal(point));
-      bowl.position.y -= 0.043;
-      bowl.rotation.z = 0.056 * Math.sin(bishop.motion.time);
+      // The wrist levels the cup. Its stem never pivots through the fingers.
+      axis.set(-0.056 * Math.sin(bishop.motion.time), 1, 0).applyQuaternion(bishop.group.quaternion);
+      levelGrip(bishop, 1, axis);
     },
     dispose() {
       bowl.material.dispose();
@@ -50,7 +51,13 @@ export function cup(bishop: Resident) {
   };
 }
 
-// A continuous tube with its three control points attached to animated palms.
+// The outer women reach across with their palms facing the strand.
+// The woman in the middle already carries the lamp on her right.
+export function yarnHand(i: number): -1 | 1 {
+  return i === 1 ? -1 : 1;
+}
+
+// A continuous tube with its three control points pinched between finger and thumb.
 // Reuse the vertex buffer as the thread sags, tightens and rises with each pull.
 export function yarn(scene: T.Scene, company: Resident[]) {
   const count = 32,
@@ -70,28 +77,53 @@ export function yarn(scene: T.Scene, company: Resident[]) {
   );
   thread.frustumCulled = false;
   scene.add(thread);
-  const points = [1, 0, 2].map((i) => ({
-    joint: company[i].rig.bones[i === 2 ? 'RightHand' : 'LeftHand'],
-    v: new T.Vector3(),
-  }));
-  const v = new T.Vector3();
+  const path = Array.from({ length: count + 1 }, () => new T.Vector3());
+  const centre = company[0],
+    hand = centre.rig.bones.LeftHand;
+  const mid = count / 2;
+  const span = (start: number, end: number) => {
+    const a = path[start],
+      b = path[end];
+    const sag = Math.max(0.02, 0.21 - 0.16 * a.distanceTo(b));
+    for (let n = start + 1; n < end; n++) {
+      const f = (n - start) / (end - start);
+      path[n].lerpVectors(a, b, f).y -= 4 * sag * f * (1 - f);
+    }
+  };
+  const tangent = new T.Vector3(),
+    across = new T.Vector3(),
+    normal = new T.Vector3();
+  const ring = Array.from({ length: sides }, (_, s) => {
+    const phase = (s * Math.PI * 2) / sides;
+    return new T.Vector2(0.005 * Math.cos(phase), 0.005 * Math.sin(phase));
+  });
   return {
     tick() {
-      for (const { joint, v } of points) {
-        joint.updateWorldMatrix(true, false);
-        v.set(0, -0.078, 0.01).applyMatrix4(joint.matrixWorld);
-      }
+      gripPoint(company[1], yarnHand(1), path[0], 'pinch');
+      gripPoint(centre, yarnHand(0), path[mid], 'pinch');
+      gripPoint(company[2], yarnHand(2), path[count], 'pinch');
+      // The far end passes under the curled fingers before crossing to
+      // the third woman. A straight line from the pinch cuts the palm.
+      path[mid + 1].set(-0.055, -0.106, -0.012).multiplyScalar(centre.handSize).applyMatrix4(hand.matrixWorld);
+      path[mid + 2].set(-0.04, -0.098, -0.05).multiplyScalar(centre.handSize).applyMatrix4(hand.matrixWorld);
+      span(0, mid);
+      span(mid + 2, count);
       for (let n = 0; n <= count; n++) {
-        const k = n < count / 2 ? 0 : 1,
-          f = (n * 2) / count - k;
-        const a = points[k].v,
-          b = points[k + 1].v;
-        v.lerpVectors(a, b, f);
-        const sag = Math.max(0.02, 0.21 - 0.16 * a.distanceTo(b));
-        v.y -= 4 * sag * f * (1 - f);
+        const v = path[n];
+        // Project the preceding ring's normal onto the next section.
+        // This avoids twisting the wool as it bends down the fingers.
+        tangent.subVectors(path[Math.min(n + 1, count)], path[Math.max(n - 1, 0)]);
+        if (n === 0) normal.set(-tangent.z, 0, tangent.x);
+        across.crossVectors(normal, tangent).normalize();
+        normal.crossVectors(tangent, across).normalize();
         for (let s = 0; s < sides; s++) {
-          const phase = (s * Math.PI * 2) / sides;
-          pos.setXYZ(n * sides + s, v.x, v.y + 0.005 * Math.cos(phase), v.z + 0.005 * Math.sin(phase));
+          const { x, y } = ring[s];
+          pos.setXYZ(
+            n * sides + s,
+            v.x + x * across.x + y * normal.x,
+            v.y + x * across.y,
+            v.z + x * across.z + y * normal.z,
+          );
         }
       }
       pos.needsUpdate = true;
@@ -105,8 +137,7 @@ export function yarn(scene: T.Scene, company: Resident[]) {
   };
 }
 
-// A single curled membrane. The thumb pins the outside margin while the
-// bottom hangs under gravity, independent of the wrist's speech gestures.
+// A single curled membrane, pinched on the right margin by Sabbatius's name.
 export function roll(clerk: Resident, corrected: () => boolean) {
   const sheet = document.createElement('canvas');
   sheet.width = 192;
@@ -136,22 +167,29 @@ export function roll(clerk: Resident, corrected: () => boolean) {
   }
   const ink = new T.CanvasTexture(sheet);
   ink.colorSpace = T.SRGBColorSpace;
-  const geo = new T.PlaneGeometry(1, 1, 6, 14);
+  const cols = 6,
+    rows = 24,
+    pinRow = 7;
+  const geo = new T.PlaneGeometry(1, 1, cols, rows);
   const { position, uv } = geo.attributes;
   for (let i = 0; i < position.count; i++) {
-    const u = uv.getX(i),
+    // Concentrate columns at the folded margin. One vertex sits exactly
+    // between the pads, 5 mm from the right edge on the disputed line.
+    const u = 1 - (1 - uv.getX(i)) ** 2,
       v = uv.getY(i);
-    position.setXYZ(
-      i,
-      0.184 * (u - 0.91) + 0.003 * Math.sin(7 * v),
-      0.243 * (v - 0.74) + 0.005 * Math.sin(5 * u + v),
-      0.014 * Math.sin(4 * u) + 0.028 * Math.exp(-14 * v) + 0.012 * Math.exp(17 * (v - 1)),
-    );
+    uv.setX(i, u);
+    const x = 0.184 * (u - 1 + 1 / cols ** 2),
+      y = 0.243 * (v - 1 + pinRow / rows);
+    // The lower edge bends farther out to clear the remaining fingers.
+    const fold = -0.0025 * Math.tanh(x / 0.008) - (y < 0 ? 0.014 : 0.01) * Math.tanh(y / 0.016);
+    const curl = 0.013 * Math.sin(24 * x) ** 2 + 0.028 * (1 - v) ** 14;
+    position.setXYZ(i, x, y, fold + curl);
   }
   geo.computeVertexNormals();
   const page = new T.Mesh(geo, new T.MeshStandardMaterial({ map: ink, roughness: 1, side: T.DoubleSide }));
-  const hand = clerk.rig.bones.LeftHand;
-  clerk.group.add(page);
+  localGrip(clerk.handSize, 1, page.position, 'pinch');
+  page.rotation.set(Math.PI / 2, 0, -0.37);
+  clerk.rig.bones.LeftHand.add(page);
   let struck = false;
   return {
     tick() {
@@ -165,10 +203,7 @@ export function roll(clerk: Resident, corrected: () => boolean) {
         pen.stroke();
         ink.needsUpdate = true;
       }
-      hand.updateWorldMatrix(true, false);
-      page.position.set(-0.014, -0.081, 0.012).applyMatrix4(hand.matrixWorld);
-      clerk.group.worldToLocal(page.position);
-      page.rotation.set(-0.3, 0.18, -0.13 + 0.045 * Math.sin(clerk.motion.time * 2));
+      levelGrip(clerk, 1);
     },
     dispose() {
       page.removeFromParent();

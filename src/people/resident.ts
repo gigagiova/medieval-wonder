@@ -1,5 +1,6 @@
 import { SculptedPortrait, families, loadPortraits } from './ansprand';
 import { Swing } from './performance';
+import { gripAxis, levelGrip, localGrip } from './grip';
 import { paint } from './paint';
 import * as T from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -16,6 +17,8 @@ import * as Props from '../npc/props';
 import type { Lamp } from '../builder';
 
 const meshes = new Map<string, T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>>();
+const axis = vec();
+const up = vec(0, 1, 0);
 const sharedGeometry = new WeakSet<T.BufferGeometry>();
 type Load = (url: string) => Promise<GLTF>;
 type Goods = Partial<Record<'jar' | 'basket' | 'bucket', T.Object3D>>;
@@ -42,7 +45,7 @@ export async function loadResidents(get: Load, assets = residentAssets()) {
   ]);
   const load = async (key: keyof Goods, name: string) => {
     const g = await get('./models/npc/' + name + '_lo.json');
-    goods[key] = Props.prepScan(g.scene, key !== 'jar');
+    goods[key] = key === 'bucket' ? Props.handBucket(g.scene) : Props.prepScan(g.scene, key !== 'jar');
     goods[key]!.traverse((x) => {
       if (x instanceof T.Mesh) sharedGeometry.add(x.geometry);
     });
@@ -55,8 +58,8 @@ export async function loadResidents(get: Load, assets = residentAssets()) {
 }
 
 const pick = <T>(r: () => number, values: T[]) => values[Math.floor(r() * values.length)];
-export function facesFor(sex: string) {
-  return sex === 'woman' ? families.slice(3) : families.slice(0, 3);
+export function facesFor(sex: OutfitDef['sex']) {
+  return families[sex].slice();
 }
 
 export class Resident {
@@ -83,7 +86,8 @@ export class Resident {
   private readonly held = new T.Group();
   private readonly hands: T.Mesh[] = [];
   private readonly jar: T.Object3D | null = null;
-  private readonly grip = vec(0.025, -0.08, -0.004);
+  readonly handSize: number;
+  private readonly grip: T.Vector3;
   private readonly ownMaterials: T.Material[] = [];
   private updateDetail: (distance: number) => void;
   private blinkTime: number;
@@ -109,6 +113,7 @@ export class Resident {
     portrait: string,
   ) {
     const female = outfit.sex === 'woman',
+      youth = !!persona.headScale,
       monk = !!outfit.spec.scapular;
     const long = outfit.spec.hem === 'ankle';
     const seed = rnd();
@@ -116,9 +121,12 @@ export class Resident {
     this.lines = persona.lines ?? LINES[role];
     this.line = Math.floor(rnd() * this.lines.length);
     this.title = persona.title ?? TITLE[role];
-    this.scale = (female ? 0.935 : 0.99) * (persona.scale ?? 0.966 + rnd() * 0.068);
+    // Centre the adult variation on roughly 1.58 m and 1.72 m. Children
+    // already carry age-specific stature and head proportions in their look.
+    const stature = female ? (youth ? 0.935 : 0.91) : 0.99;
+    this.scale = stature * (persona.scale ?? 0.966 + rnd() * 0.068);
     const width = 0.942 + rnd() * 0.115;
-    const rig = (this.rig = new Rig(female, width)),
+    const rig = (this.rig = new Rig(female, width, youth)),
       bones = rig.bones;
     this.body = rig.root;
     this.group.add(this.body);
@@ -159,7 +167,6 @@ export class Resident {
             ? 0x9d8766
             : 0x756147;
     const { mesh, belt, updateDetail, fastening, drape } = tailor(rig, {
-      female,
       monk,
       long,
       mantle: !!outfit.spec.cape || (monk && !!outfit.spec.hood),
@@ -183,20 +190,14 @@ export class Resident {
     const tone = new T.Color()
       .setRGB(1.04 - 0.09 * tan, 1 - 0.105 * tan + 0.035 * (skin?.olive ?? 0), 0.985 - 0.15 * tan)
       .multiplyScalar(skin?.light ?? 1);
-    this.blinkTime = 1.2 + 4 * seed;
-    const youth = !!persona.headScale;
+    this.blinkTime = 1.2 + 4 * ((seed + 0.131 * this.motion.time) % 1);
     const years = persona.grey ?? (portrait === 'm_elder' ? 0.35 : 0);
-    const family = persona.ansprand
-      ? 'ansprand'
-      : monk
-        ? 'monk'
-        : youth
-          ? female
-            ? 'w_young'
-            : 'm_young'
-          : years > 0.72 && !female
-            ? 'm_elder'
-            : portrait;
+    const choices = families[outfit.sex];
+    let family = choices.includes(portrait) ? portrait : choices[0];
+    if (youth) family = female ? 'w_young' : 'm_young';
+    else if (!female && persona.ansprand) family = 'ansprand';
+    else if (!female && monk) family = 'monk';
+    else if (years > 0.72) family = female ? 'w_mid' : 'm_elder';
     const hair = new T.Color(persona.hair ?? [0x493027, 0x693629, 0x372522, 0x674536][Math.floor(seed * 4)])
       .multiplyScalar(1.72)
       .lerp(new T.Color(0xb6a696), years * 0.87);
@@ -226,12 +227,12 @@ export class Resident {
     paint(mesh.material, 'wool');
     paint(palm, 'skin');
     this.ownMaterials.push(palm);
+    const size = (this.handSize = female ? 0.91 : 1);
+    this.grip = localGrip(size, -1, vec());
     for (const s of sides) {
       const m = new T.Mesh(hand.geometry, palm);
-      const size = female ? 0.91 : 1;
-      if (s < 0) this.grip.multiplyScalar(size);
       m.scale.set(s * size, size, size);
-      m.morphTargetInfluences![0] = s < 0 && (carry || vertical) ? 0.975 : 0.065 + seed * 0.092;
+      m.morphTargetInfluences![0] = s < 0 && (carry || vertical) ? 1 : 0.065 + seed * 0.092;
       this.hands.push(m);
       bones[sideName(s) + 'Hand'].add(m);
     }
@@ -267,12 +268,14 @@ export class Resident {
     if (gear.jar && goods.jar) {
       this.jar = Props.makeHeadJar(goods.jar);
       // The carrying pad sits just under the crown of the gathered hair.
-      this.jar.position.y = 1.744 - rig.rest.Head.y;
+      this.jar.position.y = measure.head.top + 0.014 - rig.rest.Head.y;
       bones.Head.add(this.jar);
     }
     this.lamp = null;
     if (gear.lantern) {
       const lantern = Props.makeLantern();
+      lantern.group.rotation.y = Math.PI / 2;
+      lantern.group.position.y = -0.03;
       this.held.add(lantern.group);
       this.ownMaterials.push(lantern.light.material);
       this.lamp = { pos: vec(), color: new T.Color(1, 0.5, 0.18), intensity: 0.45, under: false, seed: seed * 50 };
@@ -285,7 +288,7 @@ export class Resident {
       const obj = Props.makeArmBasket(goods.basket);
       obj.scale.setScalar(1.06);
       obj.rotation.y = Math.PI / 2;
-      obj.position.y = -0.068;
+      obj.position.y = -0.064 * obj.scale.y;
       this.held.add(obj);
     } else if (vertical) {
       this.held.add(gear.staff ? makeStaff(rnd) : Props.makeSpear());
@@ -346,21 +349,28 @@ export class Resident {
     }
     if (!this.held.children.length) return;
     const hand = bones.RightHand;
-    hand.updateWorldMatrix(true, false);
-    this.held.position.copy(this.grip).applyMatrix4(hand.matrixWorld);
-    this.group.worldToLocal(this.held.position);
     if (this.swing) {
-      const length = this.lamp ? 0.2 : 0.31;
+      // Take the heading from the fist. Swing about the handle centre
+      // and let the wrist follow the small pitch of the moving bail.
+      gripAxis(this, -1, axis).applyAxisAngle(up, -this.yaw);
+      this.group.worldToLocal(this.held.position.copy(this.grip).applyMatrix4(hand.matrixWorld));
+      const length = this.lamp ? 0.23 : 0.31;
       const t = this.carryTime;
       this.held.rotation.set(
         -this.swing[0].step(this.held.position.z, t, length),
-        0.12 * hand.rotation.y,
+        Math.atan2(axis.x, axis.z),
         this.swing[1].step(this.held.position.x, t, length),
+        'YXZ',
       );
+      axis.set(0, 0, 1).applyQuaternion(this.held.quaternion).applyAxisAngle(up, this.yaw);
+      levelGrip(this, -1, axis);
+    } else {
+      levelGrip(this, -1);
     }
+    this.group.worldToLocal(hand.localToWorld(this.held.position.copy(this.grip)));
     if (this.lamp) {
       this.held.updateWorldMatrix(true, false);
-      this.lamp.pos.set(0, -0.198, 0).applyMatrix4(this.held.matrixWorld);
+      this.lamp.pos.set(0, -0.23, 0).applyMatrix4(this.held.matrixWorld);
     }
   }
   dispose() {

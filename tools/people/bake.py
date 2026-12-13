@@ -395,6 +395,15 @@ def hand():
     mat = np.eye(3)
     off = np.zeros(3)
     trans = {}
+    # First rotate each ray towards the handle, then flex the three
+    # joints. The rest scan already has bent fingers. These angles leave
+    # a 20 mm channel through the fist (see src/people/grip.ts).
+    fingers = {
+        "Index": (-3, -9, -35, -59, -33),
+        "Middle": (3.5, 13, -44, -68, -36),
+        "Ring": (8, 19, -43, -61, -33),
+        "Pinky": (11, 24, -27, -52, -35),
+    }
     for i, name in enumerate(b):
         if not name.startswith("LeftHand") or name == "LeftHand":
             continue
@@ -403,12 +412,17 @@ def hand():
             off = np.zeros(3)
         p = (b[name] - origin) @ basis
         angle = int(name[-1]) - 1
-        # Each digit converges towards the centre of the palm.
-        if not angle:
-            off[2] = dict(Index=-0.008, Middle=-0.001, Pinky=0.010, Ring=0.005, Thumb=0)[name[8:-1]]
-        euler = ([0, 0, -52], [0, 0, -74], [0, 0, -41])[angle]
         if "Thumb" in name:
-            euler = ([20, -22, -7], [28, -8, 15], [22, 0, 8])[angle]
+            # Oppose the index pad without cutting across the channel.
+            euler = ([18, -14, -7], [17, -10, -12], [18, 0, 7])[angle]
+        else:
+            # Gather the fingers along the tilted handle, preserving
+            # the radial clearance as the gaps between digits close.
+            shift_mm, fan, *flex = fingers[name[8:-1]]
+            if not angle:
+                off[2] = shift_mm * 0.001
+                off[1] = -0.24 * off[2]
+            euler = [0, fan if not angle else 0, flex[angle]]
         rot = Rotation.from_euler("xyz", euler, degrees=True).as_matrix()
         off = off + mat @ (p - rot @ p)
         mat = mat @ rot

@@ -2,6 +2,33 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Shoulders, faces and grips
+
+Each pair shows the earlier version (ec06889) on the left and the revision on the right. These are the game's 3D characters in studio light. The comparison keeps the cast, camera and animation times fixed. Hand close-ups follow the wrist. The side view isolates the neck adjustment, and the facial sequence samples five moments from listening through speech.
+
+![Spinner, abbess and guard walking](motion-walk.webp)
+![Spinner and Natan raising their arms](motion-sleeve.webp)
+![Turning in profile](motion-side.webp)
+![Five frames of the spinner, abbess, Natan and Ansprand](motion-expression.webp)
+![Lamp bearer and spinners at the river](motion-water.webp)
+
+| Prop | Earlier and revised |
+| --- | --- |
+| Lamp | ![Lamp loop](motion-lamp.webp) |
+| Basket | ![Bent wicker](motion-basket.webp) |
+| Bishop’s cup | ![Stem between the fingers](motion-cup.webp) |
+| Paulus’s list | ![Pinched edge](motion-roll.webp) |
+
+The cuts vary the distance between the shoulders, width of the ribcage, waist, hips and sleeve circumference independently. The average dressed shoulder span across sampled adult roles is about 40 cm for women and 49 cm for men in plain tunics, 42 cm and 52 cm with mantles. These are artistic choices. Children retain their own proportions. The hips, legs and skirt now use the same joint spacing as the walking solver.
+
+A rounded armhole joins the sleeve to the tunic. Both loops share skin weights and normals at the seam. Coarser garments retain matching stitches. Refit the mantle in Blender after changing the cut, following [the handover](../../HANDOVER.md). The two detail levels share the new neck profile. The jaw pivots lower and a little further forward, with the garment end of the neck pinned in place. Eye targets account for kneeling and individual height. Story listeners retain expression shapes in close shots. The upper lids, brows and lips respond to gaze, speech and the outcome at the bridge. The small changes in fixation follow the principle in Lee et al., [Eyes Alive](https://doi.org/10.1145/566570.566629) (2002). Speech is procedural, without audio alignment.
+
+The hand exporter curls each finger around a common channel. The grip anchor is scaled in wrist space, with separate contact points for supporting a handle and pinching wool or parchment. The cup has room for the fist along its stem. The sheet bends at the margin and can overlap the finger pads by a few millimetres. The handles use authored contact geometry, so the hands do not solve arbitrary object shapes at run time.
+
+Run `python tools/people/check.py --url http://localhost:5173` against Vite. Across 1,050 test frames on seven residents, paired sleeve vertices stayed together, the sampled minimum jaw clearance was 13.4 mm and the largest handle anchor displacement was below 0.01 mm. The jaw measurement uses the skin surface, excluding hanging beard tips. The studio lineup submitted 296,543 triangles in 64 calls up close and 65,042 triangles at street detail. Run `npx tsx tools/people/path.mjs` for the two hip widths at 24, 30, 60 and 120 Hz.
+
+In a 390 × 844 Chromium viewport, the Dianare group shot submitted 179,415 triangles in 50 calls and the lamp bearer’s close-up submitted 165,272 in 44. The test ran the production simulation with selected WebGL frames rendered in SwiftShader. These are geometry counts, not hardware frame rates. Leaving the conversation restored the camera and removed all three actors.
+
 ## Matched cameras
 
 The earlier captures are from 8c7a06b. Both runs use the same seven roles, seeds, simulated times and cameras. The casting and motion changed, so the pose and person selected for a role can differ. The grey studio background makes it easier to see holes in cloth.

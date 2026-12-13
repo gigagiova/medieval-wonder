@@ -6,7 +6,7 @@ import { blocking, type Direction, type Part } from './blocking';
 import { castPart } from './company';
 import type { Line } from './tale';
 import { axes } from './marks';
-import { cup, roll, yarn } from './props';
+import { cup, roll, yarn, yarnHand } from './props';
 
 const { sin, cos, exp } = Math;
 const { smoothstep, lerp } = T.MathUtils;
@@ -43,6 +43,7 @@ export class Stage {
   }
   private floor = 0;
   private river = false;
+  private saved = false;
   constructor(
     private scene: T.Scene,
     private camera: T.PerspectiveCamera,
@@ -65,6 +66,7 @@ export class Stage {
   }
   direct(key: string, i: number, line: Line, seen: ReadonlySet<string>, target: Teleport) {
     this.key = key;
+    this.saved = seen.has('save');
     this.beat = i;
     this.line = line;
     const take = (this.take = blocking(key, i, line, seen));
@@ -209,8 +211,16 @@ export class Stage {
     const accent = this.line.task ? reaction : smoothstep(u, 0.08, 0.88) * (1 - smoothstep(u, 1.7, 3.5));
     const hush = part === 'maurus' || part === 'priest' || part === 'abbess';
     const distress = panic || (part === 'sesuald' && beat === 2);
+    // Concern lingers after the speaking gesture. In the cloister the
+    // expression changes as the abbess finishes counting the children.
+    e.tension = 0;
+    if (key === 'siege') e.tension = part === 'galla' ? 0.9 : 0.43;
+    if (key === 'gallery') e.tension = kneel ? 0.8 : 0.36;
+    if (key === 'crossing' || key === 'catch') e.tension = panic || kneel ? 1 : 0.54;
+    if (key === 'refuge') e.tension = this.saved && beat > 0 ? -0.24 : 0.77;
+    if (this.river) e.tension = solo ? 0.45 : 0.27;
     const draw = 0.5 + 0.5 * sin(t * 1.68 - n * 1.31);
-    e.hand = this.river ? (n === 2 ? -1 : 1) : part === 'bishop' ? 1 : distress ? 0 : beat % 2 ? 1 : -1;
+    e.hand = this.river ? yarnHand(n) : part === 'bishop' ? 1 : distress ? 0 : beat % 2 ? 1 : -1;
     e.lift = this.river ? 0.88 + 0.12 * draw : part === 'bishop' ? 1 : distress ? 0.85 : hush ? 0.58 * accent : 0;
     e.open = this.river ? 0.29 + 0.46 * draw : distress ? 0.68 * accent : gesture ? 0.33 * accent : 0;
     e.reach = this.river
@@ -256,10 +266,13 @@ export class Stage {
     const argument = key === 'roll' && !this.line.choices;
     const partner = key === 'theatre' || argument ? 1 - n : focus;
     const eye = this.scratch;
-    if (partner !== n && !this.river) {
+    // The spinners glance at the lamp bearer in turn. Everyone else
+    // follows the speaker through entrances, changes of height and exits.
+    const listening = !this.river || (n === 1 ? draw > 0.64 : draw < 0.28);
+    if (partner !== n && listening) {
       const other = this.company[partner];
-      eye.copy(other.mark);
-      eye.y += other.p.scale * 1.55;
+      eye.copy(t <= dt ? other.mark : other.p.pos);
+      eye.y += other.p.scale * other.p.rig.eyeLevel(other.p.motion.weights.kneel);
     } else {
       eye
         .copy(this.centre)
@@ -267,7 +280,9 @@ export class Stage {
         .addScaledVector(right, beat % 2 ? 0.21 : -0.2);
       eye.y += part === 'sesuald' ? 2.75 : part === 'bishop' && beat === 0 ? 1.04 : 1.53;
     }
-    p.dist = solo ? 1 : this.river || this.take.wide ? 3 : 5;
+    // Listeners share the close shot. Switching to street detail between
+    // lines removes their expression keys and freezes the eyes mid-glance.
+    p.dist = solo ? 1 : 3;
     p.simulate = solo || this.river;
     p.animate(dt, 1, eye, this.river ? undefined : this.ground);
     p.carry(dt);
@@ -310,7 +325,7 @@ export class Stage {
           : 0.81;
     this.lens = lerp(this.lens, Math.max(span, width / cam.aspect) * (1 - 0.068 * push), ease);
     const point = this.scratch.copy(wide && multi && !run ? this.centre : actor.pos);
-    const h = actor.scale * (1.59 - 0.43 * actor.motion.weights.kneel);
+    const h = actor.scale * actor.rig.eyeLevel(actor.motion.weights.kneel);
     point.y += run ? h - 0.33 : wide ? (multi ? 1.18 : h - 0.32) : h - 0.176;
     this.aim.lerp(point, ease);
     point

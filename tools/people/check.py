@@ -52,7 +52,8 @@ audit = """
     // Test the actual vertex palette, including the mouth morph. A valid
     // weight sum alone cannot detect skin moving through the mantle.
     const neckCases = new Map();
-    let jawGap = Infinity, collarSlip = 0;
+    let jawGap = Infinity, collarSlip = 0, sleeveGap = 0;
+    const widths = {woman: [], man: []};
     const local = new THREE.Matrix4(), point = new THREE.Vector3();
     const clothSpace = new THREE.Matrix4(), offset = new THREE.Vector3();
     for(const p of people) {
@@ -63,7 +64,7 @@ audit = """
         for(let i=0;i<v.count;i++) {
             if(p.study) {
                 // The Blender figure is in rig space. Older portraits use a local origin.
-                if(v.getZ(i)>.078 && v.getY(i)<1.58 && v.getY(i)>1.48 && Math.abs(v.getX(i))<.037) jaw.push(i);
+                if(_brush.getZ(i)===0 && v.getZ(i)>.078 && v.getY(i)<1.58 && v.getY(i)>1.48 && Math.abs(v.getX(i))<.037) jaw.push(i);
                 if(_brush.getY(i)===1) base.push(i);
             } else {
                 if(v.getZ(i)>.066 && v.getY(i)<.003 && Math.abs(v.getX(i))<.037) jaw.push(i);
@@ -76,10 +77,35 @@ audit = """
                 cloth.push({i, point:new THREE.Vector3()});
         }
         if(!jaw.length || !base.length || !cloth.length) throw Error('Missing neckline samples');
-        neckCases.set(p,{jaw,base,cloth,shirt});
+        // The sleeve and body retain separate UVs. Paired stitches must
+        // still land together after skinning, including raised arms.
+        const panel=shirt.geometry.attributes.tailor;
+        const seam=new Map(), stitches=[];
+        let left=Infinity, right=-Infinity;
+        for(let i=0;i<a.count;i++) {
+            const part=panel.getW(i);
+            if(part!==1 && part!==2) continue;
+            const x=a.getX(i), y=a.getY(i);
+            if(y>=1.28 && y<=1.4) {
+                left=Math.min(left,x);
+                right=Math.max(right,x);
+            }
+            if(y<1.19 || y>1.32) continue;
+            const key=[x,y,a.getZ(i)].map(n=>Math.round(n*1e5)).join('/');
+            if(part===1) seam.set(key,i);
+            else if(seam.has(key)) stitches.push([i,seam.get(key)]);
+        }
+        if(stitches.length<24) throw Error('Unstitched sleeves on '+p.name);
+        widths[p.outfit.sex].push((right-left)*p.scale);
+        neckCases.set(p,{jaw,base,cloth,shirt,stitches});
     }
     function checkNeck(p) {
-        const {jaw,base,cloth,shirt}=neckCases.get(p);
+        const {jaw,base,cloth,shirt,stitches}=neckCases.get(p);
+        for(const [arm,body] of stitches) {
+            shirt.getVertexPosition(arm,point);
+            shirt.getVertexPosition(body,marker);
+            sleeveGap=Math.max(sleeveGap,point.distanceTo(marker));
+        }
         // The live cloth solver adds the drape offset after skinning.
         clothSpace.copy(p.rig.bones.Spine2.matrixWorld).invert().multiply(shirt.matrixWorld);
         for(const sample of cloth) {
@@ -110,7 +136,8 @@ audit = """
         m.low=Math.min(m.low,value);
         m.high=Math.max(m.high,value);
     };
-    let gripError=0, chestDepth=Infinity;
+    let gripError=0, axisError=0, chestDepth=Infinity;
+    const handle = new THREE.Vector3();
     const localChest=new THREE.Matrix4();
     for(const action of ['walk','idle','talk','bless','kneel','idle','walk']) {
         __setAnim(action);
@@ -133,7 +160,10 @@ audit = """
                         track(key+'swing',p.held.rotation.x);
                         track(key+'loaded',p.rig.bones.RightArm.rotation.x);
                         marker.copy(p.grip).applyMatrix4(RightHand.matrixWorld);
-                        gripError=Math.max(gripError,marker.distanceTo(p.held.getWorldPosition(new THREE.Vector3())));
+                        gripError=Math.max(gripError,marker.distanceTo(p.held.getWorldPosition(handle)));
+                        // Cross-palm slope measured on the baked closed hand.
+                        marker.set(0,-.24,1).transformDirection(RightHand.matrixWorld);
+                        axisError=Math.max(axisError,marker.angleTo(p.held.getWorldDirection(handle)));
                     }
                     if(action==='talk') {
                         // Regression guard for a hand disappearing under the
@@ -237,11 +267,13 @@ audit = """
         elbow:minimum('walk/elbow'), chest:minimum('walk/chest'),
         hand:Math.min(...people.map(p=>Math.max(span(p,'talk/hand0'),span(p,'talk/hand1')))),
         curl:minimum('walk/curl'), loaded:minimum('walk/loaded'),
-        swing:minimum('walk/swing'), jaw:minimum('talk/jaw'), gripError, chestDepth,
+        swing:minimum('walk/swing'), jaw:minimum('talk/jaw'), gripError, axisError, chestDepth, sleeveGap,
     };
     if(!Object.values(movement).every(Number.isFinite)||movement.elbow<.22 ||movement.chest<.12||
        movement.hand<.11||movement.curl<.025||movement.loaded<.064||movement.swing<.04||
-       movement.jaw<.54||gripError>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
+       movement.jaw<.54||gripError>.0001||axisError>.001||sleeveGap>.0001||chestDepth<.18)throw Error(JSON.stringify(movement));
+    const mean=a=>a.reduce((acc,w)=>acc+w,0)/a.length;
+    if(!(mean(widths.woman)<.91*mean(widths.man))) throw Error('Shoulder fit '+JSON.stringify(widths));
     const sculpted=people.filter(p=>p.study);
     if(sculpted.length) {
         movement.jawMetres=minimum('talk/opening');
@@ -330,7 +362,7 @@ audit = """
         if(held(hz).some((v,i)=>!(Math.abs(v-reference[i])<1e-6))) throw Error('Step mismatch at '+hz);
     }
     if(farTriangles>=nearTriangles || restored!==nearTriangles) throw Error('Detail switch failed');
-    return {residents:people.length,frames,collarSlip,jawGap,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
+    return {residents:people.length,frames,widths,collarSlip,jawGap,samples,lowest,worstSlide,cloth,movement,nearTriangles,farTriangles};
 }
 """
 
@@ -356,7 +388,7 @@ def capture(page, name, target, position, action="idle", frames=0, width=1660, h
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(
-        executable_path=shutil.which("chromium"), args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+        executable_path=shutil.which("chromium"), args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage"]
     )
     page = b.new_page(viewport=dict(width=1536, height=620))
     errors = []

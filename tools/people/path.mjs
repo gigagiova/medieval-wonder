@@ -1,9 +1,10 @@
 import { Movement, Rig, neutral, vec } from '../../src/people/rig.ts';
 // Walk a curved, sloped street, stop, turn, settle, then walk again.
 // Measurements are in metres per second, including the foot in swing.
-function route(hz, seed) {
-  const rig = new Rig(false, 1),
-    move = new Movement(rig, seed, 'none', false, false);
+function route(hz, seed, female) {
+  const scale = female ? 0.91 : 1,
+    rig = new Rig(female, 1),
+    move = new Movement(rig, seed, 'none', false, female);
   const pos = vec(),
     up = vec(0, 1, 0),
     dt = 1 / hz;
@@ -22,10 +23,10 @@ function route(hz, seed) {
     const target = neutral();
     target.walk = Math.min(1, Math.max(speed / 0.39, t > 3 && t < 4 ? 0.5 : 0));
     target.idle = 1 - target.walk;
-    move.tick(dt, target, speed, 1, pos, yaw, 0, null, ground);
+    move.tick(dt, target, speed, scale, pos, yaw, 0, null, ground);
     rig.root.updateMatrixWorld(true);
     for (const [i, key] of ['RightFoot', 'LeftFoot'].entries()) {
-      const point = rig.bones[key].getWorldPosition(vec()).applyAxisAngle(up, yaw).add(pos);
+      const point = rig.bones[key].getWorldPosition(vec()).multiplyScalar(scale).applyAxisAngle(up, yaw).add(pos);
       const phase = (move.phase + i * 0.5) % 1;
       if (last[key]) {
         const d = point.clone().sub(last[key]);
@@ -41,7 +42,10 @@ function route(hz, seed) {
   return [mean(slips), Math.max(...slips), Math.max(...speeds), Math.max(...drifts)];
 }
 for (const hz of [24, 30, 60, 120]) {
-  const paths = Array.from({ length: 10 }, (_, i) => route(hz, i * 0.1));
+  // Both hip spacings must solve to the same planted foot targets.
+  const paths = [false, true].flatMap((female) =>
+    Array.from({ length: 10 }, (_, i) => route(hz, i * 0.1, female)),
+  );
   const [stanceMean, stancePeak, topSpeed, rest] = paths[0].map((_, i) => Math.max(...paths.map((r) => r[i])));
   console.log({ hz, stanceMean, stancePeak, topSpeed, rest });
   if (!(stanceMean < 0.025 && stancePeak < 0.3 && topSpeed < 4.6 && rest < 0.001))

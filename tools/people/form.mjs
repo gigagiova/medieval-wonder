@@ -3,7 +3,6 @@ import { Rig } from '../../src/people/rig.ts';
 import { tailor } from '../../src/people/tailor.ts';
 const rig = new Rig(false, 1);
 const { mesh } = tailor(rig, {
-  female: false,
   monk: false,
   long: false,
   mantle: false,

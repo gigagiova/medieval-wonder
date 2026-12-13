@@ -1,6 +1,6 @@
 import mantle from './mantle.json';
 import * as T from 'three';
-import { Drape, type Panel } from './drape';
+import { Drape, type Panel, sleeveFit } from './drape';
 import { sample, type Sample } from './pattern';
 import { woven } from './pigment';
 import { fabric, type FabricKind } from '../npc/fabric';
@@ -14,11 +14,23 @@ const dye = (color: T.ColorRepresentation) => new T.Color(color);
 const blend = (a: string, b: string, v: number): Weights => ({ [a]: 1 - v, [b]: v });
 const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 1);
 const TAU = 2 * PI;
+// Preserve both ends and every fourth stitch of the sleeve openings
+// (7–19 and 33–45) when simplifying the 52-column torso.
+const coarseBody = new Map(
+  [0, 4, 7, 11, 15, 19, 22, 26, 30, 33, 37, 41, 45, 48].map((c, i, cols) => [c, cols[i + 1] ?? 0]),
+);
 
 // Continuous strips that share vertices along the circumference, with
 // independent normals at woven borders. Coordinates in the standing bind pose.
 class Cloth {
   panels: Panel[] = [];
+  // Separate UV islands share the same seam positions and skin influences.
+  private stitches = new Map<string, number[]>();
+  private stitch(i: number) {
+    const key = this.p.slice(i * 3, i * 3 + 3).map(Math.fround).join(',');
+    if (!this.stitches.has(key)) this.stitches.set(key, []);
+    this.stitches.get(key)!.push(i);
+  }
   get next() {
     return this.p.length / 3;
   }
@@ -42,12 +54,15 @@ class Cloth {
     closed = true,
     panel = 0,
     edge: (i: number, a: number) => number = () => 0,
+    split = -1,
   ) {
     const start = this.p.length / 3;
     let lastRow = 0;
+    const stride = n >= 24 ? 4 : n >= 12 ? 2 : 1;
     const simplify = panel === 1 || panel === 2 || panel === 3;
     for (let k = 0; k < rows; k++) {
-      const keep = !simplify || k < 7 || k >= rows - 3 || k % 2 === 0;
+      const atSeam = k === split || k + 1 === split || (panel === 2 && k === rows - 1);
+      const keep = atSeam || !simplify || k < 7 || k >= rows - 3 || k % 2 === 0;
       for (let i = 0; i < n; i++) {
         const a = (TAU * i) / (closed ? n : n - 1);
         const [x, y, z, weights, shade = 1, baked] = cut(k, a);
@@ -63,15 +78,16 @@ class Cloth {
           this.j.push(u < keys.length ? this.ids[keys[u]] : 0);
           this.w.push(u < keys.length ? weights[keys[u]] : 0);
         }
-        if (k === 0 || (!closed && i === n - 1)) continue;
+        if (atSeam) this.stitch(this.next - 1);
+        if (k === 0 || k === split || (!closed && i === n - 1)) continue;
         const l = start + (k - 1) * n + i,
           r = l + (i + 1 === n ? 1 - n : 1);
         this.ix.push(l, r, l + n, r, r + n, l + n);
         // Keep the turned edges and drop alternate interior rows at
         // distance. Both levels use the same baked atlas and silhouette.
-        const stride = n >= 24 ? 4 : n >= 12 ? 2 : 1;
-        if (keep && i % stride === 0) {
-          const next = i + stride < n ? i + stride : closed ? 0 : n - 1;
+        if (!keep || (panel !== 1 && i % stride !== 0)) continue;
+        const next = panel === 1 ? coarseBody.get(i) : i + stride < n ? i + stride : closed ? 0 : n - 1;
+        if (next !== undefined) {
           const near = start + lastRow * n,
             far = start + k * n;
           this.distant.push(near + i, near + next, far + i, near + next, far + next, far + i);
@@ -90,6 +106,14 @@ class Cloth {
     g.setAttribute('skinWeight', new T.Float32BufferAttribute(this.w, 4));
     g.setIndex(this.ix);
     g.computeVertexNormals();
+    const axis = new T.Vector3(),
+      temp = new T.Vector3();
+    for (const seam of this.stitches.values()) {
+      axis.setScalar(0);
+      for (const i of seam) axis.add(temp.fromBufferAttribute(g.attributes.normal, i));
+      axis.normalize();
+      for (const i of seam) g.attributes.normal.setXYZ(i, axis.x, axis.y, axis.z);
+    }
     // Use one index allocation and one set of normals for both distances.
     const boundary = this.ix.length;
     g.setIndex(this.ix.concat(this.distant));
@@ -113,7 +137,6 @@ class Cloth {
 }
 
 export interface Pattern {
-  female: boolean;
   monk: boolean;
   long: boolean;
   mantle: boolean;
@@ -131,7 +154,9 @@ export interface Pattern {
 
 export function tailor(rig: Rig, o: Pattern) {
   const g = new Cloth(rig);
-  const { seed, long, female, monk } = o;
+  const { seed, long, monk } = o;
+  const { female, youth } = rig;
+  const gown = female && !youth;
   let fastening: T.Vector3 | undefined;
   const tunic = dye(o.tunic),
     over = dye(o.over),
@@ -142,7 +167,7 @@ export function tailor(rig: Rig, o: Pattern) {
     hose = dye(seed > 0.5 ? 0x5a5347 : 0x463f36);
 
   const hem = long ? 0.128 : 0.523 + seed * 0.044;
-  const waistX = (female ? 0.141 : 0.16) * rig.width,
+  const waistX = (female ? (youth ? 0.147 : 0.141) : 0.16) * rig.width,
     waistZ = female ? 0.108 : 0.116;
   const R = (a: number) => 1 / Math.hypot(sin(a) / waistX, cos(a) / waistZ);
   // Move the grain and the gathering points together for each wearer.
@@ -195,14 +220,17 @@ export function tailor(rig: Rig, o: Pattern) {
     [1.051, waistX + 0.005, waistZ + 0.006],
     [1.068, waistX + 0.015, waistZ + 0.011],
     [1.091, waistX + 0.017, waistZ + 0.014],
-    [1.135, 0.165 * rig.width, 0.122],
-    [1.181, 0.173 * rig.width, 0.126],
-    [1.23, 0.181 * rig.width, 0.133],
-    [1.28, 0.184 * rig.width, 0.134],
-    [1.33, 0.191 * rig.width, 0.124],
-    [1.374, rig.shoulder + 0.037, 0.112],
-    [1.403, rig.shoulder + 0.024, 0.098],
-    [1.431, 0.156, 0.085],
+    // Loose cloth gathered at the sash. Continue the narrower rib cage
+    // all the way up to the sleeve seam instead of widening above the belt.
+    [1.135, (female ? 0.156 : 0.165) * rig.width, female ? 0.117 : 0.122],
+    [1.181, (female ? 0.158 : 0.173) * rig.width, female ? 0.121 : 0.126],
+    [1.23, (female ? 0.162 : 0.181) * rig.width, female ? 0.128 : 0.133],
+    [1.28, (female ? 0.164 : 0.184) * rig.width, female ? 0.126 : 0.134],
+    [1.33, rig.shoulder + 0.005, female ? 0.116 : 0.124],
+    [1.374, rig.shoulder + 0.004, female ? 0.106 : 0.112],
+    [1.403, rig.shoulder - 0.004, female ? 0.092 : 0.098],
+    [1.422, rig.shoulder - 0.014, 0.089],
+    [1.431, rig.shoulder - (female ? 0.021 : 0.039), 0.085],
     [1.444, 0.116, 0.08],
     [1.451, 0.096, 0.075],
     [1.455, 0.081, 0.069],
@@ -233,6 +261,15 @@ export function tailor(rig: Rig, o: Pattern) {
   };
   insert(torso, 0.013);
   insert(rows, 0.032);
+  // A horizontal slit under each arm opens into two half-loops. The
+  // inner one belongs to the ribs, the outer one continues over the
+  // deltoid to the collar. The sleeve joins both without a sliding cap.
+  const openingRow = torso.findIndex(([y]) => y >= 1.25);
+  const split = rows.length + openingRow;
+  const axilla = torso[openingRow][0];
+  torso.splice(openingRow, 0, torso[openingRow]);
+  const sleeveScale = sleeveFit(rig);
+  const depthAtArm = 0.066 * sleeveScale;
   const cut = (i: number, a: number, guide = false): Point => {
     const sa = sin(a),
       ca = cos(a);
@@ -247,14 +284,34 @@ export function tailor(rig: Rig, o: Pattern) {
       const grain = (0.0015 * sin(3 * a + phase) + 0.0009 * cos(5 * a)) * fit;
       const shade = binding ? [0.24, 0.29, 0.37, 0.71, 0.96, 1, 0.89, 0.64][edge] : 1;
       const fall = binding ? 1 : ease((y - 1.373) / 0.082);
-      const front = female ? 0.009 * ease((y - 1.1) / 0.12) * ease((1.4 - y) / 0.1) : 0;
+      // Let the front panel fall freely without shifting the back panel.
+      const front = gown ? 0.014 * ease((y - 1.09) / 0.14) * ease((1.39 - y) / 0.12) * ease(ca) : 0;
+      // Fit twelve columns around each half of the armhole. Fade the
+      // sleeve ellipse into the sloping shoulder before the neck binding.
+      const col = Math.round((a * 52) / TAU);
+      const arc = clamp((Math.min(col, 52 - col) - 7) / 12, 0, 1) * PI;
+      const under = arc === PI ? 0 : sin(arc);
+      const outer = i > split;
+      const side = Math.sign(sa);
+      const cap = ease((1.444 - y) / 0.105);
+      const arm = ease((y - 1.163) / (axilla - 1.163)) * cap;
+      const x = (rx * size + grain) * sa + bake.x * (1 - fit);
+      const z = (rz * size + grain) * ca + front + bake.z * (1 - fit);
+      const seamX = rig.shoulder * 0.85;
+      const weight = arm * ease((abs(x) - seamX * 0.71) / (rig.shoulder * 0.64));
+      const skin = outer ? weight + (1 - weight) * ease(under * 1.4) * cap : weight;
+      const tuck = ease((abs(sa) - 0.655) / 0.26) * arm;
+      const edgeX = outer ? rig.shoulder + depthAtArm - 0.004 * ease((y - 1.304) / 0.073) : seamX + 0.004;
+      const localX = seamX + under * (edgeX - seamX);
+      const localZ = (depthAtArm + 0.008 * under) * cos(arc);
+      const spine = ease((y - 1.035) / 0.18);
       return [
-        (rx * size + grain) * sa + bake.x * (1 - fit),
+        T.MathUtils.lerp(x, side * localX, arm * ease((abs(sa) - 0.62) / 0.125)),
         y + bake.y * (1 - fit) - (0.007 * ca + opening) * fall + grain,
-        (rz * size + grain) * ca + front + bake.z * (1 - fit),
-        blend('Hips', 'Spine2', ease((y - 1.035) / 0.18)),
+        T.MathUtils.lerp(z, localZ, tuck),
+        { Hips: 1 - spine, Spine2: spine * (1 - skin), [sideName(sa) + 'Arm']: spine * skin },
         shade *
-          (1 - 0.21 * fall - 0.46 * abs(sa) ** 6 * ease((1.41 - y) / 0.12)) *
+          (1 - 0.21 * fall - 0.46 * abs(sa) ** 6 * ease((1.41 - y) / 0.12) * (outer ? 1 - under : 1)) *
           clothShadow(a, y) *
           (0.53 + 0.47 * ease((y - 1.04) / 0.042)),
         bake,
@@ -265,8 +322,8 @@ export function tailor(rig: Rig, o: Pattern) {
     const t = ease((1.01 - y) / 0.17);
     const bake = sample('skirt', a, 1 - v, phase * 2.8);
     const depth = guide ? 0.35 : 1.47;
-    const rx = waistX + 0.026 * t + v * (long ? 0.063 : 0.04) + edge;
-    const rz = waistZ + 0.02 * t + v * (long ? 0.089 : 0.066) + edge;
+    const rx = waistX + (gown ? 0.041 : 0.026) * t + v * (long ? 0.063 : 0.04) + edge;
+    const rz = waistZ + (gown ? 0.026 : 0.02) * t + v * (long ? 0.089 : 0.066) + edge;
     const l = ease(0.5 + sa * (long ? 0.79 : 1.42)),
       q = ease((0.958 - y) / 0.464),
       h = clamp((0.49 - y) / 0.365, 0, 1);
@@ -302,6 +359,7 @@ export function tailor(rig: Rig, o: Pattern) {
       if (edge < 10) return [-0.3, -0.22, -0.15, -0.08, 0, 0.042, 0.09, 0.15, 0.24, 0.42][edge];
       return 0.67 + (1.444 - torso[i - rows.length][0]) / 0.05;
     },
+    split + 1,
   );
 
   const skirt: Panel = {
@@ -419,14 +477,14 @@ export function tailor(rig: Rig, o: Pattern) {
       [1.012, 0.06],
       [1.103, 0.064],
       [1.194, 0.064],
-      [1.286, 0.07],
-      [1.346, 0.071],
-      [1.389, 0.062],
-      [1.403, 0.054],
-      [1.416, 0.037],
-      [1.426, 0.003],
+      [axilla, 0.072],
     ];
     insert(sleeve, 0.014);
+    const join = Array.from({ length: 24 }, (_, j) => {
+      const col = 7 + Math.min(j, 24 - j);
+      const outer = s > 0 ? j < 12 : j >= 12;
+      return cut(split + Number(outer), ((s > 0 ? col : 52 - col) * TAU) / 52);
+    });
     g.ring(
       24,
       sleeve.length,
@@ -434,15 +492,17 @@ export function tailor(rig: Rig, o: Pattern) {
         const [y, r] = sleeve[i];
         const bake = sample('sleeve', a, (y - 0.829) / 0.548, s * (phase + 0.49));
         const shadow = clothShadow((s * PI) / 2, y) * (0.9 + 0.1 * s * sin(a));
-        const shoulder = ease((y - 1.313) / 0.12);
+        const [x, height, z, weights, tone = 1] = join[Math.round((a * 24) / TAU)];
+        if (i === sleeve.length - 1) return [x, height, z, weights, tone, bake];
+        const t = ease((y - 1.189) / (axilla - 1.189));
         const top = ease((y - 1.035) / 0.115);
-        const w = 0.88 * shoulder * ease(0.65 - s * sin(a) * 0.75);
+        const w = (weights.Spine2 ?? 0) * t;
         return [
-          X + r * sin(a) + bake.x - s * 0.033 * shoulder,
-          y + bake.y + 0.01 * shoulder,
-          cos(a) * r + bake.z,
+          T.MathUtils.lerp(X + (r * sin(a) + bake.x) * sleeveScale, x, t),
+          y + T.MathUtils.lerp(bake.y, height - axilla, t),
+          T.MathUtils.lerp((cos(a) * r + bake.z) * sleeveScale, z, t),
           { [elbow]: 1 - top, [arm]: top - w, Spine2: w },
-          i < 2 ? 0.24 : (1 + 0.18 * s * sin(a)) * shadow,
+          i < 2 ? 0.24 : T.MathUtils.lerp((1 + 0.18 * s * sin(a)) * shadow, tone, t),
           bake,
         ];
       },
@@ -451,7 +511,7 @@ export function tailor(rig: Rig, o: Pattern) {
       2,
       (i) => (sleeve[i][0] - 0.829) / 0.052,
     );
-    const x = 0.091 * s,
+    const x = rig.hipOffset * s,
       thigh = side + 'UpLeg',
       calf = side + 'Leg',
       foot = side + 'Foot';
@@ -544,7 +604,7 @@ export function tailor(rig: Rig, o: Pattern) {
       // Keep the cloth over the breastbone still while the sleeves swing.
       const front = female ? 0.009 * ease((1.42 - v) / 0.1) * ease(w / 0.1) : 0;
       const arm = ease((abs(u) - 0.111) / 0.145) * ease((1.469 - v) / 0.115);
-      const fit = (rig.shoulder - 0.182) * ease((abs(u) - 0.08) / 0.165);
+      const fit = (rig.shoulder + depthAtArm - (0.182 + 0.066)) * ease((abs(u) - 0.08) / 0.165);
       // Ease the last few centimetres of the mantle into a regular
       // neck curve instead of folding the first simulation row back on itself.
       const join = ease((i - warp + 5) / 5);

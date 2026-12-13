@@ -1734,7 +1734,7 @@ class Town {
       const attentive = p.dist < 2.6 || (p.dist < 6 && Math.sin(a.talkCycle*1.13)>.36);
       const partner = a.partner?.p;
       const lookAt = a.mode === 'talk' ? player : partner
-        ? _v3.copy(partner.pos).addScaledVector(UP, 1.59 * partner.scale)
+        ? _v3.copy(partner.pos).addScaledVector(UP, partner.scale * (partner instanceof Resident ? partner.rig.eyeLevel(partner.motion.weights.kneel) : 1.59))
         : attentive ? player : null;
       if (p instanceof Resident) p.simulate = near;
       const moved = p.animate(dt, every, lookAt, a.floor ?? this.o.ground);

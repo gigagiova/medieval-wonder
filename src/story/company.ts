@@ -25,7 +25,7 @@ const costumes: Record<Part, Costume> = {
   wido: ['robeCloak', 0, 0x54313a, 0x293637, { hair: 0x2a1916, grey: 0.23, beard: 0.18, manner: 'dry' }],
   leo: ['peasantHood', 0, 0x47646b, 0x624837, { scale: 0.8, headScale: 1.12, hair: 0x5a301a, manner: 'bright' }],
   ermena: ['womanShawl', 0, 0, 0, {}, 'nux.0'],
-  lamp: ['womanShawl', 0, 0x602426, 0x30242b, { hair: 0x311f1c, grey: 0.46, scale: 1.08, manner: 'measured' }],
+  lamp: ['womanShawl', 0, 0x602426, 0x30242b, { hair: 0x311f1c, grey: 0.46, scale: 1.02, manner: 'measured' }],
   spinner: ['woman', 1, 0x465554, 0x423a35, { hair: 0x2e1912, manner: 'warm' }],
   mother: ['womanShawl', 0, 0x393642, 0x88765b, { grey: 0.87, scale: 0.98, manner: 'dry' }],
   abbess: ['womanShawl', 1, 0, 0, { belt: 'cord' }, 'petrusAbbess.0'],
