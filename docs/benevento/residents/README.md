@@ -2,6 +2,21 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Facial proportions and speech
+
+Each row shows one character at rest, facing forward, at three quarters and in profile. The camera, lighting, pose and costume match the earlier build at 6990325.
+
+| Characters, top to bottom | Earlier | Revised |
+| --- | --- | --- |
+| Spinner, lamp bearer, mother, abbess | [Profiles](anatomy-women-earlier.webp) | [Profiles](anatomy-women-revised.webp) |
+| Natan, Gisulf, Paulus, Ansprand | [Profiles](anatomy-men-earlier.webp) | [Profiles](anatomy-men-revised.webp) |
+
+The spinner's nose used to turn up while the jaw widened beneath the cheeks. Her lips sat too far ahead of her chin in profile. The Blender sculpt now shapes the nasal bridge separately from the tip, rounds the transition into the mouth and carries the jaw forward under the lower lip. The same coordinate changes apply to the expression shapes. Both women's heads, three men's heads and the monk were rebuilt at both detail levels. Ansprand keeps his own sculpt. All share the softer shading and reduced lip-corner lift as the jaw opens.
+
+These are artistic choices. The profile checks in `tools/anso/check.py` use the fixed vertex order of the six rebuilt heads and check the nose, lips and chin against these designs before the game applies individual variations. The measurements describe this cast only. A separate rendering check sampled the teeth at three angles on seven characters. They were occluded at rest and visible with the jaw open in all 21 views.
+
+At 390 × 844 in software Chromium, the Dianare group drew 170,466 triangles in 46 calls and the speaking lamp bearer drew 154,689 in 40 calls. The test used the production build with rendering limited to selected frames and checked the transition back to exploration. These counts do not measure frame rate on a physical phone. The close seven-person studio view stayed at 297,887 triangles in 64 calls.
+
 ## Neck movement and collars
 
 The paired renders use the same cast, light, camera offset, speech clock and gaze targets. The earlier build is dd27259. The close-ups show the spinner, the mother, Natan and Gisulf from the front, side and rear. The turn study replaces Gisulf with Ansprand and moves the listener high to the speaker’s right, low to the left and back to the right.

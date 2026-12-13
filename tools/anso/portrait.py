@@ -46,36 +46,54 @@ def sculpt(v):
     Z += cheek * 4
     # Shared eye and oral topology. Vary the bony planes before fitting hair.
     if not guard:
-        length, hook, jaw, cheekbone, breadth = {
-            "m_young": (0, 3, 1, 2, 0.97),
-            "m_mid": (5, 10, 8, 1, 1.03),
-            "m_elder": (4, 14, -1, 4, 0.97),
-            "w_mid": (0, 4, 0, 2, 1.02),
-            "w_young": (0, -1, -2, 1, 0.99),
+        length, bridge, jaw, cheekbone, breadth = {
+            "m_young": (1, 2, 1, 1, 0.98),
+            "m_mid": (3, 5, 4, 1, 1.02),
+            "m_elder": (3, 7, 0, 2, 0.99),
+            "w_mid": (0, 2, -1, 1, 0.99),
+            "w_young": (0, 1, -2, 1, 0.98),
         }[profile]
-        extension = lower * plane * smooth((-y - 73) / 32) * length
-        X = x * breadth + (x - np.sign(x) * eyeX) * smooth(a / 15) * 0.29 * socket
-        X += np.sign(x) * (cheekbone * cheek + jaw * lower * plane) * smooth(a / 34)
-        Y = (
-            y
-            + (0.4 if female else 0.52) * (y + 2) * socket
-            + smile * 0.46
-            - extension
-            + cheek * 2
-            - nose * hook * 0.17
-        )
-        Y += 0.82 * socket * np.sign(x) * smooth(a / 15)
-        Z = z + 93 + nose * hook + extension * 0.69 + cheek * 2
+        # Keep the eye shells and lids together. Preserve the depth of the
+        # inner canthus and the bony support under the outside of the orbit.
+        X = x * breadth + (x - np.sign(x) * eyeX) * smooth(a / 15) * 0.12 * socket
+        Y = y + 0.23 * (y + 2) * socket + 0.25 * smile + 0.45 * socket * np.sign(x)
+        Z = z + 93 + cheek * 1.4
+        X += np.sign(x) * cheekbone * cheek
+        # Shape the dorsum separately from the nasal wings. A long falloff
+        # through the root avoids a hard wedge where the tip meets the cheek.
+        ridge = np.exp(-((x / 12) ** 2) - ((y + 27) / 24) ** 2) * plane
+        Z += bridge * ridge
+        Y -= 0.28 * bridge * nose
         if female:
-            Y *= 1.045
+            Y = Y * 1.045 - 7
             Z -= 4 * plane
-            if profile == "w_mid":
-                X *= 1 + 0.036 * temple
-                Z += 4 * nose
-            else:
-                Y += 4 * lower * plane
-                X += np.sign(x) * 2.5 * cheek
-            Y -= 7
+            # Set the tip just below the wings in profile. Shorten the
+            # projection of the upper dental arch and keep a philtrum.
+            tip = np.exp(-((x / 10) ** 2) - ((y + 30) / 12) ** 2) * plane
+            Y -= (2.6 if profile == "w_young" else 1.3) * tip
+            Z += (2.1 if profile == "w_young" else 0.7) * tip
+            X *= 1 - 0.085 * nose
+            # Round the cheek into the mouth corner and support the
+            # lower lip, keeping the deepest crease below its centre.
+            pad = np.exp(-((a - 31) / 19) ** 2 - ((y + 42) / 20) ** 2) * plane
+            Z += 2.8 * pad
+            X += np.sign(x) * 1.5 * pad
+            Z += 1.25 * np.exp(-(x / 17) ** 2 - ((y + 64) / 6) ** 2) * plane
+        # Taper from zygoma to mandibular angle, then carry the chin
+        # forwards below the lower lip. Fade back into the native neck.
+        mandible = smooth((-y - 27) / 49) * smooth((y + 126) / 31) * smooth((z + 86) / 69)
+        X += np.sign(x) * jaw * mandible * smooth(a / 38)
+        chin = smooth((-y - (61 if female else 72)) / 27) * smooth((y + 127) / 27) * smooth((z + 39) / 34)
+        Y -= length * chin
+        Z += (2.35 if female else 2.3) * chin
+        # The oral rim, cavity and corners must deform as a unit.
+        oral = np.exp(-((x / 31) ** 4) - ((y + (56 if female else 68)) / 17) ** 2) * plane
+        X *= 1 - (0.067 if female else 0.07) * oral
+        Z -= (1.55 if female else 1.8) * oral
+        if female:
+            bow = np.exp(-((a - 4.4) / 3.8) ** 2 - ((y + 51) / 4.6) ** 2) * plane
+            Y += 0.65 * bow
+            Z += 0.65 * bow
     # Model the two sternomastoid planes and the hollow above the
     # sternum. Blend towards the shirt opening only below the mandible.
     back = smooth((45 - Z) / 52)
@@ -260,7 +278,7 @@ def features(form, ids, delta, faces):
                     result.append([x, y, (hit.z if hit else 92) + offset])
                 return result
 
-            size = 3.15 if female else 5.3 if profile == "m_elder" else 4.5
+            size = 2.65 if female else 4.8 if profile == "m_elder" else 4.2
             stroke(
                 fitted([[8, 14 + rise, 0], [18, 16 + rise, 4], [34, 25 - rise, 4], [50, 10, 3]]),
                 size,

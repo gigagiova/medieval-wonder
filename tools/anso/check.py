@@ -1,4 +1,4 @@
-"""Check the delivered grooms, including UV seams in all six facial poses."""
+"""Check the delivered facial profiles and grooms, including UV seams in all six facial poses."""
 
 from pathlib import Path
 import json, base64
@@ -33,6 +33,23 @@ def check(path):
     prim = doc["meshes"][0]["primitives"][0]
     attrs = prim["attributes"]
     tag = attr(attrs["_BRUSH"])[:, 2]
+    # Centreline vertices in the shared near-head topology, before the
+    # groom is appended. Values are regression limits for these sculpts
+    # in millimetres, measured before the per-resident shader adjustments.
+    if path.stem != "ansprand":
+        landmarks = [297, 317, 455, 496, 733]
+        face = attr(attrs["POSITION"])[landmarks] * 1000
+        jaw = attr(prim["targets"][0]["POSITION"])[landmarks] * 1000
+        rest = face - 0.075 * jaw
+        assert (tag[landmarks] == 0).all() and np.max(abs(rest[:, 0])) < 1, (path, "profile indices")
+        tip, base, upper, lower, chin = rest
+        assert 10 < tip[2] - upper[2] < 23, (path, "nose projection")
+        assert base[1] - upper[1] > 8, (path, "compressed philtrum")
+        assert upper[1] > lower[1] > chin[1] and lower[1] - chin[1] > 13, (path, "short jaw")
+        assert -3 < lower[2] - chin[2] < 6, (path, "chin projection")
+        opened = face + 0.2 * jaw
+        travel = rest[:, 1] - opened[:, 1]
+        assert abs(travel[2]) < 1 and 5 < travel[4] < travel[3] < 11, (path, "jaw motion")
     hair = tag >= 3
     tri = attr(prim["indices"]).reshape(-1, 3)
     tri = tri[hair[tri[:, 0]]]
