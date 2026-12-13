@@ -1,3 +1,4 @@
+import { voiceBusy, voiceMouth } from './sound';
 import * as T from 'three';
 import type { Teleport } from '../world';
 import type { Resident } from '../people/resident';
@@ -26,6 +27,7 @@ export class Stage {
   private take!: Direction;
   private signature = '';
   private elapsed = 0;
+  private departure = 0;
   private time = 0;
   private axis = axes(0);
   private yaw = 0;
@@ -102,7 +104,7 @@ export class Stage {
   }
   direct(key: string, i: number, line: Line, seen: ReadonlySet<string>, target: Teleport) {
     this.key = key;
-    this.saved = seen.has('save');
+    this.saved = seen.has('save') || seen.has('stand');
     this.beat = i;
     this.line = line;
     const take = (this.take = blocking(key, i, line, seen));
@@ -114,7 +116,7 @@ export class Stage {
     if (signature !== this.signature) {
       this.strike();
       this.signature = signature;
-      this.time = 0;
+      this.time = this.departure = 0;
       this.rite = take.roles[0] === 'lamp';
       this.yaw = target.yaw;
       this.axis = axes(this.yaw);
@@ -169,19 +171,23 @@ export class Stage {
         p.pos.copy(mark);
         p.group.position.copy(mark);
         const entry =
-          part === 'natan' && key === 'roll'
-            ? 0.26
-            : part === 'aldo' && key === 'crossing'
-              ? 2.35
-              : part === 'leo' && key === 'arch'
-                ? 1.4
-                : part === 'duke' && key === 'summons'
-                  ? 0
-                  : part === 'attendant'
-                    ? 0.78
-                    : part === 'wido' && key === 'baths'
-                      ? 0.68
-                      : 0;
+          key === 'truce' && part === 'son'
+            ? 2.55
+            : key === 'crown' && part === 'mother'
+              ? 1.6
+              : part === 'natan' && key === 'roll'
+                ? 0.26
+                : part === 'aldo' && key === 'crossing'
+                  ? 2.35
+                  : part === 'leo' && key === 'arch'
+                    ? 1.4
+                    : part === 'duke' && key === 'summons'
+                      ? 0
+                      : part === 'attendant'
+                        ? 0.78
+                        : part === 'wido' && key === 'baths'
+                          ? 0.68
+                          : 0;
         p.yaw = this.yaw + (n === 1 ? 0.48 : n === 2 ? -0.53 : -0.19);
         this.company.push({ p, part, mark, entry });
         if (part === 'paulus' && target.name === 'Forum') this.props.push(roll(p, () => this.key !== 'roll'));
@@ -203,62 +209,82 @@ export class Stage {
       beat = this.beat;
     const argument = key === 'roll' && !this.line.choices;
     const waiting = !this.engaged;
-    const speak = !waiting && solo && !!this.line.who && u < Math.max(2.8, this.line.text.length * 0.058);
+    const speaking = !waiting && solo && !!this.line.who;
+    p.motion.voiceMouth = speaking ? voiceMouth() : undefined;
+    const speak =
+      speaking &&
+      (p.motion.voiceMouth === undefined ? u < Math.max(2.8, this.line.text.length * 0.058) : voiceBusy());
     const stepTime = 0.55 + entry * 0.83;
     const walk = entry * (1 - smoothstep(t, 0, stepTime));
     const panic = key === 'crossing' && beat > 0;
     const run = !waiting && part === 'galla' && (this.line.task === 'run' || beat >= 4);
-    const exit = part === 'girl' && !waiting ? 0.94 * (beat > 0 ? 1 : smoothstep(u, 0.74, 3)) : 0;
+    // Keep Wido moving away across line changes when the player challenges Aldo.
+    const leaving = part === 'wido' && key === 'stand';
+    const exit = leaving
+      ? 1.95 * smoothstep(this.departure, 0.35, 4.1)
+      : part === 'girl' && !waiting
+        ? 0.94 * (beat > 0 ? 1 : smoothstep(u, 0.74, 3))
+        : 0;
     const retreat = part === 'wido' && panic ? (beat === 1 ? 0.86 * smoothstep(u, 0, 1.32) : 0.86) : 0;
     const old = this.scratch.copy(p.pos);
     p.pos
       .copy(mark)
       .addScaledVector(front, -walk - retreat - exit * 1.65)
-      .addScaledVector(right, -exit * 0.87);
+      .addScaledVector(right, -exit * (leaving ? 0.08 : 0.87));
     if (run) {
       const steps = beat >= 4 ? 3 : this.advance;
       p.pos.addScaledVector(front, steps * 0.64).addScaledVector(right, -steps * 0.09);
     }
     if (!this.rite && (entry || retreat || run || exit)) p.pos.y = this.ground(p.pos.x, p.pos.z);
     p.speed = t <= dt || !dt ? 0 : Math.min(1.6, p.pos.distanceTo(old) / dt);
+    const reunion = key === 'truce' && (beat === 2 || (beat === 1 && !solo));
     const addresses =
-      !waiting && solo && !argument && key !== 'theatre' && (part !== 'duke' || beat > 0 || key !== 'summons');
+      !waiting &&
+      !reunion &&
+      solo &&
+      !argument &&
+      key !== 'theatre' &&
+      (part !== 'duke' || beat > 0 || key !== 'summons');
     const angle = Math.atan2(player.pos.x - p.pos.x, player.pos.z - p.pos.z);
-    const turn = addresses
-      ? angle - this.yaw
-      : part === 'attendant'
-        ? 1.85
-        : part === 'duke' && (waiting || (key === 'summons' && beat === 0))
-          ? -1.13
-          : argument
-            ? part === 'natan'
-              ? -1.52
-              : 1.27
-            : exit > 0
-              ? -2.66
-              : run
-                ? -0.14
-                : part === 'wido' && key === 'baths' && beat === 0
-                  ? 1.65 * (1 - smoothstep(t, 0.15, 1.15))
-                  : key === 'theatre'
-                    ? n === 0
-                      ? -1.08
-                      : 1.04
-                    : this.rite
-                      ? [-1.68, 0.21, 1.84][n] + 0.06 * sin(t * 0.41 + n)
-                      : retreat
-                        ? 2.75
-                        : n === 1
-                          ? solo
-                            ? 0.24
-                            : 0.78
-                          : n === 2
-                            ? -0.7
-                            : solo
-                              ? beat % 2
-                                ? 0.16
-                                : -0.18
-                              : -0.57;
+    const turn = reunion
+      ? n === 1
+        ? 1.02
+        : -1.53
+      : addresses
+        ? angle - this.yaw
+        : part === 'attendant'
+          ? 1.85
+          : part === 'duke' && (waiting || (key === 'summons' && beat === 0))
+            ? -1.13
+            : argument
+              ? part === 'natan'
+                ? -1.52
+                : 1.27
+              : exit > 0
+                ? leaving ? -3.09 : -2.66
+                : run
+                  ? -0.14
+                  : part === 'wido' && key === 'baths' && beat === 0
+                    ? 1.65 * (1 - smoothstep(t, 0.15, 1.15))
+                    : key === 'theatre'
+                      ? n === 0
+                        ? -1.08
+                        : 1.04
+                      : this.rite
+                        ? [-1.68, 0.21, 1.84][n] + 0.06 * sin(t * 0.41 + n)
+                        : retreat
+                          ? 2.75
+                          : n === 1
+                            ? solo
+                              ? 0.24
+                              : 0.78
+                            : n === 2
+                              ? -0.7
+                              : solo
+                                ? beat % 2
+                                  ? 0.16
+                                  : -0.18
+                                : -0.57;
     const delta = this.yaw + turn - p.yaw;
     p.yaw += Math.atan2(sin(delta), cos(delta)) * (1 - exp(-dt * 3.5));
     const kneel =
@@ -364,9 +390,12 @@ export class Stage {
       e.lift = 0.62 * accent;
     }
 
-    const partner = key === 'theatre' || argument ? 1 - n : focus;
+    const partner = key === 'theatre' || argument || reunion ? 1 - n : focus;
     const eye = this.scratch;
-    if (this.rite && !addresses) {
+    if (leaving && exit > 0) {
+      eye.copy(p.pos).addScaledVector(front, -3);
+      eye.y += 1.5;
+    } else if (this.rite && !addresses) {
       eye.copy(this.centre);
       eye.y += 0.81 + 0.33 * draw;
     } else if (studying || (part === 'paulus' && argument && (waiting || (beat < 2 && u < 1.6)))) {
@@ -398,6 +427,7 @@ export class Stage {
     if (!this.company.length) return;
     this.time += dt;
     if (this.engaged) this.elapsed += dt;
+    if (this.engaged && this.key === 'stand') this.departure += dt;
     if (this.line.task === 'run') this.advance = Math.min(this.signal, this.advance + dt * 2.54);
     this.company.forEach((c, n) => this.perform(c, n, dt, player));
     for (const prop of this.props) prop.tick();

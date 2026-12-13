@@ -81,6 +81,83 @@ export function lucerna(b: Builder, x: number, y: number, z: number, ry: number,
   if (light) b.lamp('oil', fp, under); else b.flame('oil', fp);
 }
 
+// A pierced hanging ring for Sancta Maria. The three stays carry the outer
+// hoop between cups, so none of the tension goes through the glass.
+export function ironCrown(b: Builder, x: number, y: number, z: number, top: number) {
+  if (b.mode === 'collide') return;
+  const old = b.absY;
+  const [wx, wz] = toWorldXZ(x, z, [0, 0]);
+  const base = (b.absY = old ?? fastTerrain(wx, wz));
+  const add = (g: THREE.BufferGeometry, m: 'iron' | 'bronze' | 'horn') => {
+    b.add(g.translate(x, y, z), m, undefined, false, true, true);
+    g.dispose();
+  };
+  const hoop = (r: number, h: number, metal: 'iron' | 'bronze', gauge: number) =>
+    add(new THREE.TorusGeometry(r, gauge, 5, 32).rotateX(Math.PI / 2).translate(0, h, 0), metal);
+  const rod = (a: THREE.Vector3, c: THREE.Vector3, r: number, metal: 'iron' | 'bronze') => {
+    const q = new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), c.clone().sub(a).normalize());
+    const mid = a.clone().lerp(c, 0.5);
+    add(
+      new THREE.CylinderGeometry(r, r, a.distanceTo(c), 6).applyQuaternion(q).translate(mid.x, mid.y, mid.z),
+      metal,
+    );
+  };
+  try {
+    hoop(0.37, 0, 'iron', 0.017);
+    hoop(0.244, 0, 'iron', 0.011);
+    hoop(0.078, 0, 'bronze', 0.012);
+    const rise = 0.64;
+    const eye = v(0, rise, 0);
+    rod(eye, v(0, top - y, 0), 0.009, 'iron');
+    add(new THREE.TorusGeometry(0.036, 0.011, 5, 12).translate(0, rise, 0), 'bronze');
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + 0.16;
+      const at = (r: number, h = 0, turn = 0) => v(Math.sin(a + turn) * r, h, Math.cos(a + turn) * r);
+      const p = at(0.306);
+      const foot = at(0.37, 0, Math.PI / 6);
+      rod(at(0.078, 0, Math.PI / 6), foot, 0.009, 'bronze');
+      rod(at(0.156, 0, 0.32), at(0.156, 0, 0.73), 0.009, 'bronze');
+      if (i % 2 === 0) {
+        rod(foot, eye, 0.0075, 'iron');
+        for (const t of [0.07, 0.5, 0.93]) {
+          const knot = foot.clone().lerp(eye, t);
+          add(new THREE.SphereGeometry(0.018, 6, 4).translate(knot.x, knot.y, knot.z), 'bronze');
+        }
+      }
+      add(new THREE.TorusGeometry(0.059, 0.009, 5, 14).rotateX(Math.PI / 2).translate(p.x, 0, p.z), 'bronze');
+      const bowl = [
+        [0, -0.103],
+        [0.019, -0.096],
+        [0.028, -0.063],
+        [0.051, 0],
+        [0.058, 0.038],
+        [0.061, 0.047],
+        [0, 0.047],
+      ];
+      add(
+        new THREE.LatheGeometry(
+          bowl.map(([r, h]) => new THREE.Vector2(r, h)),
+          10,
+        ).translate(p.x, 0, p.z),
+        'horn',
+      );
+      add(
+        new THREE.TorusGeometry(0.059, 0.006, 4, 12).rotateX(Math.PI / 2).translate(p.x, 0.043, p.z),
+        'bronze',
+      );
+      // Flames share one light, and the same rigid datum as the ring.
+      const [u, w] = toWorldXZ(x + p.x, z + p.z, [0, 0]);
+      b.flames.push({ kind: 'oil', pos: v(u, base + y + 0.05, w), scale: 0.71, under: false });
+    }
+    b.lamp('poly', v(x, y + 0.09, z));
+    const lamp = b.lamps[b.lamps.length - 1];
+    lamp.pos.set(wx, base + y + 0.09, wz);
+    lamp.intensity *= 0.54;
+  } finally {
+    b.absY = old;
+  }
+}
+
 /** Polykandelon: a pierced bronze disc on three chains, holding glass oil-lamp cups. */
 export function polykandelon(b: Builder, x: number, y: number, z: number, top: number, cups = 10) {
   const r = 0.55;

@@ -2,7 +2,7 @@ import type { Teleport } from '../world';
 import type { Player } from '../player';
 import { t } from './copy';
 import { tale, startFrom } from './tale';
-import { hush, murmur, score, silenceScene, audible } from './sound';
+import { hush, murmur, score, silenceScene, audible, voiceBusy } from './sound';
 import { rememberEnding } from './aftermath';
 import { meeting, approach } from './marks';
 import type { Stage } from './stage';
@@ -96,7 +96,8 @@ export function story(
     return b;
   }
   function direct() {
-    if (key === 'gold' && !nearby.occupied) nearby.direct('roll', 0, stations.roll.lines[0], seen, place('roll'));
+    if (key === 'gold' && !nearby.occupied)
+      nearby.direct('roll', 0, stations.roll.lines[0], seen, place('roll'));
     stage.direct(key, index, line(), seen, destination);
     staged = true;
   }
@@ -109,7 +110,13 @@ export function story(
     stage.listen();
     elapsed = outOfSight = 0;
     const l = line();
-    if (l.who) murmur(l.who, l.text, /^(Galla|Ermena|Abbess|Badessa|The woman|La donna)/.test(l.who), stage.speaker);
+    if (l.who)
+      murmur(
+        l.who,
+        l.text,
+        /^(Galla|Ermena|Abbess|Badessa|The woman|La donna|A mother|Una madre)/.test(l.who),
+        stage.speaker,
+      );
     if (!started) {
       started = true;
       score(key, index, stage.speaker, l.cue);
@@ -141,7 +148,7 @@ export function story(
     } else if (index + 1 < stop.lines.length) {
       next();
       // Leave room to read. Choices and tactile tasks never time out.
-      if (!inspect) automatic = Math.max(4.6, 1.6 + l.text.split(/\s+/).length * 0.37);
+      if (!inspect) automatic = Math.max(l.who ? 3.6 : 4.1, 0.95 + l.text.split(/\s+/).length * 0.31);
     } else {
       rememberEnding(key, seen);
       button(t('Stay in Benevento', 'Resta a Benevento'), leave);
@@ -162,7 +169,8 @@ export function story(
     stations = tale(seen);
     destination = place(id);
     const same =
-      previous.name === destination.name && Math.hypot(previous.x - destination.x, previous.z - destination.z) < 1;
+      previous.name === destination.name &&
+      Math.hypot(previous.x - destination.x, previous.z - destination.z) < 1;
     if (same) {
       direct();
       render();
@@ -198,6 +206,18 @@ export function story(
 
   function update(dt: number) {
     if (!key || busy || blocked()) return;
+    // The first destination is a suggestion until the player actually speaks.
+    // A walk into the other scene changes the order of the two visits.
+    if (!started && !staged && !index && (key === 'gold' || key === 'bishop')) {
+      const other = key === 'gold' ? 'bishop' : 'gold';
+      if (!seen.has(other) && !seen.has('church')) {
+        const at = place(other);
+        if (Math.hypot(player.pos.x - at.x, player.pos.z - at.z) < 9) {
+          seen.delete(key);
+          return visit(other);
+        }
+      }
+    }
     const d = distance();
     // Let people finish their business as the player sets off on foot.
     if (!staged && stage.occupied && stage.anchor.distanceTo(player.pos) > 18) stage.clear();
@@ -211,7 +231,13 @@ export function story(
       if (range > 6.3 || outOfSight > 1.1) pause();
       else {
         elapsed += dt;
-        if (automatic && elapsed >= automatic && visible && !words.matches(':focus-within,:active'))
+        if (
+          automatic &&
+          elapsed >= automatic &&
+          !voiceBusy() &&
+          visible &&
+          !words.matches(':focus-within,:active')
+        )
           answers.querySelector<HTMLButtonElement>('.further')?.click();
         return;
       }
@@ -226,7 +252,11 @@ export function story(
       return;
     }
     canTravel = !ready && (d > 8 || (!visible && d < 4));
-    const action = started ? t('Resume', 'Riprendi') : key === 'roll' ? t('Listen', 'Ascolta') : t('Speak', 'Parla');
+    const action = started
+      ? t('Resume', 'Riprendi')
+      : key === 'roll'
+        ? t('Listen', 'Ascolta')
+        : t('Speak', 'Parla');
     const label = ready
       ? action
       : (canTravel ? t('Travel', 'Vai') + ' · ' : '') +
@@ -287,6 +317,9 @@ export function story(
       void travel(approach(meeting(hut, id), id));
       return;
     }
+    if (id === 'truce') for (const s of ['stand', 'crown', 'spare']) seen.add(s);
+    if (id === 'theatre') for (const s of ['copy', 'warrant']) seen.add(s);
+    if (id === 'crown') seen.add('bishop');
     if (id === 'judgment') for (const s of ['save', 'witness', 'copy']) seen.add(s);
     key = id;
     seen.add(key);

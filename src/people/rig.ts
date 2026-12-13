@@ -126,6 +126,7 @@ export class Movement {
   gesture = 0;
   headYaw = 0;
   headPitch = 0;
+  voiceMouth?: number;
   mouth = 0;
   brow = 0;
   round = 0;
@@ -311,9 +312,9 @@ export class Movement {
     // Vowel shapes have a separate rhythm. The lips anticipate the
     // opening of the jaw and come together between bursts of speech.
     const syllable = g * (17 + this.voice * 5) + 0.67 * sin(8 * g + this.speechIndex);
-    const words = speech * line.words;
+    const words = this.voiceMouth ?? (speech * line.words);
     const opening = words * smooth(0.53 + 0.42 * sin(syllable) + 0.21 * sin(1.6 * syllable));
-    this.mouth = this.follow.get(3, opening, 46, dt);
+    this.mouth = this.follow.get(3, this.voiceMouth ?? opening, 46, dt);
     this.round = words * smooth(0.34 + 0.65 * sin(0.61 * syllable + 0.87));
     // Held fixations separated by short saccades (Lee et al., Eyes Alive,
     // SIGGRAPH 2002). Smaller shifts between eyes and mouth in conversation.

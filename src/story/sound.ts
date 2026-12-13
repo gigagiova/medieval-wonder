@@ -1,3 +1,4 @@
+import speech from './voice-index.json';
 import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
@@ -84,7 +85,7 @@ export function score(key: string, index: number, point: Vector3, event?: string
     return;
   }
   if ((event === 'siege' && (index === 0 || index === 2)) || (event === 'riders' && index === 1)) pulse();
-  if (key === 'gallery' && index === 3) {
+  if (key === 'gallery' && index === 4) {
     play(c, 'toll', 0.115, 0.5);
     play(c, 'toll', 0.115, 1.68, Math.SQRT2);
     play(c, 'toll', 0.105, 2.76);
@@ -92,6 +93,12 @@ export function score(key: string, index: number, point: Vector3, event?: string
   if (key === 'crossing' && index === 1) {
     play(c, 'toll', 0.19);
     play(c, 'toll', 0.16, 1.12, Math.SQRT2);
+  }
+  if (key === 'truce' && index === 0) {
+    // A single scrape of a hoof on the bridge, then the crossing signal.
+    play(c, 'seal', 0.12, 0, 0.72);
+    play(c, 'toll', 0.15, 0.34);
+    play(c, 'toll', 0.12, 1.46, Math.SQRT2);
   }
   if (key === 'save') play(c, 'toll', 0.17);
   if (key === 'summons') {
@@ -109,54 +116,101 @@ export function score(key: string, index: number, point: Vector3, event?: string
   if (key === 'iron' || key === 'truth' || key === 'peace') play(c, 'oath', 0.25);
 }
 
-// Short, deliberately indistinct Latin fragments. Play through the same
-// AudioContext as the town so backgrounding the tab also pauses the voice.
+// Only the current line needs decoding. A short cache keeps repeat questions
+// immediate without retaining the whole cast's PCM in a mobile browser.
 let ctx: AudioContext | undefined;
-let voice: AudioBufferSourceNode | undefined;
-let take = 0;
 const cache = new Map<string, Promise<AudioBuffer>>();
+const voices = new Map<string, AudioBuffer>();
+const clips: Record<string, string> = speech.clips;
+const actors: Record<string, string> = speech.actors;
+let voice: { src: AudioBufferSourceNode; gain: GainNode; start: number; samples: Float32Array } | undefined;
+let pending: AbortController | undefined;
+let voiced = false;
 export function audible() {
   return ctx?.state === 'running';
 }
 export function connectVoice(c: AudioContext) {
   ctx = c;
 }
-export function hush() {
-  ++take;
-  voice?.stop();
-  voice = undefined;
+export function voiceBusy() {
+  return audible() && !!(pending || voice);
 }
-export function murmur(name: string, line: string, female = false, position?: Vector3) {
+// A short window of the actual voice controls the jaw, including sentence
+// breaks. Unvoiced characters keep their usual conversational animation.
+export function voiceMouth() {
+  if (!voiced) return undefined;
+  if (!voice || !ctx) return 0;
+  const { src, start, samples } = voice;
+  const rate = src.buffer!.sampleRate;
+  const i = Math.floor((ctx.currentTime - start) * rate * src.playbackRate.value);
+  const end = Math.min(samples.length, i + Math.floor(0.045 * rate));
+  let energy = 0;
+  for (let j = i; j < end; j += 8) energy += samples[j] * samples[j];
+  return Math.min(1, Math.sqrt(energy * 8 / Math.max(1, end - i)) * 5.2);
+}
+export function hush() {
+  pending?.abort();
+  pending = undefined;
+  voiced = false;
+  if (voice) {
+    const { src, gain } = voice;
+    const now = src.context.currentTime;
+    gain.gain.setTargetAtTime(0, now, 0.006);
+    src.stop(now + 0.03);
+    voice = undefined;
+  }
+}
+export function voiceHash(text: string) {
+  let n = 17;
+  for (let i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) >>> 0;
+  return n;
+}
+export async function murmur(name: string, line: string, female = false, position?: Vector3) {
   hush();
   const c = ctx;
   if (!c) return;
-  const hash = (s: string) => [...s].reduce((n, a) => (n * 31 + a.charCodeAt(0)) >>> 0, 17);
-  const id = take,
-    pitch = hash(name),
-    clip = hash(line) % 16;
-  const url = import.meta.env.BASE_URL + 'voices/' + (female ? 'f' : 'm') + clip + '.mp3';
-  buffer(c, url)
-    .then((buffer) => {
-      if (id !== take || c.state !== 'running') return;
-      const src = c.createBufferSource(),
-        gain = c.createGain(),
-        filter = c.createBiquadFilter();
-      voice = src;
-      src.buffer = buffer;
-      src.playbackRate.value = 0.84 + (pitch % 21) * 0.009;
-      filter.type = 'lowpass';
-      filter.frequency.value = 860 + (pitch % 410);
-      const now = c.currentTime,
-        end = now + buffer.duration / src.playbackRate.value;
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(0.52, now + 0.09);
-      gain.gain.setTargetAtTime(0, end - 0.44, 0.12);
-      src.connect(filter).connect(gain);
-      if (position) src.onended = spatial(c, position, gain);
-      else gain.connect(c.destination);
-      src.start();
-    })
-    .catch(() => cache.delete(url));
+  const clip = clips[voiceHash(line)];
+  // Unbaked lines (e.g. a new character in development) can still murmur.
+  const path = clip ? 'speech/' + clip : 'voices/' + (female ? 'f' : 'm') + voiceHash(line) % 16;
+  const request = pending = new AbortController();
+  const timeout = setTimeout(() => request.abort(), 3000);
+  voiced = true;
+  try {
+    let data = voices.get(path);
+    if (!data) {
+      const response = await fetch(import.meta.env.BASE_URL + path + '.mp3', { signal: request.signal });
+      if (!response.ok) throw new Error(path);
+      data = await c.decodeAudioData(await response.arrayBuffer());
+    }
+    if (request.signal.aborted || c.state !== 'running') return;
+    voices.delete(path);
+    voices.set(path, data);
+    if (voices.size > 6) voices.delete(voices.keys().next().value!);
+    const src = c.createBufferSource(), gain = c.createGain();
+    src.buffer = data;
+    src.playbackRate.value = 0.96 + (voiceHash(actors[name] || name) % 17) * 0.005;
+    gain.gain.value = clip ? 0.78 : 0.4;
+    src.connect(gain);
+    const release = position && spatial(c, position, gain);
+    if (!position) gain.connect(c.destination);
+    src.onended = () => {
+      release?.();
+      gain.disconnect();
+      if (voice?.src === src) voice = undefined;
+    };
+    const start = c.currentTime;
+    const samples = data.getChannelData(0);
+    src.start(start);
+    voice = { src, gain, start, samples };
+  } catch {
+    // A missed download must never block the caption or the next line.
+  } finally {
+    clearTimeout(timeout);
+    if (pending === request) {
+      pending = undefined;
+      voiced = !!voice;
+    }
+  }
 }
 // Use the same bells for practice and for the crossing.
 export function chime(high: boolean) {

@@ -1,6 +1,9 @@
 // Run with npx tsx tools/check-story.ts. Exercise the graph with actual
 // branching state in both languages, with the shrine outside the quest graph.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { voiceHash } from '../src/story/sound';
+import bank from '../src/story/voice-index.json';
 import { getTeleports, setLayoutForTools } from '../src/world';
 import { layoutTown } from '../src/benevento/layout';
 import { meeting } from '../src/story/marks';
@@ -10,6 +13,8 @@ import { blocking } from '../src/story/blocking';
 import { selectLanguage } from '../src/story/copy';
 import { starts, startFrom, tale } from '../src/story/tale';
 
+const clips: Record<string, string> = bank.clips;
+const voiced = new Set<string>();
 setLayoutForTools(layoutTown());
 const locations = new Map(getTeleports().map((p) => [p.name, p]));
 Object.assign(globalThis, { document: { documentElement: {} } });
@@ -27,10 +32,13 @@ for (const language of ['en', 'it'] as const) {
     bridge: 'crossing',
     roll: 'roll',
     baths: 'baths',
+    theatre: 'theatre',
+    truce: 'truce',
+    crown: 'crown',
   }))
     assert.equal(parse(key), value);
   // A witness may be present independently of whether Maurus signed a copy.
-  for (const branch of ['save', 'catch']) {
+  for (const branch of ['save', 'catch', 'stand']) {
     const sworn = tale(new Set([branch, 'witness'])).judgment.lines[0];
     const spared = tale(new Set([branch, 'spare'])).judgment.lines[0];
     assert.match(sworn.text, /Ansprand/);
@@ -69,9 +77,15 @@ for (const language of ['en', 'it'] as const) {
       assert(Math.hypot(site.x - x, site.z - z) < 60, stop.place);
       places.add(stop.place);
       if (key === 'refuge') assert(stop.lines.some((l) => l.cue === 'sabbatius'));
-      if (key === 'judgment') assert(stop.lines.some((l) => l.cue === (path.has('kin') ? 'natan' : 'paulus')));
+      if (key === 'judgment')
+        assert(stop.lines.some((l) => l.cue === (path.has('kin') ? 'natan' : 'paulus')));
       for (const [i, l] of stop.lines.entries()) {
         assert(l.text.length > 0);
+        if (l.who && !voiced.has(l.text)) {
+          const file = clips[voiceHash(l.text)];
+          assert(file && existsSync('public/speech/' + file + '.mp3'), key + ' / ' + l.text);
+          voiced.add(l.text);
+        }
         const cast = blocking(key, i, l, path);
         assert(cast.roles.length <= 3);
         assert(cast.roles[cast.focus], key + ' ' + i);
@@ -81,13 +95,36 @@ for (const language of ['en', 'it'] as const) {
         n += l.text.split(/\s+/).length;
       }
       const choices = stop.lines.at(-1)!.choices;
+      if (key === 'theatre') {
+        assert.equal(
+          choices?.some((c) => c.to === 'stand'),
+          path.has('crown') || (path.has('copy') && path.has('warrant')),
+        );
+      }
+      if (key === 'letter')
+        assert.equal(
+          choices?.some((c) => c.to === 'crown'),
+          !path.has('gold'),
+        );
+      if (key === 'refuge') {
+        assert.equal(blocking(key, 0, stop.lines[0], path).roles.includes('son'), !path.has('catch'));
+      }
       if (!choices) {
         assert(['iron', 'peace', 'truth'].includes(key), key);
         assert(starts.every((id) => path.has(id)));
-        if (key === 'truth') assert(path.has('copy') || path.has('witness') || path.has('catch'));
+        if (key === 'truth')
+          assert(path.has('crown') || path.has('copy') || path.has('witness') || path.has('catch'));
         assert.notEqual(path.has('kin'), path.has('wages'));
-        assert.notEqual(path.has('courier'), path.has('motive'));
-        questions.add((path.has('courier') ? 'courier' : 'motive') + '-' + key);
+        const routes = ['courier', 'motive', 'stand'].filter((s) => path.has(s));
+        assert.equal(routes.length, 1);
+        assert.equal(path.has('stand'), path.has('truce'));
+        assert.notEqual(path.has('stand'), path.has('crossing'));
+        if (path.has('stand')) {
+          assert(path.has('crown') || (path.has('copy') && path.has('warrant')));
+          assert(!path.has('catch') && !path.has('save'));
+        }
+        if (path.has('crown')) assert([...path].indexOf('bishop') < [...path].indexOf('gold'));
+        questions.add(routes[0] + '-' + key);
         assert(!stop.lines.at(-1)!.who, 'verdict title must be visible');
         const result = key + (path.has('kin') ? '-kin' : '-wages');
         if (!outcomes.has(result)) {
@@ -109,7 +146,7 @@ for (const language of ['en', 'it'] as const) {
     assert(totals.every(Number.isFinite));
   }
   assert.equal(outcomes.size, 6);
-  assert.equal(questions.size, 6);
+  assert.equal(questions.size, 9);
   assert(!reached.has('grove') && !places.has('Tugurium'));
   for (const key of Object.keys(tale(new Set()))) assert(reached.has(key), key);
   console.log(

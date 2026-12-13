@@ -26,7 +26,7 @@ import { mapRivers } from './cartography';
 import { westSites, westClearance, westWear, westVerge, westUnderstory } from './benevento/west';
 import { westPaths } from './benevento/west-plan';
 import { arcadeGeo, arcade, ruin, column, fallenDrum, gable, leanTo, pyramidRoof, ringGeo, archRings, quoinBox } from './shapes';
-import { torch, brazier, hangingLamp, lucerna, polykandelon, candle } from './lights';
+import { torch, brazier, hangingLamp, lucerna, ironCrown, polykandelon, candle } from './lights';
 import { buildForest, treeSpots } from './forest';
 import { buildBaths, BATHS_SPOT } from './baths';
 import { buildPalace, PALACE_SPOT } from './palace';
@@ -338,7 +338,8 @@ export function church(b: Builder, library = false) {
     candle(b,stand+dx,.84,z0+7.2+dz,height,false,dx===.12);
   candle(b, alx - 0.4, 0.764, alz, 0.42);
   candle(b, alx + 0.54, 0.764, alz - 0.1, 0.36);
-  polykandelon(b, cx - 0.2, 4.3, z0 + 9, H, 9);
+  if (library) ironCrown(b, cx - .42, 2.49, z0 + 8.34, H + 1.54);
+  else polykandelon(b, cx - 0.2, 4.3, z0 + 9, H, 9);
   polykandelon(b, cx + 0.3, 4.0, z0 + 17.5, H, 8);
   lucerna(b, ax1 - 0.6, 1.0, cz + 4, Math.PI / 2);
   torch(b, x0 + 0.5, 2.9, z1 - 2.5, Math.PI / 2);

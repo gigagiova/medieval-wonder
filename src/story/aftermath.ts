@@ -53,7 +53,7 @@ export function recollection(name: string, actor: { title?: string }) {
     );
   }
   if (name === 'Soror Rodelinda')
-    return events.has('save')
+    return events.has('save') || events.has('stand')
       ? t(
           'The last boy went home this morning. I’ve been asleep most of the day.',
           'L’ultimo è tornato a casa stamattina. Ho dormito quasi tutto il giorno.',

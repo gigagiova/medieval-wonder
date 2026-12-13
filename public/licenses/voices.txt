@@ -1,7 +1,26 @@
-The Iron Crown • voice fragments
-Original short Latin phrases synthesised offline with Piper, performed
-through Italian and German phonetics for atmosphere. No reconstruction
-of the lost Lombard language is claimed. No voice models run in game.
-Source datasets for the two voices are identified as CC0 on their cards.
-Paola (it_IT, medium) https://huggingface.co/rhasspy/piper-voices/blob/main/it/it_IT/paola/medium/MODEL_CARD
-Thorsten (de_DE, medium) https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/thorsten/medium/MODEL_CARD
+Beneventum AD 700 • The Iron Crown
+
+The game plays original synthetic performances rendered offline with Piper.
+These MP3s contain new dialogue with custom Latin pronunciations, edited
+pauses, filtering, dynamics and compression. No model weights or recordings
+from the training corpora are distributed with the game.
+
+Serena (it_IT, medium)
+Dataset by committa, serena-synthetic-it-27h, CC BY 4.0
+https://huggingface.co/datasets/committa/serena-synthetic-it-27h
+https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/rhasspy/piper-voices/blob/main/it/it_IT/serena/medium/MODEL_CARD
+
+The following Piper cards identify the respective voice data as CC0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Paola (it_IT, medium)
+https://huggingface.co/rhasspy/piper-voices/blob/main/it/it_IT/paola/medium/MODEL_CARD
+Thorsten (de_DE, medium)
+https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/thorsten/medium/MODEL_CARD
+DaveFX (es_ES, medium)
+https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/davefx/medium/MODEL_CARD
+Faber (pt_BR, medium)
+https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/faber/medium/MODEL_CARD
+
+The short fallback fragments in voices/ use Paola and Thorsten.

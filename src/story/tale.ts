@@ -1,11 +1,21 @@
 // Numeric and named entries for testing plus scene shortcuts.
 // The visible script knows places, people and actions, never chapter numbers.
 import { t } from './copy';
-export const starts = ['summons', 'gold', 'gate', 'bishop', 'cloister', 'isis', 'gallery', 'judgment'] as const;
+export const starts = [
+  'summons',
+  'gold',
+  'gate',
+  'bishop',
+  'cloister',
+  'isis',
+  'gallery',
+  'judgment',
+] as const;
 export function startFrom(params: URLSearchParams) {
   const key = params.get('chapter')?.toLowerCase().trim();
   if (key === 'dianare') return 'grove';
-  if (key === 'roll' || key === 'baths') return key;
+  if (key === 'roll' || key === 'baths' || key === 'theatre' || key === 'truce' || key === 'crown')
+    return key;
   if (key === 'siege') return 'siege';
   if (key === 'bridge') return 'crossing';
   return starts.find((s, i) => key === s || key === String(i + 1));
@@ -37,7 +47,8 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
   const smith = (en: string, it: string) => line(t('The goldsmith', 'L’orafo'), en, it, 'smith');
   const guard = (en: string, it: string) => line('Ansprand', en, it, 'guard');
   const bishop = (en: string, it: string) => line(t('The bishop', 'Il vescovo'), en, it, 'bishop');
-  const sister = (en: string, it: string) => line(t('Abbess Rodelinda', 'Badessa Rodelinda'), en, it, 'sister');
+  const sister = (en: string, it: string) =>
+    line(t('Abbess Rodelinda', 'Badessa Rodelinda'), en, it, 'sister');
   const natan = (en: string, it: string) => line('Natan', en, it, 'natan');
   const clerk = (en: string, it: string) =>
     line(t('Paulus · ducal clerk', 'Paolo · scrivano del duca'), en, it, 'paulus');
@@ -56,6 +67,18 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
   const signed = (family: Line, clerk: Line) => (kin ? [family] : wages ? [clerk] : []);
   const warrant = !seen.has('quiet');
   const witness = seen.has('witness');
+  const early = seen.has('bishop') && !seen.has('church');
+  const publicOath = seen.has('crown');
+  const held = seen.has('stand');
+  const rescued = saved || held;
+  const aldo = (en: string, it: string) => line('Aldo', en, it);
+  // The congregation disperses while the watch is being questioned.
+  // Later, Aldo will only accept a signed order with the duke's authority.
+  const route = [
+    go('bishop', 'Catch the bishop before the vigil ends', 'Va’ dal vescovo prima che finisca la veglia'),
+    go('gold', 'Trace the gold in the Forum first', 'Segui prima la pista dell’oro al Foro'),
+  ];
+  const toLeo = go('arch', 'Look for Leo at the arch', 'Cerca Leo all’Arco del Sacramento');
   const wido = (en: string, it: string) => line(t('Wido', 'Guido'), en, it);
   const leo = (en: string, it: string) => line('Leo', en, it);
   const monk = (en: string, it: string) => line(t('Brother Maurus', 'Frate Mauro'), en, it);
@@ -83,13 +106,17 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         'Aldo’s calling up the horsemen. He says the Greeks have bought my gate. I’d like to know whose gold it is before I let him ride.',
         'Aldo sta radunando i cavalieri. Dice che i Greci si sono comprati la mia porta. Prima di lasciarlo partire vorrei sapere di chi è l’oro.',
       ),
+      duke(
+        'Cunincpert’s dead. They’ve put his little boy on the throne in Pavia. His men want my oath. Aldo wants to know how many horses the boy can send us.',
+        'Cuniperto è morto. A Pavia hanno messo sul trono suo figlio, un bambino. I suoi vogliono il mio giuramento. Aldo chiede quanti cavalli può mandarci il bambino.',
+      ),
       ask(
         duke(
-          'You know Menas in the Forum. Take him a coin. Shall I send a guard along?',
-          'Conosci Menas, al Foro. Portagli una moneta. Ti mando una guardia?',
+          'Menas knows the coinage. The bishop’s still at church. If you want my seal, take it. Mind what you put it to.',
+          'Menas se ne intende di monete. Il vescovo è ancora in chiesa. Se vuoi il mio sigillo, prendilo. Bada a dove lo metti.',
         ),
-        choice('warrant', 'Just give me your seal.', 'Mi basta il vostro sigillo.'),
-        choice('quiet', 'I’d rather go alone.', 'Preferisco andarci da solo.'),
+        choice('warrant', 'I’ll take the seal.', 'Prendo il sigillo.'),
+        choice('quiet', 'I’ll leave it here.', 'Lo lascio qui.'),
       ),
     ),
     warrant: stop(
@@ -99,7 +126,7 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
           'Here. If anyone asks, Martin was still alive when you left.',
           'Tieni. Se qualcuno te lo chiede, quando sei uscito Martino era ancora vivo.',
         ),
-        go('gold', 'Take the coin to Menas', 'Porta la moneta a Menas'),
+        ...route,
       ),
     ),
     quiet: stop(
@@ -109,7 +136,7 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
           'Very well. Leave by the kitchen. They’re waiting to see who I send.',
           'Va bene. Esci dalla cucina. Vogliono vedere chi mando.',
         ),
-        go('gold', 'Go to the Forum', 'Vai al Foro'),
+        ...route,
       ),
     ),
 
@@ -345,8 +372,8 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
           : 'Hai incontrato Martino entrando? Lo aspetto dall’ora di cena.',
       ),
       scene(
-        'You tell him about Martin. For a while he says nothing.',
-        'Gli racconti di Martino. Per un po’ resta in silenzio.',
+        'You tell him about Martin. He adds the name to the list of the dead he’ll read at Mass. Then he asks you for Martin’s father’s name.',
+        'Gli racconti di Martino. Aggiunge il nome all’elenco dei morti che ricorderà a messa. Poi ti chiede come si chiamava il padre di Martino.',
       ),
       line(
         'Marcellus',
@@ -356,13 +383,38 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
       ask(
         line(
           'Marcellus',
-          'Their sons were taken in the raid. Martin went to arrange an exchange for the bishop. Will you tell His Grace? I’ll stay here.',
-          'I loro figli sono stati presi nella razzia. Martino era andato a trattare uno scambio per conto del vescovo. Lo avverti tu il vescovo? Io resto qui.',
+          seen.has('bishop')
+            ? 'Maurus wrote the bishop’s letter. His brother Leo is waiting for him at the arch.'
+            : 'Their sons were taken in the raid. Martin went to arrange an exchange for the bishop. Will you tell His Grace? I’ll stay here.',
+          seen.has('bishop')
+            ? 'Mauro ha scritto la lettera del vescovo. Suo fratello Leo lo aspetta all’arco.'
+            : 'I loro figli sono stati presi nella razzia. Martino era andato a trattare uno scambio per conto del vescovo. Lo avverti tu il vescovo? Io resto qui.',
         ),
-        go('bishop', 'Take the letter to the bishop', 'Porta la lettera al vescovo'),
+        seen.has('bishop')
+          ? toLeo
+          : go('bishop', 'Take the letter to the bishop', 'Porta la lettera al vescovo'),
       ),
     ),
 
+    crown: stop(
+      altar,
+      scene(
+        'The bishop calls the women back under the iron crown. One of them still has her hand on the door.',
+        'Il vescovo richiama le donne sotto la corona di ferro. Una ha ancora la mano sulla porta.',
+      ),
+      line(
+        t('A mother', 'Una madre'),
+        'I held the Gospel book. Gisulf put his hand on it and promised the escort would get home safe. Ask him who got lamp oil on his sleeve.',
+        'Il Vangelo lo tenevo io. Gisulfo ci ha messo sopra la mano e ha promesso che la scorta sarebbe tornata a casa sana e salva. Chiedigli chi gli ha macchiato la manica d’olio.',
+      ),
+      ask(
+        bishop(
+          'I’ll take her to court myself. Go and see Menas. He was here when the duke came in.',
+          'L’accompagno io a corte. Va’ da Menas. C’era anche lui quando è entrato il duca.',
+        ),
+        go('gold', 'Find Menas in the Forum', 'Cerca Menas al Foro'),
+      ),
+    ),
     bishop: stop(
       altar,
       scene(
@@ -416,12 +468,29 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         'The sisters of San Pietro sold their wool to pay the ransom. Aldo’s son is among the twelve. Does Aldo know what’s in this letter?',
         'Le monache di San Pietro hanno venduto la lana per il riscatto. Fra i dodici c’è il figlio di Aldo. Aldo lo sa cosa c’è scritto qui?',
       ),
+      bishop(
+        'Gisulf stood under that iron crown of lamps this morning. He gave the Greeks safe conduct. Now he wants me to tell Rome I arranged it all myself.',
+        'Stamattina Gisulfo era sotto quella corona di ferro, quella coi lumi. Ha dato un salvacondotto ai Greci. Ora vuole che scriva a Roma che ho fatto tutto io.',
+      ),
+      bishop(
+        'Pope Sergius can get a letter through to Naples. If the escort comes to harm, what do I write to him?',
+        'Papa Sergio può far arrivare una lettera a Napoli. Se succede qualcosa alla scorta, cosa gli scrivo?',
+      ),
       ask(
         bishop(
-          'Maurus took down every word I dictated. His brother Leo is waiting for me at the arch. Ask him to fetch Maurus.',
-          'Mauro ha scritto parola per parola quello che gli ho dettato. Suo fratello Leo mi aspetta all’arco. Digli di chiamarmi Mauro.',
+          early
+            ? 'The mothers heard him swear it. They’re leaving now. Shall I call them back?'
+            : 'The mothers heard him swear it. They’ve gone down to the bridge. Maurus wrote the letter. His brother Leo’s waiting at the arch.',
+          early
+            ? 'Le madri l’hanno sentito giurare. Se ne stanno andando. Vuoi che le richiami?'
+            : 'Le madri l’hanno sentito giurare. Sono scese al ponte. La lettera l’ha scritta Mauro. Suo fratello Leo aspetta all’arco.',
         ),
-        go('arch', 'Look for Leo at the arch', 'Cerca Leo all’Arco del Sacramento'),
+        ...(early
+          ? [
+              choice('crown', 'Ask them to repeat it in court.', 'Chiedete se lo ripeterebbero a corte.'),
+              choice('gold', 'Let them go. I’ll speak to Menas.', 'Lasciatele andare. Parlo con Menas.'),
+            ]
+          : [toLeo]),
       ),
     ),
     arch: stop(
@@ -487,8 +556,8 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
     theatre: stop(
       'Theatrum',
       scene(
-        'Aldo and Wido are talking by the stage. Neither has seen you.',
-        'Aldo parla con Guido accanto alla scena. Nessuno dei due ti ha visto.',
+        'Aldo and Wido are talking under an arch. Neither has seen you.',
+        'Aldo parla con Guido sotto un arco. Nessuno dei due ti ha visto.',
       ),
       line(
         'Aldo',
@@ -500,7 +569,46 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
           'Yes, Aldo. I spoke to him myself. By the second bell he’ll be well clear of the bridge. Then you can ride.',
           'Sì, Aldo. Gli ho parlato io. Al secondo rintocco avrà già passato il ponte da un pezzo. Allora puoi partire.',
         ),
+        ...(publicOath || (copy && seen.has('warrant'))
+          ? [
+              choice(
+                'stand',
+                publicOath
+                  ? 'Stop Aldo. Tell him who heard Gisulf swear.'
+                  : 'Stop Aldo. Seal the copy in Gisulf’s name.',
+                publicOath
+                  ? 'Ferma Aldo. Digli chi ha sentito giurare Gisulfo.'
+                  : 'Ferma Aldo. Metti il sigillo di Gisulfo sulla copia.',
+              ),
+            ]
+          : []),
         go('baths', 'Follow Wido into the baths', 'Segui Guido alle terme'),
+      ),
+    ),
+    stand: stop(
+      'Theatrum',
+      scene(
+        'Wido walks out into the open. Aldo lets him go.',
+        'Guido si allontana dal teatro. Aldo lo lascia andare.',
+      ),
+      aldo(
+        publicOath
+          ? 'The woman who held the book. Was it the miller’s widow? She’d walk up to the duke and say it to his face.'
+          : 'That’s his seal. The wax is still warm. You’ve got some nerve.',
+        publicOath
+          ? 'Quella che reggeva il libro. Era la vedova del mugnaio? Quella va dal duca e glielo dice in faccia.'
+          : 'È il suo sigillo. La cera è ancora calda. Ne hai di coraggio.',
+      ),
+      aldo(
+        'Gisulf told me to have the horses ready before they even found Martin. He said if the Greeks came over in arms, I’d know what to do.',
+        'Gisulfo mi ha fatto preparare i cavalli prima ancora che trovassero Martino. Ha detto che se i Greci passavano in armi sapevo cosa fare.',
+      ),
+      ask(
+        aldo(
+          'I’ll hold my men here. Go and find the boy who was down by the river. My brother saw him run into the old temple.',
+          'Tengo qui i miei uomini. Va’ a cercare il ragazzo che era al fiume. Mio fratello l’ha visto entrare nel tempio vecchio.',
+        ),
+        go('isis', 'Look for Leo at the Iseum', 'Cerca Leo all’Iseo'),
       ),
     ),
     baths: stop(
@@ -516,7 +624,11 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
           'Vedrai Gisulfo prima di me. Preferisco che glielo dica tu.',
         ),
         choice('courier', 'What happened to Martin?', 'Cos’è successo a Martino?'),
-        choice('motive', 'Why did you change the bishop’s letter?', 'Perché hai cambiato la lettera del vescovo?'),
+        choice(
+          'motive',
+          'Why did you change the bishop’s letter?',
+          'Perché hai cambiato la lettera del vescovo?',
+        ),
       ),
     ),
     courier: stop(
@@ -612,6 +724,29 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
       ),
     ),
 
+    truce: stop(
+      bridge,
+      scene(
+        'A horse stamps in the dark. You hear the second bell. The riders stay where they are.',
+        'Al buio un cavallo batte lo zoccolo. Senti il secondo rintocco. I cavalieri restano fermi.',
+      ),
+      aldo(
+        'That one there. With his shoes round his neck. That’s my son.',
+        'Quello là. Con le scarpe al collo. È mio figlio.',
+      ),
+      line(
+        t('Aldo’s son', 'Il figlio di Aldo'),
+        'Father, where’s Wido? He came over this morning to count us. He told the officer to bring all his men.',
+        'Padre, dov’è Guido? Stamattina è venuto a contarci. Ha detto all’ufficiale di portare tutti i suoi uomini.',
+      ),
+      ask(
+        aldo(
+          'He wanted me to see them coming armed. Give me the lamp. I’ll walk them back myself.',
+          'Voleva che li vedessi arrivare in armi. Dammi il lume. Li riaccompagno io.',
+        ),
+        go('refuge', 'Walk the boys to San Pietro', 'Accompagna i ragazzi a San Pietro'),
+      ),
+    ),
     gallery: stop(
       'Porticus Romanae',
       scene(
@@ -621,6 +756,10 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
       sister(
         'Good. He can stay with Ermena tonight. Here, take the lantern. I’ve paid the Greeks. They’ll bring the boys across the bridge tonight.',
         'Bene. Stanotte può restare da Ermena. Prendi la lanterna. Ho pagato i Greci. Stasera fanno passare i ragazzi sul ponte.',
+      ),
+      sister(
+        'The duke’s mother founded our house. He still thinks the wool is his to sell. I’ve had his steward here twice today.',
+        'La madre del duca fondò il nostro monastero. Lui crede ancora di poter vendere la nostra lana. Oggi il suo fattore è già venuto due volte.',
       ),
       sister(
         seen.has('motive')
@@ -637,10 +776,18 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
       test('bells', scene('Repeat the signal.', 'Ripeti il segnale.')),
       ask(
         sister(
-          'I told him the youngest go first. Aldo’s son is seventeen. If his father rides on the second bell he’ll meet him halfway.',
-          'Gli ho detto che passano prima i piccoli. Il figlio di Aldo ha diciassette anni. Se il padre parte al secondo rintocco se lo trova davanti a metà ponte.',
+          held
+            ? 'You stopped him? Thank God. His boy’s seventeen. He’ll be the last one over.'
+            : 'I told him the youngest go first. Aldo’s son is seventeen. If his father rides on the second bell he’ll meet him halfway.',
+          held
+            ? 'L’hai fermato? Grazie a Dio. Suo figlio ha diciassette anni. Passerà per ultimo.'
+            : 'Gli ho detto che passano prima i piccoli. Il figlio di Aldo ha diciassette anni. Se il padre parte al secondo rintocco se lo trova davanti a metà ponte.',
         ),
-        go('crossing', 'Take the lantern to Ponte Leproso', 'Porta la lanterna a Ponte Leproso'),
+        go(
+          held ? 'truce' : 'crossing',
+          'Take the lantern to Ponte Leproso',
+          'Porta la lanterna a Ponte Leproso',
+        ),
       ),
     ),
     crossing: stop(
@@ -689,10 +836,10 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
     refuge: stop(
       'Sanctus Petrus',
       scene(
-        saved
+        rescued
           ? 'The mothers have crowded into the cloister. The abbess is trying to count the boys.'
           : 'Eleven boys in the cloister. The bell rope is still in the sister’s hand.',
-        saved
+        rescued
           ? 'Le madri si accalcano nel chiostro. La badessa cerca di contare i ragazzi.'
           : 'Undici ragazzi nel chiostro. La monaca ha ancora in mano la corda della campana.',
       ),
@@ -707,10 +854,10 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         ),
       ),
       sister(
-        saved
+        rescued
           ? 'All twelve. Will you please make that tall one sit down? I’ve counted him three times.'
           : 'Aldo says to send men downstream. He’s going back in as soon as he’s got his boots off.',
-        saved
+        rescued
           ? 'Tutti e dodici. Mi fai sedere quello alto, per piacere? L’ho contato tre volte.'
           : 'Aldo chiede di mandare degli uomini più a valle. Appena si toglie gli stivali torna in acqua.',
       ),
@@ -749,12 +896,32 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         ),
       ),
       duke(
-        saved
-          ? 'I’ve got Aldo and his son here. Wido’s gone. Three of my men are hurt and the Greeks want to know who gave the order to attack.'
+        rescued
+          ? held
+            ? 'The Greeks are home. Wido went with them. Aldo would like me to explain why I had the horses out so early.'
+            : 'I’ve got Aldo and his son here. Wido’s gone. Three of my men are hurt and the Greeks want to know who gave the order to attack.'
           : 'Wido’s under guard. Aldo’s still looking for his son. The Greeks want to know who gave the order to attack.',
-        saved
-          ? 'Ho qui Aldo e suo figlio. Guido è scappato. Ho tre feriti e i Greci vogliono sapere chi ha dato l’ordine di attaccare.'
+        rescued
+          ? held
+            ? 'I Greci sono tornati a casa. Guido è andato con loro. Aldo vuole sapere perché ho fatto preparare i cavalli così presto.'
+            : 'Ho qui Aldo e suo figlio. Guido è scappato. Ho tre feriti e i Greci vogliono sapere chi ha dato l’ordine di attaccare.'
           : 'Guido è sotto guardia. Aldo cerca ancora suo figlio. I Greci vogliono sapere chi ha dato l’ordine di attaccare.',
+      ),
+      duke(
+        publicOath
+          ? 'The miller’s widow’s here. She brought the very book I swore on. There’s still oil on the cover.'
+          : held
+            ? 'You used my seal. If I disown that order, you’ll hang. I haven’t decided yet.'
+            : 'Yes, I promised them safe conduct under the iron crown. I also told Aldo to saddle up.',
+        publicOath
+          ? 'È qui la vedova del mugnaio. Ha portato il libro su cui ho giurato. Sulla coperta c’è ancora l’olio.'
+          : held
+            ? 'Hai usato il mio sigillo. Se rinnego quell’ordine, ti impiccano. Non ho ancora deciso.'
+            : 'Sì, ho garantito il passaggio sotto la corona di ferro. E ho anche detto ad Aldo di sellare i cavalli.',
+      ),
+      duke(
+        'Pavia wants me to send men north to keep a child on the throne. If I’m at war with Naples, I can keep every one of them here.',
+        'Da Pavia mi chiedono uomini per tenere un bambino sul trono. Se sono in guerra con Napoli, posso tenermeli tutti qui.',
       ),
       duke(
         'The men in the yard think the bishop sold them to the emperor. They’ve sent for a priest to hear his last confession.',
@@ -772,10 +939,14 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         ),
         choice(
           'peace',
-          'Call a truce. I’ll tell you the rest in private.',
-          'Chiedete una tregua. Il resto ve lo dico in privato.',
+          held
+            ? 'Send the riders home. I’ll tell you the rest in private.'
+            : 'Call a truce. I’ll tell you the rest in private.',
+          held
+            ? 'Rimandate a casa i cavalieri. Il resto ve lo dico in privato.'
+            : 'Chiedete una tregua. Il resto ve lo dico in privato.',
         ),
-        ...(copy || witness || !saved
+        ...(copy || witness || !rescued || publicOath
           ? [choice('truth', 'Let me speak to them myself.', 'Lasciate parlare me.')]
           : []),
       ),
@@ -783,8 +954,8 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
     iron: stop(
       court,
       duke(
-        'Very well. The bishop was deceived. The emperor sent gold to buy the watch. Write that down and put my seal on it.',
-        'E sia. Il vescovo è stato ingannato. L’imperatore ha mandato dell’oro per corrompere le guardie. Scrivilo e mettici il mio sigillo.',
+        'Very well. Leave out what I said in church. The emperor sent gold to buy the watch. Write that down and put my seal on it.',
+        'E sia. Tralascia quello che ho detto in chiesa. L’imperatore ha mandato dell’oro per corrompere le guardie. Scrivilo e mettici il mio sigillo.',
       ),
       ...signed(
         duke(
@@ -797,8 +968,12 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         ),
       ),
       scene(
-        'By the time the order is read out in the yard, the first riders have already left for the coast.',
-        'Quando leggono l’ordine in cortile, i primi cavalieri sono già partiti per la costa.',
+        publicOath
+          ? 'The miller’s widow waits until the last rider is gone. Then she asks the priest to tell the men in the yard what she saw.'
+          : 'By the time the order is read out in the yard, the first riders have already left for the coast.',
+        publicOath
+          ? 'La vedova del mugnaio aspetta che sia partito anche l’ultimo cavaliere. Poi chiede al prete di raccontare agli uomini in cortile quello che ha visto.'
+          : 'Quando leggono l’ordine in cortile, i primi cavalieri sono già partiti per la costa.',
       ),
     ),
     peace: stop(
@@ -818,23 +993,31 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         ),
       ),
       scene(
-        'The riders go home. In the morning you’re asked to witness the payment of a pension to Martin’s wife. The cause of death is given as an accident.',
-        'I cavalieri tornano a casa. Al mattino ti chiamano a testimoniare il versamento di un sussidio alla vedova di Martino. Nell’atto si legge che è morto per disgrazia.',
+        'The riders go home. A letter leaves for Rome in the bishop’s hand. In the morning you’re asked to witness the payment of a pension to Martin’s wife. The cause of death is given as an accident.',
+        'I cavalieri tornano a casa. Parte per Roma una lettera di pugno del vescovo. Al mattino ti chiamano a testimoniare il versamento di un sussidio alla vedova di Martino. Nell’atto si legge che è morto per disgrazia.',
       ),
     ),
     truth: stop(
       court,
       scene(
-        copy
-          ? 'You read out both letters. The bishop passes the signed copy down to the men at the door.'
-          : witness
-            ? 'Ansprand admits he lied under oath. He tells the court who took the pay and who went down to the river with Martin.'
-            : 'You tell the court what Leo saw. Wido asks if the boy is here.',
-        copy
-          ? 'Leggi le due lettere. Il vescovo fa passare la copia firmata fino agli uomini sulla porta.'
-          : witness
-            ? 'Ansprando ammette di aver giurato il falso. Dice chi ha preso le paghe e chi è sceso al fiume con Martino.'
-            : 'Racconti quello che Leo ha visto dalla riva. Guido chiede se il ragazzo è presente.',
+        publicOath
+          ? 'The miller’s widow opens the Gospel book. She repeats the duke’s promise. He takes off his ring and asks her to start again, slowly.'
+          : copy
+            ? 'You read out both letters. The bishop passes the signed copy down to the men at the door.'
+            : witness
+              ? 'Ansprand admits he lied under oath. He tells the court who took the pay and who went down to the river with Martin.'
+              : 'You tell the court what Leo saw. Wido asks if the boy is here.',
+        publicOath
+          ? 'La vedova del mugnaio apre il Vangelo. Ripete la promessa del duca. Lui si sfila l’anello e le chiede di ricominciare, piano.'
+          : copy
+            ? 'Leggi le due lettere. Il vescovo fa passare la copia firmata fino agli uomini sulla porta.'
+            : witness
+              ? 'Ansprando ammette di aver giurato il falso. Dice chi ha preso le paghe e chi è sceso al fiume con Martino.'
+              : 'Racconti quello che Leo ha visto dalla riva. Guido chiede se il ragazzo è presente.',
+      ),
+      duke(
+        'Write down that I gave my word under the iron crown. Send a copy to the pope. And one to Pavia. They’ll be wanting those men.',
+        'Scrivi che ho dato la mia parola sotto la corona di ferro. Manda una copia al papa. E una a Pavia. Rivorranno quegli uomini.',
       ),
       ...signed(
         duke(
@@ -847,10 +1030,10 @@ export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
         ),
       ),
       scene(
-        saved
+        rescued
           ? 'Gisulf sends men to bring Wido back. Martin’s wife asks to be present when they question him. The clerk writes down her request.'
           : 'The clerk asks Wido to give his name. Wido leans over to see what the man has written.',
-        saved
+        rescued
           ? 'Gisulfo manda a cercare Guido. La moglie di Martino chiede di assistere all’interrogatorio. Lo scrivano prende nota della richiesta.'
           : 'Lo scrivano chiede a Guido come si chiama. Guido si sporge per vedere cosa ha scritto.',
       ),

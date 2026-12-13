@@ -56,6 +56,8 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
       return cast(['sesuald', 'galla', 'escort'], i === 0 || i >= 3 ? 1 : 0);
     case 'church':
       return cast(['priest']);
+    case 'crown':
+      return cast(['bishop', 'mother'], i === 1 ? 1 : 0);
     case 'bishop':
     case 'viper':
     case 'letter':
@@ -69,6 +71,8 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
       return cast(['maurus']);
     case 'theatre':
       return cast(['aldo', 'wido'], i === 2 ? 1 : 0, i === 0);
+    case 'stand':
+      return cast(['aldo', 'wido']);
     case 'baths':
     case 'courier':
     case 'motive':
@@ -79,6 +83,8 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
       return cast(['lamp', 'spinner', 'mother']);
     case 'gallery':
       return cast(['abbess', 'mother', 'ermena']);
+    case 'truce':
+      return cast(['aldo', 'son'], i === 2 ? 1 : 0);
     case 'crossing':
       return cast(['son', 'aldo', 'wido'], i === 1 ? 1 : 0, true);
     case 'save':
@@ -89,7 +95,7 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
       return cast(
         [
           'abbess',
-          seen.has('save') ? 'son' : 'aldo',
+          seen.has('save') || seen.has('stand') ? 'son' : 'aldo',
           ...(seen.has('kin') || seen.has('wages') ? ['sabbatius' as const] : []),
         ],
         l.cue === 'sabbatius' ? 2 : 0,
@@ -102,7 +108,15 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
         [
           'duke',
           seen.has('witness') ? 'guard' : 'attendant',
-          key === 'truth' ? 'bishop' : seen.has('kin') ? 'natan' : seen.has('wages') ? 'paulus' : 'maurus',
+          key === 'truth'
+            ? seen.has('crown')
+              ? 'mother'
+              : 'bishop'
+            : seen.has('kin')
+              ? 'natan'
+              : seen.has('wages')
+                ? 'paulus'
+                : 'maurus',
         ],
         l.cue === 'natan' || l.cue === 'paulus' || (key === 'truth' && !i) ? 2 : 0,
       );

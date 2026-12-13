@@ -1,6 +1,6 @@
 # Beneventum • AD 700
 
-Walk through Lombard Benevento at dusk. The city is built at 1:1 scale around a registered plan. Follow the streets from Trajan’s arch to the ducal court, visit houses and workshops, or follow the story of the golden viper from the bank of the Sabato.
+Walk through Lombard Benevento at dusk. The city is built at 1:1 scale around a registered plan. Follow the streets from Trajan’s arch to the ducal court, visit houses and workshops, or enter *The Iron Crown* to investigate the death of a ducal courier.
 
 ## Run locally
 
@@ -40,8 +40,15 @@ The [historical record](docs/benevento/HISTORY.md) distinguishes documented stru
 
 The [neck and jaw study](docs/benevento/neck/README.md) compares the current residents and measured phone-view costs with the [earlier portraits](docs/benevento/portraits/README.md). See the [street performance study](docs/benevento/street/README.md) for gesture timing. The [garment and portrait study](docs/benevento/baked/README.md) shows the settled fabric, character lighting and movement in town. The game uses precomputed folds for the silhouette and finer shading. Loose clothing on nearby residents also responds to live movement and contact. See [the people of Beneventum](docs/benevento/PEOPLE.md) for the social groups, clothing and sources.
 
+### The Iron Crown
+
+At court you can take Gisulf’s seal or leave it behind. The vigil ends while the watch is questioned. You can reach the church in time to hear a witness or start in the Forum. Some decisions let you intervene at the theatre. Walking away pauses a conversation, and the travel control takes you to the next encounter.
+
+Choose English or Italian on the title screen. Both use the same [Latin voice performances](docs/benevento/VOICES.md). Voices load a line at a time. Test individual encounters with `?chapter=bishop&lang=en`, `?chapter=crown&lang=it`, `?chapter=theatre` or `?chapter=truce`. Theatre testing supplies a sealed warrant and a signed copy. The truce shortcut assumes the witness has come forward.
+
 ## Checks
 
+- Run `npx tsx tools/check-story.ts` to verify story routes, roles, locations and spoken captions in both languages. Run `npx tsx tools/check-tales.ts` to check town dialogue.
 - Run `npx tsx tools/people/path.mjs` to check feet on a curved path through turns, stops and restarts.
 - With the development server running, use `python tools/people/check.py` to check character animation in Chromium. It uses Python Playwright.
 - Run `npx tsc --noEmit -p .` and `npx vite build`.

@@ -1,6 +1,6 @@
 import { recollection } from './story/aftermath';
 import { t, local } from './story/copy';
-import { murmur, hush } from './story/sound';
+import { murmur, hush, voiceMouth } from './story/sound';
 import { questions } from './npc/tales';
 import { dialogueChoices } from './npc/tales/choices';
 import type { Question } from './npc/tales/types';
@@ -1645,6 +1645,7 @@ class Town {
 
   private wants(a: Agent) {
     const p = a.p, W = p.want;
+    if (p instanceof Resident) p.motion.voiceMouth = a.mode === 'talk' ? voiceMouth() : undefined;
     for (const n of ANIMS) W[n] = 0;
     if (a.mode === 'talk') {
       const gesture = this.blessing ? 'bless' : 'talk';
@@ -1798,7 +1799,7 @@ class Town {
     if (a.partner) { a.partner.mode = 'walk'; a.partner.partner = null; a.partner = null; }
     const p = a.p;
     const memory = recollection(p.name,p);
-    const line = memory ? {en: memory, la: 'Memento.'} : p.lines[p.line++ % p.lines.length];
+    const line = memory ? {en: memory, la: memory} : p.lines[p.line++ % p.lines.length];
     this.speak(a, line);
   }
 
