@@ -1,6 +1,7 @@
 // node --import tsx tools/check-cartography.ts
 import assert from 'node:assert/strict';
 import { fitSheet, mapRivers, sheet } from '../src/cartography';
+import { dragSheet, mapGestures } from '../src/map-gestures';
 import { distPolyline, RIVERS } from '../src/benevento/geo';
 import { ROADS } from '../src/benevento/sites';
 import { westSites } from '../src/benevento/west';
@@ -37,6 +38,16 @@ for (const [w, h] of [
           assert(v.x - w / (2 * v.k) >= sheet.x0 && v.x + w / (2 * v.k) <= sheet.x1);
           assert(v.z - h / (2 * v.k) >= sheet.z0 && v.z + h / (2 * v.k) <= sheet.z1);
           assert.deepEqual(fitSheet(v.x, v.z, v.k, w, h, max), v);
+          // One and two fingers moving in parallel must preserve scale.
+          for (const span of [0, 100]) {
+            const start = { view: v, contact: { x: 110, y: 200, span } };
+            for (const d of [-10, 10]) {
+              const pan = dragSheet(start, { x: 110+d, y: 200-d, span }, w, h, max);
+              const expected = fitSheet(v.x-d/v.k, v.z+d/v.k, v.k, w, h, max);
+              assert.equal(pan.k, v.k);
+              assert(Math.hypot(pan.x-expected.x, pan.z-expected.z)<1e-8);
+            }
+          }
           views++;
         }
 }
@@ -126,3 +137,48 @@ const mean = (a: number[]) => a.reduce((s, h) => s + h, 0) / a.length;
 assert(mean(outer) < mean(inner) * 0.8, 'No outward decay in the masonry');
 console.log({ sectors, innerHeight: mean(inner), outerHeight: mean(outer) });
 console.log({ views, fringe: fringe.length, traianaBankClearance: clearance });
+
+// Reproduce the split pointer events at the north-west corner without a browser.
+{
+  let queued: FrameRequestCallback | undefined;
+  const win = new EventTarget();
+  Object.assign(globalThis, {
+    window: win,
+    requestAnimationFrame: (cb:FrameRequestCallback) => { queued=cb; return 1; },
+    cancelAnimationFrame: () => { queued=undefined; },
+  });
+  const canvas = {
+    clientWidth: 390, clientHeight: 788, setPointerCapture() {},
+    getBoundingClientRect: () => ({left:0,top:56}),
+  } as unknown as HTMLCanvasElement;
+  const initial = fitSheet(-1560,-1080,0,390,788,32);
+  let current=initial, taps=0;
+  const input=mapGestures(canvas,32,{
+    view:()=>current, change:v=>{current=v}, tap:()=>{taps++},
+  });
+  const send=(type:'pointerdown'|'pointermove'|'pointerup'|'pointercancel'|'lostpointercapture',pointerId:number,clientX:number)=>{
+    canvas[`on${type}` as const]!({ type,pointerId,clientX,clientY:270,button:0 } as PointerEvent);
+  };
+  send('pointerdown',1,110);
+  send('pointerdown',2,210);
+  send('pointermove',1,120);
+  send('pointermove',2,220);
+  queued!(0);
+  assert.deepEqual(current,initial);
+  send('pointermove',2,270);
+  send('lostpointercapture',2,270);
+  assert.equal(current.k,initial.k*1.5);
+  send('pointermove',1,90);
+  send('pointerup',1,90);
+  assert.equal(current.k,initial.k*1.5);
+  assert(!input.active());
+  send('pointerdown',3,90);
+  send('pointercancel',3,90);
+  send('pointerdown',4,90);
+  win.dispatchEvent(new Event('blur'));
+  assert(!input.active());
+  assert.equal(taps,0);
+  send('pointerdown',5,90);
+  send('pointerup',5,90);
+  assert.equal(taps,1);
+}

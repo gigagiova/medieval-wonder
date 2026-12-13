@@ -1,3 +1,4 @@
+import { mapGestures } from './map-gestures';
 import { local, t as tr } from './story/copy';
 import { attrition } from './benevento/fringe-wear';
 import { fringeInk } from './benevento/fringe-plan';
@@ -925,6 +926,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   const overview=(width:number,height:number)=>Math.max(.51,width/1400,height/1900);
   function resize() {
     if(root.hidden) return;
+    gestures.reset();
     const ratio=Math.min(2,devicePixelRatio);
     const relativeZoom=k/overview(w,h);
     w=canvas.clientWidth;h=canvas.clientHeight;
@@ -1010,6 +1012,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     root.tabIndex=-1;root.focus({preventScroll:true});
   }
   function close(){
+    gestures.reset();
     trigger.setAttribute('aria-expanded','false');root.hidden=true;
   }
   trigger.onclick=open;
@@ -1063,37 +1066,28 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   const tools=root.querySelectorAll<HTMLButtonElement>('.maptools button');
   tools[0].onclick=()=>zoom(1.5); tools[1].onclick=()=>zoom(1/1.5);
   tools[2].onclick=()=>{setJournal(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
-  const point=(e:MouseEvent)=>{const r=canvas.getBoundingClientRect();return new THREE.Vector2(e.clientX-r.left,e.clientY-r.top)};
-  canvas.onwheel=e=>{e.preventDefault();const a=point(e);zoom(Math.exp(-e.deltaY*.0015),a.x,a.y)};
-  const pointers=new Map<number,THREE.Vector2>();
-  let anchor=new THREE.Vector2(),dragged=false;
-  canvas.onpointerdown=e=>{
-    canvas.setPointerCapture(e.pointerId);anchor=point(e);pointers.set(e.pointerId,anchor);dragged=pointers.size>1;
-  };
-  canvas.onpointermove=e=>{
-    const a=pointers.get(e.pointerId); if(!a)return;
-    const b=point(e);pointers.set(e.pointerId,b);
-    if(b.distanceTo(anchor)>5)dragged=true;
-    const other=Array.from(pointers.values()).find(p=>p!==b);
-    if(other)zoom(b.distanceTo(other)/Math.max(1,a.distanceTo(other)),other.x,other.y);
-    else if(dragged){x-=(b.x-a.x)/k;z-=(b.y-a.y)/(k);paint()}
-  };
-  canvas.onpointerup=e=>{
-    if(!dragged && pointers.has(e.pointerId)){
-      const a=point(e);let nearest=24, choice:Teleport|undefined;
+  const gestures=mapGestures(canvas,5,{
+    view:()=>({x,z,k}),
+    change:v=>{({x,z,k}=v);paint()},
+    tap:(u,v)=>{
+      let nearest=24, choice:Teleport|undefined;
       for(const m of markers){
-        const delta=Math.hypot(m.x-a.x,m.y-a.y);
+        const delta=Math.hypot(m.x-u,m.y-v);
         if(delta<nearest){nearest=delta;choice=m.t}
       }
       if(!choice) {
-        const hit=targets.find(m=>Math.abs(a.x-m.x)<=m.width && Math.abs(a.y-m.y)<13);
+        const hit=targets.find(m=>Math.abs(u-m.x)<=m.width && Math.abs(v-m.y)<13);
         choice=hit?.t;
       }
       if(choice)pick(choice);else clearSelection();
     }
-    pointers.delete(e.pointerId);
+  });
+  canvas.onwheel=e=>{
+    e.preventDefault();
+    if(gestures.active())return;
+    const r=canvas.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
   };
-  canvas.onlostpointercapture=canvas.onpointercancel=e=>{pointers.delete(e.pointerId)};
   function update(){
     if(!goal){beacon.hidden=true;return}
     const distance=Math.round(dist(goal));

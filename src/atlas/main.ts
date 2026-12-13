@@ -1,3 +1,4 @@
+import { mapGestures } from '../map-gestures';
 import { fitSheet, sheet as bounds } from '../cartography';
 import { makeSheet, layer, layers, point, polygon, type Layer, type View } from './drawing';
 import type { Plan, Feature, Point } from './plan';
@@ -356,51 +357,28 @@ function start(data: Plan) {
       zoom(id === 'plus' ? 1.6 : 1 / 1.6, x, y);
       save();
     };
-  const fingers = new Map<number, Point>();
-  let moved = false,
-    initial: Point = [0, 0];
-  function pos(e: MouseEvent): Point {
-    return [e.clientX, e.clientY - canvas.getBoundingClientRect().top];
-  }
-  function gesture() {
-    const [a, b = a] = fingers.values();
-    return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
-  }
-  canvas.onpointerdown = (e) => {
-    if (e.button !== 0) return;
-    canvas.setPointerCapture(e.pointerId);
-    initial = pos(e);
-    fingers.set(e.pointerId, initial);
-    moved = fingers.size > 1;
-  };
-  canvas.onpointermove = (e) => {
-    if (!fingers.has(e.pointerId)) return;
-    const p = pos(e);
-    if (!moved && Math.hypot(p[0] - initial[0], p[1] - initial[1]) < 5) return;
-    moved = true;
-    const old = gesture();
-    fingers.set(e.pointerId, p);
-    const next = gesture();
-    zoom(next.d / old.d, next.x, next.y, world(old.x, old.y));
-  };
-  canvas.onpointercancel = (e) => {
-    moved = true;
-    fingers.delete(e.pointerId);
-  };
-  canvas.onpointerup = (e) => {
-    if (!fingers.delete(e.pointerId)) return;
-    if (!moved) {
-      const [x, y] = pos(e),
-        p = world(x, y);
+  const gestures = mapGestures(canvas, 32, {
+    view: () => v,
+    change: (next) => {
+      Object.assign(v, next);
+      if (pending) cancelAnimationFrame(pending);
+      paint();
+    },
+    tap: (x, y) => {
+      const p = world(x, y);
       inspect(p, pinned ? undefined : sheet.pick(v, x, y, p));
-    } else if (!fingers.size) save();
-  };
+    },
+    end: save,
+  });
   let wheel = 0;
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      zoom(Math.exp(-Math.max(-0.65, Math.min(0.65, e.deltaY * (e.deltaMode ? 0.055 : 0.0027)))), ...pos(e));
+      if (gestures.active()) return;
+      const r = canvas.getBoundingClientRect();
+      const delta = Math.max(-0.65, Math.min(0.65, e.deltaY * (e.deltaMode ? 0.055 : 0.0027)));
+      zoom(Math.exp(-delta), e.clientX - r.left, e.clientY - r.top);
       clearTimeout(wheel);
       wheel = window.setTimeout(save, 160);
     },
@@ -460,6 +438,7 @@ function start(data: Plan) {
   restore();
   window.onhashchange = restore;
   window.onresize = () => {
+    gestures.reset();
     resize();
     clamp();
     if (pin) focus(pin);

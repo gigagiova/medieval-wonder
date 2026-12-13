@@ -232,3 +232,17 @@ Calore. The DTM constrains the terrain available for a route, without
 establishing the ancient centreline. The simulation and both maps use
 that same road. The cartography test samples it at intervals of at most
 one metre against the mapped banks, allowing for the full road width.
+
+### Checking map gestures at the frame
+
+At minimum zoom in the northwest corner of the inspection map, drag two
+contacts 40 pixels right in four equal steps, keeping them 100 pixels apart.
+In a 390 × 844 Chromium viewport the former handler changed the scale from
+0.44134 to 0.49038 pixels per metre. The current handler keeps it at 0.44134.
+Both maps now measure each frame against the gesture's initial centre and
+finger spacing. Adding or lifting a finger establishes a new reference.
+Run `npx tsx tools/check-cartography.ts` for the boundary and gesture checks.
+
+| Before the fix | After the same drag |
+|---|---|
+| ![Atlas zoomed during pan](atlas-pan-before.jpg) | ![Atlas retained its scale](atlas-pan-after.jpg) |
