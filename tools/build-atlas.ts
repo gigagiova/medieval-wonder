@@ -92,8 +92,7 @@ for (const [i, pts] of d.houses.entries()) {
     place = l?.explore && d.explorables.find((e) => e.id === l.explore!.id);
   const farm = FARMS.find((f) => Math.hypot(pts[0][0] - f.x, pts[0][1] - f.z) < 6);
   const range = i - lay.lots.length;
-  const visit =
-    place?.name ?? (farm ? { appia: 'Casa Felicis', latina: 'Casa Ursi', rufina: 'Casa Leonis' }[farm.id] : undefined);
+  const visit = place?.name ?? farm?.name;
   const title =
     visit ??
     (l

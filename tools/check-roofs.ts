@@ -6,6 +6,7 @@ import { Builder, DETAIL } from '../src/builder';
 import { Acc, coppo, reseedKit } from '../src/arch/kit';
 import { tiledGable, tiledLeanTo } from '../src/arch/roof';
 import { polyRoof, reseedTown } from '../src/town';
+import { FARMS } from '../src/benevento/farmsteads';
 import { layoutTown } from '../src/benevento/layout';
 import { bake, buildChunk, makeChunks } from '../src/benevento/fabric';
 import { field } from '../src/displace';
@@ -86,7 +87,7 @@ for (const mid of [false, true]) {
   // The streamed renderer sorts positions and UVs together. Measure
   // the chart after sorting, on real pitched and displaced farm roofs.
   const farms = chunks.filter((c) => c.plots.some((p) => p.farm));
-  assert.equal(farms.length, 3);
+  assert.equal(farms.length, FARMS.length);
   for (const c of farms) {
     const b = new Builder();
     b.mode = 'render';
@@ -104,7 +105,7 @@ for (const mid of [false, true]) {
       worst = Math.max(worst, chart / length, length / chart);
     }
     console.log(c.plots.find((p) => p.farm)?.farm, mid ? 'mid' : 'near', 'maximum stretch', worst.toFixed(2));
-    assert(worst < 1.6);
+    assert(worst < 1.4);
   }
   for (const style of ['lean', 'gable', 'shingles', 'thatch']) {
     reseedKit(12);

@@ -32,7 +32,7 @@ See [the latest visual comparisons and tests](benevento/life/README.md),
 is generated on demand in src/vegetation/thickets.ts. A trunk and its
 climber share scale, origin, bend and yaw. Keep near leaves, their two
 distance meshes and the packed blade coordinates in the shader in sync.
-Ordinary walkers stay inside the walls. The farmers at the three outlying
+Ordinary walkers stay inside the walls. The farmers at the five outlying
 houses and the visitors at rural landmarks have assigned stations.
 Question trees live under src/npc/tales. Preserve their clue IDs for
 existing journals.

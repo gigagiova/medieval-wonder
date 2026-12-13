@@ -785,6 +785,8 @@ const places: Record<string,string> = {
   'Porticus Romanae':'Roman galleries beyond the walls',
   'Casa Felicis':'Felix’s garden beside the Via Appia',
   'Casa Ursi':'The orchard of Ursus off the Via Latina',
+  'Casa Petri':'A garden on the Via Traiana',
+  'Casa Martini':'A sheepfold beyond Porta Summa',
   'Casa Leonis':'Leo’s farm below Porta Rufina',
   'Nux Sacra':'Santa Maria del Voto · The walnut by the Sabato',
   'Tugurium':'A shed in the woods beyond Leo’s farm',

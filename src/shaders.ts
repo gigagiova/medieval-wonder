@@ -455,7 +455,10 @@ Surf surface(vec3 p, vec3 n){
 #if MAT == 36
   // Metric coordinates baked along the curved coat. Derive the tangent
   // frame here to avoid another per-vertex stream for the roof.
-  vec2 uv=vSignsUv/.76;
+  // Sample square metres at the same scale in both directions. Fine
+  // variations in weathering follow individual handfuls of straw.
+  // Both sides descend from v=0. The cut tips face the eaves.
+  vec2 uv=vec2(vSignsUv.x,-abs(vSignsUv.y))/1.03;
   vec2 dx=dFdx(uv), dy=dFdy(uv);
   vec3 x=dFdx(p), y=dFdy(p);
   vec3 a=cross(y,n), b=cross(n,x);
@@ -464,7 +467,10 @@ Surf surface(vec3 p, vec3 n){
   vec3 fibres=texture2D(uCulm,uv).rgb;
   vec2 grooves=texture2D(uCulmNormal,uv).xy*2.-1.;
   float dry=smoothstep(.15,.84,vnoise(p*1.35)*.63+texture2D(uNoise,p.xz*.085).b*.37);
-  s.alb=fibres*mix(vec3(.95,.79,.56),vec3(2.88,2.03,1.17),dry);
+  float sheaf=vnoise2(uv*vec2(10.5,1.9));
+  float stalks=vnoise2(uv*vec2(54.,4.3));
+  s.alb=fibres*mix(vec3(1.07,.90,.65),vec3(2.63,1.99,1.22),dry)
+      *(.60+.49*sheaf+.31*stalks);
   s.nrm=normalize(n+inv*(grooves.x*t+grooves.y*v)*.83);
   s.ao=.79+.21*dry;
   s.rough=1.;

@@ -236,10 +236,9 @@ export function getTeleports(): Teleport[] {
   out.push(ponsTeleport());
   out.push(tp(cellarulo.name,...atCellarulo(0,21),...atCellarulo(7.3,12.4)));
   // Approach along the farm track and face the person tending the yard.
-  const names = {appia: 'Casa Felicis', latina: 'Casa Ursi', rufina: 'Casa Leonis'};
   for (const farm of FARMS) {
     const [x,z] = farm.point(0,10.35);
-    out.push(tp(names[farm.id], x, z, ...farm.yard));
+    out.push(tp(farm.name, x, z, ...farm.yard));
   }
   return out;
 }

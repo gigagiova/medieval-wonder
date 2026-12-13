@@ -465,7 +465,6 @@ interface Station {
   /** Authored indoor posts have a level floor above the underlying terrain. */
   floor?: number;
 }
-const farmNames: Record<string, string> = { appia: 'Felix', latina: 'Ursus', rufina: 'Leo' };
 function brother(id:string, u:number, v:number, lookU:number, lookV:number):Station {
   const point=(x:number,z:number)=>'p:'+siteToWorld(modestoFrame,x,z).join(',');
   return {id,at:point(u,v),face:point(lookU,lookV),floor:modestoDatum(),kind:'post',who:['monachus']};
@@ -481,9 +480,9 @@ const siteY=(s:{x:number;z:number})=>fastTerrain(s.x,s.z);
 const aquaeY=siteY(SITES.castellumAquae);
 const orchard=SITES.hortusSophiae;
 const STATIONS: Station[] = [
-  ...FARMS.map(({id, yard: [x, z], nx, nz}): Station => ({
+  ...FARMS.map(({id, owner, yard: [x, z], nx, nz}): Station => ({
     id: 'farm-' + id, at: `p:${x},${z}`, face: `p:${x+nx},${z+nz}`,
-    kind: 'post', street: false, who: ['agricola'], names: {0: farmNames[id]},
+    kind: 'post', street: false, who: ['agricola'], names: {0: owner},
   })),
   // Porta Aurea and the Via Traiana: guards, pilgrims bound for Monte Gargano, the smith inside the gate, the Greek household.
   { id: 'aureaGuard', names: {1: 'Ansprand'}, at: 'g:aurea', kind: 'guard', who: ['arimannus', 'arimannus'] },
