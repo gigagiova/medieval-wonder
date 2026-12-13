@@ -1,33 +1,54 @@
-// After bake-west. Each baseline is a straight run between bends or
+// Each baseline is a straight run between bends or
 // junctions of the mapped lanes. Divide a whole frontage in one operation.
 // Never place a freestanding building by random position or orientation.
 import { writeFileSync } from 'node:fs';
-import { WALL700, baseHeight, inPoly, type P2 } from '../src/benevento/geo';
+import { WALL700, RIVERS, baseHeight, inPoly, type P2 } from '../src/benevento/geo';
 import { ROADS, SITES, modestoFrame, siteToWorld } from '../src/benevento/sites';
-import { triggioPaths as paths } from '../src/benevento/triggio';
-import { westPaths, type WestSite } from '../src/benevento/west-plan';
+import { mainLanes, triggioPaths as paths } from '../src/benevento/triggio';
+import { westernRows, westPaths, type WestSite } from '../src/benevento/west-plan';
 import old from '../src/benevento/west-sites.json';
 import { gap, protect } from './west-fit';
+import { enclosure, outerEdge } from './benevento/western-extent';
 
 type Box = Pick<WestSite, 'x' | 'z' | 'w' | 'd' | 'ry'>;
 const occupied: Box[] = old.map(([, x, z, ry, w, d]) => ({ x: +x, z: +z, ry: +ry, w: +w, d: +d }));
 const [x, z] = siteToWorld(modestoFrame, 6, 9);
 occupied.push({ x, z, w: 33, d: 37, ry: modestoFrame.rot });
 const lanes: Box[] = [];
-for (const path of westPaths) protect(lanes, path, path === paths[0] || path === paths[1] ? 2.02 : 1.57);
-for (const road of ROADS) protect(lanes, road.pts, road.w / 2 + 2.1);
+for (const path of westPaths) protect(lanes, path, mainLanes.has(path) ? 2.02 : 1.57);
+for (const road of ROADS) protect(lanes, road.pts, road.w / 2 + 1.75);
 protect(lanes, [...WALL700, WALL700[0]], 11);
 const added: WestSite[] = [];
-const theatre = SITES.theatrum;
-function fits(p: Box) {
-  if (p.x > 36 || p.z > 107 || p.x < -267 || p.z < -47 || inPoly(p.x, p.z, WALL700)) return false;
+// Reserve the monument precincts, including the stairs and shops which
+// project beyond their main halls. All coordinates are registered metres.
+const voids: [number, number, number][] = [
+  [SITES.theatrum.x, SITES.theatrum.z, 54],
+  [SITES.thermae.x, SITES.thermae.z, 32],
+  [SITES.amphitheatrum.x, SITES.amphitheatrum.z, 61],
+  [-517, -27, 20],
+  [-639.37, -305.71, 18],
+  [-692, 2, 22],
+  [-715, -165, 19],
+];
+occupied.push({ x: -546, z: -392, w: 119, d: 43, ry: -0.38 });
+for (const river of RIVERS) protect(lanes, river.pts, river.w / 2 + 10);
+// The study boundary is a limit on dense rows to the south, not a wall in 700.
+// Continue the same fabric towards the amphitheatre and the Roman galleries.
+const limit: Box[] = [];
+protect(limit, outerEdge, 0.13);
+function fits(p: Box, barriers: Box[]) {
+  if (p.x < -698 || p.z < -455 || p.z > 146 || p.x > 138 || inPoly(p.x, p.z, WALL700)) return false;
+  if (!inPoly(p.x, p.z, enclosure) && (p.x > -398 || p.z > 35)) return false;
+  if (limit.some((b) => gap(b, p) <= 0.02)) return false;
   const c = Math.cos(p.ry),
-    s = Math.sin(p.ry),
-    dx = theatre.x - p.x,
-    dz = theatre.z - p.z;
-  if (Math.hypot(Math.max(0, Math.abs(c * dx - s * dz) - p.w / 2), Math.max(0, Math.abs(s * dx + c * dz) - p.d / 2)) < 54)
-    return false;
-  if (lanes.some((b) => gap(b, p) <= 0.015) || occupied.some((b) => gap(b, p) < 1.78)) return false;
+    s = Math.sin(p.ry);
+  for (const [x, z, r] of voids) {
+    const dx = x - p.x,
+      dz = z - p.z;
+    if (Math.hypot(Math.max(0, Math.abs(c * dx - s * dz) - p.w / 2), Math.max(0, Math.abs(s * dx + c * dz) - p.d / 2)) < r)
+      return false;
+  }
+  if (barriers.some((b) => gap(b, p) <= 0.015) || occupied.some((b) => gap(b, p) < 1.78)) return false;
   // Long rows can descend the hill. Check the fall within each room.
   const n = Math.ceil(p.w / 8);
   for (let i = 0; i < n; i++) {
@@ -43,24 +64,42 @@ function fits(p: Box) {
   }
   return true;
 }
-// The two principal routes take precedence at corners. Group short
+// Principal routes take precedence at corners. Group short
 // collinear links so the cadastral divisions continue across them.
-const runs: [P2, P2][] = [];
-function run(path: P2[], ...indices: number[]) {
-  for (let i = 1; i < indices.length; i++) runs.push([path[indices[i - 1]], path[indices[i]]]);
+const runs: [P2, P2, number][] = [];
+// Preserve the long bearing of a street across small kinks in the
+// surveyed centreline. Split a building line only at meaningful bends.
+function frontage(path: P2[], setback = 2.12) {
+  let i = 0;
+  while (i + 1 < path.length) {
+    const [x, z] = path[i];
+    let j = i + 1;
+    while (j + 1 < path.length) {
+      const dx = path[j + 1][0] - x,
+        dz = path[j + 1][1] - z;
+      const length = Math.hypot(dx, dz);
+      if (length < 1 || path.slice(i + 1, j + 1).some(([u, v]) => Math.abs((u - x) * dz - (v - z) * dx) > 0.65 * length))
+        break;
+      j++;
+    }
+    if (Math.hypot(x - path[j][0], z - path[j][1]) >= 8) runs.push([path[i], path[j], setback]);
+    i = j;
+  }
 }
-run(paths[0], 0, 3, 5, 8, 9);
-run(paths[1], 0, 2, 5, 10, 12, 13, 15);
-run(paths[2], 0, 1);
-run(paths[3], 0, 2, 5);
-run(paths[4], 0, 1, 3, 4, 7, 8);
-run(paths[5], 0, 1);
-run(paths[6], 0, 1, 5, 6);
-for (const p of paths.slice(7, 11)) run(p, 0, p.length - 1);
-run(paths[11], 0, 2, 3, 4, 5);
-run(paths[12], 0, 2, 4);
-run(ROADS[1].pts, 1, 3, 4);
-run(ROADS[2].pts, 0, 3);
+// Reserve the prime frontages first. Side lanes take the remainder
+// between corners. The road to the bridge shares three of the lanes.
+for (const path of mainLanes) frontage(path, 2.25);
+for (const path of paths) if (!mainLanes.has(path)) frontage(path, 1.87);
+frontage(ROADS[1].pts.slice(1, 5), 3.45);
+frontage(ROADS[2].pts.slice(0, 4), 3.1);
+for (const path of westernRows) frontage(path);
+for (const road of ROADS) {
+  if (['Via Appia', 'Via ad Pontem Leprosum', 'Semita Porticus'].includes(road.name))
+    frontage(
+      road.pts.filter(([x]) => x >= -700 && x <= -168),
+      road.w / 2 + 2.05,
+    );
+}
 
 // A row spans up to four adjoining plots. A regular parcel subdivision
 // follows the front even where the backs have been quarried down.
@@ -71,6 +110,9 @@ function fill(a: P2, b: P2, side: number, offset: number, pass: number) {
   const ry = Math.atan2(-dz, dx) + (side === 1 ? Math.PI : 0);
   const s = Math.sin(ry),
     c = Math.cos(ry);
+  // The longest perpendicular to the run is under 20 m. Include
+  // protection rectangles crossing that strip even near their ends.
+  const barriers = lanes.filter((b) => Math.hypot(b.x - a[0], b.z - a[1]) < L + 32 + Math.hypot(b.w, b.d) / 2);
   let start = 0;
   while (start + 8 <= L) {
     let best: Box | undefined,
@@ -86,14 +128,14 @@ function fill(a: P2, b: P2, side: number, offset: number, pass: number) {
         d,
         ry,
       });
-      if (!fits(candidate(8))) continue;
+      if (!fits(candidate(8), barriers)) continue;
       for (let i = 0; i < 8; i++) {
         const m = (lo + hi) / 2;
-        if (fits(candidate(m))) lo = m;
+        if (fits(candidate(m), barriers)) lo = m;
         else hi = m;
       }
       const box = candidate(lo);
-      if (lo * (d + 12) > score && fits(box)) {
+      if (lo * (d + 12) > score && fits(box, barriers)) {
         score = lo * (d + 12);
         best = box;
       }
@@ -108,8 +150,9 @@ function fill(a: P2, b: P2, side: number, offset: number, pass: number) {
     start += best.w + 1.82;
   }
 }
-for (const [i, pad] of [0, 0.6, 1.35, 2.3, 0, 4.5, 9, 15].entries()) {
-  for (const [a, b] of runs) for (const side of [-1, 1]) fill(a, b, side, (i === 4 ? 1.68 : 2.12) + pad, +(i >= 4));
+for (const [i, pad] of [0, 0.45, 0.97, 1.46, 0, 0.44, 1.05, 1.62].entries()) {
+  for (const [a, b, setback] of runs)
+    for (const side of [-1, 1]) fill(a, b, side, setback + pad - (i === 4 ? 0.26 : 0), +(i >= 4));
 }
 // Keep the sixteen inhabited rooms, concentrated near five junctions.
 // A greater density of party walls need not imply a larger population.
@@ -126,6 +169,20 @@ for (const p of added
   .sort((a, b) => rank(a) - rank(b))
   .slice(0, 16))
   p.inhabited = true;
+// Small pockets of reuse at the western junctions and approaching the bridge.
+for (const [x, z, count] of [
+  [-326, -94, 3],
+  [-423, -49, 3],
+  [-527, -153, 2],
+  [-598, -97, 2],
+]) {
+  const distance = (p: WestSite) => Math.hypot(x - p.x, z - p.z);
+  for (const p of added
+    .filter((p) => p.d >= 9 && p.lots! >= 2 && !p.inhabited && distance(p) < 75)
+    .sort((a, b) => distance(a) - distance(b))
+    .slice(0, count))
+    p.inhabited = true;
+}
 const rows = added.map(({ kind, x, z, ry, w, d, seed, inhabited, lots }) => [
   kind,
   +x.toFixed(2),

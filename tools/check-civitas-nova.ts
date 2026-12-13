@@ -1,19 +1,12 @@
 // Compare the mapped western enlargement with the court rows. This is
-// an archaeological comparison, never a hard clipping plane in the game.
+// a study outline. No later curtain is built in the game.
 import { strict as assert } from 'node:assert';
 import { distPolyline, inPoly, WALL700, type P2 } from '../src/benevento/geo';
 import { inset, triggioPaths } from '../src/benevento/triggio';
 import { westSites } from '../src/benevento/west';
-import data from './benevento/civitas-nova.json';
-
-const [u, v] = data.pixelOrigin,
-  [sx, sy] = data.pixelsPerMeter;
-const project = (points: number[][]): P2[] => points.map(([i, j]) => [(i - u) / sx, (j - v) / sy]);
-const early = project(data.earlierPixels),
-  later = project(data.laterPixels);
+import { enclosure as ring, earlierEdge as early, outerEdge as later } from './benevento/western-extent';
 assert.deepEqual(early[0], later[0]);
 assert.deepEqual(early.at(-1), later.at(-1));
-const ring = [...later, ...early.slice(1, -1).reverse()];
 const area =
   Math.abs(
     ring.reduce((a, [x, z], i) => {
@@ -30,6 +23,8 @@ function sample(line: P2[]) {
     return Array.from({ length: n + 1 }, (_, j): P2 => [a + ((x - a) * j) / n, b + ((z - b) * j) / n]);
   });
 }
+let insideLots = 0,
+  westOfTheatre = 0;
 let near = 0,
   contained = 0,
   lots = 0;
@@ -48,7 +43,11 @@ for (const p of rows) {
       [-w, -d],
     ].map(([x, z]): P2 => [p.x + c * x + s * z, p.z - s * x + c * z]),
   );
-  if (edges.every(([x, z]) => inPoly(x, z, ring))) contained++;
+  if (edges.every(([x, z]) => inPoly(x, z, ring))) {
+    contained++;
+    insideLots += p.lots!;
+    if (edges.every(([x]) => x < -234.92)) westOfTheatre += p.lots!;
+  }
   if (edges.some(([x, z]) => distPolyline(x, z, later) < 10)) near++;
   lots += p.lots!;
 }
@@ -59,6 +58,8 @@ console.log({
   rows: rows.length,
   lots,
   contained,
+  insideLots,
+  westOfTheatre,
   near,
   pathsInside: paths.length,
   westJunctionGap: junction.toFixed(1),
@@ -66,3 +67,7 @@ console.log({
 assert(area > 12.4 && area < 12.6);
 assert(inPoly(-234.92, -26.18, ring) && inPoly(-22.98, 6.81, ring));
 assert(!inPoly(-593, -214, ring) && !inPoly(-548, -392, ring));
+// Catch a regression to the former narrow strip. Compare complete
+// rows, excluding any row that straddles the measurement line.
+assert(insideLots >= 450 && westOfTheatre >= 200);
+assert(lots - insideLots >= 180, 'missing western approaches');

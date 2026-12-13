@@ -744,6 +744,7 @@ const places: Record<string,string> = {
   'Nux Sacra':'The legendary walnut · Examine the stump',
   'Textrina':'Weaving rooms · Vera works at the southern loom',
   'Triggio':'The lower lanes · Houses among the ruins',
+  'Vicus Thermarum':'The lane to the old baths',
   'Trescene':'Lombard quarter · Passage above the public lane',
   'Ad Caballum':'The old horse and a double-domed church',
   'Hortus Curtis':'Fortified court and orchard',

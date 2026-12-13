@@ -136,6 +136,7 @@ export function getTeleports(): Teleport[] {
   }
   at('Arcus Sacramenti', S.arcusSacramenti, 0, -9.5, 0, 0);
   out.push(tp('Triggio',-138.92,12.8,-123.45,-2.91));
+  out.push(tp('Vicus Thermarum',-463.72,-61.43,-451.36,-82.28));
   out.push(tp('Trescene',598.99,-127.8,passages[1].x,passages[1].z));
   out.push(tp('Textrina',561.06,-101.77,565.5,-102.2));
   at('Curtis Ducis', S.curtis, 39.6, -4.5, 39.6, -16);

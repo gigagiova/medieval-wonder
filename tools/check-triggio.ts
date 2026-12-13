@@ -15,6 +15,11 @@ import { initLayout, groundCollider } from '../src/world';
 import { SITES } from '../src/benevento/sites';
 import { buildSanModesto } from '../src/benevento/san-modesto';
 
+import { theatrum } from '../src/benevento/theatrum';
+import { westernRows } from '../src/benevento/west-plan';
+import { amphitheatrum } from '../src/benevento/monuments';
+import { quadragintaRuins } from '../src/benevento/porticus';
+import { buildBaths } from '../src/baths';
 const target = { addEventListener() {} };
 const stub = { ...target, style: {}, classList: { remove() {} } };
 Object.assign(globalThis, {
@@ -29,7 +34,7 @@ const site = SITES.sanctusModestus;
 const { lay, holes } = initLayout(),
   all = makeChunks(lay, holes);
 const chunks = new Map(
-  [...all].filter(([, it]) => Math.abs((it.i + 0.5) * CHUNK + 130) < 213 && Math.abs((it.j + 0.5) * CHUNK - 20) < 130),
+  [...all].filter(([, it]) => Math.abs((it.i + 0.5) * CHUNK + 300) < 470 && Math.abs((it.j + 0.5) * CHUNK + 155) < 350),
 );
 const b = new Builder();
 b.mode = 'collide';
@@ -37,14 +42,22 @@ for (const it of chunks.values()) buildChunk(b, it);
 groundCollider(b, chunks, holes);
 setSite(site);
 buildSanModesto(b);
+setSite(SITES.theatrum);
+theatrum(b);
+setSite(SITES.thermae);
+buildBaths(b, new THREE.Scene());
+setSite(SITES.amphitheatrum);
+amphitheatrum(b);
+setSite(SITES.quadraginta);
+quadragintaRuins(b);
 setSite(null);
 const mesh = new THREE.Mesh(mergeGeometries(b.colliders, false)!);
 
 const rows = westSites.filter((p) => p.kind === 'insula');
 const plots = rows.flatMap((p) => courtPlan(p.w, p.d, p.lots!, p.seed, !!p.inhabited));
-assert.equal(plots.length, 180);
-assert.equal(plots.filter((q) => q.home).length, 16);
-assert(plots.length - rows.length >= 100, 'too few shared partitions');
+assert(plots.length > 650);
+assert.equal(plots.filter((q) => q.home).length, 26);
+assert(plots.length - rows.length >= 390, 'too few shared partitions');
 // Compare both sides of the seven streets shared with ad3cc30. Shoot a
 // five-metre perpendicular at half-metre intervals. Count plot area,
 // including open yards, excluding the clearance margins of the bake.
@@ -97,19 +110,20 @@ while (remaining.size) {
       remaining.delete(lane);
     }
   }
-  assert(remaining.size < size, 'isolated lane');
+  assert(remaining.size < size, 'isolated lane ' + JSON.stringify([...remaining]));
 }
 const player = new Player(mesh, new THREE.Vector3(), new THREE.PerspectiveCamera(), stub as unknown as HTMLElement);
 let total = 0;
-for (const lane of triggioPaths) {
+for (const lane of [...triggioPaths, ...westernRows]) {
   const [x, z] = lane[0];
   player.pos.set(x, worldTerrain(x, z) + 1.8, z);
   for (let i = 0; i < 60; i++) player.update(1 / 60);
   let distance = 0;
   for (const [i, [px, pz]] of lane.slice(1).entries()) {
     distance += Math.hypot(px - lane[i][0], pz - lane[i][1]);
+    const timeout = Math.ceil(Math.hypot(px - player.pos.x, pz - player.pos.z) * 20) + 120;
     let frames = 0;
-    for (; frames < 1100; frames++) {
+    for (; frames < timeout; frames++) {
       const dx = px - player.pos.x,
         dz = pz - player.pos.z;
       if (Math.hypot(dx, dz) < 0.125) break;
@@ -119,7 +133,7 @@ for (const lane of triggioPaths) {
       assert(Math.abs(player.pos.y - worldTerrain(player.pos.x, player.pos.z) - 1.65) < 0.6, 'left ground');
     }
     player.keys.clear();
-    assert(frames < 1100, 'stopped at ' + player.pos.toArray() + ' en route to ' + [px, pz]);
+    assert(frames < timeout, 'stopped at ' + player.pos.toArray() + ' en route to ' + [px, pz]);
   }
   total += distance;
   console.log(lane[0], distance.toFixed(1), 'm walked');

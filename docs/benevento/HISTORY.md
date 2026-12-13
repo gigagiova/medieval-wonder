@@ -1269,3 +1269,22 @@ of 774. The [registered study](TRIGGIO.md#the-western-enclosure) uses
 the space between the circuits to locate the lower quarter. The western
 extension is only shown on the companion sheet. The date of present-day
 Via Bosco Lucarelli and the limits of individual insulae remain open.
+
+### Western Roman streets and the theatre approaches
+
+**Evidence.** Palomba’s Figure 3 locates the later enlargement. Rotili
+describes continuity in the medieval street network and domestic reuse
+at the theatre. The [street study](TRIGGIO.md#streets-across-the-western-town)
+records sources, registration, OpenStreetMap way IDs and the comparison
+with the older layout.
+
+**Inference.** Use the bearings of selected modern streets to guide rows
+through the lower town. Carry the route towards the bridge along the
+theatre street, the cross street and Port’Arsa. Use road bends to change
+the bearing of the buildings. The 774 wall remains absent in AD 700.
+
+**Scenario.** This supersedes the earlier 180-court scenario.
+The revised 715 courts include 494 in complete rows within the study
+outline. The exterior approaches continue towards the amphitheatre
+and the galleries. Plot widths, individual entrances, connecting lanes,
+26 repaired rooms and the label Vicus Thermarum are conjectural.

@@ -1,3 +1,4 @@
+import { portArsa, theatreLane, crossLane } from './triggio';
 import { baseHeight, WALL700, GEO_STREETS, type P2 } from './geo';
 import { AUREA_CENTER } from './aurea-perimeter';
 
@@ -195,7 +196,8 @@ export const ROADS: Road[] = [
   { name: 'Via Appia', w: 3.4, pts: [[-1120, 40], [-990, 18], [-900, -10], [-845, -30], [-808.0, -30.5], [-714.4, -178.9], [-700, -184], [-664, -246], [-630, -294], [-590, -326], [-520, -347], [-460, -345], g('laurentii')] },
   // From the Arcus Sacramenti down past the theatre and Torre della Catena to the Sabato, along its
   // bank upstream of the bridge, and up to the bridge's town-side ramp.
-  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), triggioFork, [-100,-43.1], [-120, -38], [-168, -30], [-189,-51], [-209,-71], [-235,-78], [-262,-72], [-330, -60], [-400, -48], [-470, -40], [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
+  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), triggioFork, [-100,-43.1], [-120, -38], [-168, -30], // Use the same street beds as the frontages through the west.
+    ...theatreLane.slice(0,6).reverse(), crossLane[2], ...portArsa.slice(6), [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
   // Outside the older curtain, below the pentagonal tower. Inferred
   // approach to the old San Modesto parcel along the Via Episcopio side.
   { name: 'Ad Sanctum Modestum', w: 2.2, pts: [triggioFork, [-78.1,-46.1], [-63.5,-36.3],

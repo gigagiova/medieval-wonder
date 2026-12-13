@@ -1,5 +1,5 @@
 import lowerCourts from './triggio-sites.json';
-import { descent, lowerLane, courtPlan } from './triggio';
+import { mainLanes, courtPlan } from './triggio';
 import rows from './west-sites.json';
 import { westPaths, type WestSite } from './west-plan';
 
@@ -29,7 +29,7 @@ function insert(map:typeof index,p:WestSite){
 for(const p of westSites)insert(index,p);
 for(const path of westPaths)for(let i=1;i<path.length;i++){
   const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
-  insert(tracks,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:path===descent||path===lowerLane?4.5:3.25,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
+  insert(tracks,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:mainLanes.has(path)?4.5:3.25,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
 }
 function inside(map:typeof index,x:number,z:number,pad:number){
   const list=map.get(cell(x,z));
@@ -80,9 +80,9 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
   }
   for(const path of westPaths)for(let i=1;i<path.length;i++){
     const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z,L=Math.hypot(dx,dz);
-    // The two through routes get a broader wheel-worn bed. Keep the
+    // The through routes get a broader wheel-worn bed. Keep the
     // light, discontinuous tread in gardens and between the buildings.
-    const main=path===descent || path===lowerLane, span=main?2:1;
+    const main=mainLanes.has(path), span=main?2:1;
     for(let t=0;t<L;t+=.4){
       const drift=.32*Math.sin(t*.53+x)*Math.sin(Math.PI*t/L);
       const px=x+(t*dx-drift*dz)/L,pz=z+(t*dz+drift*dx)/L;

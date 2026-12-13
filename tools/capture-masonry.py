@@ -62,6 +62,25 @@ TIMBERS = {
     'pass': '407.78,-,-102.02,-2.103,.25',
 }
 TRIGGIO = {
+    'filippo': '-240.68,-,-136.33,1.863,.03',
+    'overlook': '-289.38,-,-151.83,-1.268,-.03',
+    'praga': '-337.43,-,-109.4,.504,-.04',
+    'arsa': '-401.18,-,-33.64,-1.855,.027',
+    'eastarsa': '-340.72,-,-13.42,2.052,.015',
+    'bathlane': '-463.72,-,-61.43,-.534,.043',
+    'bridge': '-400,-,-48,-1.8,.025',
+    'tanner': '-300,-,-30,0,.005',
+    'horti': '-254.31,-,-90.12,.282,-.034',
+    'theatre': '-337.43,-,-109.4,-1.78,.04',
+    'passage': '-196.83,-,-64.14,-2.7,.03',
+    'western': '-381.13,-,-30.05,-.513,.035',
+    'corner': '-312.58,-,-152.88,.523,-.023',
+    'modesto': '-49.5,-,66,1.49,.04',
+    'arena': '-590,-,-143,-1.44,.01',
+    'appia': '-590,-,-326,-1.92,0',
+    'kiln': '-521,-,-236,-.61,.025',
+    'porticus': '-489,-,-398,-.95,.04',
+    'pass': '-458,-,-215,.22,-.02',
     'street': '-138.92,-,12.8,-.776,.04',
     'forkdown': '-86.2,-,-43.4,2.435,-.115',
     'road': '-113.47,-,-13.05,2.39,-.032',
@@ -96,7 +115,7 @@ parser.add_argument('--baseline', action='store_true', help='Use the earlier bui
 parser.add_argument('--west', action='store_true', help='Revisit western streets from the same eye positions on both builds')
 parser.add_argument('--trescene', action='store_true', help='Revisit the courts and workshops of Trescene')
 parser.add_argument('--timbers', action='store_true', help='Revisit Trescene doorways, boarding and tile undersides')
-parser.add_argument('--triggio', action='store_true', help='Revisit the lower town and seven courtyards')
+parser.add_argument('--triggio', action='store_true', help='Revisit the street rows from San Modesto to the western approaches')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 

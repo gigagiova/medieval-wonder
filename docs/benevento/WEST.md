@@ -5,9 +5,11 @@ On the way back, look for the path that skirts the amphitheatre. It runs
 among the remains of shops. Eastward the paths lead past the baths and
 back to the theatre below the walled town.
 
-The later [Triggio pass](TRIGGIO.md) updates the theatre approaches,
-the number of western sites and the paths in the lower town. Counts
-below record the first western build.
+The [street reconstruction](TRIGGIO.md#streets-across-the-western-town)
+now covers the western approaches as well as the lower town. It replaces
+the first scattered placement with continuous rows and keeps 32 specialist
+sites. Use that document for the current generator, counts and tests.
+The following sections record the first western build.
 
 ## What survived in Benevento?
 
