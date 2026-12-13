@@ -261,6 +261,7 @@ function tailor(id: OutfitId, body: BodyId): Outfit {
  * things to wear or carry, hung on the body by `equip`.
  */
 export interface Look {
+  portrait?: string;
   ansprand?: boolean;
   manner?: 'dry' | 'bright' | 'warm' | 'measured';
   name?: string; title?: string; lines?: Line[];

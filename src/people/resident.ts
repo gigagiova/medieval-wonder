@@ -206,10 +206,10 @@ export class Resident {
       skin: tone,
       hair,
       years,
+      persona,
       seed,
       youth,
-      manner: persona.manner,
-      iris: new T.Color(seed < 0.22 ? 0x697f83 : seed < 0.6 ? 0x79513b : 0x928156),
+      balanced: !!gear.jar,
       beard: whiskers < 0.26 ? 4 : whiskers < 0.68 ? 5 : 6,
       covered: !!(gear.cap || gear.helmet),
     });

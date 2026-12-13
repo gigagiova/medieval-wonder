@@ -153,6 +153,14 @@ audit = """
                 if(f>26 && (action==='walk'||action==='talk'||action==='idle')){
                     const {LeftForeArm,LeftHand,RightHand,Spine2}=p.rig.bones;
                     const key=p.name+'/'+action+'/';
+                    if (p.rig.female && p.study?.acting && action !== 'walk') {
+                        const {x,y,z}=p.study.acting;
+                        track(key+'innerBrow',x);
+                        track(key+'cheek',y);
+                        track(key+'lipTilt',z);
+                        if (Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>1)
+                            throw Error('Unbounded expression on '+p.name);
+                    }
                     track(key+'elbow',LeftForeArm.rotation.x);
                     track(key+'chest',Spine2.rotation.y);
                     track(key+'curl',p.hands[1].morphTargetInfluences[0]);
@@ -276,6 +284,15 @@ audit = """
     if(!(mean(widths.woman)<.91*mean(widths.man))) throw Error('Shoulder fit '+JSON.stringify(widths));
     const sculpted=people.filter(p=>p.study);
     if(sculpted.length) {
+        // A moving jaw alone can pass the opening test with a frozen face.
+        if (sculpted.some(p=>p.rig.female)) {
+            for (const channel of ['idle/innerBrow','talk/innerBrow','talk/cheek','talk/lipTilt']) {
+                const range=minimum(channel);
+                if (!Number.isFinite(range) || range<.025)
+                    throw Error('Missing facial motion on '+channel+' ('+range+')');
+                movement[channel]=range;
+            }
+        }
         movement.jawMetres=minimum('talk/opening');
         if(!(movement.jawMetres>.003 && movement.jawMetres<.014))
             throw Error('Unexpected speech range on a sculpted resident');

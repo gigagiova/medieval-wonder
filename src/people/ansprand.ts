@@ -1,3 +1,4 @@
+import { portraitFor } from './portraits';
 import { portraitLight, portraitPaint } from './portrait-light';
 import * as T from 'three';
 import type { ResidentAssets } from './assets';
@@ -14,7 +15,9 @@ export const families = {
 };
 
 export async function loadPortraits(assets: ResidentAssets, shared: WeakSet<T.BufferGeometry>) {
-  await Promise.all([...families.man, ...families.woman, 'ansprand', 'monk'].map((id) => loadProfile(assets, shared, id)));
+  await Promise.all(
+    [...families.man, ...families.woman, 'ansprand', 'monk'].map((id) => loadProfile(assets, shared, id)),
+  );
 }
 
 async function loadProfile(assets: ResidentAssets, shared: WeakSet<T.BufferGeometry>, profile: string) {
@@ -77,6 +80,7 @@ const portrait = /* glsl */ `
  uniform vec3 uSkin, uHair, uIris;
  uniform sampler2D uFibres;
  uniform float uFeminine, uYears;
+ uniform vec4 uTint,uAct;
  ${portraitPaint}
  vec3 paintFace(vec3 normal){
    vec3 p=vPoint;
@@ -86,7 +90,20 @@ const portrait = /* glsl */ `
      // Keep the distant mesh independent of the fine UV layout.
      vec3 map=vDetail.x<0.?vec3(.5,.5,1.):texture2D(uFibres,vDetail).rgb;
      vec2 fibres=map.rg-.5;
-     vec3 locks=portraitHair(normal,fibres,uHair,vInk.z,vInk.x);
+     vec3 pigment=uHair;
+     if(uTint.w>.5){
+       if(vInk.z<3.5){
+         // Follow a lock up from the temple. Taper the silver into
+         // the crown and use the painted fibres to break up its edges.
+         float lock=p.x-uTint.x*(1.-.012*(p.y-55.))+fibres.x*13.+fibres.y*5.;
+         float white=spot(vec2(lock,p.y-69.),vec2(10.,60.))*smoothstep(18.,60.,p.z);
+         float temple=smoothstep(40.,74.,a)*(1.-smoothstep(7.,76.,p.y));
+         pigment=mix(pigment*(1.-.65*uYears),vec3(.62,.56,.45),max(white*.78,temple*uYears*.78));
+       }else if(vInk.z<4.5){
+         pigment*=.94-.44*uYears;
+       }
+     }
+     vec3 locks=portraitHair(normal,fibres,pigment,vInk.z,vInk.x);
      // Blue encodes distance from the skin to the hair surface in 7 mm.
      // The filaments break up the edge without transparent polygons.
      float width=vInk.z<3.5?.72:vInk.z<4.5?.19:.55;
@@ -113,6 +130,24 @@ const portrait = /* glsl */ `
    skin=mix(skin,uHair*.53,.46*clamp(-vDetail.y,0.,1.));
    float shade=1.-pow(1.-clamp(vDetail.x,0.,1.),2.);
    skin*=mix(vec3(1.),vec3(.34,.17,.18),shade);
+   // A flush on the apple of the cheek. Keep the cluster of freckles
+   // asymmetric and anchored to the skin as the character smiles.
+   skin*=1.+uTint.z*(cheek+.4*nose)*vec3(.06,-.21,-.17);
+   if(uTint.y>.5 && cheek>0.){
+     vec2 q=vec2(p.x,xy.y);
+     float dots=spot(q-vec2(34.,-24.),vec2(1.8,1.5))+spot(q-vec2(42.,-20.),vec2(2.2,1.9))
+       +spot(q-vec2(46.,-26.),vec2(1.6))+spot(q-vec2(52.,-22.),vec2(1.3))
+       +spot(q-vec2(-40.,-23.),vec2(1.8))+spot(q-vec2(-48.,-26.),vec2(2.1,1.8))
+       +spot(q-vec2(-51.,-19.),vec2(1.6));
+     skin*=1.-.42*dots*cheek;
+   }
+   if(uFeminine>.5){
+     // Lift the cheek light and fold a shadow beside the moving mouth.
+     float cheekLift=spot(xy-vec2(39.,-26.),vec2(23.,14.))*front;
+     float fold=spot(xy-vec2(28.+.52*(xy.y+55.),-54.),vec2(5.,15.))*front;
+     skin*=1.+max(0.,uAct.y)*(cheekLift*vec3(.21,.09,.035)-.22*fold);
+     skin*=1.-.19*max(0.,-uAct.x)*spot(xy-vec2(9.,12.),vec2(8.,12.))*front;
+   }
    float neck=(1.-front)*(1.-smoothstep(-136.,-77.,p.y));
    float tendon=spot(vec2(a-(36.+.34*(p.y+117.)),p.y+140.),vec2(11.,56.));
    float collar=1.-smoothstep(-193.,-151.,p.y+max(p.z,0.)*.36);
@@ -122,17 +157,11 @@ const portrait = /* glsl */ `
  }
 `;
 
-const expressions = {
-  bright: { lid: 0.21, smile: 0.39, brow: 0.13 },
-  warm: { lid: 0.245, smile: 0.32, brow: -0.05 },
-  dry: { lid: 0.29, smile: 0.09, brow: 0.28 },
-  measured: { lid: 0.26, smile: 0.035, brow: -0.09 },
-};
 interface Appearance {
-  manner?: Look['manner'];
+  persona: Look;
+  balanced: boolean;
   skin: T.Color;
   hair: T.Color;
-  iris: T.Color;
   years: number;
   beard: number;
   covered: boolean;
@@ -144,10 +173,15 @@ export class SculptedPortrait {
   readonly face: T.SkinnedMesh<T.BufferGeometry, T.MeshStandardMaterial>;
   private gaze = new T.Vector2();
   private lips = new T.Vector2();
+  private acting = new T.Vector4();
+  private readonly female: boolean;
+  private readonly warmth: number;
+  private readonly questioning: number;
   private data: Kit;
   private bias: number;
   private lid: number;
   private smile: number;
+  private emphasis: number;
   constructor(
     rig: Rig,
     readonly family: string,
@@ -155,12 +189,21 @@ export class SculptedPortrait {
   ) {
     const entry = (this.data = library.get(family)!);
     const guard = family === 'ansprand';
-    const rest = style.manner && expressions[style.manner];
-    this.bias = guard ? 0.21 : (rest?.brow ?? (style.seed - 0.5) * 0.38);
-    // Male eye openings have a taller blink displacement in the sculpt.
-    const lid = rest?.lid ?? 0.18 + style.seed * 0.1;
-    this.lid = guard ? 0.05 : lid - (rig.female ? 0.025 : 0.085);
-    this.smile = guard ? 0.15 : (rest?.smile ?? 0.055 + 0.29 * style.seed);
+    this.female = rig.female;
+    const design = portraitFor(style.persona, style.seed);
+    [this.lid, this.smile, this.bias, this.emphasis] = guard ? [0.05, 0.15, 0.21, 1] : design.acting;
+    // Positive values let the cheek rise, negative ones tighten the
+    // corners. The lamp bearer challenges, the mother searches the crowd.
+    const part = style.persona.portrait;
+    this.warmth =
+      part === 'mother' ? -0.54 : part === 'lamp' ? -0.27 : T.MathUtils.clamp((this.smile - 0.11) * 3.3, -0.45, 1);
+    this.questioning =
+      part === 'lamp'
+        ? -1
+        : part === 'mother'
+          ? 0.91
+          : (this.bias > 0 ? 1 : -1) * (0.38 + 1.8 * Math.abs(this.bias));
+    const { face, features, hair, eye, streak, freckles, flush } = design;
     // Offset from the Blender occipital pivot. Both detail levels share
     // the rig proportions and the shader paints in the original eye frame.
     const seat = new T.Vector2(rig.rest.Head.y - (rig.female ? 1.567 : 1.58), rig.rest.Head.z - 0.009);
@@ -171,29 +214,36 @@ export class SculptedPortrait {
     mat.onBeforeCompile = (s, r) => {
       init.call(mat, s, r);
       Object.assign(s.uniforms, {
+        uFrame: { value: guard ? new T.Vector4(0, 0, 0, 0) : new T.Vector4(...face) },
+        uFeatures: { value: guard ? new T.Vector4(0, 0, 0, 0) : new T.Vector4(...features) },
+        uGroom: { value: guard ? new T.Vector4(0, 0, 0, 0) : new T.Vector4(...hair) },
+        uTint: {
+          value: new T.Vector4(
+            guard ? 200 : (streak ?? 200),
+            !guard && freckles ? 1 : 0,
+            guard ? 0 : (flush ?? 0),
+            guard ? 0 : 1,
+          ),
+        },
         uGaze: { value: this.gaze },
         uLips: { value: this.lips },
+        uAct: { value: this.acting },
         uSeat: { value: seat },
         uHair: { value: guard ? new T.Color(0.207, 0.058, 0.029) : style.hair },
         uFibres: { value: entry.fibres },
-        uIris: { value: guard ? new T.Color(0.138, 0.315, 0.42) : style.iris },
+        uIris: { value: guard ? new T.Color(0.138, 0.315, 0.42) : new T.Color(eye) },
         uSkin: { value: guard ? new T.Color(1, 1, 1) : style.skin },
         uFeminine: { value: family.startsWith('w_') ? 1 : 0 },
         uYears: { value: style.years },
         uFit: {
-          value: new T.Vector4(
-            +style.covered,
-            +style.youth,
-            guard ? 6 : style.beard,
-            guard ? 0 : style.seed - 0.5,
-          ),
+          value: new T.Vector3(style.covered ? 1 : style.balanced ? -1 : 0, +style.youth, guard ? 6 : style.beard),
         },
       });
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
-       attribute vec3 _brush;uniform vec4 uFit;uniform vec2 uLips;uniform vec2 uSeat;varying vec3 vPoint,vInk;varying vec2 vDetail;`,
+       attribute vec3 _brush;uniform vec4 uFrame,uFeatures,uGroom,uAct;uniform float uFeminine;uniform vec3 uFit;uniform vec2 uLips;uniform vec2 uSeat;varying vec3 vPoint,vInk;varying vec2 vDetail;`,
         )
         .replace(
           '#include <begin_vertex>',
@@ -204,9 +254,58 @@ export class SculptedPortrait {
          else if(uFit.x>.5)vDetail.y=0.;
        }
        float above=smoothstep(-113.,-53.,vPoint.y);
-       transformed.x*=1.+above*(uFit.y*.139+uFit.w*.098);
-       transformed.y+=above*(uFit.y*.007+uFit.w*.004);
+       transformed.x*=1.+above*(uFit.y*.139);
+       transformed.y+=above*(uFit.y*.007);
+       // All regions use the same coordinate field, including the oral
+       // cavity and beard. Leave the neck ring and eye closures intact.
+       float a=abs(vPoint.x);
+       float front=smoothstep(25.,80.,vPoint.z);
+       float lower=front*smoothstep(24.,76.,-vPoint.y);
+       float cheek=front*(1.-smoothstep(3.,30.,abs(a-46.)))*smoothstep(6.,26.,-vPoint.y)
+         *(1.-smoothstep(26.,54.,-vPoint.y));
+       float tip=(1.-smoothstep(3.,20.,a))*(1.-smoothstep(4.,30.,abs(vPoint.y+35.)))*front;
+       float jaw=lower*(1.-smoothstep(100.,147.,-vPoint.y));
+       float chin=lower*smoothstep(65.,98.,-vPoint.y)*(1.-smoothstep(114.,160.,-vPoint.y));
+       float lips=front*(1.-smoothstep(22.,43.,a))*(1.-smoothstep(6.,24.,abs(vPoint.y+66.)));
+       transformed.x*=1.+above*.010*uFrame.x+.001*(jaw*uFrame.y*11.+lips*uFeatures.w*25.);
+       transformed.x+=.00075*sign(vPoint.x)*cheek*uFrame.w;
+       transformed.y+=.001*(uFeatures.y*tip-.74*uFrame.z*chin);
+       transformed.z+=.001*(.85*uFeatures.x*tip+.64*uFrame.w*cheek+.28*uFrame.z*chin);
+       if(_brush.z>3.5 && _brush.z<4.5){
+         transformed.y+=.001*uFeatures.z*(smoothstep(10.,44.,a)*2.-1.);
+       }
+       if(_brush.z>4.5 && _brush.z<5.5){
+         float end=smoothstep(12.,36.,a);
+         transformed.y+=.001*uGroom.w*end;
+         transformed.x*=1.+.013*abs(uGroom.w)*end;
+         transformed.z+=.00055*abs(uGroom.w)*end;
+       }
+       // Keep both helmets and the padded head-ring for the jar fitted.
+       if(_brush.z>1.5 && _brush.z<3.5 && abs(uFit.x)<.5){
+         float crown=smoothstep(37.,105.,vPoint.y);
+         float side=smoothstep(46.,81.,a)*smoothstep(-14.,46.,vPoint.y);
+         transformed.y+=.001*crown*(uGroom.y+uGroom.x*vPoint.x*.014);
+         transformed.x+=.001*(crown*uGroom.x+sign(vPoint.x)*side*uGroom.z*.7);
+         transformed.z+=.0007*crown*front*uGroom.y;
+       }
        #ifdef USE_MORPHTARGETS
+       if(uFeminine>.5 && front>0.){
+         // AU1/4. Move the medial brow and its supporting skin together.
+         float inside=(1.-smoothstep(14.,36.,a))*smoothstep(1.,9.,a);
+         float ridge=_brush.z>3.5 && _brush.z<4.5 ? 1. :
+           smoothstep(-1.,9.,vPoint.y)*(1.-smoothstep(15.,36.,vPoint.y));
+         transformed.y+=.0054*inside*ridge*front*uAct.x;
+         transformed.x+=.0028*sign(vPoint.x)*inside*ridge*front*min(0.,uAct.x);
+         // AU6/12/15. Roll the cheeks up and out. Carry the oral cavity
+         // with both corners, even through a rounded vowel.
+         float apple=(1.-smoothstep(4.,26.,abs(a-38.)))*smoothstep(14.,31.,-vPoint.y)
+           *(1.-smoothstep(31.,59.,-vPoint.y))*front;
+         float corner=(1.-smoothstep(3.,20.,abs(a-23.)))*(1.-smoothstep(4.,21.,abs(vPoint.y+66.)))*front;
+         transformed.z+=.0036*apple*uAct.y;
+         transformed.y+=.0037*apple*uAct.y+.0032*corner*(uAct.y+sign(vPoint.x)*uAct.z);
+         transformed.x+=.002*sign(vPoint.x)*corner*uAct.y;
+         transformed.z+=.0025*lips*uAct.w;
+       }
        // Draw the corners in and the lips forward on rounded vowels.
        // Include the moustache and oral cavity in the same falloff.
        if(vPoint.z>70. && vPoint.y<-33.){
@@ -263,17 +362,31 @@ export class SculptedPortrait {
     this.gaze.set(m.gazeX, m.gazeY);
     // The sculpt has parted lips at zero. Retract the relative jaw morph
     // slightly at rest, without forcing a smile on every open syllable.
-    w[0] = -0.075 + 0.28 * m.mouth;
-    const smile = this.smile + (0.27 + this.smile) * m.response - 0.24 * m.round;
-    const lead = this.bias * (0.76 + 1.35 * m.brow) + 0.035 * m.gazeX;
+    w[0] = -0.075 + (this.female ? 0.3 : 0.28) * m.mouth;
+    const clamp = T.MathUtils.clamp;
+    const question = m.question * this.questioning;
+    const worry = m.concern;
+    const answer = m.feeling * this.warmth;
+    const brow = clamp(m.brow * this.emphasis + 0.14 * m.question, -0.58, 1.01);
+    const smile = this.smile + (0.27 + this.smile) * m.response * this.emphasis - 0.24 * m.round;
+    const lead = clamp(this.bias * (0.76 + 1.35 * brow) + 0.035 * m.gazeX + 0.69 * question, -0.76, 0.76);
+    if (this.female) {
+      const draw = clamp(0.76 * answer + 0.27 * smile - 0.54 * worry - 0.24 * m.round, -0.85, 0.94);
+      const knit = clamp(0.86 * worry - 0.9 * question + 0.53 * answer - 0.24, -0.95, 1);
+      this.acting.set(knit, draw, 0.37 * lead - 0.22 * question, m.round);
+    }
     this.lips.set(m.round, lead + 0.66 * m.response);
-    w[5] = smile;
-    w[3] = m.brow - 0.12 + lead;
-    w[4] = m.brow - 0.12 - lead;
+    w[5] = this.female ? clamp(smile + 0.18 * answer, -0.59, 0.92) : smile;
+    w[3] = clamp(brow - 0.12 + lead, -0.8, 1.54);
+    w[4] = clamp(brow - 0.12 - lead, -0.8, 1.54);
     // FACS AU6 + AU12. A smile narrows the eyes. The upper lid follows
     // the iris vertically, and both sides still meet at full closure.
-    const lid = T.MathUtils.clamp(this.lid + 0.1 * smile - 0.08 * m.brow - 0.055 * m.gazeY, 0.03, 0.43);
-    w[1] = T.MathUtils.lerp(lid - 0.094 * lead, 1, blink);
-    w[2] = T.MathUtils.lerp(lid + 0.094 * lead, 1, blink);
+    const lid = T.MathUtils.clamp(
+      this.lid + 0.1 * smile - 0.08 * brow - 0.055 * m.gazeY + 0.12 * answer - 0.09 * m.question - 0.04 * worry,
+      this.female ? 0.085 : 0.03,
+      this.female ? 0.49 : 0.43,
+    );
+    w[1] = T.MathUtils.lerp(Math.max(0, lid - 0.094 * lead), 1, blink);
+    w[2] = T.MathUtils.lerp(Math.max(0, lid + 0.094 * lead), 1, blink);
   }
 }

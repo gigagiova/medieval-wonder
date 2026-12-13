@@ -111,7 +111,15 @@ function step(phase: number, length: number) {
 export class Movement {
   // Optional acting direction. Applied before the rig's joint filters,
   // hand articulation, sleeve deformation and shoulder-cloth simulation.
-  direction?: { open: number; reach: number; lift: number; bow: number; hand: number; grip: number; tension?: number };
+  direction?: {
+    open: number;
+    reach: number;
+    lift: number;
+    bow: number;
+    hand: number;
+    grip: number;
+    tension?: number;
+  };
   weights = neutral();
   phase: number;
   time: number;
@@ -122,6 +130,10 @@ export class Movement {
   brow = 0;
   round = 0;
   response = 0;
+  // The eyes register a question before the mouth commits to an answer.
+  question = 0;
+  feeling = 0;
+  concern = 0;
   private attention = 0;
   private fixation: number;
   private glanceX = 0;
@@ -261,17 +273,39 @@ export class Movement {
       20,
       speech * (0.68 * line.draw + 0.38 * line.lift - 0.57 * line.nod) +
         listen * (0.53 * notice - 1.3 * take.listen(5)) +
-        0.11 * settle + 0.23 * tension,
+        0.11 * settle +
+        0.23 * tension,
       29,
       dt,
     );
     this.response = this.follow.get(
       21,
       talk * (0.66 * line.out + 0.33 * line.answer - 0.24 * line.draw) +
-        listen * (0.48 * this.attention + 0.38 * notice + 1.15 * take.listen(7)) - 0.91 * tension,
+        listen * (0.48 * this.attention + 0.38 * notice + 1.15 * take.listen(7)) -
+        0.91 * tension,
       13,
       dt,
     );
+    if (rig.female) {
+      // A brief thought during a pause, then a sustained look while
+      // listening. Keep the cheek motion behind the brow on a reply.
+      const consider = smooth(0.5 + 0.5 * sin(1.48 * t + 1.2 * sin(0.91 * t)));
+      this.question = this.follow.get(
+        11,
+        speech * (line.draw - 0.62 * line.answer) +
+          (1 - speech) * (notice + 0.68 * (consider - 0.37) - 0.12 * settle),
+        19,
+        dt,
+      );
+      this.feeling = this.follow.get(
+        19,
+        speech * (1.12 * line.out - 0.35 * line.draw + 0.46 * line.answer) +
+          (1 - speech) * (0.58 * this.attention + 0.45 * settle - 0.24 * consider),
+        12,
+        dt,
+      );
+      this.concern = mix(this.concern, tension, 1 - exp(-dt * 7));
+    }
     // Vowel shapes have a separate rhythm. The lips anticipate the
     // opening of the jaw and come together between bursts of speech.
     const syllable = g * (17 + this.voice * 5) + 0.67 * sin(8 * g + this.speechIndex);
@@ -363,7 +397,8 @@ export class Movement {
           move(2) +
           this.brake -
           0.032 * speech * line.draw) +
-      0.185 * kneel + (this.direction?.bow ?? 0);
+      0.185 * kneel +
+      (this.direction?.bow ?? 0);
     const lean = this.follow.get(2, forwardLean, 29, dt);
     b.Spine2.position.z = 0.058 * lean;
     b.Spine2.rotation.set(lean, chestYaw - twist, bank - roll, 'YXZ');

@@ -2,6 +2,30 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Portraits and reactions
+
+The spinner, Rodelinda, the lamp bearer and the mother each perform the same exercise. Read each row from left to right. The first frame is at rest. The remaining frames are 0.4, 1.07, 1.5 and 2.37 seconds into a reply. The camera follows the head joint, with the clothes hidden to isolate the facial motion. The lighting, casting, poses and clock match across both runs.
+
+### Earlier performance · cbd51a1
+
+![Earlier four reactions](portraits-women-before.webp)
+
+### Revised performance
+
+![Four reactions from listening to speaking](portraits-women-after.webp)
+
+The inner brow moves with the skin below it. The cheeks and lip corners follow a separate curve that lags the eyes. A question can interrupt a smile. Tension in the gallery, the siege or the river scene changes the expression during pauses. The abridged street mesh still drops facial animation beyond conversational distance. These are invented performances, with no phoneme alignment.
+
+### Cast study
+
+The first row shows Ansprand, the spinner, the lamp bearer and Rodelinda. The second shows Natan, Gisulf, Maurus and the bishop. The third shows the smith, the mother, Wido and Paulus.
+
+![Earlier cast, at rest](portraits-earlier.webp)
+![Updated cast, at rest](portraits-listening.webp)
+![Updated cast, in speech at three quarters](portraits-speaking.webp)
+
+Ansprand retains his original sculpt. The remaining 24 story parts and 20 other fixed roles have individual designs in [portraits.ts](../../../src/people/portraits.ts). Seven recurring characters use the same design at their station and on stage. Street residents draw a repeatable combination without consuming the random numbers used for clothing and movement. Silhouette changes use both detail levels of the existing seven base heads. The extra work is in the shader, with no extra texture or draw per head.
+
 ## Shoulders, faces and grips
 
 Each pair shows the earlier version (ec06889) on the left and the revision on the right. These are the game's 3D characters in studio light. The comparison keeps the cast, camera and animation times fixed. Hand close-ups follow the wrist. The side view isolates the neck adjustment, and the facial sequence samples five moments from listening through speech.
@@ -27,7 +51,7 @@ The hand exporter curls each finger around a common channel. The grip anchor is 
 
 Run `python tools/people/check.py --url http://localhost:5173` against Vite. Across 1,050 test frames on seven residents, paired sleeve vertices stayed together, the sampled minimum jaw clearance was 13.4 mm and the largest handle anchor displacement was below 0.01 mm. The jaw measurement uses the skin surface, excluding hanging beard tips. The studio lineup submitted 296,543 triangles in 64 calls up close and 65,042 triangles at street detail. Run `npx tsx tools/people/path.mjs` for the two hip widths at 24, 30, 60 and 120 Hz.
 
-In a 390 × 844 Chromium viewport, the Dianare group shot submitted 179,415 triangles in 50 calls and the lamp bearer’s close-up submitted 165,272 in 44. The test ran the production simulation with selected WebGL frames rendered in SwiftShader. These are geometry counts, not hardware frame rates. Leaving the conversation restored the camera and removed all three actors.
+In a 390 × 844 Chromium viewport, the Dianare group shot submitted 179,415 triangles in 50 calls and the lamp bearer’s close-up submitted 165,244 in 44. The test ran the production simulation with selected WebGL frames rendered in SwiftShader. These are geometry counts, not hardware frame rates. Leaving the conversation restored the camera and removed all three actors.
 
 ## Matched cameras
 

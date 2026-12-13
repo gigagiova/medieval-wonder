@@ -10,7 +10,7 @@ const costumes: Record<Part, Costume> = {
   natan: ['robe', 0, 0, 0x573346, { belt: 'leather' }, 'forumTalk.0'],
   paulus: ['robeCloak', 2, 0x997447, 0x4e3730, { grey: 0.65, beard: 0.32, manner: 'dry', brooch: 'throat' }],
   sabbatius: ['peasantHood', 0, 0x535573, 0x553820, { hair: 0x39251c, beard: 0, scale: 0.94, manner: 'bright' }],
-  menas: ['robeCloak', 1, 0x386363, 0xa16b36, { hair: 0x271914, beard: 0.69, manner: 'bright' }],
+  menas: ['robeCloak', 2, 0x386363, 0xa16b36, { manner: 'bright' }, 'aureaPilgrims.2'],
   child: ['peasantHood', 0, 0x88472e, 0x4d3b27, { scale: 0.69, headScale: 1.18 }],
   smith: ['peasantHood', 2, 0x99533c, 0x3c2422, { apron: 0x48291a, manner: 'dry', grey: 0.52 }],
   guard: ['soldierCloak', 1, 0x935336, 0x304a64, { ansprand: true, brooch: 'right', beard: 0.57 }],
@@ -46,6 +46,7 @@ export function castPart(scene: Scene, part: Part) {
     },
     {
       name: part,
+      portrait: part,
       ...identity,
       ...look,
       colors: { tunic: identity?.dye ?? dye, over: identity?.mantle ?? over, head: 0x503731 },

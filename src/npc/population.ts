@@ -396,6 +396,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   if (story) {
     const { body: index, dye, mantle, ...character } = story;
     Object.assign(look, character);
+    look.portrait = o.stationKey;
     body = index;
     if (look.colors) {
       look.colors.tunic = dye;
