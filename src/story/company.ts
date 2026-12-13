@@ -7,6 +7,9 @@ type Costume = [outfit: string, body: number, tunic: number, mantle: number, loo
 const costumes: Record<Part, Costume> = {
   duke: ['soldierCloak', 1, 0, 0, { brooch: 'right', belt: 'leather', scale: 1.04 }, 'gisulf.0'],
   attendant: ['peasantHood', 0, 0x825f48, 0x592a23, { beard: 0.16, scale: 0.96 }],
+  natan: ['robe', 0, 0, 0x573346, { belt: 'leather' }, 'forumTalk.0'],
+  paulus: ['robeCloak', 2, 0x997447, 0x4e3730, { grey: 0.65, beard: 0.32, manner: 'dry', brooch: 'throat' }],
+  sabbatius: ['peasantHood', 0, 0x535573, 0x553820, { hair: 0x39251c, beard: 0, scale: 0.94, manner: 'bright' }],
   menas: ['robeCloak', 1, 0x386363, 0xa16b36, { hair: 0x271914, beard: 0.69, manner: 'bright' }],
   child: ['peasantHood', 0, 0x88472e, 0x4d3b27, { scale: 0.69, headScale: 1.18 }],
   smith: ['peasantHood', 2, 0x99533c, 0x3c2422, { apron: 0x48291a, manner: 'dry', grey: 0.52 }],

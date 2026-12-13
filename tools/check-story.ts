@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { getTeleports, setLayoutForTools } from '../src/world';
 import { layoutTown } from '../src/benevento/layout';
 import { meeting } from '../src/story/marks';
+import { recollection, rememberEnding } from '../src/story/aftermath';
+import { stories } from '../src/npc/stories';
 import { blocking } from '../src/story/blocking';
 import { selectLanguage } from '../src/story/copy';
 import { starts, startFrom, tale } from '../src/story/tale';
@@ -19,8 +21,24 @@ for (const language of ['en', 'it'] as const) {
     assert.equal(parse(String(i + 1)), key);
   });
   for (const key of ['0', '9', '1.3', 'constructor', '__proto__', '']) assert.equal(parse(key), undefined);
-  for (const [key, value] of Object.entries({ dianare: 'water', siege: 'siege', bridge: 'crossing' }))
+  for (const [key, value] of Object.entries({
+    dianare: 'water',
+    siege: 'siege',
+    bridge: 'crossing',
+    roll: 'roll',
+  }))
     assert.equal(parse(key), value);
+  const outcomes = new Set<string>();
+  // Direct entries after the Forum have no signer, so nobody can remember one.
+  const skip = tale(new Set(), 0);
+  for (const key of ['letter', 'refuge', 'judgment', 'truth', 'iron', 'peace']) {
+    assert(!skip[key].lines.some((l) => l.cue === 'sabbatius' || l.cue === 'natan' || l.cue === 'paulus'));
+    const a = tale(new Set(['kin']), 0)[key].lines;
+    const b = tale(new Set(['wages']), 0)[key].lines;
+    assert.notDeepEqual(a, b, key);
+    assert.equal(a.length, skip[key].lines.length + 1);
+    assert.equal(b.length, a.length);
+  }
   const omens = new Set<string>();
   const reached = new Set<string>(),
     places = new Set<string>(),
@@ -39,11 +57,15 @@ for (const language of ['en', 'it'] as const) {
       assert(Math.hypot(site.x - x, site.z - z) < 60, stop.place);
       if (key === 'water') omens.add(stop.place);
       places.add(stop.place);
+      if (key === 'refuge') assert(stop.lines.some((l) => l.cue === 'sabbatius'));
+      if (key === 'judgment') assert(stop.lines.some((l) => l.cue === (path.has('kin') ? 'natan' : 'paulus')));
       for (const [i, l] of stop.lines.entries()) {
         assert(l.text.length > 0);
         const cast = blocking(key, i, l, path);
         assert(cast.roles.length <= 3);
         assert(cast.roles[cast.focus], key + ' ' + i);
+        if (l.cue === 'sabbatius' || l.cue === 'natan' || l.cue === 'paulus')
+          assert.equal(cast.roles[cast.focus], l.cue);
         if (l.choices) assert.equal(i, stop.lines.length - 1);
         n += l.text.split(/\s+/).length;
       }
@@ -52,6 +74,17 @@ for (const language of ['en', 'it'] as const) {
         assert(['iron', 'peace', 'truth'].includes(key), key);
         assert(starts.every((id) => path.has(id)));
         if (key === 'truth') assert(path.has('copy') || path.has('witness') || path.has('catch'));
+        assert.notEqual(path.has('kin'), path.has('wages'));
+        assert(!stop.lines.at(-1)!.who, 'verdict title must be visible');
+        const result = key + (path.has('kin') ? '-kin' : '-wages');
+        if (!outcomes.has(result)) {
+          outcomes.add(result);
+          rememberEnding(key, path);
+          const dyer = { ...stories['forumTalk.0'] };
+          assert(!recollection(dyer.name, { title: 'Iudaeus' }));
+          assert(recollection(dyer.name, dyer));
+          assert(!recollection(dyer.name, dyer));
+        }
         if (!path.has('water')) omens.add('missed');
         totals.push(n);
       } else
@@ -62,6 +95,7 @@ for (const language of ['en', 'it'] as const) {
     }
     walk('summons', new Set(), 0);
   }
+  assert.equal(outcomes.size, 6);
   assert.deepEqual(omens, new Set(['Nux Sacra', 'Pons Leprosus', 'missed']));
   for (const key of Object.keys(tale(new Set(), 0))) assert(reached.has(key), key);
   console.log(

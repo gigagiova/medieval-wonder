@@ -1,15 +1,27 @@
-// Numeric and named entries for testing plus three scene shortcuts.
+// Numeric and named entries for testing plus scene shortcuts.
 // The visible script knows places, people and actions, never chapter numbers.
 import { t } from './copy';
 export const starts = ['summons', 'gold', 'gate', 'bishop', 'cloister', 'isis', 'gallery', 'judgment'] as const;
 export function startFrom(params: URLSearchParams) {
   const key = params.get('chapter')?.toLowerCase().trim();
   if (key === 'dianare') return 'water';
+  if (key === 'roll') return 'roll';
   if (key === 'siege') return 'siege';
   if (key === 'bridge') return 'crossing';
   return starts.find((s, i) => key === s || key === String(i + 1));
 }
-export type Cue = 'duke' | 'smith' | 'guard' | 'bishop' | 'sister' | 'siege' | 'river' | 'riders';
+export type Cue =
+  | 'natan'
+  | 'paulus'
+  | 'sabbatius'
+  | 'duke'
+  | 'smith'
+  | 'guard'
+  | 'bishop'
+  | 'sister'
+  | 'siege'
+  | 'river'
+  | 'riders';
 export type Task = 'coin' | 'wax' | 'bells' | 'run';
 export type Choice = { label: string; to: string };
 export type Line = { who: string; text: string; cue?: Cue; choices?: Choice[]; task?: Task };
@@ -27,6 +39,13 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
   const guard = (en: string, it: string) => line('Ansprand', en, it, 'guard');
   const bishop = (en: string, it: string) => line(t('The bishop', 'Il vescovo'), en, it, 'bishop');
   const sister = (en: string, it: string) => line(t('Abbess Rodelinda', 'Badessa Rodelinda'), en, it, 'sister');
+  const natan = (en: string, it: string) => line('Natan', en, it, 'natan');
+  const clerk = (en: string, it: string) =>
+    line(t('Paulus · ducal clerk', 'Paolo · scrivano del duca'), en, it, 'paulus');
+  const nephew = (en: string, it: string) => line(t('Sabbatius', 'Sabbazio'), en, it, 'sabbatius');
+  // Later direct entries have no Forum decision. Never invent one for them.
+  const kin = seen.has('kin'),
+    wages = seen.has('wages');
   const court = 'Curtis Ducis',
     arch = 'Porta Aurea',
     altar = 'Sancta Maria',
@@ -36,7 +55,9 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
   const thread = seen.has('thread'),
     copy = seen.has('copy'),
     saved = seen.has('save');
-  const warrant = seen.has('warrant');
+  const signed = (family: Line, clerk: Line) => (kin ? [family] : wages ? [clerk] : []);
+  // A direct entry at the Forum shows the seal unless the player chose bread.
+  const warrant = !seen.has('quiet');
   // Roll only once per playthrough. The women can interrupt either the
   // oratory visit or the trip to the bridge. A direct QA visit starts at Nux.
   const late = chance >= 0.5 && seen.has('walnut');
@@ -69,8 +90,8 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       ),
       ask(
         duke(
-          'Aldo has the horsemen ready. At first light the free men will gather in this hall. What shall I give you to go among them?',
-          'Aldo tiene pronti i cavalieri. All’alba gli uomini liberi si raduneranno in questa sala. Che cosa vuoi da me per muoverti fra loro?',
+          'At dawn my Lombards will want to ride. Your father could hold them here with one line of Latin. What do you need?',
+          'All’alba i miei longobardi vorranno partire a cavallo. A tuo padre bastava una riga di latino per tenerli qui. A te cosa serve?',
         ),
         choice('warrant', 'Your seal. I speak with your authority.', 'Il vostro sigillo. Parlerò in vostro nome.'),
         choice('quiet', 'A loaf. Let them think I deliver bread.', 'Una pagnotta. Crederanno che porti il pane.'),
@@ -99,7 +120,7 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
 
     gold: stop(
       'Forum',
-      seen.has('quiet')
+      !warrant
         ? scene(
             'You give the smaller loaf to a boy under the awning. He divides it carefully and puts half away for his father.',
             'Dai il pane più piccolo al bambino sotto la tenda. Lo divide con cura e ne mette via metà per il padre.',
@@ -116,8 +137,59 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       ask(
         line(
           'Menas',
-          'The face is old. The edge is sharp enough to catch my sleeve. You have a better judge of fresh gold here in town.',
-          'La faccia è vecchia. Il bordo è così vivo che mi si impiglia nella manica. In città c’è chi sa giudicare meglio di me l’oro appena battuto.',
+          'Old face, fresh gold. Take it to the smith. Wait. That’s Natan shouting. He only ever raises his voice to sing.',
+          'Volto antico, oro appena battuto. Portalo all’orafo. Aspetta. È Natan che grida. Di solito alza la voce solo per cantare.',
+        ),
+        go('roll', 'Step between the two men', 'Mettiti fra i due uomini'),
+      ),
+    ),
+    roll: stop(
+      'Forum',
+      natan(
+        'Read it out, Paulus. The name on your list of missing men. There, under your thumb.',
+        'Leggilo ad alta voce, Paolo. Il nome nell’elenco degli scomparsi. Lì, sotto il pollice.',
+      ),
+      clerk(
+        '“Sabbatius, slave of Aldo.” Aldo’s brother dictated it. I put it into Latin.',
+        '«Sabbazio, schiavo di Aldo». Me l’ha dettato il fratello di Aldo. Io l’ho messo in latino.',
+      ),
+      natan(
+        'I know what servus means. My nephew drove those mules for wages. Who paid him, Paulus?',
+        'So cosa vuol dire servus. Mio nipote conduceva quei muli a giornata. Chi gli dava la paga, Paolo?',
+      ),
+      clerk(
+        'I did. My family drew up deeds here before the Lombards came. Now I take orders from a man who can’t read his own name.',
+        'Io. In casa mia si scrivevano atti già prima che arrivassero i longobardi. Ora prendo ordini da uno che non sa leggere il proprio nome.',
+      ),
+      natan(
+        'Last Sabbath he read in our synagogue. His mother stood on a bench to see him. If he comes home, who can claim him with that scrap of parchment?',
+        'Sabato scorso ha letto nella nostra sinagoga. Sua madre è salita su una panca per vederlo. Se torna, chi potrà portarselo via con quel pezzo di pergamena?',
+      ),
+      ask(
+        clerk(
+          'I’ll strike out the word. Whose name goes beside the correction? Aldo’s brother can close Natan’s dye shop. He can put another man at my desk by morning.',
+          'Cancello la parola. Chi firma la correzione? Il fratello di Aldo può far chiudere la tintoria di Natan. E domattina al mio posto può esserci un altro.',
+        ),
+        choice('kin', 'Let Natan sign for his family.', 'Facciamo firmare Natan per la famiglia.'),
+        choice('wages', 'Sign for the wages you paid.', 'Firma tu per la paga che gli hai dato.'),
+      ),
+    ),
+    kin: stop(
+      'Forum',
+      ask(
+        natan(
+          'Give me the pen. My daughter will mind the shop. She’s been mixing my reds since she was nine.',
+          'Dammi la penna. Alla bottega ci pensa mia figlia. Mi prepara i rossi da quando aveva nove anni.',
+        ),
+        go('die', 'Find the goldsmith', 'Cerca l’orafo'),
+      ),
+    ),
+    wages: stop(
+      'Forum',
+      ask(
+        clerk(
+          'There. My father always said I’d write myself out of a living. He thought it would be my spelling.',
+          'Ecco. Mio padre diceva sempre che con questa penna avrei perso il pane. Pensava agli errori di ortografia.',
         ),
         go('die', 'Find the goldsmith', 'Cerca l’orafo'),
       ),
@@ -125,8 +197,8 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     die: stop(
       'Aurifices',
       smith(
-        'Pass me a light. These last few years my daughter sees the flaws before I do. She says it’s because she has two good eyes and I have one and a half.',
-        'Passami il lume. Da qualche anno mia figlia vede i difetti prima di me. Dice che è perché lei ha due occhi buoni e io uno e mezzo.',
+        'Hold it closer. My daughter spots the flaws before I do. Two good eyes to my one and a half.',
+        'Avvicinala. Mia figlia vede i difetti prima di me. Ha due occhi buoni contro il mio occhio e mezzo.',
       ),
       test(
         'coin',
@@ -180,7 +252,11 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
         'Aldo cavalcava al suo fianco. Lo giurerei. Se non avessi già giurato, un’ora fa, che Martino era solo.',
       ),
       guard(
-        'Aldo says one false oath can save a city. See that head scratched into the marble? My grandmother Galla used to put her thumb over it whenever she took me through here.',
+        'My father swore his oath in Lombard. His mother made him repeat it in Latin at supper. She wanted to know what he’d promised away.',
+        'Mio padre giurò in longobardo. A cena sua madre gli fece ripetere il giuramento in latino. Voleva sapere a cosa avesse rinunciato.',
+      ),
+      guard(
+        'Aldo says one false oath can save a city. See that head scratched into the marble? My grandmother Galla always covered it with her thumb.',
         'Aldo dice che un giuramento falso può salvare una città. Vedi quella testa graffita nel marmo? Mia nonna Galla la copriva col pollice ogni volta che mi portava qui.',
       ),
       ask(
@@ -261,14 +337,14 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       'Sanctus Hilarius',
       line(
         'Marcellus',
-        'Every evening twelve mothers come to the graves behind the church. Each leaves a lamp. Every morning I carry twelve full lamps back inside.',
-        'Ogni sera dodici madri vengono alle tombe dietro la chiesa. Ognuna lascia una lampada. Ogni mattina riporto dentro dodici lampade piene.',
+        'Twelve mothers leave lamps at the empty graves. The dyer’s sister waits at the gate while the others pray. Yesterday I asked her why.',
+        'Dodici madri lasciano le lampade sulle tombe vuote. La sorella del tintore aspetta al cancello mentre le altre pregano. Ieri le ho chiesto perché.',
       ),
       ask(
         line(
           'Marcellus',
-          'Why waste the oil? Their sons are alive. The bishop has had word. When you see him, tell him I can’t keep singing for the dead.',
-          'Perché sprecare l’olio? I figli sono vivi. Il vescovo ha ricevuto notizie. Quando lo vedi digli che non posso più cantare per i morti.',
+          '“The walk home is dark. I wait for my friends.” The bishop knows their sons are alive. Tell him I can’t keep singing for the dead.',
+          '«È buio per tornare a casa. Aspetto le mie amiche». Il vescovo sa che i figli sono vivi. Digli che non posso più cantare per i morti.',
         ),
         go('bishop', 'Seek an audience at the cathedral', 'Chiedi udienza in cattedrale'),
       ),
@@ -305,6 +381,18 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
         'Yes, I sealed a letter. Twelve of our boys were taken in a raid. I entrusted Martin with the terms of their release. The sisters of Saint Peter sold their winter wool to pay for it.',
         'Sì, ho sigillato una lettera. Dodici dei nostri ragazzi furono presi in una razzia. Affidai a Martino le condizioni del riscatto. Le sorelle di San Pietro vendettero la lana per l’inverno per pagarla.',
       ),
+      ...(kin || wages
+        ? [
+            bishop(
+              kin
+                ? 'Natan came to me first. I told him to bring a Christian who knew the boy. He said, “You do.” I’ve known him since he was small.'
+                : 'Paulus wants me to keep his pay list with the deeds of the church. I used to teach him Latin. He’s taken to correcting mine.',
+              kin
+                ? 'Natan è venuto prima da me. Gli ho chiesto un cristiano che conoscesse il ragazzo. Mi ha detto «Voi». Lo conosco da quando era piccolo.'
+                : 'Paolo vuole che conservi il conto delle paghe fra gli atti della chiesa. Gli ho insegnato io il latino. Ora corregge il mio.',
+            ),
+          ]
+        : []),
       bishop(
         'Aldo’s heir is among them. His brother has taken charge of the boy’s fields, his mill, his tenants. A son who comes home is an expensive surprise.',
         'Tra loro c’è l’erede di Aldo. Il fratello di Aldo amministra i campi del ragazzo, il mulino, i coloni. Un figlio che torna a casa è una sorpresa costosa.',
@@ -533,8 +621,8 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
         'Due madri sono in ginocchio all’imbocco delle gallerie. Altre dieci aspettano dentro. La badessa ha portato una lanterna con due sportelli.',
       ),
       sister(
-        'The coins in Martin’s mouth? Wido’s bait. Martin brought us the real ransom before he died. I paid it this afternoon with these hands.',
-        'Le monete nella bocca di Martino? L’esca di Guido. Prima di morire Martino ci portò il vero riscatto. L’ho pagato oggi con queste mani.',
+        'Wido planted that gold. Martin brought us the ransom. I paid it this afternoon. The duke’s mother founded our house. He still thinks the wool is his.',
+        'Quell’oro era l’esca di Guido. Martino ci portò il riscatto. L’ho pagato oggi. La madre del duca fondò la nostra casa. Lui crede ancora che la lana sia sua.',
       ),
       sister(
         'One light for the town. Two for the far bank. The bells at Saint Peter’s will tell us when the boys are clear. Listen. Low, high, low. Practise it on the hand bells.',
@@ -608,6 +696,18 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
         'In the cloister the abbess calls each man’s name into the dark. From behind a shutter, a woman answers.',
         'Nel chiostro la badessa chiama nel buio il nome di ogni uomo. Da dietro un’imposta risponde una donna.',
       ),
+      ...(kin || wages
+        ? [
+            nephew(
+              kin
+                ? 'They called for Aldo’s slave at the bridge. Uncle Natan shouted my name over them. I’d forgotten how loud he sings.'
+                : 'Aldo’s men had me by the sleeves. Then the abbess read out my wages. In front of everybody. Even the bit I owe her for the mule.',
+              kin
+                ? 'Al ponte chiamavano lo schiavo di Aldo. Zio Natan ha gridato il mio nome più forte di loro. Non ricordavo che voce avesse quando canta.'
+                : 'Gli uomini di Aldo mi tenevano per le maniche. Poi la badessa ha letto il conto delle mie paghe. Davanti a tutti. Persino quello che le devo per il mulo.',
+            ),
+          ]
+        : []),
       sister(
         saved
           ? 'Twelve bowls. I’ve filled them all. One boy tried to pay me with a pebble. He thought he was still dreaming.'
@@ -643,6 +743,16 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
           ? 'Ansprando aspetta fuori dalla sala. Sua figlia ha cucito una lepre sul suo mantello blu. Avanza al tuo fianco.'
           : 'Alla porta uno scrivano chiede il nome del guardiano. Lasci lo spazio vuoto. Alle tue spalle le porte si chiudono.',
       ),
+      ...signed(
+        natan(
+          'They’ve put a lock on my door, my lord. My daughter’s inside. She says the wool will spoil if we talk much longer.',
+          'Hanno messo un lucchetto alla mia porta, signore. Mia figlia è dentro. Dice che se parliamo ancora a lungo la lana è da buttare.',
+        ),
+        clerk(
+          'There’s a stranger at my desk already. He asked me how to spell Sabbatius. I made him write it twice.',
+          'C’è già un altro al mio banco. Mi ha chiesto come si scrive Sabbazio. Gliel’ho fatto scrivere due volte.',
+        ),
+      ),
       duke(
         saved
           ? 'Aldo brought me his boy, still dripping. Wido has gone. And the men in the courtyard want to know why they were called out of their beds.'
@@ -677,6 +787,16 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
         'Write that an emperor offered gold for my city. Leave the name of the emperor blank. By the time the ink dries he may have changed again.',
         'Scrivi che un imperatore ha offerto oro per la mia città. Lascia in bianco il nome dell’imperatore. Quando l’inchiostro sarà asciutto potrebbe essercene un altro.',
       ),
+      ...signed(
+        duke(
+          'Open the dye house. I want every rider in that red by spring. Tell Natan we shall settle after the campaign.',
+          'Riapri la tintoria. A primavera voglio tutti i cavalieri vestiti di quel rosso. Di’ a Natan che pagheremo al ritorno.',
+        ),
+        duke(
+          'Paulus can earn his bread again. Set him to writing the names of the men who fail to ride.',
+          'Paolo può tornare a guadagnarsi il pane. Mettilo a scrivere i nomi di quelli che non partono.',
+        ),
+      ),
       scene(
         'The iron key to the seal chest is warm from the duke’s hand. In the yard the men cheer as your first order is read aloud. Before the riders leave, a woman comes to you for the price of twelve fleeces.',
         'La chiave di ferro del cofano dei sigilli è calda della mano del duca. Nel cortile gli uomini acclamano il tuo primo ordine. Prima che partano i cavalieri una donna viene a chiederti il prezzo di dodici velli.',
@@ -687,6 +807,16 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       duke(
         'Give me the false letter. My son will learn what was done here when he is old enough to keep his mouth shut. Tomorrow we pay the sisters back.',
         'Dammi la lettera falsa. Mio figlio saprà che cosa è successo qui quando sarà abbastanza grande da tenere chiusa la bocca. Domani ripagheremo le sorelle.',
+      ),
+      ...signed(
+        duke(
+          'Send my own cloak to the dyer. See how quickly they find the key when they see my clasp.',
+          'Porta il mio mantello al tintore. Vedrai come salta fuori la chiave alla vista della mia fibbia.',
+        ),
+        duke(
+          'The bishop needs a copyist. Paulus will have a roof there. He’ll miss the pay.',
+          'Al vescovo serve un copista. Paolo avrà un tetto. Gli mancherà la paga.',
+        ),
       ),
       scene(
         'The assembly hears that the bishop has secured a truce. Martin’s widow receives a purse in plain wool. For the rest of her life she refuses to spend a single coin.',
@@ -707,9 +837,19 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
             ? 'Ansprando racconta chi uscì con Martino. Quando lo scrivano reclama il cinturone della guardia lo posa lui stesso sul tavolo.'
             : 'Guido viene condotto davanti all’assemblea. Quando leggi la lettera falsa non riesce a trattenersi dal correggere il tuo greco.',
       ),
-      duke(
-        'I can hear them chanting your name from here. Go out and answer them. You have until the end of the song to decide what a just city owes its dead.',
-        'Da qui li sento scandire il tuo nome. Esci e rispondi. Hai tempo fino alla fine del canto per decidere cosa deve una città giusta ai suoi morti.',
+      ...signed(
+        duke(
+          'Give Natan the key. And bring me the man who locked that door. Let him explain himself while the mothers are still here.',
+          'Da’ la chiave a Natan. E portami chi ha chiuso quella porta. Che si spieghi finché ci sono ancora le madri.',
+        ),
+        duke(
+          'Paulus, take back your stool. Read the correction aloud. I want Aldo’s brother to hear the price of a day’s work.',
+          'Paolo, riprenditi il tuo posto. Leggi la correzione a voce alta. Voglio che il fratello di Aldo senta quanto vale una giornata di lavoro.',
+        ),
+      ),
+      scene(
+        'Outside, the mothers take up the names. In the hall the riders wait for an order. Gisulf lets the women finish.',
+        'Fuori le madri ripetono i nomi. Nella sala i cavalieri attendono un ordine. Gisulfo lascia che le donne finiscano.',
       ),
     ),
   };

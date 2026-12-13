@@ -19,11 +19,17 @@ These links go into the scene after loading. The game never displays a chapter s
 | [7](https://gigagiova.github.io/medieval-wonder/?chapter=7) | [gallery](https://gigagiova.github.io/medieval-wonder/?chapter=gallery) | Santi Quaranta |
 | [8](https://gigagiova.github.io/medieval-wonder/?chapter=8) | [judgment](https://gigagiova.github.io/medieval-wonder/?chapter=judgment) | Ducal assembly |
 
-Inspect the [siege](https://gigagiova.github.io/medieval-wonder/?chapter=siege), the [Dianare](https://gigagiova.github.io/medieval-wonder/?chapter=dianare) or the [river crossing](https://gigagiova.github.io/medieval-wonder/?chapter=bridge) directly. Chapter 8 starts with both forms of testimony and the rescued son so all verdicts are available. Other links use the default state for earlier decisions. Direct entry requires a tap or keystroke before browsers will play sound.
+Inspect the [Forum dispute](https://gigagiova.github.io/medieval-wonder/?chapter=roll), the [siege](https://gigagiova.github.io/medieval-wonder/?chapter=siege), the [Dianare](https://gigagiova.github.io/medieval-wonder/?chapter=dianare) or the [river crossing](https://gigagiova.github.io/medieval-wonder/?chapter=bridge) directly. Chapter 8 starts with both forms of testimony and the rescued son so all verdicts are available. The seal is the default for the opening choice. Links starting after the Forum omit the disputed entry and its consequences. Direct entry requires a tap or keystroke before browsers will play sound.
+
+## The disputed entry
+
+In the Forum, Natan recognises a word that could cost his nephew his freedom. Choose whether Natan signs as kin or Paulus signs as the clerk who paid him. The bishop remembers a different conversation, Sabbatius describes his return at San Pietro and the signer comes to the duke’s hall. Each verdict settles the signer’s fate differently. Sabbatius is one of the eleven who cross on either route. The twelfth remains Aldo’s son. The correction concerns a worker’s freedom and carries no proof of the forged letter.
+
+After the verdict, find Natan among the speakers in the Forum. His first remark reflects the signature and, if he signed, the verdict. The next conversation returns to his everyday dialogue. See [historical basis and limits](HISTORY.md#a-disputed-word-in-the-forum).
 
 ## How to check the story
 
-Run `npm run build`, `npx tsx tools/check-story.ts`, `npx tsx tools/check-tales.ts` and `npx tsx tools/check-votum.ts`. The story test enumerates every combination of the two branches of chance and the written choices. It checks terminal states, actor directions, the meeting points, both possible river sites and the option to miss them, both languages and the public URL keys. It counts words on the selected route, including the answers chosen. At 165–200 words per minute the English text takes roughly nine to thirteen minutes. Allow additional time for choices, movement and puzzles. Walking the full distance takes longer.
+Run `npm run build`, `npx tsx tools/check-story.ts`, `npx tsx tools/check-tales.ts` and `npx tsx tools/check-votum.ts`. The story test enumerates every combination of the two branches of chance and the written choices. It checks terminal states, actor directions, the meeting points, both possible river sites and the option to miss them, both languages and the public URL keys. It counts words on the selected route, including the answers chosen. The English routes contain 2,100–2,349 words. At 165–200 words per minute the text takes about eleven to fourteen minutes. Allow additional time for choices, movement and puzzles. Walking the full distance takes longer.
 
 For an interaction test, flip both coins. During the siege, run in the gold band three times, or follow the crowd. Rake the light across the tablet until the numeral appears. Try a wrong bell before sounding low, high, low. For a route without the public verdict, spare Ansprand, return the tablet and show Aldo his son. For a route with that verdict, keep the signed copy or call Ansprand or catch Wido. Check that the court and the abbess remember the outcome in free exploration.
 
@@ -45,6 +51,15 @@ Every scene takes place inside the existing Three.js world. The player can step 
 
 The staging concentrates on up to three speaking or reacting figures. Voices, light, narrative and sound suggest the larger crowd and the fighting. The dialogue, coin comparison, tablet and timing controls are overlays. Short offline-synthesised Latin fragments use Italian and German phonetics. See [voice notes](../../public/licenses/voices.txt). The dialogue does not attempt a complete reconstruction of spoken Lombard.
 
+| First staging | Revised staging |
+|---|---|
+| ![Forum rehearsal](iron-crown/forum-study.jpg) | ![Paulus holds the list](iron-crown/forum.jpg) |
+| ![Natan in profile](iron-crown/natan-study.jpg) | ![Revised angle during the same line](iron-crown/natan.jpg) |
+
+[Paulus asks who will sign](iron-crown/clerk.jpg). The list is a curved mesh attached to the clerk’s hand. A stroke crosses the disputed words when a signer is chosen.
+
 ## Rendering check
 
 In a 390 × 844 headless Chromium viewport using SwiftShader, the opening at court submitted 167,265 triangles in 62 calls. Two later samples of Gisulf speaking submitted 123,239 and 125,801 triangles in 55 calls. The actor's right hand moved about 16 cm between samples. Selecting Look around restored camera zoom to 1 and removed both performers. These are sample frames from a software renderer, with no claim about frame rate on a physical phone. The longer route check allowed the simulation to run and rendered selected frames to inspect the marks at each site.
+
+The same mobile viewport submitted 215,514 triangles in 58 calls for both actors in the Forum, then 132,281 triangles in 49 calls for the signature choice. Leaving the conversation cleared the cast and restored the camera.

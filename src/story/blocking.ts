@@ -3,6 +3,9 @@ import type { Line } from './tale';
 export type Part =
   | 'duke'
   | 'attendant'
+  | 'natan'
+  | 'paulus'
+  | 'sabbatius'
   | 'menas'
   | 'child'
   | 'smith'
@@ -36,6 +39,10 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
       return cast(['duke', 'attendant']);
     case 'gold':
       return cast(['menas', 'child'], i === 0 ? 1 : 0);
+    case 'roll':
+    case 'kin':
+    case 'wages':
+      return cast(['natan', 'paulus'], l.cue === 'paulus' ? 1 : 0, key === 'roll' && i === 0);
     case 'die':
     case 'dieMatch':
     case 'dieBad':
@@ -83,14 +90,25 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
     case 'catch':
       return cast(['wido', 'escort']);
     case 'refuge':
-      return cast(seen.has('save') ? ['abbess', 'son'] : ['abbess', 'aldo']);
+      return cast(
+        [
+          'abbess',
+          seen.has('save') ? 'son' : 'aldo',
+          ...(seen.has('kin') || seen.has('wages') ? ['sabbatius' as const] : []),
+        ],
+        l.cue === 'sabbatius' ? 2 : 0,
+      );
     case 'judgment':
     case 'truth':
     case 'peace':
     case 'iron':
       return cast(
-        ['duke', seen.has('witness') ? 'guard' : 'attendant', key === 'truth' ? 'bishop' : 'maurus'],
-        key === 'truth' && !l.who ? 2 : 0,
+        [
+          'duke',
+          seen.has('witness') ? 'guard' : 'attendant',
+          key === 'truth' ? 'bishop' : seen.has('kin') ? 'natan' : seen.has('wages') ? 'paulus' : 'maurus',
+        ],
+        l.cue === 'natan' || l.cue === 'paulus' || (key === 'truth' && !i) ? 2 : 0,
       );
     default:
       throw Error('Missing direction for ' + key);

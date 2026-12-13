@@ -9,9 +9,33 @@ export function rememberEnding(ending: string, seen: ReadonlySet<string>) {
   recalled = new WeakSet();
   events = new Set(seen);
 }
-export function recollection(name: string, actor: object) {
+export function recollection(name: string, actor: { title?: string }) {
   if (!outcome || recalled.has(actor)) return;
   recalled.add(actor);
+  // Other residents can draw the same given name from the population pool.
+  if (name === 'Natan' && actor.title === 'tinctor de Venusia') {
+    if (events.has('wages'))
+      return t(
+        'My nephew went to thank Paulus. The two of them spent all morning arguing over half a day’s wages. A fine sound.',
+        'Mio nipote è andato a ringraziare Paolo. Hanno passato la mattina a discutere di mezza giornata di paga. Che bel suono.',
+      );
+    if (events.has('kin')) {
+      if (outcome === 'iron')
+        return t(
+          'My daughter put a price on the duke’s red. She left a space beside it for the day he pays us.',
+          'Mia figlia ha scritto il prezzo del rosso del duca. Accanto ha lasciato lo spazio per la data del pagamento.',
+        );
+      if (outcome === 'peace')
+        return t(
+          'The duke’s cloak is ready. My daughter wants to keep the clasp in case they lock us in again.',
+          'Il mantello del duca è pronto. Mia figlia vorrebbe tenersi la fibbia nel caso ci chiudessero di nuovo dentro.',
+        );
+      return t(
+        'Sabbatius read again on the Sabbath. This time my sister made me stand on the bench beside her.',
+        'Sabato Sabbazio ha letto di nuovo. Stavolta mia sorella ha fatto salire anche me sulla panca.',
+      );
+    }
+  }
   if (name === 'Gisulf') {
     if (outcome === 'iron')
       return t(

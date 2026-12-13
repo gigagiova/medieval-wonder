@@ -104,3 +104,77 @@ export function yarn(scene: T.Scene, company: Resident[]) {
     },
   };
 }
+
+// A single curled membrane. The thumb pins the outside margin while the
+// bottom hangs under gravity, independent of the wrist's speech gestures.
+export function roll(clerk: Resident, corrected: () => boolean) {
+  const sheet = document.createElement('canvas');
+  sheet.width = 192;
+  sheet.height = 256;
+  const pen = sheet.getContext('2d')!;
+  pen.fillStyle = '#d5b57f';
+  pen.fillRect(0, 0, 192, 256);
+  pen.font = 'italic 12px serif';
+  const entries = [
+    '†  nomina',
+    'Iohannes',
+    'Ursus',
+    'Sabbatius servus Aldonis',
+    'Petrus',
+    'Gundoald',
+    'Felix',
+    'Stephanus',
+    'Leo',
+    'Theodorus',
+    'Vitalis',
+    'Sergius',
+    'Romuald',
+  ];
+  for (const [i, entry] of entries.entries()) {
+    pen.fillStyle = i === 0 ? '#932e18' : '#48302a';
+    pen.fillText(entry, 20 + Math.sin(i * 4) * 2, 21 + i * 17, 155);
+  }
+  const ink = new T.CanvasTexture(sheet);
+  ink.colorSpace = T.SRGBColorSpace;
+  const geo = new T.PlaneGeometry(1, 1, 6, 14);
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i);
+    position.setXYZ(
+      i,
+      0.184 * (u - 0.91) + 0.003 * Math.sin(7 * v),
+      0.243 * (v - 0.74) + 0.005 * Math.sin(5 * u + v),
+      0.014 * Math.sin(4 * u) + 0.028 * Math.exp(-14 * v) + 0.012 * Math.exp(17 * (v - 1)),
+    );
+  }
+  geo.computeVertexNormals();
+  const page = new T.Mesh(geo, new T.MeshStandardMaterial({ map: ink, roughness: 1, side: T.DoubleSide }));
+  const hand = clerk.rig.bones.LeftHand;
+  clerk.group.add(page);
+  let struck = false;
+  return {
+    tick() {
+      if (!struck && corrected()) {
+        struck = true;
+        pen.strokeStyle = '#361e18';
+        pen.lineWidth = 2;
+        pen.beginPath();
+        pen.moveTo(70, 70);
+        pen.lineTo(152, 65);
+        pen.stroke();
+        ink.needsUpdate = true;
+      }
+      hand.updateWorldMatrix(true, false);
+      page.position.set(-0.014, -0.081, 0.012).applyMatrix4(hand.matrixWorld);
+      clerk.group.worldToLocal(page.position);
+      page.rotation.set(-0.3, 0.18, -0.13 + 0.045 * Math.sin(clerk.motion.time * 2));
+    },
+    dispose() {
+      page.removeFromParent();
+      page.geometry.dispose();
+      page.material.dispose();
+      ink.dispose();
+    },
+  };
+}
