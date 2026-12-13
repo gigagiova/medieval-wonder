@@ -1,9 +1,10 @@
+import { fitAppia } from './appia-plan';
 import * as THREE from 'three';
 import { addFarmsteads, type FarmId } from './farmsteads';
 import { traianaRooms } from './remains';
 import { fitPartyWalls } from './party-walls';
 import { rng } from '../builder';
-import { GEO_STREETS, GEO_PARCELS, GEO_STREET_AREAS, DECUMANUS, WALL700, BOUNDS, insideness, inPoly, distPolyline, type P2 } from './geo';
+import { GEO_STREETS, GEO_PARCELS, GEO_STREET_AREAS, TRACED_SPINE, WALL700, BOUNDS, insideness, inPoly, distPolyline, type P2 } from './geo';
 import { stairMarks } from './wall-walk';
 import { SITES, GATES, ROADS, onWall, EXPLORE_TARGETS, FIXED_EXPLORE_LOTS, siteToWorld, type ExploreKind } from './sites';
 import DENSITY from './layout-density.json';
@@ -101,7 +102,7 @@ export class Raster {
   }
 }
 
-export interface Street { pts: V2[]; w: number; main: boolean; kind: 'lane' | 'road'; /** One of the plan's lanes. */ plan?: boolean }
+export interface Street { pts: V2[]; w: number; main: boolean; kind: 'lane' | 'road'; /** One of the plan's lanes. */ plan?: boolean; reference?: number }
 export interface Plot { farm?: FarmId; pts: P2[]; kind: PlotKind; seed: number; cx: number; cz: number;
   /** Unwalled ground the lanes run through (a drawn cell joined to the lanes, a wide part of a lane space): things keep clear of the way. */
   open?: boolean;
@@ -199,7 +200,7 @@ const areaOf = (c: V2[]) => { let a = 0; for (let k = 0; k < c.length; k++) { co
  * and squares. Landmark precincts take their own ground. At sub-player widths,
  * adjacent walls are fitted together or set back to clear a mapped lane.
  */
-export function layoutTown(seed = 700): Layout {
+export function layoutTown(seed = 700, tracedOnly = false): Layout {
   const rand = rng(seed);
   const R = (a: number, b: number) => a + (b - a) * rand();
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -267,7 +268,7 @@ export function layoutTown(seed = 700): Layout {
     }
   };
   {
-    const s: Street = { pts: DECUMANUS.map(([x, z]) => V(x, z)), w: 3.3, main: true, kind: 'lane' };
+    const s: Street = { pts: TRACED_SPINE.map(([x, z]) => V(x, z)), w: 3.3, main: true, kind: 'lane' };
     lay.streets.push(s);
     paint(s);
   }
@@ -576,6 +577,7 @@ export function layoutTown(seed = 700): Layout {
   host.front = {a, b:end, out:host.front.out};
   host.explore = {id:'triggioOratory',kind:'ecclesia'};
   addFarmsteads(lay, lotId);
+  if (!tracedOnly) fitAppia(lay);
   void BOUNDS; void distPolyline;
   return lay;
 }

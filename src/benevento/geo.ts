@@ -1,3 +1,4 @@
+import corso from './blocks.json';
 import { CELLARULO_COURSE } from './cellarulo';
 import { planPoint } from './plan-registration';
 import RAW from './geo.json';
@@ -66,7 +67,9 @@ export const GEO_TOWERS = G.towers.map(t=>{
   const [x,z]=t.osm?[t.x,t.z]:planPoint([t.x,t.z]);
   return {...t,x,z,wall:planPoint(t.wall)};
 });
-export const DECUMANUS = G.decumanus.map(planPoint);
+export const TRACED_SPINE = G.decumanus.map(planPoint);
+// Selected modern centre lines fitted to the earlier gates. See APPIA.md.
+export const DECUMANUS = corso.spine as P2[];
 
 const TT = G.terrain;
 const H = (() => {

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
@@ -23,29 +24,52 @@ function residentBackup() {
   for (const name of readdirSync('public/models/anso').sort()) {
     if (name !== 'study.webp' && /\.(json|webp)$/.test(name)) add('models/anso/' + name);
   }
-  for (const name of ['cat','dog']) {
-    add('models/animals/'+name+'.json');
-    add('models/animals/'+name+'.webp');
+  for (const name of ['cat', 'dog']) {
+    add('models/animals/' + name + '.json');
+    add('models/animals/' + name + '.webp');
   }
   return JSON.stringify(files);
 }
 
 const source = residentBackup();
 const fileName = 'assets/residents-' + createHash('sha256').update(source).digest('hex').slice(0, 12) + '.json';
+function atlasData() {
+  return execFileSync(process.execPath, ['--import', 'tsx', 'tools/build-atlas.ts'], { maxBuffer: 8 << 20 });
+}
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
+  build: { target: 'es2022', chunkSizeWarningLimit: 2000, rollupOptions: { input: ['index.html', 'map/index.html'] } },
   define: { 'import.meta.env.RESIDENT_BACKUP': JSON.stringify('./' + fileName) },
-  plugins: [{
-    name: 'resident-backup',
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName, source });
+  plugins: [
+    {
+      name: 'reconstruction-atlas',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'map/plan.json', source: atlasData() });
+      },
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const [path, query] = req.url!.split('?');
+          if (path === '/map') {
+            res.writeHead(301, { Location: '/map/' + (query ? '?' + query : '') });
+            res.end();
+          } else if (path === '/map/plan.json') {
+            res.setHeader('Content-Type', 'application/json');
+            res.end(atlasData());
+          } else next();
+        });
+      },
     },
-    configureServer(server) {
-      server.middlewares.use('/' + fileName, (_, res) => {
-        res.setHeader('Content-Type', 'application/json');
-        res.end(source);
-      });
+    {
+      name: 'resident-backup',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName, source });
+      },
+      configureServer(server) {
+        server.middlewares.use('/' + fileName, (_, res) => {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(source);
+        });
+      },
     },
-  }],
+  ],
 });

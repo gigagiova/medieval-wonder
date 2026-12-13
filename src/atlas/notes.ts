@@ -1,0 +1,419 @@
+import type { Feature, Plan } from './plan';
+
+const docs = 'https://github.com/gigagiova/medieval-wonder/blob/main/docs/benevento/';
+function source(key: string, label = 'Reconstruction notes') {
+  return '<a href="' + docs + key + '.md" target="_blank" rel="noopener">' + label + '</a>';
+}
+const fig =
+  '<a href="https://journals.openedition.org/medievalista/docannexe/image/6340/img-1.jpg" target="_blank" rel="noopener">Palomba, fig. 1</a>';
+const study =
+  '<a href="https://journals.openedition.org/medievalista/6340?lang=en" target="_blank" rel="noopener">Palomba (2023), §§ 4–7</a>';
+export const sources = `
+<p>The city in the time of Duke Gisulf I, before Arechis II enclosed the western quarter in 774.</p>
+<p>Select a place, a roof or a road. The pin tool marks any point for feedback. Use the index to reach the outlying bridges, farmsteads and burial grounds.</p>
+<details open><summary>What the marks mean</summary>
+<p>Red roofs show buildings. Brown outlines show ruins and yards. Landmark drawings mark locations and grow independently of the scale. Small groves illustrate the countryside.</p>
+<p>Lengths and areas describe the model. Heights come from modern bare earth, before game terraces. The x and z coordinates give metres east and south of the game origin.</p>
+</details>
+<details><summary>Roman streets and the Lombard town</summary>
+<p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
+<p>${source('APPIA', 'Inner quarters')} · ${source('TRIGGIO', 'Triggio')} · ${source('TRESCENE', 'Trescene')} · ${source('HISTORY', 'Historical record')}</p></details>
+<details><summary>Buildings, roads and fieldwork</summary>
+<p>The atlas reads the same building outlines, generated ruins, lane axes, gates and travel points as the game. It shows standing structures, yards and reconstructed uses together. Named interiors may share a site.</p>
+<p>${source('PLAN-TRACE', 'Tracing the plan')} · ${source('OPEN-GROUND', 'Yards and gardens')} · ${source('MASONRY', 'Masonry')} · ${source('REGISTRATION', 'Scale and registration')}</p></details>
+<small>Relief derived from Regione Campania, CTR 2020, sheet 432064, 5 m DTM, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. ${source('TERRAIN', 'Survey details')}. Geography © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL 1.0.</small>
+<div class="list"><a href="../survey.html">Terrain survey ↗</a> · <a href="../triggio.html">Western atlas ↗</a></div>`;
+export function romanText(p: Plan) {
+  const count = p.features.filter((f) => f.kind === 'branch').length;
+  return `<p>Follow Corso Dante through Piazza Cardinale Pacca and along Corso Garibaldi. The game adapts this route to the gates, market and chapel.</p>
+ <div class="stats"><div><b style="color:#095971">Blue dashes</b> Streets today</div><div><b style="color:#9c331c">Red</b> Playable routes</div></div>
+ <p>The ${count} side streets keep the modern junctions along the Corso and bend around earlier house fronts and yards. Their survival in AD 700 is uncertain.</p>
+ <label>Palomba’s Appia in purple<input type="checkbox" id="palomba"></label>
+ <small>${fig} · ${source('APPIA', 'Method and discrepancies')}</small>`;
+}
+const sites: Record<string, [string, string, string?]> = {
+  theatrum: [
+    'Surviving monument',
+    'The Roman theatre stood outside the earlier circuit. Archaeology supports occupation of its arches. The broken seating, patched roofs and individual households show one possible stage of that reuse.',
+    'TRIGGIO',
+  ],
+  amphitheatrum: [
+    'Roman remains',
+    'The arena supplied stone for later construction. Surviving bays, the lime kiln and the pattern of abandoned rooms around the oval are reconstructed.',
+    'WEST',
+  ],
+  thermae: [
+    'Inferred plan',
+    'Meomartini places baths between San Lorenzo and Port’Arsa. The cold hall, hypocaust and octopus mosaic illustrate a possible complex. Its original plan remains uncertain.',
+  ],
+  quadraginta: [
+    'Surviving galleries',
+    'Santi Quaranta preserves a long Roman vaulted gallery. Its northern returns and the slope shape the route here. The roofs, ruined rooms and path to the gate are reconstructed.',
+    'PORTICUS',
+  ],
+  episcopium: [
+    'Attested church',
+    'Santa Maria was consecrated in 600. A modest nave, atrium and rooms for the bishop stand here before the later cathedral rebuilding.',
+  ],
+  'sancta-maria': [
+    'Attested church',
+    'The model shows an early basilica with reused columns. The arrangement of its aisles and altar is an interpretation.',
+  ],
+  bibliotheca: [
+    'Conjectural interior',
+    'The bishop’s books are housed beside the cathedral in this reconstruction. The chamber, collection and hidden texts are fictional.',
+  ],
+  iseum: [
+    'Disputed location',
+    'Obelisks and sculpture attest the cult of Isis. The sanctuary itself has yet to be located. Its placement beside the cathedral follows one proposed interpretation of the finds.',
+  ],
+  forum: [
+    'Inferred location',
+    'The market occupies the ruins of a Roman public space near the bishop’s precinct. Its temple, stalls and extent are conjectural.',
+  ],
+  curtis: [
+    'Attested precinct',
+    'The ducal court occupied the Piano di Corte area. The hall, hearth, stores and stables represent an earlier residence than Arechis II’s palace.',
+    'TRESCENE',
+  ],
+  caballus: [
+    'Inferred arrangement',
+    'Fragments of an equestrian monument were found at Piano di Corte. The double-domed church is modelled by analogy with Sant’Ilario. Its date is uncertain.',
+  ],
+  sanctusHilarius: [
+    'Surviving church',
+    'The two domes in line distinguish Sant’Ilario beside the Via Traiana. Its masonry suggests the late seventh or early eighth century. The furnishings and cemetery in use are reconstructed.',
+  ],
+  sanctusPetrus: [
+    'Attested community',
+    'Paul the Deacon records Theuderada’s foundation for women outside the city. The cloister, sleeping cells and exact position beyond the Sabato are hypothetical.',
+  ],
+  sanctusModestus: [
+    'Date uncertain',
+    'The game anticipates a later documented monastery here. The colonnaded lower level and reused bath rooms interpret a possible Roman predecessor.',
+    'SAN-MODESTO',
+  ],
+  triggioBurials: [
+    'Conjectural chamber',
+    'The game places graves under a church in Triggio. The descent and underground room are a reconstruction for exploration.',
+    'UNDERGROUND-RESEARCH',
+  ],
+  paccaBurials: [
+    'Burial precinct',
+    'Archaeology records several periods of burial at Piazza Pacca. The game connects a reconstructed chamber to the church above.',
+    'PIAZZA-PACCA',
+  ],
+  necropolis: [
+    'Inferred extent',
+    'The burial ground outside Porta Rufina evokes Lombard graves and their markers. Each grave and its furnishings are illustrative.',
+  ],
+  nux: [
+    'Later tradition',
+    'The Vita Barbati recounts rites around a sacred tree. The walnut and its exact location beside the river belong to the story.',
+  ],
+  molendinum: [
+    'Conjectural use',
+    'The mill and its access path suggest how a household might have used the river. The placement predates firm evidence for mills here.',
+  ],
+  turrisCatenae: [
+    'Surviving structure',
+    'Torre della Catena stood near the river approach, theatre and arena. Its upper rooms and appearance in 700 are reconstructed.',
+  ],
+  pontesLeprosus: [
+    'Historic crossing',
+    'The Appia crossed the Sabato here. The game uses the measured axis and Meomartini’s account to reconstruct five bays before the modern repairs.',
+  ],
+  pontesOnuphrii: [
+    'Historic crossing',
+    'The bridge below Porta Gloriosa crosses the Calore near today’s Ponte Vanvitelli. The spans, parapet and winter water level are inferred.',
+  ],
+  fratto: [
+    'Roman crossing',
+    'Ponte Fratto crosses the Calore beyond Cellarulo. The game depicts the great bridge before its collapse. This is a separate crossing from Ponte Leproso.',
+  ],
+  hortusSophiae: [
+    'Conjectural precinct',
+    'The ducal orchard occupies the later Santa Sofia area. The fortified hall, watch room and underground cistern are proposed scenery.',
+    'CISTERNA',
+  ],
+  cisterna: [
+    'Conjectural interior',
+    'Stairs from the orchard court lead to the water chamber. Evidence for a fortified house over a cistern on this parcel in 700 is lacking.',
+    'CISTERNA',
+  ],
+  'sancta-sophia': [
+    'Later church site',
+    'Arechis II founded Santa Sofia after 758. This viewpoint shows the earlier orchard, before the church.',
+    'CISTERNA',
+  ],
+  castellumAquae: [
+    'Inferred reconstruction',
+    'The water distributor stands against the eastern curtain. The twin vaults, watch fire and connection to the wall walk are reconstructed.',
+    'CASTELLUM-AQUAE',
+  ],
+  trescene: [
+    'Inferred quarter',
+    'Near the ducal court, households and workshops reuse older masonry. Two upper rooms span public lanes. The exact boundaries of Trescene remain uncertain.',
+    'TRESCENE',
+  ],
+  textrina: [
+    'Conjectural workshop',
+    'A wool worker occupies repaired rooms near the court. The location and household are invented.',
+    'TRESCENE',
+  ],
+  triggio: [
+    'Inferred quarter',
+    'Roman blocks continue beyond the wall. Some families have roofed a room or two. Other frontages have disappeared under grass.',
+    'TRIGGIO',
+  ],
+  'vicus-thermarum': [
+    'Inferred route',
+    'This game name marks the approach to the baths. The street and courts follow a proposed line through the ruins.',
+    'TRIGGIO',
+  ],
+  aurea: [
+    'Surviving arch',
+    'Trajan’s arch of AD 114 became a gate in the city wall. The Via Traiana leads northeast from here.',
+    'AUREA-ALIGNMENT',
+  ],
+  sacramenti: [
+    'Surviving arch',
+    'The stripped Roman arch serves as a gate beside the forum. The street descends outside the threshold towards the theatre.',
+    'REGISTRATION',
+  ],
+  summa: [
+    'Uncertain circuit',
+    'The model follows the eastern tip of the supplied plan. The line of the enclosure before the tenth-century alterations remains uncertain.',
+    'REGISTRATION',
+  ],
+  laurentii: [
+    'Historic gateway',
+    'The Appia entered the early enclosure here. The modern road meets the circuit farther northeast. Compare them in Street traces.',
+    'APPIA',
+  ],
+  rufina: [
+    'Inferred gate',
+    'The game places the earlier gate on the southern circuit. Its exact position before later displacement is uncertain.',
+  ],
+  'gradus-muri': [
+    'Inferred access',
+    'The stair leads to the curtain walk. Individual stair positions, tower rooms and parapet heights are reconstructed.',
+    'TOWERS',
+  ],
+  appia: [
+    'Published interpretation',
+    'The purple dashes transfer Palomba’s Figure 1 to game coordinates. They trace the likely urban Appia across the hill. The original line is about 20 metres wide at this scale.',
+    'APPIA',
+  ],
+  platea: [
+    'Game route',
+    'The urban Appia follows Corso Dante, Piazza Cardinale Pacca and Corso Garibaldi, with adjustments at the gates, chapel and forum. The modern line is a guide to the historic route.',
+    'APPIA',
+  ],
+  'via-appia': [
+    'Historic approach',
+    'The Appia crosses the Sabato and passes the amphitheatre. In the game its urban continuation is called Platea Publica Maior. Use Street traces to compare the two interpretations.',
+    'APPIA',
+  ],
+  'via-traiana': [
+    'Roman road',
+    'The road from Trajan’s arch led towards Apulia and Brindisi. This line models the first stretch past Sant’Ilario.',
+  ],
+  'via-ad-pontem-leprosum': [
+    'Inferred route',
+    'A single through route links the arch, theatre, baths and Appia. The exact sequence of bends is conjectural.',
+    'TRIGGIO',
+  ],
+  circuit: [
+    'Reconstructed circuit',
+    'This version encloses about 32.46 hectares. The eastern end and several lost stretches remain uncertain. Compare mapped remains and the later western enclosure in Layers.',
+    'REGISTRATION',
+  ],
+  extension: [
+    'Later comparison',
+    'Arechis II enlarged the circuit in 774. This line from Palomba’s Figure 3 shows the later boundary for comparison only.',
+    'TRIGGIO',
+  ],
+};
+const plots: Record<string, string> = {
+  orto: 'Kitchen garden',
+  hortulus: 'Enclosed garden',
+  cortis: 'Household yard',
+  ruina: 'Ruined plot',
+  pratum: 'Meadow',
+  vinea: 'Vineyard',
+  pomarium: 'Orchard',
+  calcaria: 'Lime working',
+  casalinum: 'Former house plot',
+  coemeterium: 'Burial ground',
+  stabulum: 'Animal pen',
+  area: 'Working yard',
+};
+const uses: Record<string, string> = {
+  domusGraeca: 'A Greek-speaking household',
+  fabricaAurea: 'A workshop by the arch',
+  domusFabri: 'A smith’s house',
+  horreumCurtis: 'A court storehouse',
+  cellaVinaria: 'A wine cellar',
+  domusSculdahis: 'An official’s household',
+  domusVidua: 'A widow’s house',
+  pistrinum: 'A bakery',
+  oratoriumDomus: 'A house chapel',
+  domusNotarii: 'A notary’s house',
+  domusAudoini: 'A household hall',
+  aurifices: 'A goldsmith’s workshop',
+  hospitiumSummae: 'A lodging house',
+  textrinum: 'A weaving room',
+  medicus: 'A healer’s house',
+  figulina: 'A pottery workshop',
+  farm: 'A farmstead outside the walls',
+};
+export function describe(f?: Feature) {
+  const info = (status: string, note: string, key = 'HISTORY', title = f?.title ?? 'Map pin') => ({
+    title,
+    status,
+    note,
+    ref: source(key),
+  });
+  if (!f)
+    return info(
+      'Field note',
+      'Use this point to report a gap, a misplaced feature or a detail on the ground.',
+      'TERRAIN',
+    );
+  const entry = sites[f.id] ?? sites[f.kind ?? ''];
+  if (entry) return info(...entry);
+  if (f.kind === 'synagoga')
+    return info(
+      'Hypothetical prayer room',
+      'Evidence for a Jewish community in this period is uncertain. The household and its prayer room anticipate later documentation.',
+      'JEWISH-PRESENCE',
+    );
+  if (f.kind === 'sanctusPetrusForum' || f.id === 'ad-sepulcra-sancti-petri')
+    return info(
+      'Reconstructed church',
+      'The church and burial stairs at Piazza Pacca are distinct from the women’s community beyond the Sabato.',
+      'PIAZZA-PACCA',
+    );
+  if (f.kind === 'triggioOratory' || f.id === 'ad-sepulcra')
+    return info(
+      'Conjectural church',
+      'The oratory shelters a stair into the reconstructed graves. The exact structure and access route remain uncertain.',
+      'UNDERGROUND-RESEARCH',
+    );
+  if (f.kind === 'bridge' || f.kind === 'trescene')
+    return info(
+      'Court quarter',
+      f.kind === 'bridge'
+        ? 'An upper room spans the lane. The public way continues beneath its vault.'
+        : 'This building follows the traced plan near the ducal court. The combination of timber and reused masonry is interpretive.',
+      'TRESCENE',
+    );
+  if (f.type === 'modern')
+    return info(
+      'Present-day comparison',
+      'The OpenStreetMap centreline of ' +
+        f.title +
+        '. Modern names and exact street edges belong to the comparison layer only.',
+      'APPIA',
+    );
+  if (f.kind === 'branch')
+    return info(
+      'Inferred street',
+      'This passage borrows the alignment of a present-day street and meets existing lanes in the reconstructed town. The modern name identifies the reference only.',
+      'APPIA',
+    );
+  if (uses[f.kind ?? ''])
+    return info(
+      'Conjectural use',
+      uses[f.kind!] + ' occupies this site in the game. The household and its daily work are imagined.',
+      'INTERIOR-ANALOGUES',
+    );
+  switch (f.type) {
+    case 'house':
+      return info(
+        'Model footprint',
+        'The outline follows the reconstructed building plan. Roof form, height and use are inferred.',
+        'PLAN-TRACE',
+      );
+    case 'room':
+      return info(
+        'Reconstructed remains',
+        f.kind === 'roofless'
+          ? 'An unroofed room in a surviving range. The shared walls and openings are inferred.'
+          : f.kind === 'part roof'
+            ? 'Part of one roof slope survives. The open walls suggest an older house abandoned in stages.'
+            : ['wool', 'stores', 'tack'].includes(f.kind!)
+              ? 'A court household reuses this room for ' + f.kind + '.'
+              : 'A ruined building along the western approaches. The position is conjectural.',
+        f.id.startsWith('ruin') ? 'WEST' : 'OPEN-GROUND',
+      );
+    case 'court':
+      return info(
+        'Conjectural plot',
+        f.detail?.[2]
+          ? 'A family occupies the red-roofed room. The rest of the court remains open.'
+          : 'This ruined court shares the alignment of its row. The gap in the frontage marks the door.',
+        'TRIGGIO',
+      );
+    case 'plot':
+      return info(
+        'Inferred land use',
+        'The traced plan leaves this ground open. The specific use follows the game’s reconstruction of household and working space.',
+        'OPEN-GROUND',
+        plots[f.title] ?? f.title,
+      );
+    case 'well':
+      return info(
+        'Reconstructed water point',
+        'A well serves the open space between the houses. Its position and construction are conjectural.',
+        'OPEN-GROUND',
+      );
+    case 'road':
+      return info(
+        'Inferred approach',
+        'The model connects the surrounding countryside to the town. The name identifies a route in the game. Its exact bends and width are conjectural.',
+      );
+    case 'track':
+    case 'gap':
+      return info(
+        'Inferred alignment',
+        f.type === 'track'
+          ? 'This worn route passes between ruined frontages. The surviving Roman street network is only partly known.'
+          : 'The gap preserves a former building line. Vegetation has returned and the game draws no working road here.',
+        'TRIGGIO',
+      );
+    case 'lane':
+      return info(
+        'Plan trace',
+        'This segment represents a way through the inner blocks. Its course comes from the reconstructed plan. Its age is uncertain.',
+        'PLAN-TRACE',
+      );
+    case 'tower':
+      return info(
+        'Wall defence',
+        'The map uses the game tower position. Specific heights, roof forms and chronology remain uncertain.',
+        'TOWERS',
+      );
+    case 'gate':
+      return info(
+        'Reconstructed gate',
+        'A passage through the earlier circuit. The game joins the opening to the nearest lane in the town plan.',
+        'REGISTRATION',
+      );
+    case 'river':
+      return info(
+        'Modelled watercourse',
+        'The channel follows mapped geography and modern terrain. The winter water level and medieval banks are estimates.',
+        'TERRAIN',
+      );
+    case 'survey':
+      return info(
+        'Mapped remains',
+        'A surviving stretch used to register the city plan. Its current outline cannot date each course of masonry.',
+        'REGISTRATION',
+      );
+    default:
+      return info('Game location', 'This marker locates a viewpoint in the reconstruction.');
+  }
+}

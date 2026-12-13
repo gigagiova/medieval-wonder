@@ -13,6 +13,8 @@ import { planPlot } from '../src/benevento/plotfill';
 const trim = new Acc();
 const facade = Frame.facade(0, 0, 1, 0, 0, 1);
 voussoirs(trim, 'brick', facade, 0, 2, 0.7, 0.95, -0.07, 0.05, 0, Math.PI, 0.1);
+assert.equal(trim.tris, 0, 'brick openings have no stone rim');
+voussoirs(trim, 'block', facade, 0, 2, 0.7, 0.95, -0.07, 0.05, 0, Math.PI, 0.1);
 assert(trim.tris <= 27 * 30 && trim.tris >= 25 * 30);
 const rows = Array.from({ length: 8 }, (_, i) => ({ y: i * 0.32, h: 0.32, width: i % 2 ? 0.31 : 0.42 }));
 const count = trim.tris;

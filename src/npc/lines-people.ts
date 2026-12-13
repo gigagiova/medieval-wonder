@@ -83,7 +83,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Aldius sum: nec servus nec liber. Terram domini colo, et pro me sexaginta solidi, si quis me occidat.', en: 'I am an aldius: neither slave nor free. I till my lord’s land, and sixty solidi are owed for me if someone kills me.' },
     { la: 'Porci mei in gahagio ducis glandes comedunt. Gastaldius numerat eos melius quam filios meos.', en: 'My pigs eat acorns in the duke’s fenced wood. The gastald counts them better than he counts my children.' },
     { la: 'Hordeum, faba, castaneae. Panem triticeum ad Pascha tantum.', en: 'Barley, beans, chestnuts. Wheat bread only at Easter.' },
-    { la: 'Iuxta Sabatum, ubi semita de Turre Catenae descendit, truncus antiquus stat. Corrigia de corio adhuc in rubis pendent. Non transeo ibi.', en: 'By the Sabato, where the path comes down from the Chain Tower, there’s an old stump. Strips of hide still hang in the brambles. I don’t go that way.' }, // hint 1
+    { la: 'Ad ripam Sabati, supra pontem, truncus antiquus stat. Corrigia de corio adhuc in rubis pendent. Non transeo ibi.', en: 'On the town bank of the Sabato, upstream of the bridge, there’s an old stump. Strips of hide still hang in the brambles. I don’t go that way.' }, // hint 1
     { la: 'Noli exire portam de nocte. Inter sepulcra antiqua lumina ambulant.', en: 'Don’t go out of the gate at night. Lights walk among the old tombs.' },
     { la: 'Pluvia nulla per totum mensem, et tamen nebula omni mane. Quid significat?', en: 'No rain all month, and yet fog every morning. What does it mean?' },
   ],
@@ -162,7 +162,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
   ],
   lavandaria: [
     { la: 'Aqua Sabati frigida est, sed linum album facit.', en: 'The Sabato’s water is cold, but it makes the linen white.' },
-    { la: 'Infra, iuxta ripam, ubi semita de Turre Catenae descendit, nux antiqua stabat. Corrigiae de corio adhuc ibi pendent. Ego non tango.', en: 'Downstream, on the bank where the path comes down from the Chain Tower, the old walnut stood. Strips of hide still hang there. I don’t touch them.' }, // hint 1
+    { la: 'Supra pontem, in ripa urbis, nux antiqua stabat. Corrigiae de corio adhuc ibi pendent. Ego non tango.', en: 'Upstream of the bridge, on the town bank, the old walnut stood. Strips of hide still hang there. I don’t touch them.' }, // hint 1
     { la: 'Dicunt mulieres de nocte ad nucem convenire. Fabulae! …Sed ego ante noctem domum redeo.', en: 'They say women meet at the walnut by night. Stories! …But I’m home before dark.' }, // legend (later), told as gossip
     { la: 'Uxor gastaldii tunicas suas mihi dat. Sanguinem in manicis inveni. Nihil dico.', en: 'The gastald’s wife gives me her husband’s tunics. I found blood on the sleeves. I say nothing.' },
   ],

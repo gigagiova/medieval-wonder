@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#211e19" />
+    <title>Beneventum · Reconstruction atlas · AD 700</title>
+    <link rel="icon" href="../seal.svg" />
+    <link rel="stylesheet" href="../src/atlas/atlas.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../seal.svg" width="39" height="39" alt="" />
+      <div class="brand">Beneventum <small>AD 700</small></div>
+      <span class="subtitle">Reconstruction atlas</span>
+      <nav>
+        <button id="index" aria-label="Place index" title="Place index">
+          <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" /></svg><span>Index</span>
+        </button>
+        <button id="layers" aria-label="Map layers" title="Map layers">
+          <svg viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" /></svg
+          ><span>Layers</span>
+        </button>
+        <button id="sources" aria-label="Sources and methods" title="Sources and methods">
+          <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" /></svg
+          ><span>Sources</span>
+        </button>
+        <a href="../" aria-label="Enter game" title="Enter game"
+          ><span>Enter game</span><svg viewBox="0 0 24 24"><path d="M5 19 18 6M6 6h12v12" /></svg
+        ></a>
+      </nav>
+    </header>
+    <main>
+      <canvas
+        tabindex="0"
+        aria-label="Map of Benevento. Arrow keys pan, plus and minus zoom, Enter inspects the centre. Use the index to select named places."
+      ></canvas>
+      <div id="shade"></div>
+      <div id="wind" aria-hidden="true">
+        <svg viewBox="-48 -64 96 112">
+          <text y="-49" text-anchor="middle">N</text>
+          <circle r="31" />
+          <circle r="28" />
+          <circle r="25" stroke-dasharray="1 4.236" stroke-width="4" />
+          <g id="ray">
+            <path d="M-6 0 0-45 6 0" fill="#f4e2ba" />
+            <path d="M0 0V-45L-6 0" fill="#45331c" />
+          </g>
+          <g id="rose">
+            <use href="#ray" transform="rotate(90)" />
+            <use href="#ray" transform="rotate(180)" />
+            <use href="#ray" transform="rotate(270)" />
+          </g>
+          <g transform="rotate(45) scale(.62)">
+            <use href="#ray" />
+            <use href="#rose" />
+          </g>
+          <use href="#rose" />
+          <use href="#ray" />
+          <path d="M0 0V-45L-6 0" fill="#ab4323" />
+          <circle r="6" fill="#f4e2ba" />
+          <circle r="3" fill="#45331c" />
+        </svg>
+      </div>
+      <div id="tools">
+        <div>
+          <button id="plus" title="Zoom in" aria-label="Zoom in">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+          </button>
+          <button id="minus" title="Zoom out" aria-label="Zoom out">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <button id="home" title="Fit city" aria-label="Fit city">
+            <svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" /></svg>
+          </button>
+        </div>
+        <div>
+          <button
+            id="pin"
+            title="Pin a location for feedback"
+            aria-label="Pin a location for feedback"
+            aria-pressed="false"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M19 10c0 4-7 12-7 12S5 14 5 10a7 7 0 1 1 14 0Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="scale">
+        <span></span>
+        <div></div>
+      </div>
+      <div id="key">
+        <span><i></i>Buildings</span><span><i></i>Ruins</span><span><i></i>Roads</span><span><i></i>Walls</span>
+        <button id="roman" aria-pressed="false">Street traces</button>
+      </div>
+      <small id="credit"
+        ><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> ·
+        <a href="../licenses/geography.txt">Credits</a></small
+      >
+      <aside hidden aria-label="Atlas details">
+        <button class="close" aria-label="Close" title="Close">×</button>
+        <section></section>
+      </aside>
+      <div id="toast" role="status">Preparing the city plan…</div>
+    </main>
+    <script type="module" src="../src/atlas/main.ts"></script>
+  </body>
+</html>

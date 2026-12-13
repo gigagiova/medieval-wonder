@@ -413,7 +413,7 @@ export function getMapData() {
     rivers: RIVERS.map((r) => ({ name: r.name, pts: r.pts, w: r.w })),
     roads: ROADS,
     gates: GATES,
-    streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind })),
+    streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind, reference: s.reference })),
     westSites, westPaths, passages,
     gateRooms: (() => {
       const {ruins,shells}=traianaRooms();

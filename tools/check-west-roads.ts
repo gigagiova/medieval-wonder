@@ -1,7 +1,7 @@
 // Regression checks for the western lanes on the ground and on parchment.
 // Test the road graph first, then include the grassy gaps between rows.
 import assert from 'node:assert/strict';
-import { distPolyline, type P2 } from '../src/benevento/geo';
+import { RIVERS, distPolyline, type P2 } from '../src/benevento/geo';
 import { ROADS } from '../src/benevento/sites';
 import { westFrontages, westPaths } from '../src/benevento/west-plan';
 
@@ -75,3 +75,15 @@ function check(paths: P2[][]) {
 }
 check(westPaths);
 check(westFrontages);
+
+// A modern crossing south of the Chain Tower must not return as a track.
+const sabato = RIVERS.find(r => r.name === 'Sabbatus')!;
+for (const path of [...roads, ...westPaths]) for (let i = 1; i < path.length; i++) {
+  const [x,z] = path[i-1], dx = path[i][0]-x, dz = path[i][1]-z;
+  const n = Math.ceil(Math.hypot(dx,dz));
+  for (let j=0;j<=n;j++) {
+    const u=x+dx*j/n, v=z+dz*j/n;
+    if(u>-545 && u<-390 && v>15 && v<265)
+      assert(distPolyline(u,v,sabato.pts)>sabato.w/2, 'road enters the Sabato south of Torre della Catena');
+  }
+}

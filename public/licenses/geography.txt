@@ -10,3 +10,8 @@ Selected modern Triggio street alignments © OpenStreetMap contributors,
 ODbL 1.0. Coordinates in local metres and way identifiers are available at
 https://github.com/gigagiova/medieval-wonder/blob/main/src/benevento/triggio.ts
 https://github.com/gigagiova/medieval-wonder/blob/main/docs/benevento/TRIGGIO.md
+
+Selected inner street centres © OpenStreetMap contributors, ODbL 1.0.
+Local geometry and way identifiers for the modern comparison are available at
+https://github.com/gigagiova/medieval-wonder/blob/main/tools/benevento/corso.json
+https://github.com/gigagiova/medieval-wonder/blob/main/docs/benevento/APPIA.md

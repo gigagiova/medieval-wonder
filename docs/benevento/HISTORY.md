@@ -1308,3 +1308,14 @@ Nineteen further alignments guide the placement of ruined walls only.
 The 701 courts, their access, occupancy and the status of individual
 lanes in 700 are conjectural. Modern access roads provide no independent
 dating for the route below San Modesto.
+
+### The Appia inside the earlier walls
+
+[The street comparison and its limits](APPIA.md) distinguish excavated
+paving on Corso Dante from the inferred continuation of the Roman street
+network. The reconstructed route uses today's Corso Dante, Piazza Pacca
+and Corso Garibaldi with local adjustments. The 21 adjoining ways,
+their widths and the surviving boundaries of particular houses in AD 700
+are hypotheses. This supersedes the former main route through the traced
+lanes. The game keeps the earlier curtain and the measured ground. It
+omits the path crossing the Sabato south of Torre della Catena.

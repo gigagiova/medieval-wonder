@@ -210,8 +210,6 @@ export const ROADS: Road[] = [
   { name: 'Via Rufina', w: 2.6, pts: [g('rufina'), [172, 140], [184, 200], [214, 252], [236, 320], [222, 420], [200, 520], [178, 610]] },
   // East from Porta Summa.
   { name: 'Via Summa', w: 2.8, pts: [g('summa'), [672, 106], [700, 128], [740, 168], [790, 200], [900, 236]] },
-  // Down the riverside from Torre della Catena along the Sabato to the old walnut.
-  { name: 'Semita Nucis', w: 1.8, pts: [[-517, -14], [-492, 40], [-470, 110], [-450, 200], [-418, 300], [-380, 400], [-345, 462]] },
   // The mill lane off the Leproso road.
   { name: 'Semita Molendini', w: 1.8, pts: [[-600, -48], [-640, -20], [-676, 0]] },
   // Reconstructed surface track from the descending side lane to the Appia.

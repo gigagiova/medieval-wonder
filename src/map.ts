@@ -182,6 +182,21 @@ function rivers(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
 function roads(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
   ctx.save();
   ctx.lineCap = 'round';
+  for (const lane of d.streets) if (lane.reference) {
+    ctx.beginPath();
+    for (const p of lane.pts) ctx.lineTo(...P(p.x, p.y));
+    ctx.strokeStyle = 'rgba(250,224,174,.88)';
+    ctx.lineWidth = Math.max(1, lane.w*k);
+    ctx.stroke();
+  }
+  const main=d.streets.find(s=>s.main);
+  if(main){
+    const axis=main.pts.map(p=>P(p.x,p.y));
+    ctx.beginPath();
+    for(const p of axis)ctx.lineTo(...p);
+    ctx.strokeStyle=INK_SOFT;ctx.lineWidth=main.w*k+1.25;ctx.stroke();
+    ctx.strokeStyle='#f2d5a0';ctx.lineWidth=main.w*k;ctx.stroke();
+  }
   for (const r of d.roads) {
     const pts = r.pts.map(([x, z]) => P(x, z));
     ctx.strokeStyle = 'rgba(200,175,130,0.55)';

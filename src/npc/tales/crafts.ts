@@ -118,8 +118,8 @@ export const crafts: Tales = {
     },
     {
       ask: 'Which path leads to the walnut?',
-      la: 'A Turre Catenae ad ripam descende. Si corrigias videris, iam satis prope es.',
-      en: 'Come down to the bank from the Chain Tower. If you see strips of leather, you’re quite close enough.',
+      la: 'Secundum ripam Sabati contra aquam ascende. Si corrigias videris, iam satis prope es.',
+      en: 'Follow the Sabato upstream on the town bank. If you see strips of leather, you’re quite close enough.',
     },
   ],
   textrix: [
