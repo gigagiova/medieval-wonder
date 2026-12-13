@@ -91,6 +91,7 @@ const ornament = /* glsl */ `
       diffuseColor.rgb=mix(diffuseColor.rgb,darn,1.-smoothstep(-px,px,gap));
     }
   }
+  roughnessFactor=max(roughnessFactor,.94);
 `;
 
 export function woven(
@@ -130,10 +131,19 @@ export function woven(
                                     +slope.y*warp/max(length(warp),1.e-10)));
         }`,
       )
+      // The garment batches all dyes as vertex colours on one white
+      // material. Three otherwise uses that white for every fibre highlight.
+      .replace(
+        '#include <lights_physical_fragment>',
+        `#include <lights_physical_fragment>
+        #ifdef USE_SHEEN
+          material.sheenColor *= diffuseColor.rgb * (.48 * cavity);
+        #endif`,
+      )
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        reflectedLight.indirectDiffuse*=mix(vec3(.96,1.,1.08),vec3(1.),cavity)*mix(.52,1.,cavity);
+        reflectedLight.indirectDiffuse*=mix(.68,1.22,cavity);
         reflectedLight.directDiffuse*=.84+.16*cavity;
         reflectedLight.indirectSpecular*=cavity;
       `,

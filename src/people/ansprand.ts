@@ -1,3 +1,5 @@
+import { stock } from './paper';
+import { skinPaint } from './paint';
 import { fitTeeth } from './dentition';
 import { portraitFor } from './portraits';
 import { portraitLight, portraitPaint } from './portrait-light';
@@ -145,6 +147,7 @@ const portrait = /* glsl */ `
  uniform float uFeminine, uYears, uPart;
  uniform vec4 uTint,uAct;
  ${portraitPaint}
+ ${skinPaint}
  vec3 paintFace(vec3 normal){
    vec3 p=vPoint;
    float a=abs(p.x);
@@ -290,6 +293,7 @@ export class SculptedPortrait {
     mat.onBeforeCompile = (s, r) => {
       init.call(mat, s, r);
       Object.assign(s.uniforms, {
+        uPaper: { value: stock },
         uFrame: { value: guard ? new T.Vector4(0, 0, 0, 0) : new T.Vector4(...face) },
         uFeatures: { value: guard ? new T.Vector4(0, 0, 0, 0) : new T.Vector4(...features) },
         uPart: { value: style.persona.parted || guard ? 1 : 0 },
@@ -440,7 +444,18 @@ export class SculptedPortrait {
         float hair=step(1.5,vInk.z);
         float eyes=step(.5,vInk.z)-hair;
         float occlusion=vInk.x;
-        ${portraitLight}
+        if(vInk.z<.5){
+          // Skin is diffuse. Keep the eyes' wet catchlights and directional
+          // hair strokes off the cheeks, neck and lips.
+          vec3 up=inverseTransformDirection(normal,viewMatrix);
+          float sky=smoothstep(-.72,.76,up.y);
+          vec3 fill=mix(vec3(.128,.073,.060),vec3(.235,.218,.254),sky);
+          vec3 bounce=reflectedLight.indirectDiffuse*vec3(.88,.77,.72);
+          vec3 light=fill+bounce+.88*reflectedLight.directDiffuse;
+          outgoingLight=skinTone(colour,vPoint*.001)*light;
+        }else{
+          ${portraitLight}
+        }
         #include <opaque_fragment>`,
         );
     };

@@ -583,11 +583,11 @@ export class Movement {
       palm = this.follow.get(base + 4, palm, 26, dt);
       wrist = this.follow.get(base + 5, wrist, 23, dt);
       curl = this.follow.get(base + 6, curl, 22, dt);
-      // Lift the free side of the mantle over the elbow. The cloth
-      // solver then adds motion relative to this raised pattern.
+      // Let the shoulder translate with the clavicle but only turn a
+      // fraction as far as the humerus. The hanging edge follows the arm.
       const cloth = b[side + 'Mantle'];
       cloth.position.copy(arm.position);
-      cloth.rotation.set(a < 0 ? a * 1.13 : a * 0.68, 0, s * spread, 'ZXY');
+      cloth.rotation.set(a * 0.21, 0, s * spread * 0.24, 'ZXY');
       // A prop is present from the very first frame of a directed scene.
       this.fingers[i] = laden ? 1 : mix(clamp(curl, 0.015, 1), 1, grasp);
       // Distribute rotation about the upper arm, keeping sleeve caps

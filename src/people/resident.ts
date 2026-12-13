@@ -1,7 +1,7 @@
 import { SculptedPortrait, families, loadPortraits } from './ansprand';
 import { Swing } from './performance';
 import { gripAxis, levelGrip, localGrip } from './grip';
-import { paint } from './paint';
+import { paintHands } from './paint';
 import * as T from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Rig, Movement, neutral, vec, sideName, sides } from './rig';
@@ -224,8 +224,7 @@ export class Resident {
       }),
       { skin: true },
     );
-    paint(mesh.material, 'wool');
-    paint(palm, 'skin');
+    paintHands(palm);
     this.ownMaterials.push(palm);
     const size = (this.handSize = female ? 0.91 : 1);
     this.grip = localGrip(size, -1, vec());

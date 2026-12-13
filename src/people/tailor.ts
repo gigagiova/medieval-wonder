@@ -118,7 +118,8 @@ class Cloth {
     const boundary = this.ix.length;
     g.setIndex(this.ix.concat(this.distant));
     g.setDrawRange(0, boundary);
-    const m = fabric(kind, 0xffffff, { attr: 'position', vertexColors: true, side: T.DoubleSide });
+    const m = fabric(kind, 0xffffff, { attr: 'position', vertexColors: true, side: T.DoubleSide, detail: 0.48 });
+    m.specularIntensity *= 0.25;
     m.forceSinglePass = true;
     const mesh = new T.SkinnedMesh(g, m);
     mesh.frustumCulled = false;
@@ -300,6 +301,9 @@ export function tailor(rig: Rig, o: Pattern) {
       const seamX = rig.shoulder * 0.85;
       const weight = arm * ease((abs(x) - seamX * 0.71) / (rig.shoulder * 0.64));
       const skin = outer ? weight + (1 - weight) * ease(under * 1.4) * cap : weight;
+      // Share the shoulder guide with the mantle. Carry the upper seam
+      // with the clavicle, easing into the rotating sleeve below the joint.
+      const guide = skin * ease((y - axilla) / 0.135);
       const tuck = ease((abs(sa) - 0.655) / 0.26) * arm;
       const edgeX = outer ? rig.shoulder + depthAtArm - 0.004 * ease((y - 1.304) / 0.073) : seamX + 0.004;
       const localX = seamX + under * (edgeX - seamX);
@@ -309,7 +313,12 @@ export function tailor(rig: Rig, o: Pattern) {
         T.MathUtils.lerp(x, side * localX, arm * ease((abs(sa) - 0.62) / 0.125)),
         y + bake.y * (1 - fit) - (0.007 * ca + opening) * fall + grain,
         T.MathUtils.lerp(z, localZ, tuck),
-        { Hips: 1 - spine, Spine2: spine * (1 - skin), [sideName(sa) + 'Arm']: spine * skin },
+        {
+          Hips: 1 - spine,
+          Spine2: spine * (1 - skin),
+          [sideName(sa) + 'Arm']: spine * (skin - guide),
+          [sideName(sa) + 'Mantle']: spine * guide,
+        },
         shade *
           (1 - 0.21 * fall - 0.46 * abs(sa) ** 6 * ease((1.41 - y) / 0.12) * (outer ? 1 - under : 1)) *
           clothShadow(a, y) *
@@ -464,15 +473,24 @@ export function tailor(rig: Rig, o: Pattern) {
       arm = side + 'Arm',
       elbow = side + 'ForeArm';
     const X = rig.shoulder * s;
-    const cuff = monk ? 0.064 : 0.047;
+    // Trace the inside of the sleeve out from the shadow at the wrist,
+    // over the rolled selvage and back up the outer sleeve. Keep both
+    // sides of the turn on the same creases and leave the lining plain.
+    const cuff = monk ? 0.057 : 0.047;
+    const lining = [0.055, 0.09, 0.16, 0.31, 0.51, 0.78, 0.96];
     const sleeve = [
-      [0.859, 0.017],
-      [0.827, cuff - 0.008],
-      [0.829, cuff],
-      [0.838, cuff + 0.001],
-      [0.862, cuff + 0.002],
-      [0.866, cuff],
-      [0.885, cuff + 0.003],
+      [0.859, 0.007],
+      [0.863, 0.022],
+      [0.857, cuff - 0.014],
+      [0.842, cuff - 0.007],
+      [0.834, cuff - 0.005],
+      [0.832, cuff - 0.003],
+      [0.833, cuff - 0.001],
+      [0.836, cuff],
+      [0.846, cuff + 0.001],
+      [0.864, cuff + 0.002],
+      [0.874, cuff + 0.001],
+      [0.886, cuff + 0.002],
       [0.936, 0.055],
       [1.012, 0.06],
       [1.103, 0.064],
@@ -497,19 +515,27 @@ export function tailor(rig: Rig, o: Pattern) {
         const t = ease((y - 1.189) / (axilla - 1.189));
         const top = ease((y - 1.035) / 0.115);
         const w = (weights.Spine2 ?? 0) * t;
+        const folded = 1 - ease((y - 0.864) / 0.069);
+        const wave = 3 * a + phase + 0.65 * s;
+        const pleat = 0.0028 * cos(wave) + 0.0014 * sin(5 * a - phase);
+        const radius = r + folded * pleat * ease((r - 0.018) / 0.018);
+        const turn = 0.006 * cos(a + phase) + 0.0025 * sin(wave);
+        // Follow the bending wrist only at the recessed inner end.
+        // The loose lip stays on the forearm when the palm turns.
+        const wrist = i === 0 ? 1 : i === 1 ? 0.48 : 0;
         return [
-          T.MathUtils.lerp(X + (r * sin(a) + bake.x) * sleeveScale, x, t),
-          y + T.MathUtils.lerp(bake.y, height - axilla, t),
-          T.MathUtils.lerp((cos(a) * r + bake.z) * sleeveScale, z, t),
-          { [elbow]: 1 - top, [arm]: top - w, Spine2: w },
-          i < 2 ? 0.24 : T.MathUtils.lerp((1 + 0.18 * s * sin(a)) * shadow, tone, t),
-          bake,
+          T.MathUtils.lerp(X + (radius * sin(a) * (1 - 0.13 * folded) + bake.x * (1 - folded)) * sleeveScale, x, t),
+          y + T.MathUtils.lerp(T.MathUtils.lerp(bake.y, turn * (1 - wrist), folded), height - axilla, t),
+          T.MathUtils.lerp((cos(a) * radius + bake.z * (1 - folded)) * sleeveScale, z, t),
+          { [elbow]: 1 - top - wrist, [arm]: top - w, Spine2: w, [side + 'Hand']: wrist },
+          (lining[i] ?? 1) * T.MathUtils.lerp((1 + 0.18 * s * sin(a)) * shadow, tone, t),
+          i < lining.length ? undefined : bake,
         ];
       },
       () => tunic,
       true,
       2,
-      (i) => (sleeve[i][0] - 0.829) / 0.052,
+      (i) => (i < 6 ? -1 : (sleeve[i][0] - 0.838) / 0.047),
     );
     const x = rig.hipOffset * s,
       thigh = side + 'UpLeg',
@@ -606,8 +632,11 @@ export function tailor(rig: Rig, o: Pattern) {
         w = z * 0.0001;
       // Keep the cloth over the breastbone still while the sleeves swing.
       const front = female ? 0.009 * ease((1.42 - v) / 0.1) * ease(w / 0.1) : 0;
-      const arm = ease((abs(u) - 0.111) / 0.145) * ease((1.469 - v) / 0.115);
+      const side = sideName(u);
+      const shoulder = ease((abs(u) - 0.09) / 0.14) * (1 - ease((v - 1.414) / 0.065));
+      const follow = shoulder * ease((1.39 - v) / 0.159);
       const fit = (rig.shoulder + depthAtArm - (0.182 + 0.066)) * ease((abs(u) - 0.08) / 0.165);
+      const easeOverSleeve = shoulder * ease((v - 1.18) / 0.13);
       // Ease the last few centimetres of the mantle into a regular
       // neck curve instead of folding the first simulation row back on itself.
       const join = 1 - Math.min(1, row / 8);
@@ -615,10 +644,14 @@ export function tailor(rig: Rig, o: Pattern) {
       const radius = female ? 0.068 : 0.075;
       const shadow = i === 0 ? 0.62 : 1 - 0.17 * join;
       return [
-        T.MathUtils.lerp(u + Math.sign(u) * fit, radius * sin(a), join),
-        T.MathUtils.lerp(v, rimY, join) + 0.026 * join * (1 - join),
-        T.MathUtils.lerp(w + front, (radius - 0.007) * cos(a), join),
-        blend('Spine2', sideName(u) + 'Mantle', arm * (1 - join)),
+        T.MathUtils.lerp(u + Math.sign(u) * (fit + easeOverSleeve * 0.006), radius * sin(a), join),
+        T.MathUtils.lerp(v + easeOverSleeve * 0.005, rimY, join) + 0.026 * join * (1 - join),
+        T.MathUtils.lerp(w * (1 + 0.07 * easeOverSleeve) + front, (radius - 0.007) * cos(a), join),
+        {
+          Spine2: 1 - shoulder * (1 - join),
+          [side + 'Mantle']: (shoulder - follow) * (1 - join),
+          [side + 'Arm']: follow * (1 - join),
+        },
         shadow,
       ];
     };

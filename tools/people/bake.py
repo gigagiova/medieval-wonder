@@ -315,6 +315,35 @@ def head(name, x, z, s, yaw, chin):
     )
 
 
+def hand_normals(pos, t):
+    _, ix = np.unique(pos.round(7), axis=0, return_inverse=True)
+    ix = ix.ravel()
+    x, y, z = pos[t].transpose(1, 0, 2)
+    acc = np.zeros_like(pos)
+    for k in t.T:
+        np.add.at(acc, ix[k], np.cross(y - x, z - x))
+    n = acc[ix]
+    return n / np.maximum(np.linalg.norm(n, axis=1)[:, None], 1e-12)
+
+
+def fit_wrist(v, bent):
+    """Restore the forearm cut on the scan. Local +Y runs towards the elbow."""
+    # Blend through the heel of the open palm. Use this same displacement
+    # on the closed pose so curled fingertips never inherit a wrist offset.
+    x, y, z = v.T * 940  # millimetres at the exported scale
+    t = np.clip((y + 37) / 43, 0, 1)
+    t = t * t * (3 - 2 * t)
+    u = np.clip(y / 45, 0, 1)
+    centre = 3.5 * np.clip(y / 18, 0, 1)
+    # The source narrows in both axes and drifts towards the thumb
+    # before the cut. Retain the elliptical section into the cuff.
+    dx = (x + 1.3) * (1.43 + 0.26 * u + 0.10 * u**2)
+    dz = (z - centre) * (1.37 + 0.77 * u + 0.23 * u**2) + 1.3 * u
+    for pose in (v, bent):
+        pose[:, 0] += t * (dx - 1.3 - x) / 940
+        pose[:, 2] += t * (dz - z) / 940
+
+
 def smooth_hand(v, bent, uv, faces):
     # One Loop subdivision step. Keep UV seams split, but use shared spatial
     # neighbours for both poses so a knuckle cannot tear along an atlas seam.
@@ -362,18 +391,8 @@ def smooth_hand(v, bent, uv, faces):
     v, bent = np.split(np.asarray(vertices), 2, axis=1)
     t = np.asarray(out)
 
-    def normals(pos):
-        _, ix = np.unique(pos.round(7), axis=0, return_inverse=True)
-        ix = ix.ravel()
-        x, y, z = pos[t].transpose(1, 0, 2)
-        acc = np.zeros_like(pos)
-        for k in t.T:
-            np.add.at(acc, ix[k], np.cross(y - x, z - x))
-        n = acc[ix]
-        return n / np.maximum(np.linalg.norm(n, axis=1)[:, None], 1e-12)
-
-    n = normals(v)
-    return v, bent, np.asarray(tex), t, n, normals(bent) - n
+    n = hand_normals(v, t)
+    return v, bent, np.asarray(tex), t, n, hand_normals(bent, t) - n
 
 
 def hand():
@@ -436,10 +455,11 @@ def hand():
     # Bring the fingertips together, retaining space for the handle.
     bent[:, 2] *= 1 - 0.035 * np.clip((-bent[:, 1] - 0.046) / 0.047, 0, 1)
     v[:, 2] *= 1 - 0.15 * np.clip((-v[:, 1] - 0.064) / 0.075, 0, 1)
+    fit_wrist(v, bent)
     pack(
         "hand_far",
         v * 0.94,
-        a["NORMAL"][ix] @ basis,
+        hand_normals(v, rev.reshape(-1, 3)),
         a["TEXCOORD_0"][ix],
         rev.reshape(-1, 3),
         ["npc2/m_young_7.webp"],

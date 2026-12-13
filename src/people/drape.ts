@@ -35,10 +35,14 @@ class Capsule {
     readonly last: number,
     readonly radius: number,
     readonly shin = false,
+    readonly inset = 0,
   ) {}
   update(bones: T.Matrix4[], fraction: number) {
-    this.a.lerp(this.from.setFromMatrixPosition(bones[this.first]), fraction);
-    this.end.lerp(this.to.setFromMatrixPosition(bones[this.last]), fraction);
+    this.from.setFromMatrixPosition(bones[this.first]);
+    this.to.setFromMatrixPosition(bones[this.last]);
+    if (this.inset) this.from.lerp(this.to, this.inset);
+    this.a.lerp(this.from, fraction);
+    this.end.lerp(this.to, fraction);
     this.axis.subVectors(this.end, this.a);
     this.inv = 1 / Math.max(1e-8, this.axis.lengthSq());
     // Continue a standing shin down to the sole so the hem cannot pass
@@ -117,7 +121,13 @@ class Pose {
       this.shoes.push(new Shoe(id(side + 'Foot')));
       this.legs.push(new Capsule(id(side + 'UpLeg'), knee, 0.084), new Capsule(knee, id(side + 'Foot'), 0.081, true));
       const fit = sleeveFit(rig);
-      this.arms.push(new Capsule(id(side + 'Arm'), elbow, 0.083 * fit), new Capsule(elbow, id(side + 'Hand'), 0.078 * fit));
+      // The upper third is already fitted to the shared shoulder guide.
+      // Start the rounded arm proxy below it, or a rising elbow drives
+      // a full-radius sphere through the first free row of the mantle.
+      this.arms.push(
+        new Capsule(id(side + 'Arm'), elbow, 0.083 * fit, false, 0.34),
+        new Capsule(elbow, id(side + 'Hand'), 0.078 * fit),
+      );
     }
   }
   read() {
@@ -152,6 +162,7 @@ class Sheet {
   private readonly mobility: Float32Array;
   private readonly effective: Float32Array;
   readonly reach: Float32Array;
+  private readonly contactLimit?: Float32Array;
   private readonly mapping: number[] = [];
   constructor(
     private panel: Panel,
@@ -169,6 +180,7 @@ class Sheet {
     this.normals = vectors(n);
     this.mobility = new Float32Array(n);
     this.reach = new Float32Array(n);
+    if (shoulder) this.contactLimit = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const row = samples[Math.floor(i / w)];
       const v = start + columns * row + 2 * (i % w);
@@ -180,6 +192,12 @@ class Sheet {
       const loose = shoulder ? clamp((1.365 - rest.y) / 0.32, 0, 1) : clamp((0.959 - rest.y) / 0.82, 0, 1);
       this.mobility[i] = Math.min(1, loose * 8);
       this.reach[i] = shoulder ? loose * 0.061 : loose * (0.172 - 0.059 * loose);
+      // At the clavicle the arm capsule sits above the sloping sleeve.
+      // Taper contact displacement to zero by the pin line, leaving
+      // enough room lower down to ride over a raised elbow.
+      if (this.contactLimit) {
+        this.contactLimit[i] = this.reach[i] + 0.09 * (1 - T.MathUtils.smoothstep(rest.y, 1.215, 1.351));
+      }
     }
     // XPBD distance constraints. The two-hop links resist bending, but
     // allow compression as a fold closes. The diagonals resist bias shear.
@@ -315,6 +333,11 @@ class Sheet {
           }
         }
         for (const cap of contacts) cap.repel(p);
+        if (this.contactLimit) {
+          const limit = this.contactLimit[i];
+          diff.subVectors(p, anchor);
+          if (diff.lengthSq() > limit * limit) p.copy(anchor).add(diff.setLength(limit));
+        }
         p.y = Math.max(0.021, p.y);
       }
     }

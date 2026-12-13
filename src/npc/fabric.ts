@@ -49,7 +49,7 @@ function kindUniforms(kind: FabricKind): Record<string, { value: unknown }> {
     u = {
       tFabD: { value: load(`textures/fabric/${kind}_d.webp`, THREE.RedFormat) },
       tFabN: { value: load(`textures/fabric/${kind}_n.webp`, THREE.RGFormat) },
-      uFab: { value: new THREE.Vector4(1 / k.tile, k.contrast, k.nrm, k.fuzz) },
+      uFab: { value: new THREE.Vector4(1 / k.tile, k.contrast, k.nrm, 1) },
       uFabHand: { value: new THREE.Vector4(...k.hand) },
     };
     sets.set(kind, u);
@@ -65,7 +65,7 @@ export function fabricTextures(kind: FabricKind) {
 
 const FABRIC_GLSL = /* glsl */ `
 uniform sampler2D tFabD; uniform sampler2D tFabN;
-uniform vec4 uFab; // 1/tile, contrast, normal strength, fuzz
+uniform vec4 uFab; // 1/tile, contrast, normal strength, thread occlusion
 uniform vec4 uFabHand; // slubs, dye mottling, pilling, fading and grime
 varying vec3 vFab; varying vec3 vFabN;
 // A projection's (u, v) of a bind-pose point or offset: 0 looks along X, 1 along Y, 2 along Z.
@@ -99,6 +99,8 @@ export interface FabricOpts {
    */
   attr?: 'rest' | 'position' | 'uv';
   uvRepeat?: number;
+  /** Contrast of weave, dye variation and surface relief, independent of large folds. */
+  detail?: number;
   /** Multiply by vertex colours (garments bake mud at the hem into them). Default: on for 'rest'. */
   vertexColors?: boolean;
   side?: THREE.Side;
@@ -118,6 +120,14 @@ export function fabric(kind: FabricKind, color: THREE.ColorRepresentation, o: Fa
   const atmos = m.onBeforeCompile, atmosKey = m.customProgramCacheKey();
   const uniforms = { ...kindUniforms(kind) };
   if (mode === 'uv') uniforms.uFab = { value: (uniforms.uFab.value as THREE.Vector4).clone().setX(o.uvRepeat ?? 4) };
+  if (o.detail !== undefined) {
+    const weave = (uniforms.uFab.value as THREE.Vector4).clone();
+    weave.w = o.detail;
+    weave.y *= o.detail;
+    weave.z *= o.detail;
+    uniforms.uFab = { value: weave };
+    uniforms.uFabHand = { value: (uniforms.uFabHand.value as THREE.Vector4).clone().multiplyScalar(o.detail) };
+  }
   m.onBeforeCompile = (sh, r) => {
     atmos.call(m, sh, r);
     Object.assign(sh.uniforms, uniforms);
@@ -206,7 +216,7 @@ export function fabric(kind: FabricKind, color: THREE.ColorRepresentation, o: Fa
         {
           // Hollows between the threads: occluded (multi-bounce AO, Jimenez
           // et al.) rather than painted dark, so the weave reads in shade too.
-          float fAO = clamp(0.55 + 0.45 * fD, 0.0, 1.0);
+          float fAO = clamp(1.0 + 0.45 * (fD - 1.0) * uFab.w, 0.0, 1.0);
           vec3 fAlb = diffuseColor.rgb;
           vec3 fA = 2.0404 * fAlb - 0.3324, fB = -4.7951 * fAlb + 0.6417, fC = 2.7552 * fAlb + 0.6903;
           reflectedLight.indirectDiffuse *= max(vec3(fAO), ((fAO * fA + fB) * fAO + fC) * fAO);

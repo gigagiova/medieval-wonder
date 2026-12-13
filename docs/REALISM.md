@@ -177,9 +177,17 @@ At conversation distance `subdivide.ts` evaluates the midpoint of each cubic bou
 - The town runs the solver for at most three visible residents within nine metres. At greater distances it fades the offsets to zero. Returning to view, large jumps and time gaps over 100 ms seed the simulation from the current pose. The sleeves stay skinned. Props, other people and the cloth itself have no collision surfaces. Small intersections are possible.
 - [Matched views and measurements](benevento/drape/README.md) include the town and isolated poses. Run `python tools/people/check.py` against the development server to check contacts, anchors, settling, fixed steps, distant detail and planted feet.
 
+The sleeve and mantle share a shoulder guide. It follows the clavicle with only part of the upper arm rotation. At the free edge the arm has more influence. Capsule corrections taper towards the pinned shoulder rows, including after the last collision projection. Run `npx tsx tools/check-shoulders.ts` to sample 48 sleeve joins per pose and the upper mantle's vertical displacement from its skinned guide. This measures solver displacement, not anatomical clearance.
+
+The cuffs turn back into the sleeve over a plain lining. Only the recessed rows follow the hand joint. The lip follows the forearm and the braid stays outside. The hand bake blends the heel of the palm into a wider elliptical wrist and applies the same offsets to the fist. Rebuild both meshes with `python -c 'from tools.people.bake import hand; hand()'`.
+
+For a modern proportion check, the [2012 ANSUR II public data](https://github.com/hkair/anthropometric-stats/tree/HEAD/data/ansur) give median wrist circumferences of 176 mm and 154 mm in the male and female samples. They describe a modern military population. The detailed mesh measures about 176 mm around the joint before the resident's hand and stature scales, estimated from the convex hull of a plane section. Individual variation and the shape inside the sleeve are artistic estimates.
+
 ## Painted clothing
 
 The [previous study](benevento/garments/README.md) used a brush texture and a spring at each ankle. Those effects have been removed. The current shader in `src/people/pigment.ts` keeps narrower embroidery and running stitches on the pattern. Scanned fibre maps, textile sheen and the scene lights supply the surface detail and highlights.
+
+The [Filament cloth model](https://google.github.io/filament/Filament.md.html#materialsystem/clothmodel) describes the diffuse body of cloth and the separate response of surface fibres. We use Three’s Charlie sheen tinted by the local dye because one white base material carries every garment colour. The weave, bump, mottling and thread occlusion are subdued together, leaving the scale of the yarn, the simulated folds and the embroidery intact. These are art settings for dusk lighting.
 
 ## Acting and light
 
@@ -197,7 +205,7 @@ Baskets, buckets and lanterns pivot about the grip. The small-angle pendulum tak
 
 ### Painted planes
 
-The face shader changes the brow, cheek, nose and jaw in the scan's local coordinates. Eye masks keep their original locations. The lighting treatment groups indirect light by surface orientation. A cool half-tone and a thin lit contour separate a dark cowl from its surroundings. The existing light field governs available light, and lamp colour is preserved. The brush marks use filtered noise in the original shape's coordinates. For the principle of surface-attached marks at multiple viewing scales see Praun et al., [Real-Time Hatching](https://www.cs.princeton.edu/gfx/pubs/Praun_2001_RH/index.php). Here the marks modulate a continuous light response. No extra texture, outline pass or full-screen filter is required.
+The face shader changes the brow, cheek, nose and jaw in the scan's local coordinates. Eye masks keep their original locations. The lighting treatment groups indirect light by surface orientation. The current residents use diffuse skin with a soft overhead fill and small pigment variations anchored to the undeformed face and hands. Eye reflections and painted hair highlights stay on their own surfaces. The cloth receives the scene lights directly. The brush marks use filtered noise in the original shape's coordinates. For the principle of surface-attached marks at multiple viewing scales see Praun et al., [Real-Time Hatching](https://www.cs.princeton.edu/gfx/pubs/Praun_2001_RH/index.php). Here the marks modulate a continuous light response. No extra texture, outline pass or full-screen filter is required.
 
 [Same-view comparisons and measurements](benevento/acting/README.md)
 
