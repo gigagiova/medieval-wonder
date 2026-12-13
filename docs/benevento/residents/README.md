@@ -2,6 +2,14 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Head position and throat shape
+
+The [earlier](posture-earlier.webp) and [revised](posture-revised.webp) profiles show the spinner, the lamp bearer, Natan and Ansprand in the same lighting. The earlier image uses the neck fit from 4e30a5e with a preliminary shading pass on the women's hair. Both sets hold the head and spine in their resting orientations to isolate the silhouette.
+
+The head pivot moved back 15 mm on the women's rig and 10 mm on the men's rig. The earlier neck fitting pulled the nape forward and narrowed the sides below the jaw. The women's neck now retains its sculpted width and gains support at the back. The men's necks broaden through the middle and the throat tapers into the sternum. The last part of the turn now eases into the stationary collar. Both detail levels share the fitting. The women's swept hair also uses area-weighted normals at narrow folds to soften a triangular lighting artifact above the ear.
+
+The portrait test in `tools/people/check.py` now intersects the actual skin triangles with three horizontal planes between the collar and jaw. These are regression checks for this rig. On the spinner the front-to-back depth at those levels now measures 98, 94 and 93 mm before character scaling. Natan measures 104, 107 and 104 mm. The fitting uses the existing mesh and skeleton.
+
 ## Hair around the ears
 
 The [earlier close-ups](temple-earlier.webp) at aa5e527 and [revised close-ups](temple-revised.webp) show the spinner and lamp bearer in both profiles and at an oblique angle. On both female heads the ear sits forward of the centre of the skull. The previous hairline assumed the opening for the ear was centred much farther back. A lock crossed the ear and a large patch of scalp showed behind it.

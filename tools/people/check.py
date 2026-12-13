@@ -398,6 +398,29 @@ audit = """
     for(const p of people) {
         if(!p.study) continue;
         const g=p.face.geometry, {position:v,_brush:b}=g.attributes;
+        // Horizontal cross-sections in bind space catch a pinched throat
+        // even if every triangle survives the turn test.
+        const sections = [1.45, 1.465, 1.48].map(y => {
+            let back=Infinity, front=-Infinity, half=0;
+            for(let k=0;k<g.index.count;k+=3) for(let j=0;j<3;j++){
+                const a=g.index.getX(k+j), c=g.index.getX(k+(j+1)%3);
+                if(b.getZ(a)!==0 || b.getZ(c)!==0) continue;
+                if(v.getY(a)>y || v.getY(c)<=y) continue;
+                const t=(y-v.getY(a))/(v.getY(c)-v.getY(a));
+                const z=THREE.MathUtils.lerp(v.getZ(a),v.getZ(c),t);
+                half=Math.max(half,Math.abs(THREE.MathUtils.lerp(v.getX(a),v.getX(c),t)));
+                back=Math.min(back,z);
+                front=Math.max(front,z);
+            }
+            return {depth:front-back,half,centre:(front+back)/2};
+        });
+        const female=p.rig.female;
+        for (const s of sections) {
+            if(!(s.depth>(female ? .089 : .1) && s.half>(female ? .044 : .052)
+                && Math.abs(s.centre)<.009)) throw Error('Neck profile on '+p.name+JSON.stringify(sections));
+        }
+        if(Math.abs(p.rig.rest.Head.z-p.rig.rest.Neck.z)>.009)
+            throw Error('Forward head pivot on '+p.name);
         const bind=[], posed=[], triangles=[];
         const edge=new THREE.Vector3(), area=new THREE.Vector3();
         const cross=(points,[i,j,k])=>area.subVectors(points[j],points[i])

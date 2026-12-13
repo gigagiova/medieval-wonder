@@ -55,7 +55,7 @@ export class Rig {
     add('Spine2', 'Hips', 0, 1.083);
     add('Neck', 'Spine2', 0, 1.439, 0.005);
     // The occipital pivot sits behind the jaw, below the ears.
-    add('Head', 'Neck', 0, female ? 1.541 : 1.567, 0.02);
+    add('Head', 'Neck', 0, female ? 1.541 : 1.567, female ? 0.005 : 0.01);
     for (const sign of sides) {
       const side = sideName(sign),
         x = sign * this.shoulder;

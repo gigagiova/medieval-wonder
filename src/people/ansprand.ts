@@ -50,17 +50,24 @@ function bind(g: T.BufferGeometry, rig: Rig, seat: T.Vector2) {
   const joints = ['Head', 'Neck', 'Spine2'].map((k) => rig.joints.indexOf(rig.bones[k]));
   for (let i = 0; i < n; i++) {
     const f = brush.getY(i);
-    // The authored nape gradient wraps underneath the jaw. Translate the
-    // skull intact, broadening only the lower sides towards the clavicles.
-    // The collar ring (f = 1) stays in the shirt's bind space.
     const arc = 4 * f * (1 - f);
-    const flare = arc * (f - 0.6) * (rig.female ? 0.24 : 0.15);
-    const nape = 0.009 * arc * f * T.MathUtils.smoothstep(-p.getZ(i), 0, 0.045);
-    p.setXYZ(i, p.getX(i) * (1 + flare), p.getY(i) + seat.x * (1 - f), p.getZ(i) + seat.y * (1 - f) + nape);
+    const y = p.getY(i) + seat.x * (1 - f);
+    const z = p.getZ(i);
+    // Let the throat meet the underside of the jaw without following the
+    // skull backwards. Keep the base fixed inside the collar on both LODs.
+    const front = T.MathUtils.smoothstep(z, 0, 0.042);
+    const back = T.MathUtils.smoothstep(-z, 0, 0.024);
+    const nape = back * T.MathUtils.smoothstep(y, 1.478, 1.529) * (1 - T.MathUtils.smoothstep(y, 1.542, 1.576));
+    const width = rig.female ? 1 : 1 + 0.071 * arc;
+    const sternum = T.MathUtils.smoothstep(y, 1.413, 1.445) * (1 - T.MathUtils.smoothstep(y, 1.445, 1.483));
+    const depth = rig.female ? front * 0.005 * arc - nape * 0.011 : front * (0.006 * arc + 0.009 * sternum);
+    p.setXYZ(i, p.getX(i) * width, y, z + seat.y * (1 - f) + depth);
     // A broad oblique transition under the jaw. The old nested
     // smoothsteps put almost the entire twist on two rows of skin.
     const throat = T.MathUtils.clamp((1.551 - p.getY(i) - Math.max(0, p.getZ(i) - 0.04) * 0.85) / 0.109, 0, 1);
-    const t = T.MathUtils.lerp(f, throat, 0.75 * arc * (1 - T.MathUtils.smoothstep(f, 0.68, 1)));
+    const turn = T.MathUtils.lerp(f, throat, 0.75 * arc * (1 - T.MathUtils.smoothstep(f, 0.68, 1)));
+    // Ease the last part of the twist to zero at the sewn neckline.
+    const t = turn + (1 - turn) * turn ** 4;
     const head = (1 - t) ** 2,
       chest = t * t;
     indices.set(joints, 4 * i);

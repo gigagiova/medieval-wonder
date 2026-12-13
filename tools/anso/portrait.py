@@ -415,6 +415,25 @@ def beard(tree, skin, delta, lip):
     groom.beard(surface, roots - out * 9, tone, keys)
 
 
+def scalp_normals(mesh):
+    # A thin triangle between two swept locks can subtend almost 180
+    # degrees at a vertex and dominate its angle-weighted normal. Blend
+    # outliers towards the area-weighted surface before baking shadows
+    # and splitting UVs. Scalp hair stays rigid through all expressions.
+    tri = np.array([list(f.vertices) for f in mesh.loop_triangles])
+    a, b, c = np.asarray(points)[tri].transpose(1, 0, 2)
+    area = np.cross(b - a, c - a)
+    base = np.array([(p.normal.x, p.normal.z, -p.normal.y) for p in mesh.vertices])
+    broad = np.zeros_like(base)
+    for corners in tri.T:
+        np.add.at(broad, corners, area)
+    broad /= np.maximum(1e-12, np.linalg.norm(broad, axis=1, keepdims=True))
+    mismatch = 1 - (base * broad).sum(1)
+    weight = smooth((mismatch - 0.035) / 0.15) * (np.array(masks)[:, 2] == 3)
+    base += (broad - base) * weight[:, None]
+    return base / np.maximum(1e-12, np.linalg.norm(base, axis=1, keepdims=True)), weight
+
+
 def ambient(mesh):
     # Cosine-weighted hemisphere visibility, baked once in Blender.
     # A short radius keeps the creases under the nose, ears and curls.
@@ -431,12 +450,14 @@ def ambient(mesh):
         t = (i + 0.5) / count
         angle = i * 2.39996323
         rays.append(Vector((t**0.5 * cos(angle), t**0.5 * sin(angle), (1 - t) ** 0.5)))
+    if female:
+        shading, blend = scalp_normals(mesh)
     occlusion = np.zeros(len(points))
     for i, vertex in enumerate(mesh.vertices):
         if masks[i][2] == 1:
             continue
         x, y, z = vertex.normal
-        normal = Vector((x, z, -y))
+        normal = Vector(shading[i]) if female and masks[i][2] == 3 else Vector((x, z, -y))
         if normal.length < 0.01:
             continue
         orient = normal.to_track_quat("Z", "Y")
@@ -469,7 +490,9 @@ def ambient(mesh):
         elif region[2] > 1:
             # Fold strand tone into the same attribute as cavity shadow.
             tone = region[0] if region[2] > 2 else 1
-            visibility = 1 - (occlusion[i] * 0.72 + mean[i] * 0.28)
+            # A ray from a pinched corner can hit the same thin triangle.
+            local = 0.72 * (1 - blend[i]) if female else 0.72
+            visibility = 1 - (occlusion[i] * local + mean[i] * (1 - local))
             region[0] = max(0, 1 - visibility * tone**0.85)
 
 
@@ -843,6 +866,9 @@ def write(name, obj):
         tri = np.array([list(f.vertices) for f in m.loop_triangles])
         pos = axes(p.co for p in m.vertices)
         base = axes(p.normal for p in m.vertices)
+        if female and keys:
+            scalp = field("Brush")[:, 2] == 3
+            base[scalp] = scalp_normals(m)[0][scalp]
         uv = field("Eye")[:, :2]
         order = np.arange(len(pos))
         if keys:
