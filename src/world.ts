@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, type Cell } from './builder';
 import type { MatName } from './materials';
+import { mapRivers } from './cartography';
 import { westSites, westClearance, westWear, westVerge, westUnderstory } from './benevento/west';
 import { westPaths } from './benevento/west-plan';
 import { arcadeGeo, arcade, ruin, column, fallenDrum, gable, leanTo, pyramidRoof, ringGeo, archRings, quoinBox } from './shapes';
@@ -414,7 +415,7 @@ export function getMapData() {
     codes: { free: FREE, street: STREET, reserved: RESERVED, house: HOUSE, plot: PLOT, outside: 4 },
     towers: wallPlan().towers.map(t => ({ x: t.x + t.ox * 2.4, z: t.z + t.oz * 2.4, kind: t.kind, name: t.name })),
     wall: WALL700, civitasNova: CIVITAS_NOVA, medievalOutline: MEDIEVAL_OUTLINE,
-    rivers: RIVERS.map((r) => ({ name: r.name, pts: r.pts, w: r.w })),
+    rivers: mapRivers(RIVERS),
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind, reference: s.reference })),

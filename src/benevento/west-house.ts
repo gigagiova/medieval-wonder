@@ -1,6 +1,7 @@
 import { Acc, Frame } from '../arch/kit';
 import { jar, stroke } from '../arch/workshop';
-import { DETAIL, rng, type Builder } from '../builder';
+import { houseLayout } from './fringe-plan';
+import { DETAIL, type Builder } from '../builder';
 import type { MatName } from '../materials';
 import type { WestSite } from './west-plan';
 
@@ -11,24 +12,12 @@ type Knot = [number, number, number];
 // family has moved back, only one cell is roofed again, with salvaged tiles on
 // poles wedged into the high end. All measurements are relative to that end.
 export function theatreHouse(b:Builder, p:WestSite) {
-  const r = rng(p.seed), R = (lo:number, hi:number) => lo + r()*(hi-lo);
-  const mirror = r() < .5 ? -1 : 1, c = Math.cos(p.ry), s = Math.sin(p.ry);
-  const W = p.w-2.76, D = p.d-2.76;
+  const {
+    r, R, mirror, W, D, roof, bay, deep, eave, pitch, H, corner, phase, m, rear, high,
+    front, side, end, opposite, lip, tail, throat, eye, plaster, hollow, opening, second, stub,
+  } = houseLayout(p);
+  const c = Math.cos(p.ry), s = Math.sin(p.ry);
   const f = Frame.facade(p.x-c*mirror*W/2-s*D/2, p.z+s*mirror*W/2-c*D/2, c*mirror, -s*mirror, s, c);
-  const roll = r(), roof = p.inhabited ?? roll < .46, bay = R(3.92,5.28), deep = R(3.5,4.65);
-  const eave = R(2.3,2.65), pitch = R(.265,.37);
-  const H = roof ? eave+deep*pitch+R(.26,.76) : R(3.18,5.15);
-  const corner = R(.71,.96), phase = R(0,6.28);
-  const m:MatName = r()<.67 ? 'brick' : 'rubble';
-  const rear = R(1.72,3.51), high = R(.97,3.8);
-  const front = r()<.48, side = r()<.67;
-  const end = front ? D : R(deep+.62, D-.35);
-  const opposite = side ? D : D*R(.42,.8);
-  const lip = R(1.85,Math.min(3.8,bay-.85)), tail = R(2.1,W*.39);
-  const throat = R(.33,.47), eye = bay*R(.48,.58);
-  const plaster = roof || r()<.52;
-  const hollow = R(.31,.85), opening = r()<.84;
-  const second = r()<.38 && W-bay>6.35;
   const a = new Acc(), coll = b.mode==='collide', mid = DETAIL.mid;
   const pi = Math.PI;
 
@@ -176,7 +165,6 @@ export function theatreHouse(b:Builder, p:WestSite) {
     }
     cap(slices[slices.length-1],slices[slices.length-2]);
   }
-  const stub=R(.69,1.42);
   if(b.mode!=='render') {
     course(true);
     const saved=b.mode;

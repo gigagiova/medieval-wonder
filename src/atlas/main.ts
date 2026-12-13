@@ -1,3 +1,4 @@
+import { fitSheet, sheet as bounds } from '../cartography';
 import { makeSheet, layer, layers, point, polygon, type Layer, type View } from './drawing';
 import type { Plan, Feature, Point } from './plan';
 import { describe, sources, romanText } from './notes';
@@ -35,6 +36,7 @@ function start(data: Plan) {
       v.x = -46;
       v.k = Math.min(W / 820, H / 880);
     }
+    clamp();
   }
   function resize() {
     W = canvas.clientWidth;
@@ -51,22 +53,20 @@ function start(data: Plan) {
     $('#scale div').style.width = m * v.k + 'px';
   }
   function draw() {
+    clamp();
     if (!pending) pending = requestAnimationFrame(paint);
   }
   function world(x: number, y: number): Point {
     return [(x - W / 2) / v.k + v.x, (y - H / 2) / v.k + v.z];
   }
   function clamp() {
-    v.k = Math.min(32, Math.max(Math.min(W / 2850, H / 2000), v.k));
-    v.x = Math.max(-1620, Math.min(1080, v.x));
-    v.z = Math.max(-1120, Math.min(770, v.z));
+    Object.assign(v, fitSheet(v.x, v.z, v.k, W, H, 32));
   }
   function zoom(factor: number, x = W / 2, y = H / 2, origin = world(x, y)) {
     v.k *= factor;
     clamp();
     v.x = origin[0] - (x - W / 2) / v.k;
     v.z = origin[1] - (y - H / 2) / v.k;
-    clamp();
     draw();
   }
   function state() {
@@ -278,9 +278,9 @@ function start(data: Plan) {
       );
       $('#extent').onclick = () => {
         close();
-        v.x = -264;
-        v.z = -182;
-        v.k = Math.min(W / 2750, H / 1890);
+        v.x = (bounds.x0 + bounds.x1) / 2;
+        v.z = (bounds.z0 + bounds.z1) / 2;
+        v.k = 0; // draw resolves the minimum scale for this screen.
         draw();
         save();
       };
@@ -422,7 +422,6 @@ function start(data: Plan) {
       v.z += (Number(e.key === 'ArrowDown') * 70) / v.k - (Number(e.key === 'ArrowUp') * 70) / v.k;
     } else return;
     e.preventDefault();
-    clamp();
     draw();
     save();
   };

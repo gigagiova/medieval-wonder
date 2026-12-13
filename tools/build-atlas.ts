@@ -1,3 +1,4 @@
+import {fringeInk} from '../src/benevento/fringe-plan';
 import { cellarulo, atCellarulo, ruins, ruinInk, pottersWay, shelterInk } from '../src/benevento/cellarulo-plan';
 import { romanAxes } from './benevento/roman-axes';
 // Run the same deterministic layout as the game without creating a WebGL context.
@@ -140,7 +141,8 @@ for (const r of d.westSites) {
     add({
       type: 'room',
       id: 'ruin-' + r.seed,
-      title: 'Western ruin',
+      title: r.fringe ? (r.kind==='house' ? 'Roofless courtyard house' : 'Robbed room foundations') : 'Western ruin',
+      detail: r.fringe ? fringeInk(r).map(run=>run.map(([u,v])=>at(u,v))) : undefined,
       kind: r.kind,
       pts: box(at, -r.w / 2, -r.d / 2, r.w, r.d),
     });

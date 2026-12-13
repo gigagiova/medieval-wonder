@@ -229,7 +229,7 @@ const sites: Record<string, [string, string, string?]> = {
   ],
   'via-traiana': [
     'Roman road',
-    'The road from Trajan’s arch led towards Apulia and Brindisi. This line models the first stretch past Sant’Ilario.',
+    'The road from Trajan’s arch led towards Apulia and Brindisi. Past Sant’Ilario, the reconstructed route bends east along the terrace on the city side of the Calore. The precise bends are uncertain.',
   ],
   'via-ad-pontem-leprosum': [
     'Inferred route',
@@ -355,6 +355,9 @@ export function describe(f?: Feature) {
         'PLAN-TRACE',
       );
     case 'room':
+      if(f.detail) return info('Conjectural remains', f.kind==='trace'
+        ? 'The ends of a robbed room emerge from the turf. Reused stone and broken tiles suggest gradual salvage along the western approaches. This position is illustrative.'
+        : 'An open courtyard and a surviving partition mark a roofless house. Roman activity is documented on the terrace, but this individual building and its location are conjectural.', 'WEST');
       return info(
         'Reconstructed remains',
         f.kind === 'roofless'

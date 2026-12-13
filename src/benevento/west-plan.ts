@@ -8,6 +8,7 @@ export interface WestSite {
   kind:'arena'|'thermal'|'gallery'|'house'|'trace'|'insula';
   /** A family has repaired one bay of a lower Triggio courtyard. */
   inhabited?: boolean;
+  fringe?: boolean;
   /** Adjoining courts under one envelope. Local +v is the street side. */
   lots?: number;
   /** In town, several contiguous households can still use a range. */

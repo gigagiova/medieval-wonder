@@ -49,7 +49,7 @@ function random(seed: number) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 // Reuse the same 5 m survey for hill shading, downhill pen marks and the pin readout.
-function terrain(grid: Plan['terrain']) {
+function terrain(grid: Plan['terrain'], buildings: number[][]) {
   const { nx, nz, step, x0, z0, unitsPerMetre } = grid;
   const bytes = atob(grid.dm),
     h = new Float32Array(nx * nz);
@@ -107,16 +107,29 @@ function terrain(grid: Plan['terrain']) {
     }
     base.stroke();
   }
+  // Reserve the plotted buildings in the decorative woodland wash. A
+  // coarse mask is enough for tree crowns, and is discarded after baking.
+  const stride = Math.ceil(w / 4);
+  const clear = new Uint8Array(stride * Math.ceil(d / 4));
+  for (const [left, right, top, bottom] of buildings) {
+    const lo = Math.max(0, Math.floor((left - x0 - 4) / 4));
+    const hi = Math.min(stride, Math.ceil((right - x0 + 4) / 4));
+    for (let row = Math.floor((top - z0 - 4) / 4); row < (bottom - z0 + 4) / 4; row++)
+      if (row >= 0 && hi > lo) clear.fill(1, row * stride + lo, row * stride + hi);
+  }
   // Small engraved groves outside the town. Decorative cover only.
   for (let i = 0; i < 1250; i++) {
     const x = x0 + rnd() * w,
       z = z0 + rnd() * d;
-    if ((x > -696 && x < 728 && z > -395 && z < 199) || (x > -488 && x < 356 && z < 282 && z > -410)) continue;
+    // A fading belt of scrub, including a few groves among the ruins.
+    const edge = Math.max((-550 - x) / 185, (x - 639) / 104, (-330 - z) / 145, (z - 151) / 118);
+    if (edge < rnd()) continue;
     for (let j = 0; j < 4 + rnd() * 16; j++) {
       const a = x + 60 * (rnd() - rnd()),
         b = z + 55 * (rnd() - rnd()),
         r = 1.8 + rnd() * 2.2;
       base.fillStyle = rnd() > 0.55 ? '#6a703d78' : '#86804e80';
+      if (clear[Math.floor((b - z0) / 4) * stride + Math.floor((a - x0) / 4)]) continue;
       base.strokeStyle = '#4a431e94';
       base.beginPath();
       base.moveTo(a, b);
@@ -283,8 +296,6 @@ function miniature(c: C, f: Feature, x: number, y: number, size: number) {
 }
 
 export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
-  const { height, base } = terrain(data.terrain),
-    texture = c.createPattern(paper(), 'repeat')!;
   const items = data.features.map((f) => ({
     f,
     path: line(f.pts, polygon(f)),
@@ -295,6 +306,9 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       return [Math.min(...v), Math.max(...v)];
     }),
   }));
+  const buildings = items.filter(({ f }) => f.type === 'room' || f.type === 'house' || f.type === 'court');
+  const { height, base } = terrain(data.terrain, buildings.map(({ box }) => box)),
+    texture = c.createPattern(paper(), 'repeat')!;
   const spine = line(data.axes.spine);
   const linework = (parts: Point[][]) => {
     const marks = new Path2D();
@@ -345,16 +359,13 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       c.fill(p);
     }
     const compare = on.has('modern') || on.has('roman');
-    for (const { f, path } of visible)
-      if (f.type === 'river') {
-        const w = f.width!;
-        stroke(path, '#665834', w + 1.6);
-        stroke(path, '#e7dbad', w);
-        stroke(path, '#658e88', w - 3);
-        stroke(path, '#91b2a6', w - 5);
-        stroke(path, '#769c98', w - 7);
-        stroke(path, '#81a9a4', w - 12);
-      }
+    // Paint all banks before any water so the Sabato opens into the Calore.
+    const rivers = visible.filter(({ f }) => f.type === 'river');
+    for (const [color, inset] of [
+      ['#665834', 1.6], ['#e7dbad', 0], ['#658e88', -3],
+      ['#91b2a6', -5], ['#769c98', -7], ['#81a9a4', -12],
+    ] as const)
+      for (const { f, path } of rivers) stroke(path, color, f.width! + inset);
     for (const { f, path } of visible)
       if (f.type === 'plot') {
         fill(path, ['orto', 'pratum', 'hortulus', 'pomarium', 'vinea'].includes(f.kind!) ? '#8c944473' : '#aa805935');
@@ -385,6 +396,10 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
           stroke(mark, faint ? '#62553c8a' : '#534735bf', Math.max(0.58, 0.8 / k));
           c.setLineDash([]);
         };
+        if (f.type === 'room' && detail) {
+          for (const mark of detail) ruin(mark, f.kind === 'trace');
+          continue;
+        }
         if (f.type === 'court' && detail) {
           // The parcel is selectable even where its frontage has gone.
 

@@ -214,3 +214,21 @@ Aurea and86,773 triangles/65 calls at Ponte Leproso, with no browser errors.
 Both are below the350k/130 rendering budget. Software-rendered capture times
 are not measurements of phone FPS. The gate footing and bridge approach were
 also inspected visually after the terrain change.
+
+## Atlas margins and the eastern road
+
+Both maps use the same inner rectangle of sheet 432064, from −1560 to
+1000 m east and −1080 to 710 m south in game coordinates. The view is
+constrained by its four edges. The Sabato enters through the south frame
+and joins the lower Calore near Cellarulo. Where the upper Calore trace
+stops short of the north frame, the pen follows the channel lows in the
+regional grid at approximately 20 m intervals. The large intervening bend
+lies off the map. These strokes affect the maps alone. River levels and
+the terrain grid are unchanged.
+
+The Via Traiana retains the approach from Porta Aurea past Sant’Ilario.
+Beyond x = 622 m we infer an eastward bend along the terrace south of the
+Calore. The DTM constrains the terrain available for a route, without
+establishing the ancient centreline. The simulation and both maps use
+that same road. The cartography test samples it at intervals of at most
+one metre against the mapped banks, allowing for the full road width.

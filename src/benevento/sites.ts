@@ -202,8 +202,9 @@ export const ROADS: Road[] = [
   // approach to the old San Modesto parcel along the Via Episcopio side.
   { name: 'Ad Sanctum Modestum', w: 2.2, pts: [triggioFork, [-78.1,-46.1], [-63.5,-36.3],
     [-44.3,-21.9], [-36.8,-16.4], [-33.1,-10.2], [-31.9,1.7], [-29.49,5.21]] },
-  // The Traiana: through the Arch of Trajan, past S. Ilario, down to the Calore and on to Apulia.
-  { name: 'Via Traiana', w: 3.2, pts: [[AUREA_CENTER[0] + 3.2, AUREA_CENTER[1] - 2.4], [AUREA_CENTER[0] + 19.2, AUREA_CENTER[1] - 14.4], [452, -268], [500, -300], [560, -342], [622, -390], [690, -444], [770, -500], [900, -530]] },
+  // The Traiana: through the Arch of Trajan, past S. Ilario, on the town-side terrace above the Calore.
+  // Inferred eastern bend, above the steep bank on the regional DTM.
+  { name: 'Via Traiana', w: 3.2, pts: [[AUREA_CENTER[0] + 3.2, AUREA_CENTER[1] - 2.4], [AUREA_CENTER[0] + 19.2, AUREA_CENTER[1] - 14.4], [452, -268], [500, -300], [560, -342], [622, -390], [679, -429], [714, -449], [752, -459], [793, -460], [835, -450], [869, -431], [900, -411]] },
   // Porta Gloriosa down to the bridge of S. Onofrio and the road north (the old Latina).
   { name: 'Via Latina', w: 3.0, pts: [g('gloriosa'), [-80, -330], [-84, -350], [-90, -398], [-98, -428], [-118, -480], [-150, -560], [-200, -680], [-240, -800]] },
   // South from Porta Rufina past the Lombard cemetery to the Sabato ford.

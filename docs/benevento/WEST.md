@@ -9,6 +9,31 @@ The [street reconstruction](TRIGGIO.md#streets-across-the-western-town)
 now covers the western approaches as well as the lower town. It replaces
 the first scattered placement with continuous rows and keeps 32 specialist
 sites. Use that document for the current generator, counts and tests.
+## Between Santi Quaranta and Cellarulo
+
+Take the potters’ track west at the Appian fork. Short groups of roofless
+courts face the track, with gaps where the woodland has closed over it.
+Away from the road, masonry often survives only at the corners of a room.
+The atlas marks the surviving runs in broken ink. Selecting them explains
+which remains are conjectural.
+
+The [Cellarulo evidence](CELLARULO.md) supports occupation and industrial
+activity on this terrace over several periods. It does not give us a plan
+of the lost suburb in AD 700. The 38 courtyard houses and 101 low footings
+are an illustration of gradual abandonment and salvage. Their coordinates,
+density, dates and survival above ground are interpretive. They add no
+streets, permanent residents or changes to the surveyed ground.
+
+`tools/bake-fringe.ts` places groups offline, checks the ground at nine
+points per parcel on the [regional DTM](TERRAIN.md), and excludes the
+river margins, routes, adjacent buildings and protected yards. Rebuild
+with `node --import tsx tools/bake-fringe.ts > src/benevento/fringe.json`.
+Both maps and the streamed game use the same site seeds and wall plans.
+Run `tools/check-cartography.ts` and `tools/check-west.ts` with the
+same Node loader to check placement and clearance.
+
+## First western build
+
 The following sections record the first western build.
 
 ## What survived in Benevento?

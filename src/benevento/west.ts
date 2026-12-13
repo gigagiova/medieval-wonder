@@ -1,3 +1,4 @@
+import fringe from './fringe.json';
 import {cellarulo,atCellarulo,ruins} from './cellarulo-plan';
 import lowerCourts from './triggio-sites.json';
 import { mainLanes, courtPlan } from './triggio';
@@ -12,6 +13,10 @@ export const westSites:WestSite[] = (rows as [WestSite['kind'],number,number,num
 type CourtRow = [WestSite['kind'],number,number,number,number,number,number,boolean,number];
 for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[])
   westSites.push({kind,x,z,ry,w,d,seed,inhabited,lots});
+
+// Abandoned and unroofed. Append so the existing row order stays stable.
+for(const [kind,x,z,ry,w,d,seed] of fringe as ['trace'|'house',number,number,number,number,number,number][])
+  westSites.push({kind,x,z,ry,w,d,seed,inhabited:false,fringe:true});
 
 // Index the ruins and the paths through them in 16 m cells. No per-tree
 // scans of the district, no extra texture to look up for the renderer.

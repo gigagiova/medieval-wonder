@@ -56,7 +56,7 @@ for (const [j, path] of [...westFrontages, ...ROADS.map((r) => r.pts)].entries()
     for (let k = 0; k <= n; k++) {
       const u = x + (dx * k) / n,
         v = z + (dz * k) / n;
-      if (u > 145 || u < -740 || v > 160 || v < -480) continue;
+      if (u > 145 || u < -1450 || v > 160 || v < -800) continue;
       if (track) {
         assert(!inPoly(u, v, WALL700), 'path through wall');
         wall = Math.min(wall, distPolyline(u, v, WALL700, true));

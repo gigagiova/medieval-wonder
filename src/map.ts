@@ -1,3 +1,6 @@
+import { fringeInk } from './benevento/fringe-plan';
+import { distPolyline } from './benevento/geo';
+import { fitSheet, sheet } from './cartography';
 import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
 import { conversationNotes } from './npc/tales';
@@ -16,7 +19,7 @@ import { discovered, reread } from './benevento/secrets';
 type MapData = ReturnType<typeof getMapData>;
 
 // Region shown: north (-z) up, +x right, metres.
-const CX = -290, CZ = -205, HALF = 1140;
+const CX = -280, CZ = -185, HALF = 1360;
 
 const INK = '#3b2a1a', INK_SOFT = 'rgba(59,42,26,0.55)', RED = '#8e2216';
 
@@ -50,6 +53,19 @@ function drawBase(ctx: CanvasRenderingContext2D, S: number, d: MapData) {
   plots(ctx, d, P, k);
 
   for (let i = 0; i < d.trees.length; i += 2) tree(ctx, ...P(d.trees[i].x, d.trees[i].y), Math.max(k, 0.6) * 2.2, rnd);
+
+  // The parchment extends beyond the playable forest. Carry its ink
+  // through the margins without adding any trees to the streamed world.
+  const scatter = seeded(1027);
+  const b = d.bounds;
+  for (let z = sheet.z0; z < sheet.z1; z += 12) for (let x = sheet.x0; x < sheet.x1; x += 12) {
+    const u = x + scatter() * 12, v = z + scatter() * 12;
+    if (u >= b.x0 && u <= b.x1 && v >= b.z0 && v <= b.z1) continue;
+    if (scatter() > .66 + .17 * Math.cos(u * .04) * Math.sin(v * .06)) continue;
+    if (d.rivers.some(r => distPolyline(u, v, r.pts) < r.w * .6 + 6)) continue;
+    if (d.roads.some(r => distPolyline(u, v, r.pts) < r.w * .5 + 5)) continue;
+    tree(ctx, ...P(u, v), Math.max(k, .6) * 2.2, scatter);
+  }
 
   inkwork(ctx,d,P,k,rnd);
   wall(ctx,d,P,k,rnd);
@@ -142,13 +158,7 @@ function rivers(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const r of d.rivers) {
-    // Take the upstream stroke out through the paper edge at the survey limit.
-    // Keep the confluence untouched. This extension is ink on the sheet only.
-    const points = r.pts.slice();
-    if (r.name === 'Sabbatus') {
-      const [x,z] = points[0];
-      points.unshift([x-72,CZ+HALF+10],[x-54,z+89],[x-18,z+38]);
-    }
+    const points = r.pts;
     const pts = points.map(([x, z]) => P(x, z));
     ctx.strokeStyle = 'rgba(110,130,125,0.45)';
     ctx.lineWidth = r.w * k * 1.2;
@@ -342,6 +352,13 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
         }
       }
       ctx.restore();continue;
+    }
+    if(p.fringe){
+      ctx.strokeStyle=p.kind==='trace'?'#695333b0':'#493625da';
+      ctx.setLineDash([2.65,1.2]);ctx.lineWidth=p.kind==='trace'?1.02:1.36;
+      ctx.beginPath();
+      for(const [a,b] of fringeInk(p)){ctx.moveTo(...a);ctx.lineTo(...b)}
+      ctx.stroke();ctx.restore();continue;
     }
     const trace=p.kind==='trace',hand=mark()<.5?-1:1;
     const roof=p.kind==='house' && (p.inhabited ?? mark()<.46);
@@ -842,11 +859,8 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   function paint() {
     if(root.hidden) return;
     const c=context;
-    x=clamp(x,CX-HALF+65,CX+HALF-65); z=clamp(z,CZ-HALF+65,CZ+HALF-65);
+    ({x,z,k}=fitSheet(x,z,k,w,h,5));
     c.clearRect(0,0,w,h);
-    const margin=Math.min(HALF-70, Math.max(0,w/(2*k)-85));
-    const edge=Math.min(HALF-70,Math.max(0,h/(2*k)-85));
-    x=clamp(x,CX-HALF+margin,CX+HALF-margin);z=clamp(z,CZ-HALF+edge,CZ+HALF-edge);
     c.drawImage(base,...screen({x:CX-HALF,z:CZ-HALF}) as [number,number],2*HALF*k,2*HALF*k);
     markers.length=0;targets.length=0;
     const [playerX,playerY]=screen(pos);
@@ -1031,7 +1045,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     e.preventDefault();
   },true);
   function zoom(f:number,u=w/2,v=h/2){
-    const n=clamp(k*f,.22,5);
+    const n=fitSheet(x,z,k*f,w,h,5).k;
     x+=(u-w/2)*(1/k-1/n);z+=(v-h/2)*(1/k-1/n);k=n;paint();
   }
   const tools=root.querySelectorAll<HTMLButtonElement>('.maptools button');

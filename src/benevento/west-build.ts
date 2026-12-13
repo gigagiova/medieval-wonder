@@ -1,3 +1,4 @@
+import {footingLayout} from './fringe-plan';
 import { Vector3 } from 'three';
 import { DETAIL, rng, type Builder } from '../builder';
 import { Acc, Frame } from '../arch/kit';
@@ -15,34 +16,7 @@ function footing(b:Builder,p:WestSite){
   const rand=rng(p.seed), c=Math.cos(p.ry),s=Math.sin(p.ry);
   const coll=b.mode==='collide',mid=DETAIL.mid;
   const f=Frame.facade(p.x,p.z,c,-s,s,c), a=new Acc();
-  const w=p.w/2-1.17,d=p.d/2-1.12, turn=.72+rand()*.35;
-  const high=rand()<.5?-1:1, rise=.71+rand()*.94, split=rand()*.68+.16;
-  const m=rand()<.57?'rubble':'brick';
-  const paths:number[][]=[];
-  const knot=(u:number,v:number,ang:number,h:number)=>paths.push([u,v,ang,h]);
-  for(const sign of [-1,1]){
-    // Traverse from the mouth of one return to its back corner.
-    const run=turn-d+.34+rand()*(2*d-turn-.34);
-    const height=sign===high?rise:.46+rand()*.44;
-    if(sign>0){
-      knot((split*2-1)*(w-turn),-d,0,-.17);
-      knot(w-turn,-d,0,height);
-    }
-    const corner=(t:number)=>{
-      const theta=sign*t*Math.PI/2;
-      knot(sign*(w-turn)+turn*Math.sin(theta),-d+turn-turn*Math.cos(theta),theta,height*(1-.08*t));
-    };
-    if(sign<0){
-      knot(-w+.11,run,-Math.PI/2,-.13);
-      knot(-w,(run+turn-d)*.5,-Math.PI/2,height*.48);
-    }
-    const n=coll?2:mid?3:6;
-    for(let j=sign>0?1:0;j<=n;j++)corner(sign<0?1-j/n:j/n);
-    if(sign>0){
-      knot(w,(run+turn-d)*.5,Math.PI/2,height*.41);
-      knot(w-.09,run,Math.PI/2,-.12);
-    }
-  }
+  const {w,d,turn,high,rise,m,paths}=footingLayout(p,rand,coll,mid);
   let previous:Vector3[]|undefined;
   const section=(u:number,v:number,ang:number,h:number,last=false)=>{
     const out=(r:number,y:number)=>f.p(u+Math.sin(ang)*r,y,v-Math.cos(ang)*r);
