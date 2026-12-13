@@ -53,6 +53,7 @@ export function castPart(scene: Scene, part: Part) {
       colors: { tunic: identity?.dye ?? dye, over: identity?.mantle ?? over, head: 0x503731 },
     },
   );
+  actor.group.userData.station = key ?? (part === 'guard' ? 'aureaGuard.1' : undefined);
   actor.group.name = 'Iron Crown · ' + part;
   return actor;
 }

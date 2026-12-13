@@ -28,8 +28,7 @@ export type Part =
   | 'son';
 export type Direction = { roles: Part[]; focus: number; wide: boolean };
 
-// First position is always the centre mark. The camera can give the line
-// to a different player without moving anyone to the front of the group.
+// Speaker changes leave the ensemble in place.
 export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<string>): Direction {
   const cast = (roles: Part[], focus = 0, wide = !l.who) => ({ roles, focus, wide });
   switch (key) {
@@ -76,13 +75,8 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
       return cast(['wido']);
     case 'walnut':
       return cast(['ermena', 'leo'], i ? 1 : 0);
-    case 'song':
-      return cast(['leo']);
-    case 'water':
-    case 'thread':
-    case 'silence':
-      if (l.who === 'Leo' || key === 'silence') return cast(['leo']);
-      return cast(['lamp', 'spinner', 'mother'], 0, i === 0 && key === 'water');
+    case 'grove':
+      return cast(['lamp', 'spinner', 'mother']);
     case 'gallery':
       return cast(['abbess', 'mother', 'ermena']);
     case 'crossing':

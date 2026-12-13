@@ -242,6 +242,8 @@ function tribute(b: Builder) {
     b.geo('limestone', foot, 1.45, 0, -0.29, 0.16, true, 0, 0, true);
   });
   standingOil(b, 1.45, 0.51, -0.29, -0.93, 0.42);
+  // A smaller wick at the end of the offering stone catches the hands on the dark side.
+  standingOil(b, -.36, .18, -.21, .54, .24);
 }
 
 export function oxShelter(b: Builder) {

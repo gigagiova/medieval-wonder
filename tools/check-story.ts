@@ -1,5 +1,5 @@
 // Run with npx tsx tools/check-story.ts. Exercise the graph with actual
-// branching state in both languages, including the two possible omens.
+// branching state in both languages, with the shrine outside the quest graph.
 import assert from 'node:assert/strict';
 import { getTeleports, setLayoutForTools } from '../src/world';
 import { layoutTown } from '../src/benevento/layout';
@@ -22,7 +22,7 @@ for (const language of ['en', 'it'] as const) {
   });
   for (const key of ['0', '9', '1.3', 'constructor', '__proto__', '']) assert.equal(parse(key), undefined);
   for (const [key, value] of Object.entries({
-    dianare: 'water',
+    dianare: 'grove',
     siege: 'siege',
     bridge: 'crossing',
     roll: 'roll',
@@ -31,37 +31,35 @@ for (const language of ['en', 'it'] as const) {
     assert.equal(parse(key), value);
   const outcomes = new Set<string>();
   const questions = new Set<string>();
-  const courier = tale(new Set(['courier']), 0);
-  const motive = tale(new Set(['motive']), 0);
+  const courier = tale(new Set(['courier']));
+  const motive = tale(new Set(['motive']));
   assert.notDeepEqual(courier.isis.lines, motive.isis.lines);
   assert.notDeepEqual(courier.gallery.lines, motive.gallery.lines);
   // Direct entries after the Forum have no signer, so nobody can remember one.
-  const skip = tale(new Set(), 0);
+  const skip = tale(new Set());
   for (const key of ['letter', 'refuge', 'judgment', 'truth', 'iron', 'peace']) {
     assert(!skip[key].lines.some((l) => l.cue === 'sabbatius' || l.cue === 'natan' || l.cue === 'paulus'));
-    const a = tale(new Set(['kin']), 0)[key].lines;
-    const b = tale(new Set(['wages']), 0)[key].lines;
+    const a = tale(new Set(['kin']))[key].lines;
+    const b = tale(new Set(['wages']))[key].lines;
     assert.notDeepEqual(a, b, key);
     assert.equal(a.length, skip[key].lines.length + 1);
     assert.equal(b.length, a.length);
   }
-  const omens = new Set<string>();
   const reached = new Set<string>(),
     places = new Set<string>(),
     totals: number[] = [];
-  for (const chance of [0.1, 0.9]) {
+  {
     function walk(key: string, seen: Set<string>, n: number) {
       assert(!seen.has(key), 'cycle at ' + key);
       reached.add(key);
       const path = new Set(seen).add(key);
-      const stop = tale(path, chance)[key];
+      const stop = tale(path)[key];
       assert(stop?.lines.length, key);
       const site = locations.get(stop.place);
       assert(site, stop.place);
       const { x, y, z, yaw } = meeting(site, key);
       assert([x, y, z, yaw].every(Number.isFinite), key);
       assert(Math.hypot(site.x - x, site.z - z) < 60, stop.place);
-      if (key === 'water') omens.add(stop.place);
       places.add(stop.place);
       if (key === 'refuge') assert(stop.lines.some((l) => l.cue === 'sabbatius'));
       if (key === 'judgment') assert(stop.lines.some((l) => l.cue === (path.has('kin') ? 'natan' : 'paulus')));
@@ -93,7 +91,6 @@ for (const language of ['en', 'it'] as const) {
           assert(recollection(dyer.name, dyer));
           assert(!recollection(dyer.name, dyer));
         }
-        if (!path.has('water')) omens.add('missed');
         totals.push(n);
       } else
         for (const c of choices) {
@@ -102,11 +99,12 @@ for (const language of ['en', 'it'] as const) {
         }
     }
     walk('summons', new Set(), 0);
+    assert(totals.every(Number.isFinite));
   }
   assert.equal(outcomes.size, 6);
   assert.equal(questions.size, 6);
-  assert.deepEqual(omens, new Set(['Nux Sacra', 'Pons Leprosus', 'missed']));
-  for (const key of Object.keys(tale(new Set(), 0))) assert(reached.has(key), key);
+  assert(!reached.has('grove') && !places.has('Tugurium'));
+  for (const key of Object.keys(tale(new Set()))) assert(reached.has(key), key);
   console.log(
     language,
     totals.length,

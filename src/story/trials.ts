@@ -1,5 +1,5 @@
 import { t } from './copy';
-import { pulse } from './sound';
+import { chime, pulse } from './sound';
 import type { Task } from './tale';
 
 // The two flans have different rims but share the tiny break in the last step.
@@ -73,7 +73,7 @@ export function trial(task: Task, el: HTMLElement, complete: () => void, act: (v
     let sequence: number[] = [];
     const buttons = notes.map((s, i) =>
       button(s, () => {
-        pulse(i === 1);
+        chime(i === 1);
         act(i + 1);
         sequence.push(i);
         if (sequence.some((v, j) => v !== j % 2)) {

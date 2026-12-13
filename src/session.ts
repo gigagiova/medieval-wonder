@@ -12,7 +12,7 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   const map = element('mapov');
   const loading = element('passage');
   const story = element('story');
-  const paused = () => !story.hidden || !loading.hidden || !map.hidden || isReading() || isReadingSecret();
+  const paused = () => !loading.hidden || !map.hidden || isReading() || isReadingSecret();
   const active = () => title.classList.contains('hidden') && !paused();
   // Preserve the player's choice across the map, books and travel. Escape
   // (including the browser's own unlock gesture) cancels until a scene click.
@@ -54,6 +54,11 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     (!(e as PointerEvent).pointerType && !document.body.classList.contains('touch'));
   canvas.addEventListener('click', e => {
     if (!active() || !mouse(e)) return;
+    if (!story.hidden) {
+      if (locked()) story.querySelector<HTMLButtonElement>('.further')?.click();
+      else capture();
+      return;
+    }
     const reply = document.querySelector<HTMLButtonElement>('#speech.open .questions [aria-current]');
     if (locked() && reply) reply.click();
     else if (locked() && action && !action.hidden) action.click();
@@ -100,7 +105,7 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   }
   window.addEventListener('keydown', e => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || isReading() || isReadingSecret() || !loading.hidden) return;
-    if (!map.hidden || !story.hidden) return;
+    if (!map.hidden) return;
     if (!active()) {
       if (e.code==='Enter' && !(e.target instanceof HTMLButtonElement)) start.click();
       return;

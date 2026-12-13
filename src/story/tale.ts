@@ -4,24 +4,14 @@ import { t } from './copy';
 export const starts = ['summons', 'gold', 'gate', 'bishop', 'cloister', 'isis', 'gallery', 'judgment'] as const;
 export function startFrom(params: URLSearchParams) {
   const key = params.get('chapter')?.toLowerCase().trim();
-  if (key === 'dianare') return 'water';
+  if (key === 'dianare') return 'grove';
   if (key === 'roll' || key === 'baths') return key;
   if (key === 'siege') return 'siege';
   if (key === 'bridge') return 'crossing';
   return starts.find((s, i) => key === s || key === String(i + 1));
 }
 export type Cue =
-  | 'natan'
-  | 'paulus'
-  | 'sabbatius'
-  | 'duke'
-  | 'smith'
-  | 'guard'
-  | 'bishop'
-  | 'sister'
-  | 'siege'
-  | 'river'
-  | 'riders';
+  'natan' | 'paulus' | 'sabbatius' | 'duke' | 'smith' | 'guard' | 'bishop' | 'sister' | 'siege' | 'riders';
 export type Task = 'coin' | 'wax' | 'bells' | 'run';
 export type Choice = { label: string; to: string };
 export type Line = { who: string; text: string; cue?: Cue; choices?: Choice[]; task?: Task };
@@ -33,7 +23,7 @@ const ask = (l: Line, ...choices: Choice[]): Line => ({ ...l, choices });
 const test = (task: Task, l: Line): Line => ({ ...l, task });
 const stop = (place: string, ...lines: Line[]): Stop => ({ place, lines });
 
-export function tale(seen: ReadonlySet<string>, chance: number): Record<string, Stop> {
+export function tale(seen: ReadonlySet<string>): Record<string, Stop> {
   const duke = (en: string, it: string) => line(t('Duke Gisulf', 'Duca Gisulfo'), en, it, 'duke');
   const smith = (en: string, it: string) => line(t('The goldsmith', 'L’orafo'), en, it, 'smith');
   const guard = (en: string, it: string) => line('Ansprand', en, it, 'guard');
@@ -49,28 +39,20 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
   const court = 'Curtis Ducis',
     arch = 'Porta Aurea',
     altar = 'Sancta Maria',
-    river = 'Nux Sacra',
+    chapel = 'Nux Sacra',
     bridge = 'Pons Leprosus';
   const go = choice;
-  const thread = seen.has('thread'),
-    copy = seen.has('copy'),
+  const copy = seen.has('copy'),
     saved = seen.has('save');
   const signed = (family: Line, clerk: Line) => (kin ? [family] : wages ? [clerk] : []);
   // A direct entry at the Forum shows the seal unless the player chose bread.
   const warrant = !seen.has('quiet');
-  // Roll only once per playthrough. The women can interrupt either the
-  // oratory visit or the trip to the bridge. A direct QA visit starts at Nux.
-  const late = chance >= 0.5 && seen.has('walnut');
-  const bank = late ? bridge : river;
-  const onward = late
-    ? choice('crossing', 'Hurry onto the bridge', 'Corri al ponte')
-    : choice('gallery', 'Lead Leo to the galleries', 'Accompagna Leo alle gallerie');
   return {
     summons: stop(
       court,
       scene(
-        'The servant brings the lamp over. There’s still blood under the duke’s nails.',
-        'Il servo avvicina il lume. Il duca ha ancora del sangue sotto le unghie.',
+        'The duke is holding a letter. There’s still blood under his nails.',
+        'Il duca ha una lettera in mano. Ha ancora del sangue sotto le unghie.',
       ),
       duke(
         'You still write left-handed? Good. Everyone here knows my clerk’s writing. Tonight I want the report in yours.',
@@ -556,102 +538,26 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       ask(
         line(
           'Leo',
-          'Martin gave me this cord earlier. I promised I’d take it to Ermena. She looks after the chapel by the walnut stump. Will you come with me?',
-          'Prima Martino mi aveva dato questa corda. Gli ho promesso di portarla a Ermena. È lei che tiene in ordine la cappella al noce. Vieni con me?',
+          'I can’t go home. They know where we live. Can you take me to Ermena? She keeps the little chapel by the walnut.',
+          'A casa non ci torno. Sanno dove abitiamo. Mi accompagni da Ermena? È lei che tiene la cappella al noce.',
         ),
-        go('walnut', 'Go with Leo', 'Vai con Leo'),
+        go('walnut', 'Come on. I’ll walk with you.', 'Vieni, ti accompagno.'),
       ),
     ),
     walnut: stop(
-      river,
+      chapel,
       line(
         'Ermena',
-        'Oh, good. I tied a knot for each boy. When they cross, slide one through your fingers each time. In the dark it’s easy to count the same boy twice.',
-        'Meno male. Ho fatto un nodo per ogni ragazzo. Mentre passano, fatti scorrere un nodo tra le dita per ciascuno. Al buio è facile contare due volte lo stesso ragazzo.',
-      ),
-      ...(late
-        ? [
-            ask(
-              scene(
-                'Halfway up the bank, Leo realises he’s left his sandals by the stump. He’d rather go barefoot than fetch them.',
-                'A metà della salita Leo si accorge di aver lasciato i sandali accanto al ceppo. Preferisce andare scalzo piuttosto che tornare a prenderli.',
-              ),
-              go('gallery', 'Take Leo to Santi Quaranta', 'Porta Leo ai Santi Quaranta'),
-            ),
-          ]
-        : [
-            scene(
-              'The priest stops halfway through a blessing. Water is trickling up the slope of the chapel floor, towards the cross.',
-              'Il prete si ferma a metà della benedizione. Un rivolo d’acqua scorre in salita sul pavimento della cappella, verso la croce.',
-            ),
-            ask(
-              scene(
-                'The little lamp under the cross is still burning. It’s under water. Leo turns away and starts naming the apostles. He keeps missing Thomas.',
-                'La lucerna sotto la croce è sommersa eppure la fiamma è accesa. Leo si volta e comincia a elencare gli apostoli. Salta sempre Tommaso.',
-              ),
-              choice('water', 'Shade the lamp with your hand', 'Fai ombra al lume con la mano'),
-              go('gallery', 'Take Leo straight to the galleries', 'Porta subito Leo alle gallerie'),
-            ),
-          ]),
-    ),
-    song: stop(
-      bridge,
-      ask(
-        scene(
-          'Leo’s sandals are here by the bridge. A woman sings half a psalm across the water. From the bank beside you, a boy sings the rest. Leo’s mouth is shut.',
-          'I sandali di Leo sono qui, accanto al ponte. Una donna intona un salmo sull’altra riva. Al tuo fianco risponde la voce di un bambino. Leo ha la bocca chiusa.',
-        ),
-        choice('water', 'Listen a little longer', 'Resta ad ascoltare'),
-        onward,
-      ),
-    ),
-    water: stop(
-      bank,
-      scene(
-        'Three women pass a strand of red wool between them. The water comes up to their knees. Their skirts are dry.',
-        'Tre donne si passano un filo di lana rossa. L’acqua arriva alle ginocchia. Le gonne sono asciutte.',
-        'river',
-      ),
-      line(
-        'Leo',
-        'Dianare. That’s what Gran calls them. Father gets angry if I say it. Can you see the one on the left? I think that’s my mother.',
-        'Dianare. La nonna le chiama così. Se lo dico io, mio padre si arrabbia. La vedi quella a sinistra? Mi sa che è mia madre.',
-        'river',
+        'Your brother’s been looking for you all evening. Come in, your feet must be freezing.',
+        'Tuo fratello ti cerca da stasera. Entra, avrai i piedi gelati.',
       ),
       ask(
         line(
-          t('The woman with the lamp', 'La donna col lume'),
-          'You’ve got a knot for each boy. Where’s the one for the man who brought you the cord?',
-          'Hai un nodo per ogni ragazzo. E quello per chi vi ha portato la corda dov’è?',
-          'river',
+          'Leo',
+          'I told the abbess I’d help with the boys. She’s waiting at Santi Quaranta. I’ll go if you go.',
+          'Ho detto alla badessa che le davo una mano coi ragazzi. Mi aspetta ai Santi Quaranta. Se ci vai tu ci vengo anch’io.',
         ),
-        choice(
-          'thread',
-          'Martin. His boy’s still waiting for him.',
-          'Martino. Suo figlio lo sta ancora aspettando.',
-        ),
-        choice('silence', 'Say nothing', 'Non dire niente'),
-      ),
-    ),
-    thread: stop(
-      bank,
-      ask(
-        scene(
-          'You feel a thirteenth knot. The woman hums three notes, low, high, low. You catch yourself humming along. Leo asks who you’re talking to.',
-          'Senti un tredicesimo nodo. La donna canticchia tre note. Grave, acuta, grave. Senza accorgertene canti anche tu. Leo ti chiede con chi stai parlando.',
-          'river',
-        ),
-        onward,
-      ),
-    ),
-    silence: stop(
-      bank,
-      ask(
-        scene(
-          'You look down at the cord. When you look up, the women are gone. Leo is holding on to your sleeve with both hands.',
-          'Abbassi gli occhi sulla corda. Quando li rialzi, le donne sono sparite. Leo ti stringe la manica con tutte e due le mani.',
-        ),
-        onward,
+        go('gallery', 'We’ll go together.', 'Ci andiamo insieme.'),
       ),
     ),
 
@@ -677,23 +583,13 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
         'Flash once for this bank, twice for the other. When the boys are safe you’ll hear three bells from San Pietro. Low, high, low. Try it.',
         'Un lampo per questa riva, due per l’altra. Quando i ragazzi saranno al sicuro sentirai tre note da San Pietro. Grave, acuta, grave. Prova.',
       ),
-      test(
-        'bells',
-        scene(
-          thread
-            ? 'Your thumb finds the extra knot. It’s the tune the woman hummed. Play it back.'
-            : 'Play the signal back to the abbess.',
-          thread
-            ? 'Sotto il pollice senti il nodo in più. È il motivo che canticchiava la donna. Prova a suonarlo.'
-            : 'Ripeti il segnale per la badessa.',
-        ),
-      ),
+      test('bells', scene('Try the signal.', 'Prova il segnale.')),
       ask(
         sister(
           'Aldo’s been told to ride on the second bell. By the time he sees his son in the crowd it’ll be too late. Go!',
           'Hanno detto ad Aldo di partire al secondo rintocco. Quando vedrà suo figlio in mezzo alla calca sarà troppo tardi. Corri!',
         ),
-        go(late ? 'song' : 'crossing', 'Carry the lantern to Ponte Leproso', 'Porta la lanterna a Ponte Leproso'),
+        go('crossing', 'Carry the lantern to Ponte Leproso', 'Porta la lanterna a Ponte Leproso'),
       ),
     ),
     crossing: stop(
@@ -776,14 +672,6 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
 
     judgment: stop(
       court,
-      ...(thread
-        ? [
-            scene(
-              'The cord slips out of your sleeve. You count twelve knots. You say Martin’s name and try again. Thirteen.',
-              'La corda ti scivola dalla manica. Conti dodici nodi. Dici «Martino» e riconti. Tredici.',
-            ),
-          ]
-        : []),
       scene(
         seen.has('witness')
           ? 'Ansprand waits by the door, picking at a loose stitch on his cloak. When the doors open, he goes in with you.'

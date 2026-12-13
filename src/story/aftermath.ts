@@ -52,11 +52,6 @@ export function recollection(name: string, actor: { title?: string }) {
       'La lana è stata pagata. Di’ alla badessa che ho mantenuto la parola.',
     );
   }
-  if (name === 'Ermena' && events.has('water'))
-    return t(
-      'I saw you on the bank. Who was holding the other end of the thread?',
-      'Ti ho visto sulla riva. Chi teneva l’altro capo del filo?',
-    );
   if (name === 'Soror Rodelinda')
     return events.has('save')
       ? t(

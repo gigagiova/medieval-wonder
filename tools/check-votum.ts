@@ -81,7 +81,7 @@ assert.equal(finds.length, 1);
 assert(LORE.oxVow && finds[0].pos.distanceTo(pt(0, 0, 0)) < 1.5);
 assert(Math.hypot(finds[0].pos.x - site.x, finds[0].pos.z - site.z) > 350);
 assert.equal(hut.parts.get('granite')?.length, 1);
-assert.equal(hut.flames.length, 1);
+assert.equal(hut.flames.length, 2);
 const shed = new MeshBVH(mergeGeometries([...hut.parts.values()].flat()));
 for (let x = -2.7; x < 2.7; x += 0.09)
   for (let z = -2; z < 2; z += 0.09) {

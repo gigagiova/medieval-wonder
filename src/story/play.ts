@@ -2,19 +2,20 @@ import type { Teleport } from '../world';
 import type { Player } from '../player';
 import { t } from './copy';
 import { tale, startFrom } from './tale';
-import { hush, murmur, pulse } from './sound';
+import { hush, murmur, score, silenceScene, audible } from './sound';
 import { rememberEnding } from './aftermath';
-import { meeting } from './marks';
+import { meeting, approach } from './marks';
 import type { Stage } from './stage';
 import { trial } from './trials';
 
-const endings = ['iron', 'truth', 'peace'];
 const titles: Record<string, () => string> = {
   iron: () => t('The Iron Crown', 'La corona di ferro'),
   truth: () => t('In Open Court', 'A porte aperte'),
   peace: () => t('The Duke’s Peace', 'La pace del duca'),
 };
 
+// Travel is an explicit shortcut. Walking into earshot never moves the
+// player. A conversation can go quiet without destroying its actors or UI.
 export function story(
   player: Player,
   places: Teleport[],
@@ -24,244 +25,284 @@ export function story(
 ) {
   const root = document.getElementById('story')!;
   const trail = document.getElementById('trail') as HTMLButtonElement;
+  const hud = document.getElementById('hud')!;
   const words = root.querySelector<HTMLElement>('.words')!;
   const name = root.querySelector<HTMLElement>('.actor')!;
   const caption = root.querySelector<HTMLElement>('.caption')!;
   const answers = root.querySelector<HTMLElement>('.answers')!;
   const puzzle = root.querySelector<HTMLElement>('.trial')!;
-  const roam = root.querySelector<HTMLButtonElement>('.roam')!;
   const seen = new Set<string>();
-  const chance = Math.random();
-  let stations = tale(seen, chance);
+  // Menas can hear the dispute from his stall. Both conversations occupy
+  // the Forum together, even while the player is still deciding to move.
+  let nearby = stage.neighbours();
+  let stations = tale(seen);
   let key = '',
     index = 0,
     busy = false,
-    active = false,
-    walking = false,
-    pending = '',
-    arriving = false;
-  let destination: Teleport;
-  const holding = () => !root.hidden;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const sparks = root.querySelector<HTMLElement>('.sparks')!;
-  for (let i = 0; i < 31; i++) {
-    const ember = document.createElement('i');
-    ember.style.left = ((i * 47) % 100) + '%';
-    ember.style.animationDelay = -((i * 1.557) % 6) + 's';
-    ember.style.animationDuration = 3.7 + ((i * 1.31) % 3) + 's';
-    sparks.append(ember);
-  }
+    staged = false,
+    started = false;
+  let destination: Teleport,
+    elapsed = 0,
+    outOfSight = 0,
+    automatic = 0;
+  let ready = false,
+    greeted = false,
+    canTravel = false;
   const arrow = document.createElement('i'),
     targetName = document.createElement('span');
   arrow.textContent = '↑';
   arrow.ariaHidden = 'true';
   trail.append(arrow, targetName);
-  function closeTalk() {
-    if (document.querySelector('#speech.open')) document.getElementById('talkbtn')?.click();
-    hush();
-  }
-  function show() {
-    closeTalk();
-    if (document.pointerLockElement) document.exitPointerLock();
-    root.hidden = false;
-    document.body.classList.add('in-story');
-    player.resetInput();
-    trail.hidden = true;
-    root.focus({ preventScroll: true });
-  }
-  function hide() {
-    hush();
-    root.hidden = true;
-    document.body.classList.remove('in-story');
-    stage.clear();
-  }
-  function button(label: string, action: () => void) {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.onclick = () => {
-      if (!busy && b.isConnected) {
-        sound();
-        action();
-      }
-    };
-    answers.append(b);
-    return b;
-  }
-  function leave() {
-    hide();
-    active = false;
-    walking = false;
-    trail.hidden = true;
-  }
-  function wander(target = '') {
-    if (busy) return;
-    pending = target;
-    destination = place(target || key);
-    walking = true;
-    arriving = !!target;
-    hide();
-    trail.hidden = false;
-    update();
-  }
+  const line = () => stations[key].lines[index];
+  const distance = () => Math.hypot(player.pos.x - destination.x, player.pos.z - destination.z);
+  const blocked = () => hud.inert || document.hidden || !!document.querySelector('#speech.open');
   function place(id: string) {
     const label = stations[id].place;
     const target = places.find((p) => p.name === label);
     if (!target) throw Error('Missing story destination ' + label);
     return meeting(target, id);
   }
-  async function arrive() {
-    if (busy) return;
-    sound();
-    walking = false;
-    if (pending) await visit(pending);
-    else {
-      if (distance() > 9) await move(place(key));
-      show();
-      render();
-    }
+  function pause() {
+    if (!root.hidden) hush();
+    root.hidden = true;
+    document.body.classList.remove('in-story');
+    stage.engaged = false;
+    silenceScene();
+    ready = false;
+    outOfSight = 0;
   }
-  trail.onclick = arrive;
-  const distance = () => Math.hypot(player.pos.x - destination.x, player.pos.z - destination.z);
-  function update() {
-    if (!walking || busy || document.getElementById('hud')!.inert) return;
-    const d = distance();
-    if (arriving && d < 7 && Math.abs(player.pos.y - destination.y) < 4) {
-      void arrive();
-      return;
-    }
-    const label =
-      (pending && d >= 7 ? t('Travel', 'Vai') : t('Resume', 'Riprendi')) +
-      ' · ' +
-      destination.name +
-      ' ' +
-      Math.round(d) +
-      ' m';
-    if (targetName.textContent !== label) targetName.textContent = label;
-    arrow.hidden = !pending;
-    arrow.style.transform =
-      'rotate(' + (Math.atan2(destination.x - player.pos.x, player.pos.z - destination.z) + player.yaw) + 'rad)';
+  function clear() {
+    pause();
+    stage.clear();
+    nearby.clear();
+    staged = false;
   }
-  async function move(to: Teleport) {
-    busy = true;
+  function leave() {
+    clear();
+    key = '';
     trail.hidden = true;
-    closeTalk();
-    hide();
-    try {
-      await travel(to);
-    } finally {
-      busy = false;
-    }
   }
-  async function visit(id: string) {
-    const previous = key;
-    index = 0;
-    key = id;
-    pending = '';
-    walking = false;
-    seen.add(key);
-    stations = tale(seen, chance);
-    const to = place(id);
-    if (
-      !previous ||
-      stations[previous].place !== to.name ||
-      Math.hypot(place(previous).x - to.x, place(previous).z - to.z) > 7
-    ) {
-      if (!previous || Math.hypot(player.pos.x - to.x, player.pos.z - to.z) > 7) await move(to);
-      pulse(true);
+  function button(label: string, action: () => void) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.onclick = () => {
+      if (!busy && !root.hidden && b.isConnected) {
+        sound();
+        b.blur();
+        action();
+      }
+    };
+    answers.append(b);
+    return b;
+  }
+  function direct() {
+    if (key === 'gold' && !nearby.occupied) nearby.direct('roll', 0, stations.roll.lines[0], seen, place('roll'));
+    stage.direct(key, index, line(), seen, destination);
+    staged = true;
+  }
+  function hear() {
+    sound();
+    root.hidden = false;
+    document.body.classList.add('in-story');
+    trail.hidden = true;
+    stage.engaged = true;
+    stage.listen();
+    elapsed = outOfSight = 0;
+    const l = line();
+    if (l.who) murmur(l.who, l.text, /^(Galla|Ermena|Abbess|Badessa|The woman|La donna)/.test(l.who), stage.speaker);
+    if (!started) {
+      started = true;
+      score(key, index, stage.speaker, l.cue);
     }
-    show();
-    render();
   }
   function render() {
     const stop = stations[key],
-      line = stop.lines[index];
+      l = line();
     hush();
     answers.replaceChildren();
     puzzle.replaceChildren();
     puzzle.className = 'trial';
-    stage.direct(key, index, line, seen, place(key));
-    root.setAttribute('aria-label', line.who || stop.place);
-    const danger = line.cue === 'siege' || line.cue === 'riders';
-    root.classList.toggle('danger', danger);
-    name.textContent = line.who || (endings.includes(key) ? titles[key]() : stop.place);
-    caption.textContent = line.text;
-    caption.classList.toggle('narrated', !line.who);
-    if (line.who) murmur(line.who, line.text, /^(Galla|Ermena|Abbess|Badessa|The woman|La donna)/.test(line.who));
-    if (danger) pulse();
-    if (!reduced.matches)
-      words.animate(
-        [
-          { opacity: 0.84, transform: 'translateY(5px)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: 320 },
-      );
-    roam.textContent = t('Look around', 'Guardati intorno');
-    roam.onclick = () => wander();
+    started = false;
+    automatic = 0;
+    name.textContent = l.who || titles[key]?.() || stop.place;
+    caption.textContent = l.text;
+    caption.classList.toggle('narrated', !l.who);
+    const inspect = key === 'summons' && index === 2;
     const next = () => {
-      button(t('Continue', 'Continua') + '  ›', () => {
+      button((inspect ? t('Read the letter', 'Leggi la lettera') : t('Continue', 'Continua')) + '  ›', () => {
         index++;
+        direct();
         render();
       }).className = 'further';
     };
-    if (line.task) trial(line.task, puzzle, next, (n) => stage.action(n));
-    else if (line.choices) {
-      for (const { label, to } of line.choices) button(label, () => void visit(to));
-      if (line.choices.length === 1 && stations[line.choices[0].to].place !== stop.place) {
-        const to = line.choices[0].to;
-        button(t('Go on foot', 'Vai a piedi') + ' · ' + stations[to].place, () => wander(to)).className = 'walk';
-      }
-    } else if (index + 1 < stop.lines.length) next();
-    else {
+    if (l.task) trial(l.task, puzzle, next, (n) => stage.action(n));
+    else if (l.choices) {
+      for (const { label, to } of l.choices) button(label, () => visit(to));
+    } else if (index + 1 < stop.lines.length) {
+      next();
+      // Leave room to read. Choices and tactile tasks never time out.
+      if (!inspect) automatic = Math.max(4.6, 1.6 + l.text.split(/\s+/).length * 0.37);
+    } else {
       rememberEnding(key, seen);
       button(t('Stay in Benevento', 'Resta a Benevento'), leave);
       button(t('Return to title', 'Torna al titolo'), () =>
         location.assign(location.pathname + '?lang=' + document.documentElement.lang),
       );
     }
-    root.scrollTop = 0;
-    root.focus({ preventScroll: true });
+    hear();
+    words.scrollTop = 0;
+    words.classList.toggle('scroll', words.scrollHeight > words.clientHeight);
   }
-  // Captured before the player's keyboard listeners, including while a
-  // testing URL has skipped the title and the audio is still locked.
+  function visit(id: string) {
+    const previous = destination;
+    const joinArgument = key === 'gold' && id === 'roll';
+    key = id;
+    index = 0;
+    seen.add(key);
+    stations = tale(seen);
+    destination = place(id);
+    const same =
+      previous.name === destination.name && Math.hypot(previous.x - destination.x, previous.z - destination.z) < 1;
+    if (same) {
+      direct();
+      render();
+      return;
+    }
+    pause();
+    if (joinArgument) [stage, nearby] = [nearby, stage];
+    staged = false;
+    started = greeted = false;
+    update(0);
+  }
+  async function go() {
+    if (!key || busy) return;
+    busy = true;
+    trail.hidden = true;
+    clear();
+    try {
+      await travel(approach(destination, key));
+    } finally {
+      busy = false;
+    }
+    update(0);
+  }
+  function interact() {
+    if (!key || busy || blocked() || !root.hidden) return;
+    sound();
+    if (ready) {
+      if (started) hear();
+      else render();
+    } else if (canTravel) void go();
+  }
+  trail.onclick = interact;
+
+  function update(dt: number) {
+    if (!key || busy || blocked()) return;
+    const d = distance();
+    // Let people finish their business as the player sets off on foot.
+    if (!staged && stage.occupied && stage.anchor.distanceTo(player.pos) > 18) stage.clear();
+    if (nearby.occupied && key !== 'gold' && nearby.anchor.distanceTo(player.pos) > 13) nearby.clear();
+    if (!staged && d < 19) direct();
+    if (staged && d > 25) clear();
+    const range = staged ? stage.proximity(player) : Infinity;
+    const visible = range < 7 && stage.inSight(player);
+    if (!root.hidden) {
+      outOfSight = visible ? 0 : outOfSight + dt;
+      if (range > 6.3 || outOfSight > 1.1) pause();
+      else {
+        elapsed += dt;
+        if (automatic && elapsed >= automatic && visible && !words.matches(':focus-within,:active'))
+          answers.querySelector<HTMLButtonElement>('.further')?.click();
+        return;
+      }
+    }
+    ready = visible && range <= 5.1;
+    if (ready && !greeted && audible()) {
+      greeted = true;
+      score(key, -1, stage.speaker);
+    }
+    if (visible && range < (started ? 3.4 : 3.05) && stage.facing(player)) {
+      interact();
+      return;
+    }
+    canTravel = !ready && (d > 8 || (!visible && d < 4));
+    const action = started ? t('Resume', 'Riprendi') : key === 'roll' ? t('Listen', 'Ascolta') : t('Speak', 'Parla');
+    const label = ready
+      ? action
+      : (canTravel ? t('Travel', 'Vai') + ' · ' : '') +
+        destination.name +
+        ' · ' +
+        Math.round(Number.isFinite(range) ? range : d) +
+        ' m';
+    if (targetName.textContent !== label) targetName.textContent = label;
+    trail.disabled = !ready && !canTravel;
+    trail.classList.toggle('near', ready);
+    trail.hidden = false;
+    arrow.hidden = ready;
+    const target = staged ? stage.anchor : destination;
+    arrow.style.transform =
+      'rotate(' + (Math.atan2(target.x - player.pos.x, player.pos.z - target.z) + player.yaw) + 'rad)';
+  }
   addEventListener(
     'keydown',
     (e) => {
-      if (!active || busy || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (walking && e.code === 'KeyR' && !document.getElementById('hud')!.inert) {
+      if (!key || busy || e.ctrlKey || e.metaKey || e.altKey || blocked()) return;
+      if (root.hidden) {
+        if (e.code !== 'KeyR' && !(ready && e.code === 'KeyE')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (!e.repeat) void arrive();
+        if (!e.repeat) interact();
         return;
       }
-      if (!holding()) return;
+      if (e.target instanceof HTMLInputElement && !document.pointerLockElement) return;
+      const n = Number(e.key);
+      const advance = e.code === 'KeyE' || e.code === 'Enter';
+      if (!advance && !(n >= 1 && n <= 3)) return;
+      if (e.code === 'Enter' && e.target instanceof HTMLButtonElement) return;
+      e.preventDefault();
       e.stopImmediatePropagation();
       if (e.repeat) return;
-      if (e.code === 'Escape') {
-        wander();
-        return;
-      }
-      if (e.target instanceof HTMLInputElement) return;
-      const n = Number(e.key);
-      const advance = (e.key === 'Enter' || e.key === ' ') && !(e.target instanceof HTMLButtonElement);
-      if (advance || (n >= 1 && n <= 3)) {
-        e.preventDefault();
-        if (
-          !advance ||
-          answers.childElementCount === 1 ||
-          answers.firstElementChild?.classList.contains('further')
-        )
+      if (answers.children.length) {
+        if (!advance || answers.children.length === 1)
           (answers.children[advance ? 0 : n - 1] as HTMLButtonElement | undefined)?.click();
+      } else {
+        const slider = puzzle.querySelector('input');
+        if (slider) {
+          slider.value = String((Number(slider.value) + 10) % 110);
+          slider.dispatchEvent(new Event('input'));
+        } else
+          (advance
+            ? puzzle.querySelector<HTMLButtonElement>('button:not(:disabled)')
+            : puzzle.querySelectorAll('button')[n - 1]
+          )?.click();
       }
     },
     true,
   );
   function begin(id: NonNullable<ReturnType<typeof startFrom>>) {
-    if (active) return;
-    active = true;
-    // Supply a coherent previous route for isolated QA entries.
+    if (key) return;
+    if (id === 'grove') {
+      // Inspection link only. No story, objective, clue or dialogue.
+      const hut = places.find((p) => p.name === 'Tugurium')!;
+      void travel(approach(meeting(hut, id), id));
+      return;
+    }
     if (id === 'judgment') for (const s of ['save', 'witness', 'copy']) seen.add(s);
-    void visit(id);
+    key = id;
+    seen.add(key);
+    stations = tale(seen);
+    destination = place(key);
+    void go();
   }
-  return { begin, update, holding };
+  return {
+    begin,
+    update,
+    frame(dt: number) {
+      stage.frame(dt, player);
+      nearby.frame(dt, player);
+    },
+    get lamp() {
+      return stage.lamp;
+    },
+  };
 }

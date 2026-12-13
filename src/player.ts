@@ -55,6 +55,16 @@ export class Player {
     dom.style.touchAction = 'none';
   }
 
+  private sight = new THREE.Ray();
+  sees(feet: THREE.Vector3) {
+    this.sight.origin.copy(this.pos);
+    this.sight.direction.subVectors(feet, this.pos);
+    this.sight.direction.y += 1.38;
+    const range = this.sight.direction.length();
+    this.sight.direction.normalize();
+    return !this.bvh.raycastFirst(this.sight, THREE.DoubleSide, .04, Math.max(.04, range - .18));
+  }
+
   resetInput() {
     this.keys.clear();
     this.joy.reset();

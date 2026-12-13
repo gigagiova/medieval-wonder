@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Resident } from '../people/resident';
-import { gripPoint, levelGrip, localGrip, localGripAxis } from '../people/grip';
+import { levelGrip, localGrip, localGripAxis } from '../people/grip';
 
 export function cup(bishop: Resident) {
   // Radius and height in mm from the grip. Leave the full width of the
@@ -51,94 +51,96 @@ export function cup(bishop: Resident) {
   };
 }
 
-// The outer women reach across with their palms facing the strand.
-// The woman in the middle already carries the lamp on her right.
-export function yarnHand(i: number): -1 | 1 {
-  return i === 1 ? -1 : 1;
-}
-
-// A continuous tube with its three control points pinched between finger and thumb.
-// Reuse the vertex buffer as the thread sags, tightens and rises with each pull.
-export function yarn(scene: T.Scene, company: Resident[]) {
-  const count = 32,
-    sides = 5,
-    geo = new T.BufferGeometry();
-  const pos = new T.BufferAttribute(new Float32Array((count + 1) * sides * 3), 3);
-  geo.setAttribute('position', pos);
-  const indices: number[] = [];
-  for (let i = 0; i < count * sides; i++) {
-    const j = (i + 1) % sides ? i + 1 : i + 1 - sides;
-    indices.push(i, j, j + sides, i, j + sides, i + sides);
-  }
-  geo.setIndex(indices);
-  const thread = new T.Mesh(
-    geo,
-    new T.MeshStandardMaterial({ color: 0xdd2913, emissive: 0x8c0c04, roughness: 1, side: T.DoubleSide }),
+// A shallow footed bronze incense burner, held upright as the wrist turns.
+export function censer(woman: Resident) {
+  const profile = [
+    [0, -0.076],
+    [0.044, -0.076],
+    [0.041, -0.069],
+    [0.018, -0.061],
+    [0.011, -0.048],
+    [0.011, 0.049],
+    [0.021, 0.055],
+    [0.025, 0.065],
+    [0.06, 0.074],
+    [0.084, 0.098],
+    [0.094, 0.119],
+    [0.097, 0.126],
+    [0.089, 0.126],
+    [0.075, 0.1],
+    [0.041, 0.084],
+    [0, 0.082],
+  ];
+  const bronze = new T.Mesh(
+    new T.LatheGeometry(
+      profile.map(([r, y]) => new T.Vector2(r, y)),
+      24,
+    ),
+    new T.MeshStandardMaterial({ color: 0xb6804c, metalness: 0.44, roughness: 0.56 }),
   );
-  thread.frustumCulled = false;
-  scene.add(thread);
-  const path = Array.from({ length: count + 1 }, () => new T.Vector3());
-  const centre = company[0],
-    hand = centre.rig.bones.LeftHand;
-  const mid = count / 2;
-  const span = (start: number, end: number) => {
-    const a = path[start],
-      b = path[end];
-    const sag = Math.max(0.02, 0.21 - 0.16 * a.distanceTo(b));
-    for (let n = start + 1; n < end; n++) {
-      const f = (n - start) / (end - start);
-      path[n].lerpVectors(a, b, f).y -= 4 * sag * f * (1 - f);
-    }
-  };
-  const tangent = new T.Vector3(),
-    across = new T.Vector3(),
-    normal = new T.Vector3();
-  const ring = Array.from({ length: sides }, (_, s) => {
-    const phase = (s * Math.PI * 2) / sides;
-    return new T.Vector2(0.005 * Math.cos(phase), 0.005 * Math.sin(phase));
-  });
+  const coal = new T.Mesh(
+    new T.IcosahedronGeometry(0.079, 1),
+    new T.MeshStandardMaterial({ color: 0x251711, emissive: 0xb1320b, roughness: 1 }),
+  );
+  coal.scale.y = 0.25;
+  coal.position.y = 0.102;
+  bronze.add(coal);
+  localGrip(woman.handSize, 1, bronze.position);
+  const up = new T.Vector3(0, 1, 0);
+  bronze.quaternion.setFromUnitVectors(up, localGripAxis);
+  woman.rig.bones.LeftHand.add(bronze);
+
+  // A thin curling plume. Offset in world space so the smoke rises
+  // vertically when the hand tilts. No textures or per-frame allocations.
+  const t = { value: 0 };
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(72 * 3), 3));
+  const smoke = new T.Points(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms: { time: t },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+      uniform float time;
+      varying float opacity;
+      void main(){
+        float u=fract(float(gl_VertexID)/72. + time*.31);
+        float a=time*1.75-u*8.;
+        vec4 p=modelMatrix*vec4(0.,.12,0.,1.);
+        p.xyz+=vec3(u*(.08*sin(a)+.14*u),.78*u,.075*u*cos(a*1.5));
+        gl_Position=projectionMatrix*viewMatrix*p;
+        gl_PointSize=clamp((10.+u*51.)/max(.4,gl_Position.w),1.,64.);
+        opacity=.25*smoothstep(0.,.07,u)*pow(1.-u,1.65);
+      }`,
+      fragmentShader: `
+      varying float opacity;
+      void main(){
+        float radial=length(gl_PointCoord-.5);
+        gl_FragColor=vec4(.63,.535,.42,opacity*(1.-smoothstep(.0,.49,radial)));
+      }`,
+    }),
+  );
+  smoke.frustumCulled = false;
+  bronze.add(smoke);
   return {
     tick() {
-      gripPoint(company[1], yarnHand(1), path[0], 'pinch');
-      gripPoint(centre, yarnHand(0), path[mid], 'pinch');
-      gripPoint(company[2], yarnHand(2), path[count], 'pinch');
-      // The far end passes under the curled fingers before crossing to
-      // the third woman. A straight line from the pinch cuts the palm.
-      path[mid + 1].set(-0.055, -0.106, -0.012).multiplyScalar(centre.handSize).applyMatrix4(hand.matrixWorld);
-      path[mid + 2].set(-0.04, -0.098, -0.05).multiplyScalar(centre.handSize).applyMatrix4(hand.matrixWorld);
-      span(0, mid);
-      span(mid + 2, count);
-      for (let n = 0; n <= count; n++) {
-        const v = path[n];
-        // Project the preceding ring's normal onto the next section.
-        // This avoids twisting the wool as it bends down the fingers.
-        tangent.subVectors(path[Math.min(n + 1, count)], path[Math.max(n - 1, 0)]);
-        if (n === 0) normal.set(-tangent.z, 0, tangent.x);
-        across.crossVectors(normal, tangent).normalize();
-        normal.crossVectors(tangent, across).normalize();
-        for (let s = 0; s < sides; s++) {
-          const { x, y } = ring[s];
-          pos.setXYZ(
-            n * sides + s,
-            v.x + x * across.x + y * normal.x,
-            v.y + x * across.y,
-            v.z + x * across.z + y * normal.z,
-          );
-        }
-      }
-      pos.needsUpdate = true;
-      geo.computeVertexNormals();
+      t.value = woman.motion.time;
+      coal.material.emissiveIntensity = 0.45 + 0.13 * Math.sin(t.value * 5.7);
+      levelGrip(woman, 1);
     },
     dispose() {
-      scene.remove(thread);
-      geo.dispose();
-      thread.material.dispose();
+      bronze.removeFromParent();
+      for (const item of [bronze, coal, smoke]) {
+        item.geometry.dispose();
+        item.material.dispose();
+      }
     },
   };
 }
 
 // A single curled membrane, pinched on the right margin by Sabbatius's name.
-export function roll(clerk: Resident, corrected: () => boolean) {
+export function roll(clerk: Resident, corrected?: () => boolean) {
   const sheet = document.createElement('canvas');
   sheet.width = 192;
   sheet.height = 256;
@@ -146,21 +148,38 @@ export function roll(clerk: Resident, corrected: () => boolean) {
   pen.fillStyle = '#d5b57f';
   pen.fillRect(0, 0, 192, 256);
   pen.font = 'italic 12px serif';
-  const entries = [
-    '†  nomina',
-    'Iohannes',
-    'Ursus',
-    'Sabbatius servus Aldonis',
-    'Petrus',
-    'Gundoald',
-    'Felix',
-    'Stephanus',
-    'Leo',
-    'Theodorus',
-    'Vitalis',
-    'Sergius',
-    'Romuald',
-  ];
+  // Court letter with a broken seal, or Paulus's corrected register.
+  const entries = corrected
+    ? [
+        '†  nomina',
+        'Iohannes',
+        'Ursus',
+        'Sabbatius servus Aldonis',
+        'Petrus',
+        'Gundoald',
+        'Felix',
+        'Stephanus',
+        'Leo',
+        'Theodorus',
+        'Vitalis',
+        'Sergius',
+        'Romuald',
+      ]
+    : ['†', '', 'ΤΟΙΣ ΔΩΔΕΚΑ', '', 'ΤΗΙ ΔΕΥΤΕΡΑΙ ΚΩΔΩΝΙ', 'ΠΑΡΑΔΟΤΕ ΤΗΝ', 'ΔΥΤΙΚΗΝ ΠΥΛΗΝ'];
+  if (!corrected) {
+    pen.fillStyle = '#802a19';
+    pen.beginPath();
+    pen.ellipse(123, 204, 21, 19, -0.5, 0, Math.PI * 2);
+    pen.fill();
+    pen.strokeStyle = '#bc663d';
+    pen.lineWidth = 3;
+    pen.beginPath();
+    pen.moveTo(122, 191);
+    pen.lineTo(125, 216);
+    pen.moveTo(114, 200);
+    pen.lineTo(133, 198);
+    pen.stroke();
+  }
   for (const [i, entry] of entries.entries()) {
     pen.fillStyle = i === 0 ? '#932e18' : '#48302a';
     pen.fillText(entry, 20 + Math.sin(i * 4) * 2, 21 + i * 17, 155);
@@ -193,7 +212,7 @@ export function roll(clerk: Resident, corrected: () => boolean) {
   let struck = false;
   return {
     tick() {
-      if (!struck && corrected()) {
+      if (!struck && corrected?.()) {
         struck = true;
         pen.strokeStyle = '#361e18';
         pen.lineWidth = 2;

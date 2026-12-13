@@ -1374,6 +1374,13 @@ export function spawnTownsfolk(scene: THREE.Scene, opts: TownOpts) {
 }
 
 /** Every frame: walk, animate, simulate the nearest cloth, and handle talking. */
+export const sceneCast = new Set<Resident>();
+function onStage(person: Person) {
+  for (const actor of sceneCast) {
+    if ((actor.group.userData.station && actor.group.userData.station === person.group.userData.station) || actor.pos.distanceToSquared(person.pos) < .65 ** 2) return true;
+  }
+  return false;
+}
 export function updateTownsfolk(dt: number, camera: THREE.Camera, player: { pos: THREE.Vector3 }) {
   town?.update(Math.min(dt, 0.1), camera, player.pos);
 }
@@ -1720,14 +1727,14 @@ class Town {
       const p = a.p;
       sphere.center.copy(p.pos).y += 0.9;
       sphere.radius = 1.4;
-      const show = p.dist < (this.o.showDist ?? 60) && frustum.intersectsSphere(sphere)
+      const show = !onStage(p) && p.dist < (this.o.showDist ?? 60) && frustum.intersectsSphere(sphere)
         && (!this.o.visibleFrom || this.o.visibleFrom(cam,p.pos));
       p.setVisible(show);
       if (show && p.dist < npcDebug.simDist) sim.push(a);
     }
     this.interact(camera, player);
     sim.sort((x, y) => x.p.dist - y.p.dist);
-    const simSet = new Set(sim.slice(0, npcDebug.maxSim));
+    const simSet = new Set(sim.slice(0, Math.max(1, npcDebug.maxSim - sceneCast.size)));
     for (const a of this.agents) {
       const p = a.p;
       this.wants(a);
@@ -1801,7 +1808,7 @@ class Town {
     a.talkCycle = 0;
     this.blessing = !!line.bless;
     p.startGesture(this.blessing ? 'bless' : 'talk');
-    murmur(p.name, line.la, p.outfit.sex==='woman');
+    murmur(p.name, line.la, p.outfit.sex==='woman', p.pos);
     this.ui.say(`${p.name} · ${p.title}`, line, questions(p, reply), q => this.speak(a, q, q));
   }
 

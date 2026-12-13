@@ -2,7 +2,7 @@ import { Stage } from './story/stage';
 import { story } from './story/play';
 import { startFrom, tale } from './story/tale';
 import { t, selectLanguage } from './story/copy';
-import { connectVoice } from './story/sound';
+import { connectVoice, followSound } from './story/sound';
 import { session } from './session';
 import { verge } from './vegetation/verge';
 import * as THREE from 'three';
@@ -21,7 +21,8 @@ import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
 import { riverAt } from './benevento/geo';
-import { SITES } from './benevento/sites';
+import { meeting } from './story/marks';
+import { OX_SITE, SITES } from './benevento/sites';
 import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
 import { Player } from './player';
@@ -574,7 +575,7 @@ await progress('Building the lanes about you', 0.9);
 {
   const landing = startFrom(params);
   const named = landing && !params.has('shot')
-    ? getTeleports().find(p=>p.name===tale(new Set(),0)[landing].place)
+    ? getTeleports().find(p=>p.name===(landing==='grove'?OX_SITE.name:tale(new Set())[landing].place))
     : startPoint();
   const at = named ? [named.x, 0, named.z] : params.has('shot') ? params.get('shot')!.split(',').map(Number) : [SPAWN.x, 0, SPAWN.z];
   stream.update(new THREE.Vector3(at[0], 0, at[2]));
@@ -608,14 +609,30 @@ function startSound() {
   if (!audio) { try { audio = new Soundscape(); connectVoice(audio.ctx); } catch { return; } }
   if (audio.ctx.state !== 'running') void audio.ctx.resume().catch(()=>{});
 }
-const stage=new Stage(scene,camera,floorBelow);
+const stage=new Stage(scene,floorBelow);
 let companyReady:Promise<void>|undefined;
+// The shelter is a world encounter. Its occupants know nothing of the quest.
+const shrine = new Stage(scene, floorBelow);
+const hut = getTeleports().find(p=>p.name===OX_SITE.name)!;
+let performersReady = false;
+function prepareCast() {
+  return companyReady ??= castLoaded.then(preparePerformers).then(()=>{ performersReady=true; });
+}
+function updateShrine(dt:number) {
+  const d = Math.hypot(player.pos.x - OX_SITE.x,player.pos.z - OX_SITE.z);
+  if (d > 27) { shrine.clear(); return; }
+  if (!performersReady) { void prepareCast(); return; }
+  if (d < 21 && !shrine.occupied)
+    shrine.direct('grove', 0, {who:'',text:''}, new Set(), meeting(hut,'grove'));
+  shrine.frame(dt,player);
+}
 async function storyTravel(target:Teleport){
-  companyReady??=castLoaded.then(preparePerformers);
   input.loading.hidden=false;
   input.loading.textContent=target.name;
-  await companyReady;
+  await prepareCast();
   await travel(target);
+  // Only the explicit travel shortcut sets a view. Walking here leaves it alone.
+  player.pitch = target.name === 'Tugurium' ? -.19 : -.135;
 }
 const campaign = story(player,getTeleports(),storyTravel,startSound,stage);
 const chapter = startFrom(params);
@@ -798,7 +815,7 @@ let fps = 60;
 let frames = 0;
 function frame() {
   const rawDt = clock.getDelta();
-  if (!params.has('shot') && frames > 1 && input.suspended() && !campaign.holding()) {
+  if (!params.has('shot') && frames > 1 && input.suspended()) {
     requestAnimationFrame(frame);
     return;
   }
@@ -814,18 +831,16 @@ function frame() {
 
   let pt = perfT();
   if (!isReading() && !isReadingSecret()) player.update(dt);
-  if (campaign.holding()) stage.frame(dt);
-  else {
-    guardFall(dt);
-    pushOutOfSecretDoor(player.pos);
-    pushOutOfTownsfolk(player.pos);
-  }
+  guardFall(dt);
+  pushOutOfSecretDoor(player.pos);
+  pushOutOfTownsfolk(player.pos);
   updateLibrary(libCam());
   perfAdd('player', pt); pt = perfT();
-  if (!campaign.holding()) {
-    updateTownsfolk(dt, camera, player);
-    animals?.update(dt,camera);
-  }
+  campaign.frame(dt);
+  updateShrine(dt);
+  updateTownsfolk(dt, camera, player);
+  animals?.update(dt,camera);
+  followSound(player);
   perfAdd('npc', pt); pt = perfT();
 
   const camY = camera.position.y;
@@ -851,6 +866,11 @@ function frame() {
   const isUnder = below >= .5;
   const cand: { l: Lamp; d: number; rank: number }[] = [];
   camera.getWorldDirection(tmpDir);
+  const handLight = shrine.lamp ?? campaign.lamp;
+  if (handLight) {
+    handLight.intensity = .115;
+    cand.push({l:handLight, d:handLight.pos.distanceToSquared(camera.position), rank:0});
+  }
   for (const l of lamps) {
     const weight = l.under ? below : 1-below;
     if (weight <= .001) continue;
@@ -887,7 +907,6 @@ function frame() {
   lantern.intensity += (lt * 9 * (0.9 + 0.1 * noise1(t * 1.3)) - lantern.intensity) * Math.min(1, dt * 8);
   tmp.set(0.35, -0.45 + Math.sin(player.stepPhase * 2) * 0.03 * player.bob, -0.4).applyEuler(camera.rotation);
   lantern.position.copy(camera.position).add(tmp);
-  if(campaign.holding()) stage.light(lantern);
 
   const name = regionName(player.pos);
   if (name !== region) {
@@ -906,11 +925,9 @@ function frame() {
   lightField.update(camera.position, stream.stats.ready, dt);
   cull(isUnder, camLocal);
   perfAdd('cull', pt); pt = perfT();
-  if (!campaign.holding()) {
-    updateSecrets(camera);
-    input.prompts();
-    campaign.update();
-  }
+  updateSecrets(camera);
+  input.prompts();
+  campaign.update(Math.min(.25, rawDt));
   atlas.update();
   if(audio){
     if(lastWaterSample.distanceToSquared(player.pos)>2){
@@ -962,6 +979,7 @@ if (chapter && !params.has('shot')) {
   campaign.begin(chapter);
   // Deep links have no opening user gesture.
   document.addEventListener('pointerdown',startSound,{once:true});
+  document.addEventListener('keydown',startSound,{once:true});
 }
 (window as unknown as { __ready: boolean }).__ready = true;
 // Screenshot tools: tweak the look and draw single frames after a shot has settled.

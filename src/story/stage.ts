@@ -1,21 +1,22 @@
 import * as T from 'three';
 import type { Teleport } from '../world';
 import type { Resident } from '../people/resident';
-import { npcDebug } from '../npc';
+import { sceneCast } from '../npc';
+import type { Player } from '../player';
 import { blocking, type Direction, type Part } from './blocking';
 import { castPart } from './company';
 import type { Line } from './tale';
 import { axes } from './marks';
-import { cup, roll, yarn, yarnHand } from './props';
+import { cup, roll, censer } from './props';
 
 const { sin, cos, exp } = Math;
-const { smoothstep, lerp } = T.MathUtils;
+const { smoothstep } = T.MathUtils;
 type Floor = (x: number, y: number, z: number, depth: number) => number | null;
 type PlayerMark = { p: Resident; part: Part; mark: T.Vector3; entry: number };
 const vec = () => new T.Vector3();
 
-// One camera and one world render. Quiet the ordinary crowd for a take and
-// return the player to the same spot/heading when they leave the scene.
+// Actors live at fixed world marks. The player owns the camera, even while
+// listening, making a decision or inspecting a piece of evidence.
 export class Stage {
   private company: PlayerMark[] = [];
   private props: { tick(): void; dispose(): void }[] = [];
@@ -29,11 +30,8 @@ export class Stage {
   private axis = axes(0);
   private yaw = 0;
   private centre = vec();
-  private eye = vec();
-  private aim = vec();
+  engaged = false;
   private scratch = vec();
-  private lens = 1;
-  private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private signal = 0;
   private answered = -10;
   private advance = 0;
@@ -42,17 +40,22 @@ export class Stage {
     this.answered = this.elapsed;
   }
   private floor = 0;
-  private river = false;
+  private rite = false;
   private saved = false;
   constructor(
     private scene: T.Scene,
-    private camera: T.PerspectiveCamera,
     private below: Floor,
   ) {}
+  neighbours() {
+    return new Stage(this.scene, this.below);
+  }
   private ground = (x: number, z: number) => this.below(x, this.floor + 1.05, z, 2.5) ?? this.floor;
   private strike() {
     for (const prop of this.props) prop.dispose();
-    for (const { p } of this.company) p.dispose();
+    for (const { p } of this.company) {
+      sceneCast.delete(p);
+      p.dispose();
+    }
     this.company = [];
     this.props = [];
   }
@@ -60,9 +63,42 @@ export class Stage {
     if (!this.signature) return;
     this.strike();
     this.signature = '';
-    for (const p of npcDebug.people) p.group.visible = p.visible;
-    this.camera.zoom = 1;
-    this.camera.clearViewOffset();
+  }
+  get occupied() {
+    return !!this.company.length;
+  }
+  get speaker() {
+    return this.company[this.take.focus].p.pos;
+  }
+  get anchor() {
+    return this.centre;
+  }
+  get lamp() {
+    return this.company.find((c) => c.p.lamp)?.p.lamp;
+  }
+  listen() {
+    this.elapsed = 0;
+    this.company[this.take.focus].p.motion.startLine();
+  }
+  proximity(player: Player) {
+    let distance = Infinity;
+    for (const { p } of this.company) {
+      const dx = p.pos.x - player.pos.x,
+        dz = p.pos.z - player.pos.z;
+      const dy = p.pos.y + 1.5 - player.pos.y;
+      if (Math.abs(dy) < 2.5) distance = Math.min(distance, Math.hypot(dx, dz, dy));
+    }
+    return distance;
+  }
+  facing(player: Player) {
+    return this.company.some(({ p }) => {
+      const dx = player.pos.x - p.pos.x,
+        dz = player.pos.z - p.pos.z;
+      return dx * sin(player.yaw) + dz * cos(player.yaw) > Math.hypot(dx, dz) * 0.58;
+    });
+  }
+  inSight(player: Player) {
+    return this.company.some(({ p }) => player.sees(p.pos));
   }
   direct(key: string, i: number, line: Line, seen: ReadonlySet<string>, target: Teleport) {
     this.key = key;
@@ -79,35 +115,70 @@ export class Stage {
       this.strike();
       this.signature = signature;
       this.time = 0;
-      this.river = take.roles[0] === 'lamp';
+      this.rite = take.roles[0] === 'lamp';
       this.yaw = target.yaw;
       this.axis = axes(this.yaw);
       const { front, right } = this.axis;
       this.floor = target.y - 1.65;
       this.centre.set(target.x, this.floor, target.z).addScaledVector(front, -2.35);
-      this.floor = this.centre.y = this.river ? this.floor - 0.23 : this.ground(this.centre.x, this.centre.z);
-      // Two-person exchanges play across the frame. The chorus stands in
-      // a shallow arc. Keep the downstage path clear for the entrance.
+      this.floor = this.centre.y = this.rite ? this.floor : this.ground(this.centre.x, this.centre.z);
+      // The men face across the roll. The women flank the carving
+      // at head, back and tail. Keep the bowls and entrance clear.
       const pair = take.roles.length === 2,
         theatre = key === 'theatre';
       for (const [n, part] of take.roles.entries()) {
-        const side = pair ? (n === 0 ? 0.34 : -0.48) : n === 0 ? 0 : n === 1 ? -0.81 : 0.81;
-        const depth = n === 0 ? 0 : this.river ? -0.15 : theatre ? -0.09 : pair ? -0.42 : -0.52;
+        const side = this.rite
+          ? [1.76, -0.39, -1.64][n]
+          : part === 'menas'
+            ? 0.86
+            : part === 'child'
+              ? -0.82
+              : part === 'attendant'
+                ? -0.88
+                : part === 'natan' && pair
+                  ? 0.71
+                  : part === 'paulus' && pair
+                    ? -0.65
+                    : pair
+                      ? n === 0
+                        ? 0.34
+                        : -0.48
+                      : n === 0
+                        ? 0
+                        : n === 1
+                          ? -0.81
+                          : 0.81;
+        const depth = this.rite
+          ? [0.36, -0.67, 0.76][n]
+          : part === 'attendant'
+            ? 0.28
+            : part === 'paulus' && pair
+              ? -0.29
+              : n === 0
+                ? 0
+                : theatre
+                  ? -0.09
+                  : pair
+                    ? -0.42
+                    : -0.52;
         const mark = this.centre.clone().addScaledVector(right, side).addScaledVector(front, depth);
-        if (!this.river) mark.y = this.ground(mark.x, mark.z);
+        mark.y = this.ground(mark.x, mark.z);
         const p = castPart(this.scene, part);
         p.motion.direction = { open: 0, reach: 0, lift: 0, bow: 0, hand: 0, grip: 0 };
+        sceneCast.add(p);
+        p.pos.copy(mark);
+        p.group.position.copy(mark);
         const entry =
           part === 'natan' && key === 'roll'
-            ? 0.72
+            ? 0.26
             : part === 'aldo' && key === 'crossing'
               ? 2.35
               : part === 'leo' && key === 'arch'
                 ? 1.4
                 : part === 'duke' && key === 'summons'
-                  ? 0.48
+                  ? 0
                   : part === 'attendant'
-                    ? 0.55
+                    ? 0.78
                     : part === 'wido' && key === 'baths'
                       ? 0.68
                       : 0;
@@ -115,19 +186,13 @@ export class Stage {
         this.company.push({ p, part, mark, entry });
         if (part === 'paulus' && target.name === 'Forum') this.props.push(roll(p, () => this.key !== 'roll'));
         if (part === 'bishop') this.props.push(cup(p));
+        if (this.rite && n === 2) this.props.push(censer(p));
+        if (part === 'duke' && pair) this.props.push(roll(p));
       }
-      if (this.river)
-        this.props.push(
-          yarn(
-            this.scene,
-            this.company.map((c) => c.p),
-          ),
-        );
     }
-    this.company[take.focus].p.motion.startLine();
   }
 
-  private perform(c: PlayerMark, n: number, dt: number) {
+  private perform(c: PlayerMark, n: number, dt: number, player: Player) {
     const { p, part, mark, entry } = c,
       { front, right } = this.axis;
     const { focus } = this.take,
@@ -136,12 +201,14 @@ export class Stage {
     const t = this.time,
       u = this.elapsed,
       beat = this.beat;
-    const speak = solo && !!this.line.who && u < Math.max(2.8, this.line.text.length * 0.058);
+    const argument = key === 'roll' && !this.line.choices;
+    const waiting = !this.engaged;
+    const speak = !waiting && solo && !!this.line.who && u < Math.max(2.8, this.line.text.length * 0.058);
     const stepTime = 0.55 + entry * 0.83;
     const walk = entry * (1 - smoothstep(t, 0, stepTime));
     const panic = key === 'crossing' && beat > 0;
-    const run = part === 'galla' && (this.line.task === 'run' || beat === 4);
-    const exit = part === 'girl' ? 0.94 * smoothstep(t, 0.74, 3) : 0;
+    const run = !waiting && part === 'galla' && (this.line.task === 'run' || beat === 4);
+    const exit = part === 'girl' && !waiting ? 0.94 * (beat > 0 ? 1 : smoothstep(u, 0.74, 3)) : 0;
     const retreat = part === 'wido' && panic ? (beat === 1 ? 0.86 * smoothstep(u, 0, 1.32) : 0.86) : 0;
     const old = this.scratch.copy(p.pos);
     p.pos
@@ -152,42 +219,46 @@ export class Stage {
       const steps = beat === 4 ? 3 : this.advance;
       p.pos.addScaledVector(front, steps * 0.64).addScaledVector(right, -steps * 0.09);
     }
-    if (!this.river && (entry || retreat || run || exit)) p.pos.y = this.ground(p.pos.x, p.pos.z);
-    p.speed = t <= dt ? 0 : Math.min(1.6, p.pos.distanceTo(old) / dt);
-    const turn =
-      key === 'roll' && !this.line.choices
-        ? part === 'natan'
-          ? -0.84
-          : 0.86
-        : exit > 0
-          ? -2.66
-          : run
-            ? -0.14
-            : part === 'wido' && key === 'baths' && beat === 0
-              ? 1.65 * (1 - smoothstep(t, 0.15, 1.15))
-              : key === 'theatre'
-                ? n === 0
-                  ? -1.08
-                  : 1.04
-                : this.river
-                  ? n === 1
-                    ? 0.63
-                    : n === 2
-                      ? -0.56
-                      : 0
-                  : retreat
-                    ? 2.75
-                    : n === 1
-                      ? solo
-                        ? 0.24
-                        : 0.78
-                      : n === 2
-                        ? -0.7
-                        : solo
-                          ? beat % 2
-                            ? 0.16
-                            : -0.18
-                          : -0.57;
+    if (!this.rite && (entry || retreat || run || exit)) p.pos.y = this.ground(p.pos.x, p.pos.z);
+    p.speed = t <= dt || !dt ? 0 : Math.min(1.6, p.pos.distanceTo(old) / dt);
+    const addresses =
+      !waiting && solo && !argument && key !== 'theatre' && (part !== 'duke' || beat > 0 || key !== 'summons');
+    const angle = Math.atan2(player.pos.x - p.pos.x, player.pos.z - p.pos.z);
+    const turn = addresses
+      ? angle - this.yaw
+      : part === 'attendant'
+        ? 1.85
+        : part === 'duke' && (waiting || (key === 'summons' && beat === 0))
+          ? -1.13
+          : argument
+            ? part === 'natan'
+              ? -1.52
+              : 1.27
+            : exit > 0
+              ? -2.66
+              : run
+                ? -0.14
+                : part === 'wido' && key === 'baths' && beat === 0
+                  ? 1.65 * (1 - smoothstep(t, 0.15, 1.15))
+                  : key === 'theatre'
+                    ? n === 0
+                      ? -1.08
+                      : 1.04
+                    : this.rite
+                      ? [-1.68, 0.21, 1.84][n] + 0.06 * sin(t * 0.41 + n)
+                      : retreat
+                        ? 2.75
+                        : n === 1
+                          ? solo
+                            ? 0.24
+                            : 0.78
+                          : n === 2
+                            ? -0.7
+                            : solo
+                              ? beat % 2
+                                ? 0.16
+                                : -0.18
+                              : -0.57;
     const delta = this.yaw + turn - p.yaw;
     p.yaw += Math.atan2(sin(delta), cos(delta)) * (1 - exp(-dt * 3.5));
     const kneel =
@@ -196,7 +267,7 @@ export class Stage {
       (key === 'gallery' && n > 0) ||
       (key === 'catch' && n === 0) ||
       (part === 'child' && key === 'gold' && beat === 0);
-    const gesture = solo && ['natan', 'duke', 'guard', 'abbess', 'maurus', 'priest', 'sesuald'].includes(part);
+    const gesture = solo && ['abbess', 'priest'].includes(part);
     const pose = p.want;
     pose.walk = Math.min(1, p.speed * 1.3);
     pose.kneel = kneel ? 1 : 0;
@@ -208,7 +279,11 @@ export class Stage {
     // listening stance. The hand holding a lamp stays under the carry rig.
     const e = p.motion.direction!;
     const reaction = smoothstep(u - this.answered, 0, 0.2) * (1 - smoothstep(u - this.answered, 0.24, 0.8));
-    const accent = this.line.task ? reaction : smoothstep(u, 0.08, 0.88) * (1 - smoothstep(u, 1.7, 3.5));
+    const accent = waiting
+      ? 0
+      : this.line.task
+        ? reaction
+        : smoothstep(u, 0.08, 0.88) * (1 - smoothstep(u, 1.7, 3.5));
     const hush = part === 'maurus' || part === 'priest' || part === 'abbess';
     const distress = panic || (part === 'sesuald' && beat === 2);
     // Concern lingers after the speaking gesture. In the cloister the
@@ -218,21 +293,20 @@ export class Stage {
     if (key === 'gallery') e.tension = kneel ? 0.8 : 0.36;
     if (key === 'crossing' || key === 'catch') e.tension = panic || kneel ? 1 : 0.54;
     if (key === 'refuge') e.tension = this.saved && beat > 0 ? -0.24 : 0.77;
-    if (this.river) e.tension = solo ? 0.45 : 0.27;
-    const draw = 0.5 + 0.5 * sin(t * 1.68 - n * 1.31);
-    e.hand = this.river ? yarnHand(n) : part === 'bishop' ? 1 : distress ? 0 : beat % 2 ? 1 : -1;
-    e.lift = this.river ? 0.88 + 0.12 * draw : part === 'bishop' ? 1 : distress ? 0.85 : hush ? 0.58 * accent : 0;
-    e.open = this.river ? 0.29 + 0.46 * draw : distress ? 0.68 * accent : gesture ? 0.33 * accent : 0;
-    e.reach = this.river
-      ? 0.27 + 0.7 * draw
-      : part === 'bishop'
+    const draw = 0.5 + 0.5 * sin(t * (0.48 + n * 0.081) + n * 1.9);
+
+    e.hand = part === 'bishop' ? 1 : distress ? 0 : beat % 2 ? 1 : -1;
+    e.lift = part === 'bishop' ? 1 : distress ? 0.85 : hush ? 0.58 * accent : 0;
+    e.open = distress ? 0.68 * accent : gesture ? 0.33 * accent : 0;
+    e.reach =
+      part === 'bishop'
         ? 0.35
         : distress
           ? 0.85 * accent
           : key === 'warrant' || key === 'quiet' || part === 'smith' || key === 'save'
             ? 0.85 * accent
             : 0;
-    e.grip = this.river || part === 'bishop' ? 1 : 0;
+    e.grip = part === 'bishop' ? 1 : 0;
     e.bow =
       key === 'catch' && solo
         ? 0.24
@@ -241,6 +315,21 @@ export class Stage {
           : solo
             ? 0.066 * accent
             : 0;
+    if (this.rite) {
+      // Hold a shallow incense burner level. The other women face the
+      // statue and the offering independently of the player's position.
+      e.hand = 1;
+      e.bow = n === 0 ? 0.11 * draw : 0.06 + 0.18 * (1 - draw);
+      e.tension = 0.1;
+      if (n === 2) {
+        e.lift = e.grip = 1;
+        e.reach = 0.18 + 0.36 * draw;
+      } else if (n === 1) {
+        e.open = 0.24 * draw;
+        e.lift = 0.16 + 0.61 * draw;
+        e.reach = 0.08 + 0.21 * draw;
+      }
+    }
     if (key === 'roll' && solo) {
       e.reach = accent * (part === 'natan' ? 0.83 : 0.42);
       e.open = accent * (this.line.choices ? 0.8 : 0.4);
@@ -262,14 +351,32 @@ export class Stage {
         e.open = 0.58 * accent;
       }
     }
-    // They argue face to face until Paulus appeals to the player for a signature.
-    const argument = key === 'roll' && !this.line.choices;
+    const studying = part === 'duke' && key === 'summons' && (waiting || beat === 0 || beat === 3);
+    if (part === 'duke' && this.company.length === 2) {
+      e.hand = e.grip = e.lift = 1;
+      e.reach = beat === 3 ? 0.65 : studying ? 0.34 + 0.04 * sin(t * 1.45) : 0.19;
+      e.open = 0;
+      if (studying) e.bow = 0.17;
+    }
+    if (part === 'natan' && argument && beat === 0 && !waiting) {
+      e.hand = -1;
+      e.reach = 0.84 * accent;
+      e.lift = 0.62 * accent;
+    }
+
     const partner = key === 'theatre' || argument ? 1 - n : focus;
     const eye = this.scratch;
-    // The spinners glance at the lamp bearer in turn. Everyone else
-    // follows the speaker through entrances, changes of height and exits.
-    const listening = !this.river || (n === 1 ? draw > 0.64 : draw < 0.28);
-    if (partner !== n && listening) {
+    if (this.rite && !addresses) {
+      eye.copy(this.centre);
+      eye.y += 0.81 + 0.33 * draw;
+    } else if (studying || (part === 'paulus' && argument && (waiting || (beat < 2 && u < 1.6)))) {
+      eye.copy(p.pos);
+      eye.y += 1.01;
+      eye.x += sin(p.yaw) * 0.5;
+      eye.z += cos(p.yaw) * 0.5;
+    } else if (addresses) {
+      eye.copy(player.pos);
+    } else if (partner !== n) {
       const other = this.company[partner];
       eye.copy(t <= dt ? other.mark : other.p.pos);
       eye.y += other.p.scale * other.p.rig.eyeLevel(other.p.motion.weights.kneel);
@@ -282,77 +389,26 @@ export class Stage {
     }
     // Listeners share the close shot. Switching to street detail between
     // lines removes their expression keys and freezes the eyes mid-glance.
-    p.dist = solo ? 1 : 3;
-    p.simulate = solo || this.river;
-    p.animate(dt, 1, eye, this.river ? undefined : this.ground);
+    p.dist = player.pos.distanceTo(p.pos);
+    p.simulate = p.dist < 6 && (solo || this.rite);
+    p.animate(dt, p.dist > 10 ? 3 : 1, eye, this.rite ? undefined : this.ground);
     p.carry(dt);
   }
-  frame(dt: number) {
+  frame(dt: number, player: Player) {
     if (!this.company.length) return;
-    dt = Math.max(dt, 0.001);
     this.time += dt;
-    this.elapsed += dt;
+    if (this.engaged) this.elapsed += dt;
     if (this.line.task === 'run') this.advance = Math.min(this.signal, this.advance + dt * 2.54);
-    // The player and the townsfolk retain their own independent transforms.
-    for (const p of npcDebug.people) if (p.group.visible) p.group.visible = false;
-    this.company.forEach((c, n) => this.perform(c, n, dt));
+    this.company.forEach((c, n) => this.perform(c, n, dt, player));
     for (const prop of this.props) prop.tick();
-    const { right, front } = this.axis,
-      cam = this.camera,
-      { wide, focus } = this.take;
-    const actor = this.company[focus].p;
-    const portrait = cam.aspect <= 1;
-    const run = this.line.task === 'run';
-    const runningGirl = this.key === 'siege' && this.beat === 4;
-    const multi = this.company.length > 1;
-    const reduced = this.reduced.matches;
-    const t = reduced ? 0 : this.elapsed;
-    const sweep = sin(0.42 * t) * 0.12,
-      push = 1 - exp(-t * 0.46);
-    const debate = this.key === 'roll' && !this.line.choices;
-    const theatre = this.key === 'theatre';
-    const side = theatre || debate ? (focus === 0 ? -1 : 1) : this.beat % 2 ? 1 : -1;
-    const cut = this.time <= dt || this.elapsed <= dt;
-    const ease = cut || reduced ? 1 : 1 - exp(-dt * 6);
-    const close = theatre ? 1.44 : this.beat % 2 ? 1.12 : 0.93;
-    const span = run ? 1.89 : wide ? (multi ? 2.29 : 1.93) : close;
-    const width = run
-      ? 1.3
-      : wide
-        ? (this.company.length === 3 ? 2.48 : multi ? 1.74 : 1.08) * (portrait ? 1 : 1.61)
-        : theatre
-          ? 1.04
-          : 0.81;
-    this.lens = lerp(this.lens, Math.max(span, width / cam.aspect) * (1 - 0.068 * push), ease);
-    const point = this.scratch.copy(wide && multi && !run ? this.centre : actor.pos);
-    const h = actor.scale * actor.rig.eyeLevel(actor.motion.weights.kneel);
-    point.y += run ? h - 0.33 : wide ? (multi ? 1.18 : h - 0.32) : h - 0.176;
-    this.aim.lerp(point, ease);
-    point
-      .copy(this.centre)
-      .addScaledVector(right, (wide ? 0.08 : side * (debate ? 1.32 : theatre ? 0.96 : 0.39)) + sweep)
-      .addScaledVector(front, 2.35 - 0.16 * push);
-    if (run || runningGirl) {
-      const distance = runningGirl ? 3 : this.advance;
-      point.addScaledVector(front, distance * 0.64).addScaledVector(right, -0.89 - distance * 0.09);
+    for (const { p } of this.company) {
+      const dx = player.pos.x - p.pos.x,
+        dz = player.pos.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.65 && Math.abs(player.pos.y - p.pos.y - 1.5) < 1.55) {
+        player.pos.x = p.pos.x + 0.65 * (d ? dx / d : this.axis.front.x);
+        player.pos.z = p.pos.z + 0.65 * (d ? dz / d : this.axis.front.z);
+      }
     }
-    point.y += wide ? 1.2 : h - 0.045 + 0.045 * side;
-    this.eye.lerp(point, ease);
-    cam.position.copy(this.eye);
-    cam.lookAt(this.aim);
-    // Shift the optical centre for subtitles without distorting the actors.
-    cam.zoom = (2 * Math.tan((cam.fov * Math.PI) / 360) * this.eye.distanceTo(this.aim)) / this.lens;
-    cam.setViewOffset(cam.aspect, 1, portrait ? 0 : -cam.aspect * 0.198, portrait ? 0.185 : 0.022, cam.aspect, 1);
-    cam.updateMatrixWorld();
-  }
-  light(light: T.PointLight) {
-    const { front, right } = this.axis;
-    light.position
-      .copy(this.centre)
-      .addScaledVector(front, 1.13)
-      .addScaledVector(right, this.river ? -0.32 : -0.86);
-    if (this.line.task === 'wax') light.position.addScaledVector(right, this.signal * 1.92);
-    light.position.y += this.river ? 1.04 : 1.65;
-    light.intensity = (this.river ? 3.3 : 5.6) * (0.98 + 0.035 * sin(this.time * 9) + 0.02 * cos(this.time * 17));
   }
 }
