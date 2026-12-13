@@ -4,6 +4,22 @@ import type { Tales } from './types';
 // The widow's scrap is the same Psalm 145:9 preserved in benevento/lore.ts.
 // Directions follow the roads in sites.ts and the yards in farmsteads.ts.
 export const households: Tales = {
+  'triggioPot.0': [
+    {ask:'Where do you sleep?', la:'Sub tegulis, omnes in uno cubiculo. In altero malva crescit.',
+      en:'All of us in the one room with a roof. I grow mallows in the other.',
+      next:[{ask:'And when it rains?', la:'Ollam sub tecto pono. Heri filius meus in eam incidit.',
+        en:'I put a pot under the drip. Last night my son stepped in it.'}]},
+    {ask:'Who else lives here?', la:'Felix figulus ad bivium habitat. Inde usque ad theatrum duos tantum focos vidi.',
+      en:'Felix the potter lives down at the fork. Between there and the theatre I’ve only seen two fires.'},
+  ],
+  'triggioRoof.0': [
+    {ask:'Will any tile do?', la:'Curvum volo, quo duas tegulas iungam. Vides hanc rimam?',
+      en:'I need a curved one to cover the join between two flat ones. See that crack?',
+      next:[{ask:'How can you tell in this light?',la:'Percute. Audis? Fissa non cantat.',
+        en:'Tap it. Hear that? A cracked tile won’t sing.'}]},
+    {ask:'Who keeps this way clear?',la:'Nos ipsi. Si lapides relinquo, asinus cum vasis transire non potest.',
+      en:'We do. If I leave stones in the lane, my donkey can’t get through with the pots.'},
+  ],
   agricola: [
     {
       ask: 'How do you choose seed?',

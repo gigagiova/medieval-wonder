@@ -1238,3 +1238,22 @@ heating installations near the baths. These conjectural footprints and
 the footpaths between them are a visual interpretation of abandonment
 and reuse. They carry no implication of an excavated street or an
 attested number of buildings. The survey and the early circuit are unchanged.
+
+## Lower Triggio before the Civitas Nova
+
+**Attested in broad outline.** Medieval Benevento inherited much of the Roman
+street network. People reused parts of the theatre as housing. Arechis II
+enclosed the theatre and nearby baths later in the eighth century.
+The sequence matters. Neither the later circuit nor settlement after 1000
+describes the lower town in 700.
+
+**Inference.** Walkable routes through broken courtyard houses link the
+Sacramento fork, the theatre and the ground below the San Modesto site.
+Today's streets provide possible lines of continuity. Individual lanes
+and plots cannot be dated to 700 from their modern shape.
+
+**Scenario.** One bay has been repaired in 16 of 32 additional courtyard
+houses. The remaining houses and 34 low foundations are open to the sky.
+This tests a dispersed community living among ruins. No count of inhabitants
+or occupied properties in 700 was found. Livia and Felix are fictional.
+See [Triggio](TRIGGIO.md) for the evidence, street sources and checks.

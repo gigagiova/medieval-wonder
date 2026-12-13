@@ -1,40 +1,22 @@
+import { gap, protect as protectPath } from './west-fit';
 // Generate a deterministic, auditable set of lost-building envelopes once,
 // off-device. The angles of the fronts come from the lanes, not a city grid.
 import {writeFileSync} from 'node:fs';
 import {ROADS, SITES} from '../src/benevento/sites';
 import {WALL700, RIVERS, inPoly, baseHeight, type P2} from '../src/benevento/geo';
-import {westPaths, type WestSite} from '../src/benevento/west-plan';
+import {westPaths, westernRows, type WestSite} from '../src/benevento/west-plan';
 import {rng} from '../src/builder';
 
 const random=rng(700057), range=(a:number,b:number)=>a+(b-a)*random();
 const sites:WestSite[]=[];
 type Box=Pick<WestSite,'x'|'z'|'w'|'d'|'ry'>;
-const axis=(a:Box)=>[[Math.cos(a.ry),-Math.sin(a.ry)],[Math.sin(a.ry),Math.cos(a.ry)]];
-function gap(a:Box,b:Box){
-  const bound=(a.w+a.d+b.w+b.d)*.5+2;
-  if(Math.abs(a.x-b.x)>bound || Math.abs(a.z-b.z)>bound)return Infinity;
-  const A=axis(a),B=axis(b);
-  return Math.max(...[...A,...B].map(([u,v])=>{
-    const projection=(r:Box,axes:number[][])=>.5*(r.w*Math.abs(u*axes[0][0]+v*axes[0][1])+r.d*Math.abs(u*axes[1][0]+v*axes[1][1]));
-    return Math.abs((a.x-b.x)*u+(a.z-b.z)*v)-projection(a,A)-projection(b,B);
-  }));
-}
 const barriers:Box[]=[];
-function protect(path:P2[],padding:number){
-  for(let i=1;i<path.length;i++) {
-    const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
-    const n=Math.ceil(Math.hypot(dx,dz)/18);
-    for(let j=0;j<n;j++){
-      const t=(j+.5)/n;
-      barriers.push({x:x+dx*t,z:z+dz*t,w:Math.hypot(dx,dz)/n+2*padding,d:2*padding,ry:Math.atan2(-dz,dx)});
-    }
-  }
-}
+const protect=(path:P2[],pad:number)=>protectPath(barriers,path,pad);
 for(const r of ROADS)protect(r.pts,r.w/2+2.1);
 // Preserve the random sequence for the original rows of lots, including
 // speculative frontages that die at the later curtain. Only the paths
 // in west-plan are actually walked or painted. Clip to these after packing.
-const paths=westPaths.slice();
+const paths=westernRows.slice();
 paths.splice(8,0,[[-390,-310],[-405,-269],[-413,-234],[-405,-209],[-397,-176]]);
 paths.splice(13,0,[[-405,-269],[-378,-255],[-358,-227],[-370,-199],[-382,-162]]);
 paths[9]=[[-489,-372],[-494,-387],...paths[9].slice(3)];
@@ -120,7 +102,7 @@ row([[-613,-441],[-579,-431],[-544,-419],[-516,-409]],1,1.9,.1,C);
 // A narrow dogleg beside an existing shop proved impassable. Omit
 // intrusions into the new verge without reshuffling the rest of the city.
 barriers.length=0;
-for(const path of westPaths)protect(path,1.76);
+for(const path of [...westernRows, ...westPaths])protect(path,1.76);
 for(let i=sites.length-1;i>=0;i--)if(barriers.some(k=>gap(sites[i],k)<0))sites.splice(i,1);
 console.log(Object.fromEntries(['arena','house','thermal','gallery','trace'].map(k=>[k,sites.filter(p=>p.kind===k).length])),sites.length);
 const packed=sites.map(({kind,x,z,ry,w,d,seed})=>[kind,+x.toFixed(2),+z.toFixed(2),+ry.toFixed(4),+w.toFixed(2),+d.toFixed(2),seed]);

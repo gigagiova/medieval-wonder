@@ -1,13 +1,17 @@
+import { triggioPaths } from './triggio';
+
 /** Oriented envelope for a lost building. Local +v faces the lane. */
 export interface WestSite {
   x:number; z:number; ry:number; w:number; d:number; seed:number;
   kind:'arena'|'thermal'|'gallery'|'house'|'trace';
+  /** A family has repaired one bay of a lower Triggio courtyard. */
+  inhabited?: boolean;
   ivy?: {u:number;v:number;nx:number;nz:number;h:number;width:number}[];
 }
 
 // Inferred footpaths through the abandoned fabric, never registered roads.
 // Leave a fork below the gallery and a winding circuit round the arena.
-export const westPaths: [number,number][][] = [
+export const westernRows: [number,number][][] = [
   [[-520,-347],[-529,-323],[-539,-292],[-536,-266],[-521,-236],[-518,-209],[-530,-177],[-552,-153],[-590,-143],[-626,-151],[-652,-175],[-666,-212],[-656,-250],[-633,-274],[-601,-286],[-565,-284],[-539,-292]],
   [[-700,-184],[-682,-194],[-666,-212]],
   [[-590,-143],[-595,-115],[-609,-89],[-603,-67],[-600,-48]],
@@ -22,3 +26,7 @@ export const westPaths: [number,number][][] = [
   [[-601,-286],[-594,-308],[-590,-326],[-582,-356],[-574,-377]],
   [[-300,-30],[-324,-16],[-355,-13],[-396,-15],[-414,-45]],
 ];
+
+// Row 7 supplied the western lots around the theatre. The lower lanes
+// now join its western end and replace the old shortcut across the yards.
+export const westPaths = [...westernRows.filter((_,i)=>i!==7), ...triggioPaths];

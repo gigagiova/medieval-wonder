@@ -297,7 +297,7 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     ctx.save();ctx.translate(...P(p.x,p.z));ctx.rotate(-p.ry);ctx.scale(k,k);
     const u=p.w/2-1.21,v=p.d/2-1.21,mark=seeded(p.seed);
     const trace=p.kind==='trace',hand=mark()<.5?-1:1;
-    const roof=p.kind==='house' && mark()<.46;
+    const roof=p.kind==='house' && (p.inhabited ?? mark()<.46);
     ctx.scale(hand,1);
     const line=(...points:number[])=>{
       ctx.beginPath();ctx.moveTo(points[0],points[1]);
@@ -305,8 +305,7 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
       ctx.stroke();
     };
     // Faint wash in the excavated hollow and short, discontinuous strokes
-    // for the masonry. The eight fire sites and other patched bays share
-    // the same roll of the dice for a surviving roof as the worker.
+    // for the masonry. Use the worker’s occupancy decision for each patched bay.
     ctx.fillStyle=trace?'#9a733628':'#8e63352e';
     ctx.beginPath();ctx.moveTo(-u,v*.77);ctx.lineTo(-u,-v*.65);
     ctx.quadraticCurveTo(-u,-v,u*.4,-v);ctx.lineTo(u,v*(mark()-.2));
@@ -728,6 +727,7 @@ const places: Record<string,string> = {
   'Casa Leonis':'Leo’s farm below Porta Rufina',
   'Nux Sacra':'The legendary walnut · Examine the stump',
   'Textrina':'Weaving rooms · Vera works at the southern loom',
+  'Triggio':'The lower lanes · Houses among the ruins',
   'Trescene':'Lombard quarter · Passage above the public lane',
   'Ad Caballum':'The old horse and a double-domed church',
   'Hortus Curtis':'Fortified court and orchard',

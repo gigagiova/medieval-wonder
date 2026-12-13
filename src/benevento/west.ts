@@ -1,3 +1,5 @@
+import lowerCourts from './triggio-sites.json';
+import { descent, lowerLane } from './triggio';
 import rows from './west-sites.json';
 import { westPaths, type WestSite } from './west-plan';
 
@@ -5,6 +7,10 @@ import { westPaths, type WestSite } from './west-plan';
  * reservations and inked plan. The offline packing test lives in tools/. */
 export const westSites:WestSite[] = (rows as [WestSite['kind'],number,number,number,number,number,number][])
   .map(([kind,x,z,ry,w,d,seed])=>({kind,x,z,ry,w,d,seed}));
+
+type CourtRow = [WestSite['kind'],number,number,number,number,number,number,boolean];
+for(const [kind,x,z,ry,w,d,seed,inhabited] of lowerCourts as CourtRow[])
+  westSites.push({kind,x,z,ry,w,d,seed,inhabited});
 
 // Index the ruins and the paths through them in 16 m cells. No per-tree
 // scans of the district, no extra texture to look up for the renderer.
@@ -23,7 +29,7 @@ function insert(map:typeof index,p:WestSite){
 for(const p of westSites)insert(index,p);
 for(const path of westPaths)for(let i=1;i<path.length;i++){
   const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
-  insert(tracks,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:3.25,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
+  insert(tracks,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:path===descent||path===lowerLane?4.5:3.25,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
 }
 function inside(map:typeof index,x:number,z:number,pad:number){
   const list=map.get(cell(x,z));
@@ -36,6 +42,12 @@ function inside(map:typeof index,x:number,z:number,pad:number){
 }
 export function westClearance(x:number,z:number,pad=0){
   return inside(index,x,z,pad)||inside(tracks,x,z,pad);
+}
+
+// Scrub can take root in a ruined threshold but must clear the full
+// tread. Using the yard inset on both left thorn bushes in the street.
+export function westUnderstory(x:number,z:number){
+  return inside(index,x,z,-1.38)||inside(tracks,x,z,.07);
 }
 
 // Existing winter scrub, now denser on the verges of the former yards.
@@ -66,12 +78,17 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
   }
   for(const path of westPaths)for(let i=1;i<path.length;i++){
     const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z,L=Math.hypot(dx,dz);
+    // The two through routes get a broader wheel-worn bed. Keep the
+    // light, discontinuous tread in gardens and between the buildings.
+    const main=path===descent || path===lowerLane, span=main?2:1;
     for(let t=0;t<L;t+=.4){
       const drift=.32*Math.sin(t*.53+x)*Math.sin(Math.PI*t/L);
       const px=x+(t*dx-drift*dz)/L,pz=z+(t*dz+drift*dx)/L;
-      for(let j=Math.floor(pz)-1;j<=Math.floor(pz)+1;j++)for(let k=Math.floor(px)-1;k<=Math.floor(px)+1;k++){
+      for(let j=Math.floor(pz)-span;j<=Math.floor(pz)+span;j++)for(let k=Math.floor(px)-span;k<=Math.floor(px)+span;k++){
         const o=((j-T.z0)*T.w+k-T.x0)*4, dist=Math.hypot(k+.5-px,j+.5-pz);
-        const wear=Math.max(0,Math.min(1,1.55-dist))*(.76+.22*Math.sin(.34*t+x));
+        const wear=main ? Math.max(0,Math.min(1,2.42-dist))*(.91+.085*Math.sin(.25*t+x))
+          : Math.max(0,Math.min(1,1.55-dist))*(.76+.22*Math.sin(.34*t+x));
+        if(main && wear===0)continue;
         data[o+1]=Math.max(data[o+1],Math.round(231*wear));
         data[o+2]=Math.min(data[o+2],Math.round(193*(1-wear)));
       }

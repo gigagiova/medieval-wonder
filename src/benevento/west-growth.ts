@@ -171,12 +171,12 @@ export function overgrow(b: Builder, p: WestSite) {
   const first = Math.floor(r()*anchors.length);
   // Colonies favour outside corners but also run a little way into
   // shelter. Let a few of the drier courts keep their exposed brick.
-  const count=Math.min(anchors.length, r()<.28 ? 1 : 2);
+  const count=Math.min(anchors.length, p.inhabited || r()<.28 ? 1 : 2);
   for(let i=0;i<count;i++)climb(a,p,anchors[(first+i)%anchors.length],i);
   if (!DETAIL.mid) {
     const foot = anchors[first] ?? { u: -.32*p.w, v: -.34*p.d, nx: 0, nz: 1, h: 1, width: 2 };
     thicket(a,p,foot,p.seed^0x1dc);
-    if (anchors.length>1) thicket(a,p,anchors[(first+1)%anchors.length],p.seed^0x2aa);
+    if (!p.inhabited && anchors.length>1) thicket(a,p,anchors[(first+1)%anchors.length],p.seed^0x2aa);
   }
   a.flush(b);
 }

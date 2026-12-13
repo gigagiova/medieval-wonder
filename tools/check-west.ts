@@ -39,7 +39,7 @@ for(const [j,path] of [...westPaths,...ROADS.map(r=>r.pts)].entries()){
     const n=Math.ceil(Math.hypot(dx,dz)*3);
     for(let k=0;k<=n;k++){
       const u=x+dx*k/n,v=z+dz*k/n;
-      if(u> -120||u< -740||v>90||v< -480)continue;
+      if(u>55||u< -740||v>135||v< -480)continue;
       if(track){
         assert(!inPoly(u,v,WALL700),'path through wall');
         wall=Math.min(wall,distPolyline(u,v,WALL700,true));

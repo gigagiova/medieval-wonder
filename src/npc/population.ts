@@ -402,6 +402,8 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
       if (mantle !== undefined) look.colors.over = mantle;
     }
     if (gear) gear.cap = false;
+    // Livia left the pot under the leak at home.
+    if (gear && o.stationKey === 'triggioPot.0') gear.jar = gear.basket = false;
   }
   // Children never get the older scanned face; the old may.
   const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
@@ -500,6 +502,8 @@ const STATIONS: Station[] = [
   { id: 'curtisNobles', at: 'l:Curtis Ducis', off: [-30, 18], kind: 'group', who: ['gasindus', 'gasindus', 'langobarda'] },
   { id: 'horreum', at: 'x:horreumCurtis', kind: 'work', who: ['gastaldius', 'servus', 'servus'], prop: 'sacks' },
   { id: 'audoin', at: 'x:domusAudoini', off: [6, 4], kind: 'group', who: ['senexLangobardus', 'puer'], names: { 0: 'Aio' } },
+  { id:'triggioPot', at:'p:-136.85,12.5', face:'p:-140,12', kind:'post', who:['mulier'] },
+  { id:'triggioRoof', at:'p:-165.2,65.4', face:'p:-169,67', kind:'post', who:['figulus'] },
   { id:'tresceneWell', at:'p:586.86,-124.67', face:'p:590,-123.6', kind:'post', who:['langobarda'] },
   { id:'tresceneLoom', at:'p:565.51,-102.77', face:'p:563,-101.9', kind:'post', who:['textrix'] },
   { id: 'vicus', at: 'p:400,-30', kind: 'group', who: ['langobarda', 'langobarda', 'puella'] },

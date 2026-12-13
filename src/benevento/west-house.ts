@@ -15,13 +15,13 @@ export function theatreHouse(b:Builder, p:WestSite) {
   const mirror = r() < .5 ? -1 : 1, c = Math.cos(p.ry), s = Math.sin(p.ry);
   const W = p.w-2.76, D = p.d-2.76;
   const f = Frame.facade(p.x-c*mirror*W/2-s*D/2, p.z+s*mirror*W/2-c*D/2, c*mirror, -s*mirror, s, c);
-  const roof = r() < .46, bay = R(3.92,5.28), deep = R(3.5,4.65);
-  const eave = R(2.3,2.65), pitch = R(.265,.37);
+  const roll = r(), roof = p.inhabited ?? roll < .46, bay = R(3.92,5.28), deep = R(3.5,4.65);
+  const eave = p.inhabited ? R(2.23,2.88) : R(2.3,2.65), pitch = R(.265,.37);
   const H = roof ? eave+deep*pitch+R(.26,.76) : R(3.18,5.15);
   const corner = R(.71,.96), phase = R(0,6.28);
   const m:MatName = r()<.67 ? 'brick' : 'rubble';
   const rear = R(1.72,3.51), high = R(.97,3.8);
-  const front = r()<.48, side = r()<.67;
+  const front = r()<.48 && !p.inhabited, side = r()<.67;
   const end = front ? D : R(deep+.62, D-.35);
   const opposite = side ? D : D*R(.42,.8);
   const lip = R(1.85,Math.min(3.8,bay-.85)), tail = R(2.1,W*.39);
@@ -134,20 +134,22 @@ export function theatreHouse(b:Builder, p:WestSite) {
       if(from!==to) cap(from?prev:next,from?next:prev,sill,sill+1);
       for(let face=0;face<2;face++) {
         const layer = (j:number) => bevel && j===0 ? 'soil' :
-          face && plaster && (j===1 || j===2) && path[i].h>1.4 ? 'plaster' : m;
+          face && plaster && (j===1 || j===2 || (j===3 && from && to && bevel)) && path[i].h>1.4 ? 'plaster' : m;
         // At a jamb there is an extra pair of points defining the opening.
         // Join unequal sections with triangles on the solid side only.
         let j=0,k=0;
         while(j<last) {
           if (from && to && j===sill) { j++; k++; continue; }
           if (from && !to && j===sill) {
-            a.tri(m,l[j][face],l[j+1][face],n[k][face],centre);
+            a.tri(layer(j),l[j][face],l[j+1][face],n[k][face],centre);
             j++;
           } else if (to && !from && k===sill) {
-            a.tri(m,n[k][face],n[k+1][face],l[j][face],centre);
+            a.tri(layer(k),n[k][face],n[k+1][face],l[j][face],centre);
             k++;
           } else {
-            a.quad(layer(j),l[j][face],n[k][face],n[k+1][face],l[j+1][face],centre);
+            // Below the lintel the two slices can differ by one row.
+            // Keep the finish continuous to avoid a bare triangular patch.
+            a.quad(layer(Math.min(j,k)),l[j][face],n[k][face],n[k+1][face],l[j+1][face],centre);
             j++; k++;
           }
         }
@@ -206,14 +208,66 @@ export function theatreHouse(b:Builder, p:WestSite) {
         const inside=prev.top[j].clone().lerp(next.bottom[j+1],.5);
         a.quad('roof',prev.top[j],prev.top[j+1],next.top[j+1],next.top[j],inside);
         a.quad('wood',prev.bottom[j],prev.bottom[j+1],next.bottom[j+1],next.bottom[j],inside);
-        if(j===spans-1)a.quad('roof',prev.top[spans],prev.bottom[spans],next.bottom[spans],next.top[spans],inside);
+        if(i===1 || i===n){
+          const edge=i===1?prev:next;
+          a.quad('roof',edge.top[j],edge.top[j+1],edge.bottom[j+1],edge.bottom[j],inside);
+        }
+        if(j===0)a.quad('roof',prev.top[0],prev.bottom[0],next.bottom[0],next.top[0],inside);
+        if(j===spans-1)a.quad('wood',prev.top[spans],prev.bottom[spans],next.bottom[spans],next.top[spans],inside);
       }
       prev=next;
     }
     stroke(a,'wood',[0,bay*.5,bay].map(x=>pitchAt(x,.965,-.174)),.148,.121,mid?4:7);
+    if(!mid && p.inhabited){
+      // Prop the sagging beam from the two masonry returns. Leave the
+      // middle open for passage. A short hurdle screens one sleeping nook.
+      const lip=deep*.965;
+      for(const side of [1,-1]){
+        const at=(x:number)=>side>0?x:bay-x;
+        stroke(a,'wood',[f.p(at(.39),-.28,lip),f.p(at(.43),1.26,lip+.04),
+          pitchAt(at(.4),.965,-.19)],.113,.086,7);
+        stroke(a,'wood',[f.p(at(.42),eave-.92,lip+.03),f.p(at(.68),eave-.61,lip-.01),
+          pitchAt(at(1.03),.965,-.2)],.074,.058,6);
+      }
+      // Draped wool hangs from the beam in some houses. A narrow
+      // contrasting selvedge follows the same folds round the hem.
+      if(p.seed%3===1){
+        const fold=(i:number,t:number)=>{
+          const u=i/14,x=.43+u*(1.03+.16*t);
+          const wave=Math.sin(phase+u*18+t*.81);
+          return pitchAt(x,.965,-.157-t*(1.38+.19*Math.sin(pi*u)+.039*wave))
+            .addScaledVector(f.z,.036+(.051+.042*t)*wave+.16*t*t);
+        };
+        const rows=[0,.47,.91,.956,1];
+        for(let i=0;i<14;i++)for(let j=1;j<rows.length;j++){
+          const l=fold(i,rows[j-1]),r=fold(i+1,rows[j-1]),u=fold(i+1,rows[j]),v=fold(i,rows[j]);
+          const mat=j===3?'straw':'cloth';
+          a.quad(mat,l,r,u,v);
+          a.quad(mat,l,v,u,r);
+        }
+      } else {
+        const screen=(i:number,y:number,side=0)=>f.p(.42+.216*i+.04*y,y,
+          lip-.11+.071*Math.sin(i*.74)+side*.046);
+        for(let i=0;i<=4;i++)
+          stroke(a,'wood',[screen(i,-.2),screen(i,.64),screen(i,1.05+.065*Math.sin(i+phase))],.036,.022,5);
+        for(let j=0;j<15;j++){
+          const row=Array.from({length:7},(_,k)=>screen(k===0?-.24:k===6?4.24:k-1,
+            .022+.062*j+.028*Math.sin(k*1.5+phase),((k+j)%2?1:-1)));
+          stroke(a,j%4?'straw':'wood',row,.038,.03,4);
+        }
+      }
+    }
   }
   if(!mid) {
     if(roof) {
+      if(p.inhabited && opening){
+        // One salvaged shutter leaf hinged on the reveal.
+        for(let i=0;i<3;i++){
+          const u=eye-throat+.046+i*.114, z=.246+.075*i;
+          stroke(a,'wood',[f.p(u,1.27,z),f.p(u+.012,1.69,z-.02),f.p(u,2.087+.033*Math.sin(i+phase),z)],.089,.082,5);
+        }
+        for(const y of [1.42,1.94])stroke(a,'wood',[f.p(eye-throat,y,.305),f.p(eye-throat+.31,y+.008,.51)],.041,.036);
+      }
       jar(a,f,.82,1.47,.63,.255,r,-.135);
       // A hearth surviving just inside the eaves, bedded in the earth.
       const x=bay-1.16,z=deep-1.18;

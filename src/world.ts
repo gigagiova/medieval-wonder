@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, type Cell } from './builder';
 import type { MatName } from './materials';
-import { westSites, westClearance, westWear, westVerge } from './benevento/west';
+import { westSites, westClearance, westWear, westVerge, westUnderstory } from './benevento/west';
 import { westPaths } from './benevento/west-plan';
 import { arcadeGeo, arcade, ruin, column, fallenDrum, gable, leanTo, pyramidRoof, ringGeo, archRings, quoinBox } from './shapes';
 import { torch, brazier, hangingLamp, lucerna, polykandelon, candle } from './lights';
@@ -135,6 +135,7 @@ export function getTeleports(): Teleport[] {
     if (tower.name && tower.visit) out.push(tp(tower.name, ...tower.visit, tower.x, tower.z));
   }
   at('Arcus Sacramenti', S.arcusSacramenti, 0, -9.5, 0, 0);
+  out.push(tp('Triggio',-138.92,12.8,-123.45,-2.91));
   out.push(tp('Trescene',598.99,-127.8,passages[1].x,passages[1].z));
   out.push(tp('Textrina',561.06,-101.77,565.5,-102.2));
   at('Curtis Ducis', S.curtis, 39.6, -4.5, 39.6, -16);
@@ -513,6 +514,7 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
     // A new generation of trees is taking root against the old houses.
     verge:westVerge,
     saplings:westSites.flatMap(p=>{
+      if(p.inhabited)return [];
       const c=Math.cos(p.ry),s=Math.sin(p.ry);
       const at=(u:number,v:number)=>({x:p.x+s*v+c*u,z:p.z+c*v-s*u});
       const trees=[at((rand01(p.seed)-.5)*p.w,-p.d*.5-1.25)];
@@ -522,7 +524,7 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
     }),
     groundKeepOut: (x,z) => {
       const rv=riverAt(x,z,45);
-      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true) || westClearance(x,z,-1.38);
+      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true) || westUnderstory(x,z);
     },
     density: woodDensity,
     bounds: BOUNDS,

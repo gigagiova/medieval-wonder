@@ -8,6 +8,16 @@ type Story = Required<Pick<Look, 'name' | 'title' | 'lines' | 'manner' | 'hair' 
   mantle?: number;
 };
 export const stories: Record<string, Story> = {
+  'triggioPot.0': {
+    name:'Livia', title:'mulier Beneventana', manner:'dry',
+    body:1, hair:0x41241b, grey:.46, beard:0, dye:0x575443, mantle:0x814834,
+    lines:[{la:'Audi. Etiam post imbrem stillat.',en:'Listen. The rain’s stopped and it’s still dripping.'}],
+  },
+  'triggioRoof.0': {
+    name:'Felix', title:'figulus', manner:'warm',
+    body:0, hair:0x291913, grey:.24, beard:.58, dye:0x794331, mantle:0x57483a,
+    lines:[{la:'Livia me misit. Imbricem integrum quaero.',en:'Livia sent me. I’m looking for a sound cover tile.'}],
+  },
   'tresceneWell.0': {
     name:'Gisa', title:'vidua', manner:'dry',
     body:1, hair:0x41231c, grey:.51, beard:0, dye:0x635541, mantle:0x804332,
