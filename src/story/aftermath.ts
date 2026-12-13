@@ -22,17 +22,17 @@ export function recollection(name: string, actor: { title?: string }) {
     if (events.has('kin')) {
       if (outcome === 'iron')
         return t(
-          'My daughter put a price on the duke’s red. She left a space beside it for the day he pays us.',
-          'Mia figlia ha scritto il prezzo del rosso del duca. Accanto ha lasciato lo spazio per la data del pagamento.',
+          'They want forty cloaks by Friday. If you see Paulus, ask him how much I can get in advance.',
+          'Vogliono quaranta mantelli per venerdì. Se vedi Paolo chiedigli quanto mi possono dare d’anticipo.',
         );
       if (outcome === 'peace')
         return t(
-          'The duke’s cloak is ready. My daughter wants to keep the clasp in case they lock us in again.',
-          'Il mantello del duca è pronto. Mia figlia vorrebbe tenersi la fibbia nel caso ci chiudessero di nuovo dentro.',
+          'The duke’s cloak is ready. My daughter says she’s taking it up to him herself.',
+          'Il mantello del duca è pronto. Mia figlia dice che glielo porta lei.',
         );
       return t(
-        'Sabbatius read again on the Sabbath. This time my sister made me stand on the bench beside her.',
-        'Sabato Sabbazio ha letto di nuovo. Stavolta mia sorella ha fatto salire anche me sulla panca.',
+        'My sister heard they’d taken Aldo’s brother in for questioning. Do you know if they’ve let him out?',
+        'Mia sorella ha saputo che hanno portato via il fratello di Aldo per interrogarlo. Sai se è già uscito?',
       );
     }
   }
@@ -44,27 +44,27 @@ export function recollection(name: string, actor: { title?: string }) {
       );
     if (outcome === 'truth')
       return t(
-        'My boy’s been doing an impression of you at supper. He’s got the voice just right.',
-        'Mio figlio ti ha fatto il verso a cena. La voce è proprio la tua.',
+        'There’s a man here who says he saw Martin fall in. He wants to know how much we pay a witness.',
+        'C’è uno che dice di aver visto cadere Martino nel fiume. Vuole sapere quanto paghiamo un testimone.',
       );
     return t(
-      'The wool has been paid for. Tell the abbess I have kept my word.',
-      'La lana è stata pagata. Di’ alla badessa che ho mantenuto la parola.',
+      'Martin’s widow wants to see me. Did she say anything to you when she signed?',
+      'La vedova di Martino vuole vedermi. Ti ha detto qualcosa quando ha firmato?',
     );
   }
   if (name === 'Soror Rodelinda')
     return events.has('save')
       ? t(
-          'Twelve pairs of shoes drying by the hearth. I keep counting them.',
-          'Dodici paia di scarpe ad asciugare al fuoco. Continuo a contarle.',
+          'The last boy went home this morning. I’ve been asleep most of the day.',
+          'L’ultimo è tornato a casa stamattina. Ho dormito quasi tutto il giorno.',
         )
       : t(
-          'I still set a twelfth place. Aldo sits there some nights.',
-          'Apparecchio ancora per dodici. Certe sere ci si siede Aldo.',
+          'Aldo’s gone down to the mill. He wants them to stop the wheel while they search.',
+          'Aldo è andato al mulino. Vuole che fermino la ruota mentre cercano.',
         );
   if (name === 'Ansprand' && events.has('witness'))
     return t(
-      'My little girl made me tell her everything I said in the hall. Twice.',
-      'La piccola ha voluto sentire tutto quello che ho detto nella sala. Due volte.',
+      'My daughter heard me swear Martin went alone. I haven’t told her yet.',
+      'Mia figlia mi ha sentito giurare che Martino era solo. Non le ho ancora detto niente.',
     );
 }

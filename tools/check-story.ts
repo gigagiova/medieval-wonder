@@ -29,6 +29,13 @@ for (const language of ['en', 'it'] as const) {
     baths: 'baths',
   }))
     assert.equal(parse(key), value);
+  // A witness may be present independently of whether Maurus signed a copy.
+  for (const branch of ['save', 'catch']) {
+    const sworn = tale(new Set([branch, 'witness'])).judgment.lines[0];
+    const spared = tale(new Set([branch, 'spare'])).judgment.lines[0];
+    assert.match(sworn.text, /Ansprand/);
+    assert.doesNotMatch(spared.text, /Ansprand/);
+  }
   const outcomes = new Set<string>();
   const questions = new Set<string>();
   const courier = tale(new Set(['courier']));

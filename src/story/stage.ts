@@ -207,7 +207,7 @@ export class Stage {
     const stepTime = 0.55 + entry * 0.83;
     const walk = entry * (1 - smoothstep(t, 0, stepTime));
     const panic = key === 'crossing' && beat > 0;
-    const run = !waiting && part === 'galla' && (this.line.task === 'run' || beat === 4);
+    const run = !waiting && part === 'galla' && (this.line.task === 'run' || beat >= 4);
     const exit = part === 'girl' && !waiting ? 0.94 * (beat > 0 ? 1 : smoothstep(u, 0.74, 3)) : 0;
     const retreat = part === 'wido' && panic ? (beat === 1 ? 0.86 * smoothstep(u, 0, 1.32) : 0.86) : 0;
     const old = this.scratch.copy(p.pos);
@@ -216,7 +216,7 @@ export class Stage {
       .addScaledVector(front, -walk - retreat - exit * 1.65)
       .addScaledVector(right, -exit * 0.87);
     if (run) {
-      const steps = beat === 4 ? 3 : this.advance;
+      const steps = beat >= 4 ? 3 : this.advance;
       p.pos.addScaledVector(front, steps * 0.64).addScaledVector(right, -steps * 0.09);
     }
     if (!this.rite && (entry || retreat || run || exit)) p.pos.y = this.ground(p.pos.x, p.pos.z);
