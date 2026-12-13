@@ -120,6 +120,17 @@ export const stories: Record<string, Story> = {
       },
     ],
   },
+  'nux.0': {
+    name:'Ermena', title:'vidua', manner:'dry', body:0, hair:0x39251c, grey:.86, beard:0,
+    dye:0x596351, mantle:0x763934,
+    lines:[{la:'Parce radici. Videsne surculum?', en:'Mind the root. Do you see that little shoot?'}],
+  },
+  'votum.0': {
+    name:'Faustinus', title:'presbyter', manner:'warm', body:0, hair:0x38231d, grey:.41, beard:.56,
+    dye:0xc8b589, mantle:0x573643,
+    lines:[{la:'Intra, amice. Ventus a flumine lucernas exstinguit.',
+      en:'Come in out of the wind. The draught off the river puts the lamps out.'}],
+  },
   // A fictional priest in the chapel on the Via Traiana.
   'hilariusPriest.0': {
     name: 'Marcellus',

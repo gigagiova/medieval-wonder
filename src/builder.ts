@@ -151,6 +151,14 @@ export class Builder {
    * terrain (bridges over a river valley, things hung at an absolute height).
    */
   absY: number | null = null;
+  // Multi-material fittings on masonry must bend with their support.
+  // place() already uses the stone field for lamp and flame positions.
+  private sharedField = false;
+  fitting(build: () => void) {
+    const prev = this.sharedField;
+    this.sharedField = true;
+    try { build(); } finally { this.sharedField = prev; }
+  }
   private lift(g: THREE.BufferGeometry) {
     if (this.absY === null) { liftGeometry(g); return; }
     const P = g.attributes.position.array as Float32Array;
@@ -168,7 +176,7 @@ export class Builder {
       let c = (proxy ?? g).clone();
       if (matrix) c.applyMatrix4(matrix);
       if (c.index) c = c.toNonIndexed();
-      if (!raw) displacePositions(c, m);
+      if (!raw) displacePositions(c, this.sharedField ? 'stone' : m);
       siteToWorldGeo(c);
       this.lift(c);
       this.pushCollider(c);
@@ -180,7 +188,7 @@ export class Builder {
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((geo.attributes.position.count) * 2), 2));
     if (!raw) {
       if (!fine) geo = tessellate(geo, m);
-      displace(geo, m);
+      displace(geo, this.sharedField ? 'stone' : m);
     }
     if (geo.index) geo = geo.toNonIndexed();
     // Blades and leaves are cards with no thickness: drawn from both sides
@@ -359,8 +367,8 @@ export class Builder {
         b.delete(m);
       }
       for (const [m, geos] of b) {
-        // Preserve local coordinates for the gallery and inscribed granite.
-        if (m !== 'granite' && m !== 'reticulate') for (const g of geos) g.deleteAttribute('uv');
+        // Preserve local coordinates for the gallery, inscribed granite and painted surfaces.
+        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive') for (const g of geos) g.deleteAttribute('uv');
         const merged = mergeGeometries(geos, false)!;
         geos.length = 0;
         merged.computeBoundingSphere();

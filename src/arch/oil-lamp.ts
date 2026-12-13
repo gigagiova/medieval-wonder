@@ -8,7 +8,7 @@ import { fastTerrain, field, toWorldXZ } from '../displace';
 const pi=Math.PI;
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
 const wick=v(0,.033,.137);
-function casting(far:boolean, wall:boolean){
+function casting(far:boolean, wall:boolean, standing=false){
   const bronze:T.BufferGeometry[]=[], iron:T.BufferGeometry[]=[];
   const n=far?10:16;
   const pts:number[]=[], indices:number[]=[];
@@ -40,6 +40,7 @@ function casting(far:boolean, wall:boolean){
   // Raised loop handle and rolled filling lip.
   wire(bronze,[v(0,-.034,-.076),v(0,.013,-.133),v(0,.065,-.102),v(0,.026,-.048),v(0,.01,-.052)],.011,10);
   wire(iron,[v(0,.013,.134),wick],.009,2);
+  if(standing)return {bronze:mergeGeometries(bronze)!,iron:mergeGeometries(iron)!};
   for(let j=0;j<3;j++){
     const a=(j+.5)*2*pi/3;
     const at=(r:number,y:number)=>v(Math.sin(a)*r,y,Math.cos(a)*r);
@@ -85,4 +86,35 @@ export function suspendedOil(b:Builder,x:number,y:number,z:number,yaw:number,wal
     light.pos.y+=.092;
     if(bright)light.intensity=.8;
   }finally{b.absY=previous;}
+}
+
+// A small clay vessel from the same profile without the suspension.
+// Put its foot, handle, wick and fire in one frame on the supporting stone.
+export function standingOil(b:Builder,x:number,y:number,z:number,yaw:number,brightness:number){
+  if(b.mode==='collide')return;
+  if(!cache.has(4))cache.set(4,casting(false,false,true));
+  const lamp=cache.get(4)!;
+  const origin=v(x,y,z).add(field(x,y,z,'stone',v(0,0,0)));
+  const scale=.77;
+  const m=new T.Matrix4().makeRotationY(yaw).scale(v(scale,scale,scale))
+    .setPosition(origin.x,origin.y+.073*scale,origin.z);
+  const previous=b.absY;
+  const world=toWorldXZ(origin.x,origin.z,[0,0]);
+  b.absY=previous??fastTerrain(world[0],world[1]);
+  try {
+    b.add(lamp.bronze,'clay',m,false,true,true);
+    b.add(lamp.iron,'charcoal',m,false,true,true);
+    const fire=wick.clone().applyMatrix4(m);
+    const [X,Z]=toWorldXZ(fire.x,fire.z,[0,0]);
+    if(brightness) b.lamp('oil',fire);
+    else b.flame('oil',fire,.72);
+    const flame=b.flames.at(-1)!;
+    flame.pos.set(X,b.absY+fire.y,Z);
+    if(brightness){
+      const light=b.lamps.at(-1)!;
+      light.pos.copy(flame.pos);
+      light.pos.y+=.079;
+      light.intensity*=brightness;
+    }
+  } finally { b.absY=previous; }
 }

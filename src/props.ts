@@ -271,7 +271,7 @@ const PBK = 24; // bucket size (m) for finding placements near the camera
 const CHUNK = 64;
 /** Small near-only plants used to be grouped finer, so they could be dropped close by. */
 const chunkOf = (id: PropId) => ((RANGE[id] ?? DEFAULT_RANGE) < 40 ? 20 : CHUNK);
-let ticker: THREE.Object3D | null = null;
+const propRoots = new WeakSet<THREE.Object3D>();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 function grow(a: Float32Array, need: number) {
@@ -332,15 +332,15 @@ export function commitProps(scene: THREE.Object3D) {
     k.meshes = k.variant.parts.map((part) => make(part.geometry, part.material));
     k.far = k.variant.parts.some((part) => part.far) ? k.variant.parts.map((part) => make(part.far ?? part.geometry, part.material)) : [];
   }
-  if (!ticker) {
-    // A tiny invisible mesh whose onBeforeRender refills the instances from
-    // whichever camera renders the scene.
-    const empty = new THREE.BufferGeometry();
-    empty.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
-    ticker = new THREE.Mesh(empty, new THREE.MeshBasicMaterial());
-    ticker.frustumCulled = false;
-    ticker.onBeforeRender = (_r, _s2, camera) => refill(camera);
-    scene.add(ticker);
+  if (!propRoots.has(scene)) {
+    // Populate before Three collects the render list. A mesh callback was
+    // one view late, leaving the bare shoots without a stump after a turn.
+    const previous = scene.onBeforeRender;
+    scene.onBeforeRender = function (...args) {
+      previous.apply(this, args);
+      refill(args[2]);
+    };
+    propRoots.add(scene);
   }
   lastKey = ''; // refill on the next render
 }
@@ -354,7 +354,7 @@ function refill(camera: THREE.Camera) {
   camera.getWorldPosition(cp);
   camera.getWorldDirection(cd);
   // Only when the view has changed (5 cm, about 1°), or every 30 frames.
-  const key = `${Math.round(cp.x * 20)},${Math.round(cp.y * 20)},${Math.round(cp.z * 20)},${Math.round(cd.x * 60)},${Math.round(cd.y * 60)},${Math.round(cd.z * 60)}`;
+  const key = `${Math.round(cp.x * 20)},${Math.round(cp.y * 20)},${Math.round(cp.z * 20)},${Math.round(cd.x * 60)},${Math.round(cd.y * 60)},${Math.round(cd.z * 60)},${camera.projectionMatrix.elements[0]},${camera.projectionMatrix.elements[5]}`;
   if (key === lastKey && frame % 30) return;
   lastKey = key;
   pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

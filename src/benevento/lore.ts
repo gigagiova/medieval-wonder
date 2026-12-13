@@ -197,10 +197,10 @@ const L: Lore[] = [
     source: 'Benevento obelisks, AD 88–89. Paraphrase after Erman (1893), faces II–IV. The signs are abbreviated. The placing of the pair and the surviving hall are conjectural.',
   },
   {
-    id: 'apis', title: 'The bull with the sun between its horns', kind: 'note', status: 'attested',
+    id: 'apis', title: 'The bull with the sun between its horns', kind: 'note', status: 'style',
     latin: 'APIS',
     english: 'A granite bull, couchant, sunk to its belly: Apis, the living image of the god Ptah, brought here with the cult of Isis. People call it the cow and touch its nose for luck.',
-    source: 'The Apis of Benevento survives (now on Viale San Lorenzo); its place here is reconstruction.',
+    source: 'An imagined furnishing of the Iseum, distinct from the standing bull outside Porta San Lorenzo.',
   },
   {
     id: 'isisVipera', title: 'The serpent-crowned Lady', kind: 'inscription', status: 'attested', trail: 3,
@@ -245,10 +245,22 @@ const L: Lore[] = [
     source: 'Paul the Deacon, Historia Langobardorum V 34 (of the perticae at Pavia).',
   },
   {
-    id: 'nux', title: 'The stump by the Sabato', kind: 'note', status: 'legend', trail: 1,
-    latin: 'arbor quam votivam nuncupabant',
-    english: 'Here stood the tree the Lombards called holy. They hung a hide in it, and riding away from it at full gallop threw their spears backwards at it; each ate a scrap of the hide. Bishop Barbatus had it cut down, roots and all, when the emperor\'s siege was lifted. They also had a viper of gold, which they worshipped. Where did it go? Ask an old man of the duke\'s people.',
-    source: 'After the Vita Barbati (9th c.). The later "witches\' walnut" of Benevento grows from this story.',
+    id: 'nux', title: 'The stump by the Sabato', kind: 'relic', status: 'legend', trail: 1, range: 2.9,
+    latin: 'Ab actione nomen loci illius … Votum imposuerunt.',
+    english: '“From the deed they named the place Votum.” The riders once hung a hide on the tree to fulfil their vows. They say Barbatus buried every trace of its roots. Yet a fresh strip of hide hangs here. And what became of the golden viper? Ask an old man of the duke’s people.',
+    source: 'Vita Barbati, MGH SS rer. Lang., pp. 557 and 560. The remnant and renewed offering are imagined.',
+  },
+  {
+    id: 'redOx', title: 'The ear of the ox', kind:'relic', status:'legend', range:3.25,
+    latin:'Bos lapideus.',
+    english:'“A stone ox.” Red crystals show through the dirt. The belly and the slab between the legs are one stone. Someone has wiped the rain from the hollow where the ear should be. A little lamp burns at its feet. Ask the woman by the root.',
+    source:'Modelled after the standing bull outside Porta San Lorenzo, known as the Bue Apis. Identification, placement and offerings are uncertain.',
+  },
+  {
+    id:'votum', title:'The open psalter', kind:'codex', status:'style', range:2.35,
+    latin:'De profundis clamavi ad te, Domine. Domine, exaudi vocem meam.',
+    english:'“Out of the depths I cried to you, Lord. Lord, hear my voice.” The page is dark at the lower corner. Beside the first verse, in a different hand, someone has drawn a little fish.',
+    source:'Psalm 129 (130), 1–2, Latin Psalter. The book, fish and chapel furnishings are imagined.',
   },
   {
     id: 'molendinum', title: "The miller's breve", kind: 'charter', status: 'style',

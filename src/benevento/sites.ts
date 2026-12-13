@@ -96,6 +96,8 @@ for (const [site, radius, edge] of [
   [SITES.thermae,23,28], [SITES.sanctusHilarius,8,11], [SITES.caballus,10,13],
   [SITES.hortusSophiae,8,11], [SITES.castellumAquae,12,16],
 ] as const) plateau(site.x,site.z,radius,edge);
+// The small chapel alone has a level bed. Keep the descent to the walnut.
+plateau(SITES.nux.x+4,SITES.nux.z-9,1,5,-.38,{ex:5.3,ez:3.24,rot:0});
 // The built threshold sits at the DTM height of the footprint centre.
 // The 5 m grid smears the adjacent retaining walls through the opening.
 // Include the paving just outside the 4.44 m deep arch in the level bed.
@@ -251,7 +253,7 @@ export const DISTRICTS: District[] = [
   { id: 'sanctusPetrus', name: 'Sanctus Petrus extra muros', kind: 'ecclesiastical', certainty: 'attested', people: ['abbess', 'nuns', 'lay servants', 'pilgrims'], center: [-858, -6], poly: circle(-858, -6, 45) },
   { id: 'coemeterium', name: 'Coemeterium Langobardorum', kind: 'burial', certainty: 'attested', people: ['mourners', 'gravediggers'], center: [238, 286], poly: circle(238, 286, 40) },
   { id: 'viaTraiana', name: 'Via Traiana', kind: 'road', certainty: 'attested', people: ['travellers', 'pilgrims to Monte Gargano', 'drovers'], center: [470, -290], poly: circle(470, -290, 50) },
-  { id: 'nux', name: 'Nux Sacra', kind: 'legend', certainty: 'hypothesis', people: ['nobody by day'], center: [-330, 478], poly: circle(-330, 478, 24) },
+  { id: 'nux', name: 'Nux Sacra', kind: 'legend', certainty: 'hypothesis', people: ['chapel priest', 'keeper of the lamps'], center: [-330, 478], poly: circle(-330, 478, 24) },
 ];
 
 // ---------------------------------------------------------------- explorable houses

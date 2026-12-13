@@ -222,51 +222,7 @@ export { necropolis } from './necropolis';
 
 // ---------------------------------------------------------------- the walnut by the Sabato
 /** The stump of the sacred walnut, cut down at Barbatus' word (c. 663): sprouting still. */
-export function nux(b: Builder) {
-  seed(663);
-  // Scanned torn bark and roots. The broad base has a separate, low
-  // collision cylinder so broken twigs cannot catch the player's feet.
-  if(placeProp(null,'tree_stump_01',0,-.13,0,.69,2.35)){
-    b.collideShape(new THREE.CylinderGeometry(.75,1.2,1.19,14).translate(0,.37,0),'wood');
-  }else b.geo('wood',new THREE.CylinderGeometry(.77,1.24,1.22,16),0,.38,0);
-  for(let i=0;i<9;i++){
-    const a=i*2.399,r=R(.77,1.35),x=Math.sin(a)*r,z=Math.cos(a)*r;
-    placeProp(null,i%2?'pine_roots':'dry_branches_medium_01',x,-.06,z,a+1.4,R(.95,1.65));
-    if(i%3===0)placeProp(null,'fern_02',x,0,z,a,1.46);
-  }
-  const twig=(start:THREE.Vector3,end:THREE.Vector3,radius:number)=>{
-    const d=end.clone().sub(start), mid=start.clone().lerp(end,.5);
-    const g=new THREE.CylinderGeometry(radius*.54,radius,d.length()+.025,6);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0,1,0),d.normalize()));
-    b.geo('wood',g,mid.x,mid.y,mid.z,0,false,0,0,true);
-  };
-  for(let j=0;j<7;j++){
-    const a=R(.8,5.5),x=Math.sin(a),z=Math.cos(a);
-    let q=V3(.57*x,.11,.57*z);
-    for(let h=0;h<5;h++){
-      const p=q;
-      q=p.clone().add(V3(x*.135+R(-.12,.12),R(.2,.43),z*.13+R(-.12,.12)));
-      twig(p,q,.05-.008*h);
-      const tip=q.clone().add(V3(R(-.35,.35),R(.12,.42),R(-.34,.34)));
-      twig(q,tip,.012);
-      for(let k=0;k<6;k++){
-        const t=q.clone().lerp(tip,(k+1)/6);
-        b.geo('leaf',new THREE.SphereGeometry(.069,5,3).scale(1,.092,.45),t.x,t.y,t.z,a+k*1.7,false,.16,.49,true);
-      }
-    }
-  }
-  // A votive light on a stone in front of the cut trunk.
-  b.box('block',.61,.68,.48,.53,-.12,1.25,.18,false);
-  candle(b,.55,.55,1.26,.32);
-  candle(b,.39,.55,1.31,.18);
-  // A ring of stones, old ash, a stake with a rotting goatskin.
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; b.box('limestone', R(0.5, 0.8), R(0.35, 0.6), R(0.4, 0.6), Math.cos(a) * 5.2, -0.15, Math.sin(a) * 5.2, a); }
-  b.box('ember', 1.0, 0.04, 1.0, 3.0, -0.02, -1.5, 0.3, false);
-  b.box('wood', 0.1, 2.6, 0.1, -2.6, -0.4, 2.2, 0, true, 0.1, 0);
-  b.box('cloth', 0.7, 0.9, 0.04, -2.6, 1.2, 2.25, 0.4, false, 0, 0.15);
-
-  markReadable('nux', 0.0, 1.0, 1.4);
-}
+export { nux } from './votum';
 
 // ---------------------------------------------------------------- the mill
 /** A water mill on a leat off the Sabato: undershot wheel, two millstones inside. Door to local -z. */

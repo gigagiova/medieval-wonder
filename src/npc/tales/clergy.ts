@@ -259,6 +259,59 @@ export const clergy: Tales = {
     { ask:'Will you remember me?',la:'Cum pro peregrinis oramus, te quoque nominabo.',en:'When we pray for travellers, I’ll remember you too.',bless:true },
   ],
 
+  'nux.0': [
+    {
+      ask:'Who lights the lamp by the bull?',
+      la:'Ego. Mater mea oleum huc ferebat, et mater eius ante eam. Faustinus dicit unam lucernam deesse. Quaere cui.',
+      en:'I do. My mother brought oil here. Her mother before her. Faustinus says we’re a lamp short. Ask him who it’s for.',
+      gives:'votum-oil',
+      next:[{ask:'What did your mother call the stone?',
+        la:'Bovem. Cum flumen crescebat, ad auriculam eius verba dicebat. Nunc aures non habet.',
+        en:'The ox. When the river rose she’d whisper into its ear. The ears have worn away.'}],
+    },
+    {
+      ask:'Did you see Barbatus cut the tree?',
+      la:'Sonum audivi. Soror mea et ego ad ripam lavabamus. Domum rediimus. Nemo illo die cantavit.',
+      en:'I heard the blows. My sister and I were washing down by the river. We went home. Nobody sang that day.',
+      next:[{ask:'What song?',
+        la:'Una nomen canit, ceterae respondent. Nunc, ubi nomen sororis cano, sola respondeo.',
+        en:'One woman sings a name. The others answer. Now when I sing my sister’s name, I answer myself.'}],
+    },
+    {
+      ask:'Faustinus asked for your sister’s name.',
+      needs:'votum-name',
+      la:'Bona. Dic ei: Bona, filia Agnetis. Ego hic cantabo. Si de intus responderit, audiam.',
+      en:'Bona. Tell him, “Bona, daughter of Agnes.” I’ll sing out here. If he answers from inside, I’ll hear.',
+      gives:'votum-bona',
+    },
+  ],
+  'votum.0': [
+    {
+      ask:'Why is this place called Votum?',
+      la:'Vota hic solvebant patres nostri. Nunc ad sanctam Mariam veniunt. Nonnulli prius ad radicem eunt.',
+      en:'Our fathers came here to keep their vows. Now we come to Saint Mary. Some still stop at the root first.',
+      next:[{ask:'Did Barbatus build this chapel?',
+        la:'Ita senes dicunt. Ego tectum cum duobus fratribus meis refeci. Has tegulas e balneo tulimus.',
+        en:'So the old people say. My two brothers and I mended the roof. We carried those tiles up from the baths.'}],
+    },
+    {
+      ask:'Who comes all the way out here?',
+      la:'Tres familiae e molendino. Ubi pluit, calceos ad ostium relinquunt. Vide lutum sub sedili.',
+      en:'Three families from the mill. When it rains they leave their shoes by the door. There’s mud under the bench even now.',
+    },
+    {
+      ask:'Ermena says you’re a lamp short.',
+      needs:'votum-oil', gives:'votum-name',
+      la:'Soror eius in flumine Sabato periit. Lucernam illi paravi. Ermena nomen dicere noluit. Visne tu rogare?',
+      en:'Her sister drowned in the Sabato. I saved a lamp for her, but Ermena wouldn’t give me a name. Will you ask her?',
+    },
+    {
+      ask:'Bona, daughter of Agnes. Will you answer her?',
+      needs:'votum-bona', bless:true,
+      la:'Bona, filia Agnetis, requiescat in pace. Ostium apertum relinque, quaeso. Ut audiat.',
+      en:'May Bona, daughter of Agnes, rest in peace. Leave the door open, please. So she can hear.',
+    },
+  ],
   'hilariusPriest.0': [
     {
       ask: 'Who lies behind the church?',

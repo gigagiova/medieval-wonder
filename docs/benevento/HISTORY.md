@@ -251,6 +251,9 @@ World coordinates in metres (x, z).
   wooden doves (perticae, Paul the Deacon HL V 34).
 - **The walnut** (−330, 478): legend only. The *Vita Barbati* tells of the sacred tree; the later
   witches' walnut was "by the Sabato". Placed by the Sabato south of the town.
+  [Votum](VOTUM.md) reviews the sources for the chapel of Santa Maria del Voto, the conflicting
+  Bue Apis findspots and the later Janare tradition. The chapel in 700, the surviving stump,
+  the placement of the bull alongside it and the family vigil are conjectural.
 - **Mill** (−692, 2) on a leat of the Sabato: mills and baths on the rivers appear in charters of the
   early 8th c. (inferred).
 - **Hortus Curtis / site of S. Sofia** (566, −16): S. Sofia was founded c. 760 by Gisulf II and

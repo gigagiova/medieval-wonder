@@ -193,6 +193,13 @@ for (const s of [...Object.values(SITES), PACCA_SITE]) {
   const visit = d.teleports.find((t) => s.name === t.name || s.name.startsWith(t.name + ' '));
   site(s.id, s.name, s.x, s.z, visit?.name);
 }
+// The roof and the inclined sculpture are separate, selectable features.
+const votumAt = (x:number,z:number): Point => [SITES.nux.x+x,SITES.nux.z+z];
+add({id:'votum', type:'house', title:'Sancta Maria de Voto', visit:'Nux Sacra',
+  pts:[votumAt(-.3,-11.86),votumAt(7.7,-11.86),votumAt(7.7,-10.9),
+    ...Array.from({length:13},(_,j)=>votumAt(7.4+1.94*Math.sin(j*Math.PI/12),-9-1.94*Math.cos(j*Math.PI/12))),
+    votumAt(7.7,-7.1),votumAt(7.7,-6.14),votumAt(-.3,-6.14)]});
+site('redOx','Bue Apis',SITES.nux.x-5.9,SITES.nux.z-5.65,'Nux Sacra','relic');
 site('cellarulo',cellarulo.name,cellarulo.x,cellarulo.z,cellarulo.name);
 for(const p of ruins){
   const [a,b,c,d]=p.bounds;

@@ -86,6 +86,8 @@ Underground and high places:
 | obeliscus, apis, isisVipera | Iseum, before the bishop's church | The fallen obelisk, the Apis bull, the serpent-crowned Isis; granite sphinxes guard the atrium gate | paraphrase / attested |
 | perticae | Lombard cemetery | Paul the Deacon HL V 34: poles topped with wooden doves | attested |
 | nux | The sacred walnut stump | Vita Barbati (viper trail 1) | legend |
+| redOx | The ear of the ox | Bue Apis at San Lorenzo, imagined here by the Sabato | legend |
+| votum | The open psalter | Psalm 129 (130) inside Santa Maria del Voto | style |
 | molendinum | The mill on the Sabato | The miller's breve | style |
 | genius | The forum market | A base dedicated to the Genius of the colony | style |
 | cisterna, calix | Viper trail 4 and 5 | See above | legend |
@@ -100,9 +102,10 @@ Underground and high places:
   *perticae* is at the Lombard cemetery.
 - **Romuald I**: his tutor Sesuald (the Arch of Trajan) and his Christian wife Theodorada (the cistern).
 - **Barbatus**: the relic label in the house oratory, the cut walnut, and the chalice on the altar.
-- **The witches' walnut** (*la noce di Benevento*): its stump is by the Sabato, with the hide strips still
-  in the brambles. Rothari's law on the *masca* lies in the judge's house. Together they are the seed of
-  the later witch legend; in 700 it does not yet exist.
+- **[Votum](VOTUM.md)**. Ask Ermena at the walnut who lights the lamp by the bull. Take her
+  question to Faustinus in the chapel. Bring his question back to her, then carry the name
+  to the altar. The Journal follows the exchange. The strip of hide on a new shoot and the
+  song are imagined echoes of the old rites. The witches' walnut belongs to a much later legend.
 - **Isis**: the Iseum's remains in the town's heart, before the bishop's church, where a red-granite sphinx was dug up in 2009 and where the obelisk stood by 1597 (today in Piazza Papiniano). The Apis survives on Viale San Lorenzo. The sphinxes at the atrium gate are a Christian church guarded by Egyptian beasts, as the trail's last step turns the idol into a chalice.
 - **The Rocca dei Rettori**: climb the water-castle outside Porta Summa to the Lombard lookout; the
   readable there tells of the Torrione (871/875), the castrum and the papal Rocca (1321) to come.

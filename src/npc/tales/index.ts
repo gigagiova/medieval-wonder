@@ -43,6 +43,11 @@ interface Thread {
 // Each journal line points to an existing mark on the parchment. Earlier
 // questions can be revisited in any order without rewinding a story.
 export const threads: Thread[] = [
+  { title: 'An answer from the chapel', stages: [
+    ['votum-oil','Nux Sacra','Find Faustinus in the chapel above the walnut and ask about the lamp'],
+    ['votum-name','Nux Sacra','Ask Ermena at the stump for her sister’s name'],
+    ['votum-bona','Nux Sacra','Carry Bona’s name back to Faustinus'],
+  ], ending: 'Faustinus answered the old song with a prayer for Bona. He left the door open.' },
   { title: 'The cut line', stages: [
     ['trescene-line','Textrina','Ask Vera in the southern weaving room about the cut line'],
     ['trescene-mule','Trescene','Tell Gisa by the well what happened under the arch'],

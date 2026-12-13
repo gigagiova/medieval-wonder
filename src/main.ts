@@ -416,7 +416,7 @@ function teleport(t:Teleport) {
   player.pos.set(...land);
   player.resetInput();
   player.yaw = t.yaw;
-  player.pitch = t.name.startsWith('Ad Sepulcra') ? -.68 : t.name === 'Iseum' ? .3 : t.name === 'Castellum Aquae' ? .27 : t.name === 'Hortus Curtis' ? .23 : t.name === 'Gradus Muri' ? .32 : t.name === 'Ansprand' ? -.125 : t.name === 'Porta Aurea' ? .32 : t.name === 'Ad Caballum' ? .16 : t.name === 'Nux Sacra' ? -.27 : 0;
+  player.pitch = t.name.startsWith('Ad Sepulcra') ? -.68 : t.name === 'Iseum' ? .3 : t.name === 'Castellum Aquae' ? .27 : t.name === 'Hortus Curtis' ? .23 : t.name === 'Gradus Muri' ? .32 : t.name === 'Ansprand' ? -.125 : t.name === 'Porta Aurea' ? .32 : t.name === 'Ad Caballum' ? .16 : t.name === 'Nux Sacra' ? .267 : 0;
   shared.uFogBase.value = fastTerrain(land[0],land[2])-1;
   lastSafe.set(...land);
 };

@@ -559,7 +559,7 @@ function glyphs(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: num
   mark('Forum', (x, y) => { ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(x - s + i * s * 0.66, y + s * 0.7); ctx.lineTo(x - s + i * s * 0.66, y - s * 0.7); } ctx.stroke(); });
   mark('Iseum', (x, y) => { ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.moveTo(x - s * 0.3, y + s); ctx.lineTo(x - s * 0.2, y - s * 1.4); ctx.lineTo(x, y - s * 1.8); ctx.lineTo(x + s * 0.2, y - s * 1.4); ctx.lineTo(x + s * 0.3, y + s); ctx.closePath(); ctx.fill(); ctx.stroke(); });
   mark('Coemeterium Langobardorum', (x, y) => { ctx.beginPath(); for (let i = -1; i <= 1; i++) { ctx.moveTo(x + i * s * 0.8, y + s); ctx.lineTo(x + i * s * 0.8, y - s * 1.4); } ctx.stroke(); }, 'Coemeterium');
-  mark('Nux Sacra', (x, y) => tree(ctx, x, y + s, s * 0.6, rnd), 'Nux');
+  mark('Nux Sacra', (x, y) => { church(x+4*k,y-9*k); tree(ctx, x-s*.98, y+s*.25, s*.48, rnd); }, 'Nux');
   mark('Molendinum', (x, y) => { ctx.beginPath(); ctx.arc(x, y, s * 0.8, 0, Math.PI * 2); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * s * 0.8, y + Math.sin(a) * s * 0.8); } ctx.stroke(); });
   mark('Pons Leprosus', () => {}, 'Pons Leprosus');
   ctx.restore();
@@ -779,7 +779,7 @@ const places: Record<string,string> = {
   'Casa Felicis':'Felix’s garden beside the Via Appia',
   'Casa Ursi':'The orchard of Ursus off the Via Latina',
   'Casa Leonis':'Leo’s farm below Porta Rufina',
-  'Nux Sacra':'The legendary walnut · Examine the stump',
+  'Nux Sacra':'Santa Maria del Voto · The stump and the stone ox',
   'Textrina':'Weaving rooms · Vera works at the southern loom',
   'Triggio':'The lower lanes · Houses among the ruins',
   'Vicus Thermarum':'The lane to the old baths',

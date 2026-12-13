@@ -18,6 +18,9 @@ export const sources = `
 <details><summary>Before Rome · Cellarulo</summary>
 <p><a href="#id=cellarulo">Explore the terrace between the rivers</a>. Archaeologists found workshops here and traces of earlier settlement up on the hill. The extent of Samnite Maleventum is uncertain. Select a broken wall to see what inspired it.</p>
 <p>${source('CELLARULO','Finds and interpretation')}</p></details>
+<details><summary>Votum and the river</summary>
+<p><a href="#id=nux">The walnut</a> · <a href="#id=votum">Santa Maria del Voto</a> · <a href="#id=redOx">The granite bull</a></p>
+<p>${source('VOTUM','Barbatus, the bull and the Janare')}</p></details>
 <details><summary>Roman streets and the Lombard town</summary>
 <p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. These are geometric comparisons with the local bearing of the Appia. They do not establish the age of a street.</p>
 <p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
@@ -113,7 +116,18 @@ const sites: Record<string, [string, string, string?]> = {
   ],
   nux: [
     'Later tradition',
-    'The Vita Barbati recounts rites around a sacred tree. The walnut and its exact location beside the river belong to the story.',
+    'The Vita Barbati names Votum and a sacred tree near the walls. The walnut, the Ripa delle Janare and the chapel belong to later traditions. The priest, Ermena and their shared lamp story are imagined.',
+    'VOTUM',
+  ],
+  votum: [
+    'Conjectural oratory',
+    'Santa Maria del Voto is remembered as a chapel at the site of the tree. Its date, precise location, painted apse and use by local families in 700 are conjectural.',
+    'VOTUM',
+  ],
+  redOx: [
+    'Disputed findspot',
+    'The red granite bull now stands at San Lorenzo. Accounts differ on where it was found. Its traditional name, Bue Apis, and a link to worship here are uncertain.',
+    'VOTUM',
   ],
   molendinum: [
     'Conjectural use',

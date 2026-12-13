@@ -542,7 +542,9 @@ const STATIONS: Station[] = [
   // Outside the walls: the nuns, the Lombard graves, the walnut stump, the Iseum.
   { id: 'coemeterium', at: 'l:Coemeterium Langobardorum', off: [3, 12], kind: 'kneel', who: ['langobarda'], face: 'l:Coemeterium Langobardorum', street: false },
   { id: 'coemeterium2', at: 'l:Coemeterium Langobardorum', off: [-4, 16], kind: 'post', who: ['senexLangobardus'], face: 'l:Coemeterium Langobardorum', street: false },
-  { id: 'nux', at: 'l:Nux Sacra', off: [5, 7], kind: 'post', who: ['anus'], face: 'l:Nux Sacra', street: false },
+  { id: 'nux', at: 'p:-332.3,477.7', kind: 'post', who: ['anus'], face: 'p:-330.2,478.4', street: false },
+  { id: 'votum', at: 'p:-325.22,470.61', kind: 'post', who: ['presbyter'], face: 'p:-326.2,468.95',
+    floor: fastTerrain(SITES.nux.x+4,SITES.nux.z-9)+.16, street: false },
   { id: 'iseum', at: 'l:Iseum', off: [6, 14], kind: 'post', who: ['puer'], face: 'l:Iseum', street: false },
   brother('modestoCantor',5,-1.8,2,.15),
   brother('modestoPorter',1,5.1,-4,6.15),

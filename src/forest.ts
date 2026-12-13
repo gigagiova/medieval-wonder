@@ -35,6 +35,8 @@ export interface ForestOpts {
   bounds?: { x0: number; z0: number; x1: number; z1: number };
   /** Where scanned ground cover is worth placing (near where people walk). */
   cover?: (x: number, z: number) => boolean;
+  /** Explicit plantings within a reserved landmark clearing. */
+  grove?: { x: number; z: number }[];
   /** Trees planted where given (inside the town: the gardens' fruit and nut trees), small and middling ones. */
   extra?: { x: number; z: number; s: number }[];
 }
@@ -261,6 +263,11 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   for(const {x,z} of opts.saplings ?? []){
     if(opts.keepOut(x,z)||opts.reserve?.(x,z,.68)||opts.inside(x,z))continue;
     if(!plant('medium',x,z,true))plant('small',x,z,true);
+  }
+  // Append these after the general scatter so the rest of the valley
+  // keeps its existing random sequence and trunk colliders.
+  for (const { x, z } of opts.grove ?? []) {
+    if (!plant('medium', x, z, false)) plant('small', x, z, false);
   }
   commitProps(scene);
   if (colPos.length) {

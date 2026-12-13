@@ -4,6 +4,7 @@ import { stroke } from '../arch/workshop';
 import { DETAIL, rng, type Builder } from '../builder';
 import type { WestSite } from './west-plan';
 
+type Wall = Pick<WestSite,'x'|'z'|'ry'|'w'|'d'|'seed'|'ivy'|'inhabited'>;
 type Anchor = NonNullable<WestSite['ivy']>[number];
 
 // Five lobes of a juvenile climbing shoot, reduced from the Hedera profile
@@ -39,7 +40,7 @@ function ivyLeaf(a: Acc, bud: V, along: V, out: V, pitch: number, size: number, 
 
 // A local tangent frame on a known patch of solid wall. Anchor points,
 // woody runners and leaves pass through the same bend and lift as the ruin.
-function face(p: WestSite, q: Anchor) {
+function face(p: Wall, q: Anchor) {
   const c = Math.cos(p.ry), s = Math.sin(p.ry);
   const out = new V(c*q.nx + s*q.nz, 0, -s*q.nx + c*q.nz).normalize();
   const along = new V(out.z, 0, -out.x);
@@ -49,7 +50,7 @@ function face(p: WestSite, q: Anchor) {
   return { out, along, point };
 }
 
-function climb(a: Acc, p: WestSite, q: Anchor, index:number) {
+function climb(a: Acc, p: Wall, q: Anchor, index:number) {
   const r = rng(p.seed ^ 0x665c0 ^ Math.imul(7919,index));
   const { along, out, point } = face(p, q);
   const h = Math.min(q.h - .18, 2.48 + r() * .88);
@@ -119,7 +120,7 @@ function climb(a: Acc, p: WestSite, q: Anchor, index:number) {
 
 // Evergreen butcher's broom in the lee of the wall and a winter bramble
 // arching back down to the soil. See docs/benevento/WOODLAND.md.
-function thicket(a: Acc, p: WestSite, q: Anchor, seed: number) {
+function thicket(a: Acc, p: Wall, q: Anchor, seed: number) {
   const r = rng(seed);
   const { along, out, point } = face(p, q);
   const width = Math.min(.89, q.width * .38);
@@ -163,7 +164,7 @@ function thicket(a: Acc, p: WestSite, q: Anchor, seed: number) {
   }
 }
 
-export function overgrow(b: Builder, p: WestSite) {
+export function overgrow(b: Builder, p: Wall | WestSite) {
   if (b.mode === 'collide') return;
   const a = new Acc();
   const anchors = p.ivy?.filter(q => q.width > .68 && q.h > .96) ?? [];
