@@ -141,7 +141,7 @@ for (const r of d.westSites) {
     add({
       type: 'room',
       id: 'ruin-' + r.seed,
-      title: r.fringe ? (r.kind==='house' ? 'Roofless courtyard house' : 'Robbed room foundations') : 'Western ruin',
+      title: r.fringe ? (r.kind==='house' ? 'Roofless courtyard house' : r.kind==='range' ? 'Workshop foundations' : 'Robbed room foundations') : 'Western ruin',
       detail: r.fringe ? fringeInk(r).map(run=>run.map(([u,v])=>at(u,v))) : undefined,
       kind: r.kind,
       pts: box(at, -r.w / 2, -r.d / 2, r.w, r.d),

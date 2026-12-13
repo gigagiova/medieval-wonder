@@ -377,6 +377,8 @@ export function describe(f?: Feature) {
         'PLAN-TRACE',
       );
     case 'room':
+      if (f.kind === 'range') return info('Conjectural workshop',
+        'Follow the low partition around the corner to find the front of a second bay. Roman kilns and workshops are recorded at Cellarulo. The layout, use and surviving height of this building are imagined.', 'CELLARULO');
       if(f.detail) return info('Conjectural remains', f.kind==='trace'
         ? 'The ends of a robbed room emerge from the turf. Reused stone and broken tiles suggest gradual salvage along the western approaches. This position is illustrative.'
         : 'An open courtyard and a surviving partition mark a roofless house. Roman activity is documented on the terrace, but this individual building and its location are conjectural.', 'WEST');

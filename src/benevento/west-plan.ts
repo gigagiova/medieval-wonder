@@ -5,7 +5,7 @@ import { courtGaps, triggioPaths } from './triggio';
 /** Oriented envelope for a lost building. Local +v faces the lane. */
 export interface WestSite {
   x:number; z:number; ry:number; w:number; d:number; seed:number;
-  kind:'arena'|'thermal'|'gallery'|'house'|'trace'|'insula';
+  kind:'arena'|'thermal'|'gallery'|'house'|'trace'|'range'|'insula';
   /** A family has repaired one bay of a lower Triggio courtyard. */
   inhabited?: boolean;
   fringe?: boolean;

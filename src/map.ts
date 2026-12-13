@@ -1,6 +1,7 @@
+import { attrition } from './benevento/fringe-wear';
 import { fringeInk } from './benevento/fringe-plan';
 import { distPolyline } from './benevento/geo';
-import { fitSheet, sheet } from './cartography';
+import { fitSheet, sheet, inkRemains, remainsPath } from './cartography';
 import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
 import { conversationNotes, knowsOxShelter } from './npc/tales';
@@ -354,11 +355,8 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
       ctx.restore();continue;
     }
     if(p.fringe){
-      ctx.strokeStyle=p.kind==='trace'?'#695333b0':'#493625da';
-      ctx.setLineDash([2.65,1.2]);ctx.lineWidth=p.kind==='trace'?1.02:1.36;
-      ctx.beginPath();
-      for(const [a,b] of fringeInk(p)){ctx.moveTo(...a);ctx.lineTo(...b)}
-      ctx.stroke();ctx.restore();continue;
+      inkRemains(ctx,remainsPath(fringeInk(p)),p.kind,k,attrition(p.x,p.z));
+      ctx.restore();continue;
     }
     const trace=p.kind==='trace',hand=mark()<.5?-1:1;
     const roof=p.kind==='house' && (p.inhabited ?? mark()<.46);

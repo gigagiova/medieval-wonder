@@ -1,3 +1,4 @@
+import { attrition } from './fringe-wear';
 import { rng } from '../builder';
 import type { P2 } from './geo';
 import type { WestSite } from './west-plan';
@@ -73,8 +74,11 @@ export function footingLayout(p: WestSite, rand: () => number, coll = false, mid
   const w = p.w / 2 - 1.17,
     d = p.d / 2 - 1.12,
     turn = 0.72 + rand() * 0.35;
+  const wear = p.fringe ? attrition(p.x, p.z) : 0;
+  const salvage = rng(p.seed ^ 0xa3e8);
+  const loss = wear * (0.24 + 0.76 * salvage());
   const high = rand() < 0.5 ? -1 : 1,
-    rise = 0.71 + rand() * 0.94,
+    rise = (0.71 + rand() * 0.94) * (1 - 0.62 * loss),
     split = rand() * 0.68 + 0.16;
   const m = rand() < 0.57 ? 'rubble' : 'brick';
   const paths: number[][] = [];
@@ -82,7 +86,7 @@ export function footingLayout(p: WestSite, rand: () => number, coll = false, mid
   for (const sign of [-1, 1]) {
     // Traverse from the mouth of one return to its back corner.
     const run = turn - d + 0.34 + rand() * (2 * d - turn - 0.34);
-    const height = sign === high ? rise : 0.46 + rand() * 0.44;
+    const height = sign === high ? rise : (0.46 + rand() * 0.44) * (1 - 0.72 * loss);
     if (sign > 0) {
       knot((split * 2 - 1) * (w - turn), -d, 0, -0.17);
       knot(w - turn, -d, 0, height);
@@ -107,20 +111,78 @@ export function footingLayout(p: WestSite, rand: () => number, coll = false, mid
       knot(w - 0.09, run, Math.PI / 2, -0.12);
     }
   }
-  return { w, d, turn, high, rise, m, paths } as const;
+  const runs = [paths];
+  // A surviving L or a pair of isolated corners. End the sections
+  // below grade and omit the buried span between them.
+  if (p.fringe) {
+    const gap = paths.findIndex((q, i) => i > 0 && q[3] < 0);
+    if (salvage() < loss * 0.83) {
+      if (high < 0) paths.splice(gap + 1);
+      else paths.splice(0, gap);
+    } else if (salvage() < 0.3 + 0.6 * loss) {
+      const u = paths[gap][0],
+        bite = 0.31 + loss * 0.32;
+      const left = u + (-w + turn - u) * bite,
+        right = u + (w - turn - u) * bite;
+      const other = paths.splice(gap + 1);
+      paths[gap][0] = left;
+      runs.push([[right, -d, 0, -0.17], ...other]);
+    }
+  }
+  // In the longer workshops a partition turns back along the lost
+  // frontage. Taper both ends below grade. Leave at least a doorway
+  // between the front return and the shell, even at the narrowest lot.
+  if (p.kind === 'range') {
+    const hand = rand() < 0.5 ? 1 : -1;
+    const x0 = (rand() - 0.5) * 1.35;
+    const lip = d - 0.32 - rand() * 0.46;
+    const h = (0.52 + rand() * 0.66) * (1 - 0.61 * loss);
+    const radius = 0.81 + rand() * 0.24;
+    const wall = [
+      [x0, -d + 0.83, Math.PI / 2, -0.17],
+      [x0 - 0.09, -d * 0.48, Math.PI / 2, h * 0.76],
+      [x0 + 0.06, d * 0.19, Math.PI / 2, h * 0.38],
+      [x0, lip - radius, Math.PI / 2, h],
+    ];
+    const n = coll ? 2 : mid ? 3 : 6;
+    for (let i = 1; i <= n; i++) {
+      const a = ((i / n) * Math.PI) / 2;
+      wall.push([
+        x0 + hand * radius * (1 - Math.cos(a)),
+        lip - radius + radius * Math.sin(a),
+        Math.PI / 2 - hand * a,
+        h * (1 - (0.21 * i) / n),
+      ]);
+    }
+    wall.push([hand * (w - 2.1), lip - 0.08, hand > 0 ? 0 : Math.PI, -0.19]);
+    if (salvage() < 0.22 + loss * 0.55) {
+      wall.splice(3, wall.length - 3, [x0, lip - 0.55, Math.PI / 2, -0.16]);
+    }
+    runs.push(wall);
+    if (w > 7.15 && rand() < 0.66) {
+      const x = x0 - hand * (3.36 + 0.41 * rand());
+      runs.push([
+        [x, -d + 0.87, Math.PI / 2, -0.2],
+        [x + 0.09, -d * 0.45, Math.PI / 2, 0.61],
+        [x, 0.38 * d, Math.PI / 2, -0.15],
+      ]);
+    }
+  }
+  return { w, d, turn, high, rise, m, runs } as const;
 }
 
 export function fringeInk(p: WestSite): P2[][] {
-  if (p.kind === 'trace') {
-    const { paths } = footingLayout(p, rng(p.seed));
+  if (p.kind === 'trace' || p.kind === 'range') {
+    const { runs } = footingLayout(p, rng(p.seed));
     const lines: P2[][] = [];
-    for (let j = 1; j < paths.length; j++) {
-      const [x, z, , h] = paths[j - 1],
-        [u, v, , y] = paths[j];
-      if (h <= 0 && y <= 0) continue;
-      const at = (f: number): P2 => [x + (u - x) * f, z + (v - z) * f];
-      lines.push([at(h < 0 ? h / (h - y) : 0), at(y < 0 ? h / (h - y) : 1)]);
-    }
+    for (const paths of runs)
+      for (let j = 1; j < paths.length; j++) {
+        const [x, z, , h] = paths[j - 1],
+          [u, v, , y] = paths[j];
+        if (h <= 0 && y <= 0) continue;
+        const at = (f: number): P2 => [x + (u - x) * f, z + (v - z) * f];
+        lines.push([at(h < 0 ? h / (h - y) : 0), at(y < 0 ? h / (h - y) : 1)]);
+      }
     return lines;
   }
   const { W, D, mirror, front, side, lip, end, opposite, bay, deep, stub, second, tail } = houseLayout(p);

@@ -16,7 +16,7 @@ function footing(b:Builder,p:WestSite){
   const rand=rng(p.seed), c=Math.cos(p.ry),s=Math.sin(p.ry);
   const coll=b.mode==='collide',mid=DETAIL.mid;
   const f=Frame.facade(p.x,p.z,c,-s,s,c), a=new Acc();
-  const {w,d,turn,high,rise,m,paths}=footingLayout(p,rand,coll,mid);
+  const {w,d,turn,high,rise,m,runs}=footingLayout(p,rand,coll,mid);
   let previous:Vector3[]|undefined;
   const section=(u:number,v:number,ang:number,h:number,last=false)=>{
     const out=(r:number,y:number)=>f.p(u+Math.sin(ang)*r,y,v-Math.cos(ang)*r);
@@ -41,13 +41,19 @@ function footing(b:Builder,p:WestSite){
     }
     previous=q;
   };
-  section(...paths[0] as [number,number,number,number]);
-  for(let i=1;i<paths.length;i++){
-    const [x,z,ang,h]=paths[i-1], [X,Z,A,H]=paths[i];
-    const steps=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/(coll?2:mid?1.1:.34)));
-    for(let j=1;j<=steps;j++){
-      const t=j/steps;
-      section(x+(X-x)*t,z+(Z-z)*t,ang+(A-ang)*t,h+(H-h)*t,i===paths.length-1 && j===steps);
+  // The bends and all changes of height are explicit knots. A long
+  // workshop only needs extra collision samples on its longest spans.
+  const stride = coll ? (p.kind==='range' ? 5 : 2) : mid ? 1.1 : .34;
+  for(const paths of runs){
+    previous=undefined;
+    section(...paths[0] as [number,number,number,number]);
+    for(let i=1;i<paths.length;i++){
+      const [x,z,ang,h]=paths[i-1], [X,Z,A,H]=paths[i];
+      const steps=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/stride));
+      for(let j=1;j<=steps;j++){
+        const t=j/steps;
+        section(x+(X-x)*t,z+(Z-z)*t,ang+(A-ang)*t,h+(H-h)*t,i===paths.length-1 && j===steps);
+      }
     }
   }
   a.flush(b,true);
@@ -68,7 +74,7 @@ function footing(b:Builder,p:WestSite){
   a.flush(b);
 }
 
-const build={insula:courtRow,house:theatreHouse,gallery:galleryCourt,arena:arenaYard,thermal:thermalRuin,trace:footing};
+const build={insula:courtRow,house:theatreHouse,gallery:galleryCourt,arena:arenaYard,thermal:thermalRuin,range:footing,trace:footing};
 export function westBuilding(b:Builder,site:WestSite){
   const p={...site}; // ivy anchors are temporary to this detail pass
   build[p.kind](b,p);

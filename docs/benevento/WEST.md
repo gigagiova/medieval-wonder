@@ -9,6 +9,7 @@ The [street reconstruction](TRIGGIO.md#streets-across-the-western-town)
 now covers the western approaches as well as the lower town. It replaces
 the first scattered placement with continuous rows and keeps 32 specialist
 sites. Use that document for the current generator, counts and tests.
+
 ## Between Santi Quaranta and Cellarulo
 
 Take the potters’ track west at the Appian fork. Short groups of roofless
@@ -17,20 +18,43 @@ Away from the road, masonry often survives only at the corners of a room.
 The atlas marks the surviving runs in broken ink. Selecting them explains
 which remains are conjectural.
 
-The [Cellarulo evidence](CELLARULO.md) supports occupation and industrial
-activity on this terrace over several periods. It does not give us a plan
-of the lost suburb in AD 700. The 38 courtyard houses and 101 low footings
-are an illustration of gradual abandonment and salvage. Their coordinates,
-density, dates and survival above ground are interpretive. They add no
-streets, permanent residents or changes to the surveyed ground.
+[Inspect the terrace](https://gigagiova.github.io/medieval-wonder/map/#view=-907,-487,1.19)
+or [walk from the old gate](https://gigagiova.github.io/medieval-wonder/?at=Cellarulo).
 
-`tools/bake-fringe.ts` places groups offline, checks the ground at nine
+The [Cellarulo evidence](CELLARULO.md) supports occupation and industrial
+activity on this terrace over several periods. Giampaola and Simon describe
+kilns and workshops near Ponte Fratto. There is no surveyed plan here of
+what stood above ground in AD 700. The model keeps the 139 earlier yard
+locations and adds 146. All 285 locations are conjectural. This count
+excludes the old gate and its workshops, the labelled finds, and the
+street rows of the western town.
+
+| Remains | Sites | What survives in the reconstruction |
+|---|---:|---|
+| Roofless house | 52 | A high rear bay and open court |
+| Workshop | 63 | Worn perimeter with one or two partitions, sometimes a returning front wall |
+| Room footings | 170 | One or both low corners among tile and stone fragments |
+
+Some neighbours face a shared yard and others turn across its end. The
+longer ranges cluster near the old approaches. Towards the outer terrace
+the ground claims more of each low wall. A separate seed for salvage
+keeps the breaks in the same places at both drawing distances and for
+collision. The two maps follow the surviving runs, leaving robbed sections
+blank, with a wash of earth under broken ink. Taller surviving sections
+remain legible among the woods. The local bearings, rate of loss and use
+of each plot are illustrative. No new streets or permanent residents are
+implied.
+
+`tools/bake-fringe.ts` fits groups offline, checks the ground at nine
 points per parcel on the [regional DTM](TERRAIN.md), and excludes the
 river margins, routes, adjacent buildings and protected yards. Rebuild
-with `node --import tsx tools/bake-fringe.ts > src/benevento/fringe.json`.
-Both maps and the streamed game use the same site seeds and wall plans.
-Run `tools/check-cartography.ts` and `tools/check-west.ts` with the
-same Node loader to check placement and clearance.
+with `node --import tsx tools/bake-fringe.ts > /tmp/fringe.json` and compare
+with `src/benevento/fringe.json`. Run `tools/check-cartography.ts` and
+`tools/check-west.ts` with the same Node loader to check placement and
+clearance. The first check samples 225 plots more than 45 metres from
+the potters’ track. Mean high corners on low foundations are 1.11 m
+within 245 m of the reference point (−555, −303) and 0.75 m beyond 565 m.
+These are design measurements, not archaeological heights.
 
 ## First western build
 

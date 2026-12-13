@@ -15,7 +15,7 @@ for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[])
   westSites.push({kind,x,z,ry,w,d,seed,inhabited,lots});
 
 // Abandoned and unroofed. Append so the existing row order stays stable.
-for(const [kind,x,z,ry,w,d,seed] of fringe as ['trace'|'house',number,number,number,number,number,number][])
+for(const [kind,x,z,ry,w,d,seed] of fringe as ['trace'|'range'|'house',number,number,number,number,number,number][])
   westSites.push({kind,x,z,ry,w,d,seed,inhabited:false,fringe:true});
 
 // Index the ruins and the paths through them in 16 m cells. No per-tree
@@ -89,7 +89,7 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       const steps=Math.max(0,1-Math.abs(tread+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
       const wear=(plot?.robbed?.18:plot?.breached?.48:1)*Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
       data[o+2]=Math.min(data[o+2],Math.round(193-150*wear));
-      if(p.kind!=='trace' && !plot?.breached)data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
+      if(p.kind!=='trace' && p.kind!=='range' && !plot?.breached)data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
     }
   }
   for(const path of westPaths)for(let i=1;i<path.length;i++){

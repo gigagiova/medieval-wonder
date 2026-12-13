@@ -1,3 +1,5 @@
+import { attrition } from '../benevento/fringe-wear';
+import { inkRemains, remainsPath } from '../cartography';
 import type { Feature, Plan, Point } from './plan';
 
 type C = CanvasRenderingContext2D;
@@ -317,7 +319,7 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
     f,
     path: line(f.pts, polygon(f)),
     centre: point(f),
-    detail: f.detail?.map((p) => line(p, p.length > 2)),
+    detail: f.type === 'room' && f.detail ? [remainsPath(f.detail)] : f.detail?.map((p) => line(p, p.length > 2)),
     box: [0, 1].flatMap((k) => {
       const v = f.pts.map((p) => p[k]);
       return [Math.min(...v), Math.max(...v)];
@@ -410,11 +412,11 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       if (f.type === 'house' || f.type === 'room' || f.type === 'court') {
         const ruin = (mark: Path2D, faint = false) => {
           c.setLineDash([Math.max(2.45, 2.2 / k), Math.max(1.08, 1.25 / k)]);
-          stroke(mark, faint ? '#62553c8a' : '#534735bf', Math.max(0.58, 0.8 / k));
+          stroke(mark, faint ? '#62553c8a' : '#534735bf', Math.max(0.68, 0.91 / k));
           c.setLineDash([]);
         };
         if (f.type === 'room' && detail) {
-          for (const mark of detail) ruin(mark, f.kind === 'trace');
+          inkRemains(c, detail[0], f.kind!, k, attrition((l+r)/2,(t+b)/2));
           continue;
         }
         if (f.type === 'court' && detail) {

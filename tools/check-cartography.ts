@@ -4,7 +4,9 @@ import { fitSheet, mapRivers, sheet } from '../src/cartography';
 import { distPolyline, RIVERS } from '../src/benevento/geo';
 import { ROADS } from '../src/benevento/sites';
 import { westSites } from '../src/benevento/west';
-import { fringeInk } from '../src/benevento/fringe-plan';
+import { rng } from '../src/builder';
+import { cellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
+import { footingLayout, fringeInk } from '../src/benevento/fringe-plan';
 
 let views = 0;
 for (const [w, h] of [
@@ -50,13 +52,42 @@ for (let i = 1; i < road.pts.length; i++) {
 }
 assert(Number.isFinite(clearance) && clearance > 1, 'Via Traiana encroaches on the bank');
 const fringe = westSites.filter((p) => p.fringe);
-assert(fringe.length > 0);
+// The plateau must reach well beyond the track, on both sides of the
+// old gate. Compare the actual surviving cross sections across the slope.
+const sectors = [0, 0, 0, 0],
+  inner: number[] = [],
+  outer: number[] = [];
+assert.equal(new Set(fringe.map((p) => p.seed)).size, fringe.length);
 for (const p of fringe) {
   assert(!p.inhabited);
   const lines = fringeInk(p);
   assert(lines.length && lines.flat(2).every(Number.isFinite));
   const radius = Math.hypot(p.w, p.d) / 2;
+  const yard = Math.hypot(p.x - cellarulo.x, p.z - cellarulo.z);
+  assert(yard > radius + 38 && distPolyline(p.x, p.z, pottersWay) > radius + 3);
+  if (distPolyline(p.x, p.z, pottersWay) > 45)
+    sectors[Number(p.x < -1000) * 2 + Number(p.z < cellarulo.z)]++;
+  if (p.kind === 'trace' || p.kind === 'range') {
+    const { runs, rise } = footingLayout(p, rng(p.seed));
+    if (p.kind === 'range') assert(runs.length >= 2);
+    const dist = Math.hypot(p.x + 555, p.z + 303);
+    if (dist < 245) inner.push(rise);
+    if (dist > 565) outer.push(rise);
+    // Collision and mid-distance passes must keep the same breaks.
+    const ends = (sections: number[][][]) => sections.map((s) => [s[0], s.at(-1)]);
+    for (const coll of [false, true]) {
+      const reduced = footingLayout(p, rng(p.seed), coll, !coll);
+      assert.deepEqual(ends(reduced.runs), ends(runs));
+    }
+  }
   for (const r of [...rivers, ...ROADS])
     assert(distPolyline(p.x, p.z, r.pts) > radius + r.w / 2, 'Blocked route at ' + p.seed);
 }
+assert(
+  sectors.every((n) => n >= 15),
+  'Empty quarter west of the arena: ' + sectors,
+);
+const mean = (a: number[]) => a.reduce((s, h) => s + h, 0) / a.length;
+assert(mean(outer) < mean(inner) * 0.8, 'No outward decay in the masonry');
+console.log({ sectors, innerHeight: mean(inner), outerHeight: mean(outer) });
 console.log({ views, fringe: fringe.length, traianaBankClearance: clearance });

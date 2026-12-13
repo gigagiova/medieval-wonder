@@ -728,7 +728,7 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
   }
   // At the fog limit only the rear skyline and its two returns survive.
   for(const p of it.west ?? []){
-    if(p.kind==='trace')continue;
+    if(p.kind==='trace'||p.kind==='range')continue;
     const c=Math.cos(p.ry),s=Math.sin(p.ry);
     const at=(u:number,v:number,y:number)=>Y(p.x+c*u+s*v,p.z-s*u+c*v,y);
     const w=p.w*.5-1.4,d=p.d*.5-1.4;

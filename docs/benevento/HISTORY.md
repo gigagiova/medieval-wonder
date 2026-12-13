@@ -1346,3 +1346,11 @@ and rectangular tower follow a later site account (ArcheoMedia, 2025).
 Their placement and appearance are conjectural. A reported local limestone
 find inspired the blocks. Their attribution to Samnite builders remains
 open. Pliny, *Natural History* III.105, attests the old name.
+
+**The western terrace in AD 700 is a hypothesis.** The Roman kilns and
+workrooms near Ponte Fratto described by Giampaola and Simon (1994,
+[references](CELLARULO.md)) inform the [scattered yards](WEST.md#between-santi-quaranta-and-cellarulo)
+between the urban rows and the rivers. Their spacing, continued visibility
+and the outward decline in surviving masonry are artistic interpretations.
+The model leaves intervening stretches of open ground and makes no claim
+for an unbroken Roman suburb or an additional wall at its edge.

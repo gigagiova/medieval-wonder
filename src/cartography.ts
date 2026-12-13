@@ -46,3 +46,41 @@ export function mapRivers([upper, sabato, lower]: River[]) {
     w,
   }));
 }
+
+// Join the little segments on each worn corner so the pen dashes have
+// one phase around the bend. Never draw across a robbed opening.
+export function remainsPath(lines: P2[][]) {
+  const path = new Path2D();
+  let end: P2 | undefined;
+  for (const [a, b] of lines) {
+    if (!end || a[0] !== end[0] || a[1] !== end[1]) path.moveTo(...a);
+    path.lineTo(...b);
+    end = b;
+  }
+  return path;
+}
+
+// The same two passes on the parchment and inspection sheet. A light
+// earth stain follows the masonry. Keep enough ink at overview scale
+// for a single surviving corner to remain visible among the trees.
+export function inkRemains(
+  c: CanvasRenderingContext2D,
+  path: Path2D,
+  kind: string,
+  k: number,
+  wear: number,
+) {
+  const foot = kind === 'trace',
+    house = kind === 'house';
+  const opacity = c.globalAlpha;
+  c.globalAlpha = opacity * (0.93 - 0.32 * wear);
+  c.lineWidth = Math.max(1.84, 2 / k);
+  c.strokeStyle = foot ? '#91643936' : '#9360354a';
+  c.stroke(path);
+  c.setLineDash([Math.max(2.56, 2.33 / k), Math.max(1.95, 1.8 / k)]);
+  c.lineWidth = Math.max(house ? 1.02 : 0.77, (foot ? 0.9 : 1.04) / k);
+  c.strokeStyle = house ? '#44301fe3' : foot ? '#56452bbb' : '#51402acf';
+  c.stroke(path);
+  c.setLineDash([]);
+  c.globalAlpha = opacity;
+}
