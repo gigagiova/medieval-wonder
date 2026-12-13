@@ -1288,3 +1288,23 @@ The revised 715 courts include 494 in complete rows within the study
 outline. The exterior approaches continue towards the amphitheatre
 and the galleries. Plot widths, individual entrances, connecting lanes,
 26 repaired rooms and the label Vicus Thermarum are conjectural.
+
+### Abandoned frontages in the west
+
+**Attested.** Giampaola and Simon report Roman paving at Via San Filippo
+and Piazza Manfredi di Svevia. Rotili describes both persistence of the
+Roman network and ruralisation in the west. Palomba’s aerial illustration
+shows the circuit of 774 over a modern base. See the [sources and
+comparison](TRIGGIO.md#reading-the-evidence).
+
+**Inferred.** The route from Sacramenti past the theatre to the baths
+and on to the Appia connects places that could have sustained foot traffic.
+The spacing of ruined buildings could preserve an earlier street even
+where the surface had gone back to grass.
+
+**Scenario.** This replaces the previous 715-court scheme. Fourteen
+lower lanes and four outer paths remain in use alongside the main roads.
+Nineteen further alignments guide the placement of ruined walls only.
+The 701 courts, their access, occupancy and the status of individual
+lanes in 700 are conjectural. Modern access roads provide no independent
+dating for the route below San Modesto.

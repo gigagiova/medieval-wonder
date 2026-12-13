@@ -48,7 +48,7 @@ neighbour than about the date of any individual lane.
 ## The western enclosure
 
 [Compare the streets, the mapped circuits and the game plots](https://gigagiova.github.io/medieval-wonder/triggio.html).
-The previous layout toggle shows game revision 7ed1174. The two GeoJSON downloads
+The previous layout toggle shows game revision edf7f8e. The two GeoJSON downloads
 on it separate the interpretation of the wall circuits from the modern
 geographic reference layer.
 
@@ -99,126 +99,97 @@ the nearest game wall. Preserve both interpretations for review.
 
 ### Implications for Triggio
 
-Run `npx tsx tools/check-civitas-nova.ts` to compare the trace with the
-current game. At 7ed1174 all 69 courtyard rows and all 13 paths fit.
-Seven rows approach within 10 m of the green stroke. The southward
-Bosco Lucarelli spur nearly touches it. Figure 3 cannot date the road
-below San Modesto or its proposed property boundaries.
-
-The previous layout on the sheet highlights intersections of present street
-centrelines with nominal rectangular plots including yards. Ways
-100445645, 107372762, 107372771 and 107372779 intersect 15 older
-western plots. Ways 192771157 and 423501766 meet three newer rows.
-These six ways are a selected comparison. A crossing gives a reason
-to examine continuity, without establishing that the street existed
-in 700. It says nothing about walkability in the game.
+The area between the two lines gives a limit for studying the density of
+the lower quarter. Neither the aerial base nor the coloured strokes can
+date the street below San Modesto. In particular the game no longer draws
+a lane around the future enclosure. The atlas starts with the game alone.
+Use **Previous layout** to compare revisions and **Streets today** for the
+separate modern reference, including its pedestrian paths and squares.
 
 ## Which streets survived?
 
-The specific question remains open. A testable hypothesis in the game
-follows selected modern routes as earthen and intermittently stony lanes.
-Five through routes have broader worn beds than the footpaths. We
-retain the descent through the arch, the earlier wall, monument controls,
-surveyed elevations and established approach to San Modesto. There are
-no new gates. Modern names below identify evidence only.
+The evidence supports persistence of parts of a grid and selective reuse.
+We have no inventory of roads open in 700. Our working assumption is that
+longer routes between occupied places were more likely to see continued
+traffic. We use the paving finds, the space occupied by the theatre and
+baths, and the descent from Sacramenti to propose the principal bearings.
+Individual turns and connections are conjectural. The main descent past the
+theatre and baths has a single line all the way to the Appia. It no longer
+shares a stretch with a second set of local paths. Four broader local
+lanes lead past the occupied courts, along the low terrace, past the
+northern blocks and towards the baths. Ten smaller links serve the rows.
 
 Coordinates in [triggio.ts](../../src/benevento/triggio.ts) are local metres
-from [the registration](REGISTRATION.md). Modern linework © OpenStreetMap
-contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright).
+from [the registration](REGISTRATION.md). Some control points and bearings
+come from modern geography © OpenStreetMap contributors,
+[ODbL 1.0](https://www.openstreetmap.org/copyright).
 [Central extract](https://api.openstreetmap.org/api/0.6/map?bbox=14.765,41.128,14.775,41.136).
 For longitude and latitude in degrees use
 `x = (lon − 14.7745) × 111320 × cos(41.1305°)` and
-`z = (41.1305 − lat) × 110574`. Round to centimetres to reproduce
-the data. Precision here is entirely computational.
+`z = (41.1305 − lat) × 110574`. Centimetre precision is computational.
+The following names identify reference locations only.
 
-| Modern reference | OSM ways | Treatment |
-|---|---|---|
-| Via Carlo Torre | 107378309 | From the existing Sacramento fork downhill |
-| Via Port’Arsa, Largo Carlo Torre, Via G. B. Bosco Lucarelli | 107372776, 160151425, 423501739, 160151521 | Lower crossing, continuing around the eastern bend |
-| Vico I Triggio | 192771176 | Theatre approach |
-| Calata Olivella | 423501736, 192771153, 423501735 | Start moved 17 cm to the existing path |
-| Via Angelo Catone, Vico Felice Fimbrio | 192771164, 192771175 | Short loop below the slope |
-| Unnamed link | 192771161 | Joins the loop to the descent |
-| Vico Terzo Triggio, Via Porta Nuova | 160151619, 107378307 | Least certain, treated as a garden track |
-| Vico Porta Nuova | 192771181 | Narrow return from the garden loop |
-| Via Bosco Lucarelli, continuation | 107378308 | Southward bend |
-| Unnamed spur off Carlo Torre | 423501762 | Dead end towards the theatre |
-| Unnamed side lane | 423501764 | Short return off the crossing |
+| Modern reference | Example OSM ways |
+|---|---|
+| Via Carlo Torre | 107378309 |
+| Via Port’Arsa, Largo Carlo Torre, Via G. B. Bosco Lucarelli | 100445645, 107372776, 160151425, 423501739, 160151521 |
+| Via San Filippo | 1253375672, 160151581 |
+| Via San Cristiano and Via Bambino Gesù di Praga | 107372762, 107372771 |
+| Via Teatro Romano and Via degli Orti | 107372779, 1254590331, 1254590330, 192771166, 1254590329 |
 
 ## Streets across the western town
 
-The registered lower quarter now has street frontages on both sides of the
-theatre. Follow **Vicus Thermarum** on the map for the view up a street to
-the baths. This Latin name is a navigation aid invented for the game.
-The surviving circuit, sites, elevation samples and owner’s traced uphill
-plan keep their positions. The later extension appears only on the atlas.
+Choose **Vicus Thermarum** on the game map to face the route by the baths.
+This name is a navigation aid invented for the game. The earlier wall,
+registered monuments, elevations and traced uphill plan remain in place.
+The 774 extension appears on the atlas only.
 
-| Modern reference for the expansion | OSM ways | Use |
-|---|---|---|
-| Via Port’Arsa and its side streets | 100445645, 1571357339, 1571357340, 192771157, 178643637, 178643640 | Both flanks of the lower route towards the baths |
-| Via San Filippo and Piazza Manfredi di Svevia | 1253375672, 160151581, 160151544 | Northern edge, with a deviation to clear the early curtain at the arch |
-| Via San Cristiano and Via Bambino Gesù di Praga | 107372762, 107372771 | Around the baths and north to San Filippo. Omit the modern continuation through the modelled wall |
-| Via Teatro Romano, Via degli Orti, Piazza dei Morticelli | 107372779, 1254590331, 1254590330, 192771166, 1254590329, 360695732 | From the outer curve of the theatre towards the western streets, turning clear of the arcades |
-| Via Manfredi di Svevia and nearby paths | 160151545, 1502136734, 1308028389, 249399050 | Northern links between the descending streets |
-| Via Parrocchia Nuova, Bosco Lucarelli and unnamed link | 100445640, 160151521, 423501766 | Southern crossing and eastward return |
-| Via Torre della Catena and Discesa Mercato | 59337602, 249341741 | Parts of the low margin and the bearing of the southeastern connection |
+The last layout treated too many present-day paths as routes in use.
+It also superimposed parts of the local and through networks. To reproduce
+the diagnostic, take the polylines from `westPaths` and `ROADS` in edf7f8e.
+Subtract the length of their geometric union from the sum of their lengths.
+Polygonise the union and count enclosed areas below 750 m². This limit
+flags tight loops for review and has no archaeological significance.
 
-The southern edge of Palomba’s later enclosure guides the limit of dense
-rows. Beyond its western side the Appia and the approaches to the arena
-and Santi Quaranta continue the reconstruction. The positions of ruins
-and the extra lanes in these deep blocks are hypotheses. The western
-stretch of the route to Ponte Leproso now follows the theatre street,
-the cross street and Port’Arsa. The wide shared sections carry the same
-gameplay route, ground wear and street layout. Dating the street under
-San Modesto is still an open question. Modern pedestrian squares, paths
-through the excavations and recent access walks are particularly poor
-evidence for ancient circulation. Some cross modelled plots.
+| Western route check | edf7f8e | Revised |
+|---|---:|---:|
+| Lower local lanes | 45 | 14 |
+| Outer paths around the arena and galleries | 10 | 4 |
+| Length of these local and outer paths | 6,125.8 m | 2,676.0 m |
+| Duplicate centreline length including through roads | 359.8 m | 0 m |
+| Loops below 750 m² including through roads | 10 | 0 |
+| Rows wholly inside the study area | 192 | 161 |
+| Courts in those rows | 494 | 473 |
+| Of these, courts in rows wholly west of the theatre centre | 234 | 221 |
+
+A lane is one continuous authored path, which can cross several junctions.
+The area comparison uses the registered Figure 3 trace and a dividing
+line at x = −234.92 m. We no longer use agreement with modern side streets
+as a test for accepting or rejecting an ancient plot.
 
 ### How the rows follow the road
 
-The offline generator reads the same polylines as the map. Group short
-segments while every intermediate vertex stays within 65 cm of the line
-through the endpoints. Start a fresh building line at the next bend.
-Lay out the five primary streets first and fit the remaining frontages
-against both sides of the other lanes. A row can be up to 36 m long, with
-one to four courts facing that street. The threshold, worn ground, plan
-and walls share the same door position. Roads, building clearances,
-slope within each room, the river and monument precincts constrain the
-fit. Inside corners may leave small yards. Surviving walls still lean,
-lose masonry and change height independently of the street bearing.
+The generator groups short segments while each intermediate vertex stays
+within 65 cm of the line through the endpoints. A new building line starts
+at a bend. Both sides can take rows of up to four courts sharing partitions.
+The threshold, ground wear, building and map use the same door coordinates.
+There are also 13 gaps between groups of ruins in the lower town and six on
+the outer approaches. These suggest former frontages through the spacing
+of the walls. Grass and scrub can grow across them. They receive no road
+wear or map stroke. The middle remains free of tree trunks for passage.
 
-The game now has **715 courts in 283 rows**, with 432 shared divisions,
-26 reused rooms and 32 separate specialist sites at the arena, thermal
-ruins and galleries. Sixteen households are concentrated in lower Triggio
-and ten farther west. Livia and Felix and the occupancy pattern are
-fictional. All counts describe the reconstruction.
-
-| Complete rows measured against Figure 3 | Previous layout | Current |
-|---|---:|---:|
-| Rows inside both lines | 69 | 192 |
-| Courts in those rows | 180 | 494 |
-| Courts in rows wholly west of the theatre centre within that area | 1 | 234 |
-| Plots crossed by the selected six modern centrelines | 18 | 0 |
-
-For the west comparison, the dividing line is x = −234.92 m.
-The old layout also had isolated ruins. Including those, the rectangular
-plot area within that western portion rose from about 7,356 to 15,513 m².
-Across the entire 12.47 ha study area it rose from 19,764 to 31,598 m².
-These figures include uncovered yards. Each rectangle is clipped at
-the survey boundary. Exclude margins of 1.04 m for the previous rows
-and 1.21 m for this version, and use each older site's own mesh inset.
-One single-court plot straddles the earlier line on the aerial
-interpretation, clear of the actual game wall. The remaining 90 rows are
-outside the study area. The six-way check uses the clipped centrelines
-listed above. The previous layout toggle shows the old intersections.
+There are **701 courts in 254 rows**, with 447 shared divisions, 26 repaired
+rooms and 32 additional sites at the arena, thermal ruins and galleries.
+Sixteen households cluster in lower Triggio and ten farther west.
+Occupancy, abandoned frontages and individual households are fictional.
 
 ### Verification
 
-Run from the repository root. The old bake-west entry point calls the
-same generator. The 32 specialist sites are retained as fixed inputs.
+Run from the repository root.
 
 ```sh
 npx tsx tools/bake-triggio.ts
+npx tsx tools/check-west-roads.ts
 npx tsx tools/check-civitas-nova.ts
 npx tsx tools/check-west.ts
 npx tsx tools/check-triggio.ts
@@ -226,26 +197,26 @@ npx tsx tools/check-travel-points.ts
 python tools/capture-masonry.py http://localhost:4173 /tmp/triggio --triggio
 ```
 
-Check-west casts a normal out from each threshold and 20 cm inside each
-end of each frontage. All samples on each row meet one common street
-within 5.71 m, with less than 1.4 m variation along a row. The check also
-tests 24,739 samples along routes, plot separation and the actual geometry.
-The player traversed 45 lower streets and 10 outer routes totalling
-6,125.8 m, then crossed every court threshold. This uses streamed
-collision proxies, ground, the theatre, San Modesto, baths, amphitheatre
-and Santi Quaranta. It excludes moving crowds and vegetation.
+The road check tests duplicate edges, unsplit crossings, near misses,
+crowded junctions, narrow forks and small loops. The smallest enclosed
+area is 1,586 m² on active routes and 1,094.5 m² including overgrown gaps.
+The frontage check casts a normal from each threshold and near both ends
+of each row. All samples for a row reach the same alignment within 6.45 m.
+The player test covers 5,466.6 m across paths, gaps and the full 832.3 m
+route from Sacramenti to the Appia. It crosses all 701 thresholds with
+terrain, streamed collision proxies and the major monuments active.
+Vegetation and moving crowds are excluded from that test.
 
-The same near and middle distance batches carry the new rows. There are
-no extra textures. Of 23 paired Chromium views, 22 have identical settled
-camera positions. The old off-street bridge camera moved against a wall
-and was excluded. The 22 views at 390 × 844 show 27–57 calls and 36k–137k
-visible triangles after streaming. These are debug HUD scene counts.
-Physical phone frame rate and memory remain unmeasured.
+Of 23 pairs of Chromium views, 22 had identical settled camera positions.
+The off-street bridge camera shifted by about 15 cm and was excluded.
+The matched views at 390 × 844 show 28–55 calls and 35k–123k visible
+triangles after streaming. These are HUD scene counts. Physical phone
+frame rate and memory remain unmeasured.
 
 | View in capture-masonry.py | Calls before → after | Triangles before → after |
 |---|---:|---:|
-| bathlane | 62 → 57 | 159k → 137k |
-| theatre | 46 → 43 | 75k → 58k |
-| filippo | 41 → 38 | 69k → 60k |
-| modesto | 38 → 38 | 56k → 63k |
-| arena | 34 → 35 | 31k → 40k |
+| bathlane | 57 → 55 | 137k → 123k |
+| theatre | 43 → 43 | 58k → 55k |
+| filippo | 38 → 38 | 60k → 51k |
+| modesto | 38 → 35 | 63k → 48k |
+| arena | 35 → 35 | 40k → 41k |

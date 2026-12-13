@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Builder, DETAIL } from '../src/builder';
 import { courtPlan, inset } from '../src/benevento/triggio';
 import { westSites } from '../src/benevento/west';
-import { westPaths, type WestSite } from '../src/benevento/west-plan';
+import { westFrontages, type WestSite } from '../src/benevento/west-plan';
 import { westBuilding } from '../src/benevento/west-build';
 import { bake, CHUNK } from '../src/benevento/fabric';
 import { WALL700, distPolyline, inPoly } from '../src/benevento/geo';
@@ -45,9 +45,9 @@ for (const [i, p] of westSites.entries()) {
   }
 }
 assert(nearest >= 1.72, 'pinched alley');
-for (const [j, path] of [...westPaths, ...ROADS.map((r) => r.pts)].entries()) {
-  const track = j < westPaths.length;
-  const reserve = track ? 1.52 : ROADS[j - westPaths.length].w / 2 + 1.6;
+for (const [j, path] of [...westFrontages, ...ROADS.map((r) => r.pts)].entries()) {
+  const track = j < westFrontages.length;
+  const reserve = track ? 1.52 : ROADS[j - westFrontages.length].w / 2 + 1.6;
   for (let i = 1; i < path.length; i++) {
     const [x, z] = path[i - 1],
       dx = path[i][0] - x,
@@ -82,7 +82,7 @@ assert(wall > 4);
 // At each door, cast outwards perpendicular to the facade. A nearby
 // street behind the row or across its end must not count as frontage.
 // For the whole row compare setbacks near both ends and at every door.
-const streets = [...westPaths, ...ROADS.map((r) => r.pts)];
+const streets = [...westFrontages, ...ROADS.map((r) => r.pts)];
 function streetFront(p: WestSite, path: (typeof streets)[number], samples: number[]) {
   const c = Math.cos(p.ry),
     s = Math.sin(p.ry);

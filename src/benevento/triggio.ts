@@ -1,97 +1,72 @@
 import type { P2 } from './geo';
 
-// Modern alignments used as a hypothesis for inherited ways, never a
-// surveyed AD 700 street map. © OpenStreetMap contributors, ODbL 1.0.
-// Way numbers, omissions and where the reconstruction diverges are in
-// docs/benevento/TRIGGIO.md. World x,z in metres. Keep the two gates
-// of the later enlargement out of the circuit.
-export const descent: P2[] = [
-  [-82.87,-47.36],[-94.25,-33.8],[-110.91,-15.64],[-123.45,-2.91],[-138.92,12.8],
-  [-148.5,25.7],[-149.01,27.27],[-158.96,40.85],[-166.61,53.58],[-172.85,67.33],
-];
-export const lowerLane: P2[] = [
-  [-256.46,43.43],[-208.25,63.39],[-202.92,65.63],[-190.4,68.74],[-181.91,68.58],
-  [-172.85,67.33],[-167.04,66.81],[-125.58,65.91],[-116.46,65.82],[-106.35,65.34],
-  [-103.8,65.36],[-82.5,65.56],[-51.06,66.12],[-7.23,63.22],[27.03,57.58],[37.78,55],
-];
-// The two sides of the theatre and the streets west to the baths.
-// Present-day alignments © OpenStreetMap contributors, ODbL 1.0.
-// Links around the baths and between dead ends are conjectural.
-export const portArsa: P2[] = [
-  [-295,12.14],[-303.68,6.35],[-340.72,-13.42],[-370.84,-29.5],[-376.02,-30.49],
-  [-381.13,-30.05],[-391.28,-31.14],[-401.18,-33.64],[-432.91,-46.07],
-  [-463.72,-61.43],[-482.02,-70.99],[-495.03,-77.89],[-503.49,-81.44],
-];
-export const filippo: P2[] = [
-  [-368.37,-167.53],[-312.58,-152.88],[-302.08,-154.55],[-289.38,-151.83],[-240.68,-136.33],
-  [-165,-113.3],[-139.28,-105.45],[-125.63,-98.42],[-113,-81],[-105.73,-61.8],[-82.87,-47.36],
-];
-export const theatreLane: P2[] = [
-  [-337.43,-109.4],[-284.5,-98.81],[-254.31,-90.12],[-224.44,-81.75],[-215.31,-77.7],
-  [-207.1,-73.2],[-196.83,-64.14],[-189.43,-50],[-185.55,-41.58],[-184.01,-36.54],
-  [-182.96,-30.19],[-183.17,-22.55],[-183.41,-12.59],[-184.89,-1.87],
-];
-export const bathLane: P2[] = [
-  [-368.37,-167.53],[-368.7,-154.64],[-372.29,-144.69],[-392.27,-111.65],[-394.83,-111.62],
-  [-416.72,-120.78],[-443.21,-92.43],[-447.34,-87.63],[-451.36,-82.28],[-463.72,-61.43],
-];
-export const crossLane: P2[] = [[-312.58,-152.88],[-337.43,-109.4],[-381.13,-30.05]];
-export const mainLanes = new Set([descent, lowerLane, portArsa, filippo, theatreLane]);
-export const romanLinks: P2[][] = [
-  portArsa, filippo, theatreLane, bathLane, crossLane,
-  [[-240.68,-136.33],[-245.78,-118.75],[-254.31,-90.12]],
-  [[-196.83,-64.14],[-173.94,-84.45],[-148.2,-75.18],[-112.07,-62.18],[-105.73,-61.8]],
-  [[-340.72,-13.42],[-345.39,-4.52],[-348.39,1.22],[-357.32,14.41]],
-  [[-329.64,5.02],[-345.39,-4.52]],
-  [[-482.02,-70.99],[-488.82,-53.95],[-489.42,-50.26],[-488.45,-47.91],[-442.31,-26.13],[-394.96,-6.02],[-391.69,-6.61],[-388.61,-9.29],[-381.13,-30.05]],
-  [[-256.46,43.43],[-268.4,70.95],[-275.11,86.65]],
-  [[-208.25,63.39],[-199.99,42.63],[-191.69,45.79]],
-  [[-7.23,63.22],[-5.71,56.12],[3.03,37.16],[6.93,23.47]],
-  [[-432.91,-46.07],[-442.31,-26.13]],
-  [[37.78,55],[46.01,50.64],[53.06,37.4],[58.53,22.79]],
-  [[-284.5,-98.81],[-293.01,-74.41]],
-  [[-173.94,-84.45],[-181.88,-92.61],[-189.92,-95.9],[-198.27,-96.11],[-213.66,-103.27],[-212.35,-107.08],[-219.89,-109.73],[-245.78,-118.75]],
-  // Keep the low margins clear along today's Via Torre della Catena.
-  [[-145.83,125.25],[-126.53,121.52],[-112.64,117.83],[-103.65,113.63],[-84.85,108.76],[-68.21,107.07],[-51.59,106.89],[-23.21,112.4],[-14.93,113.97],[-.88,116.92],[29.96,128.04],[65.59,146.63]],
-  // Inferred continuations across deep blocks. Avoid the monastic terrace.
-  [[-368.37,-167.53],[-391,-177],[-421,-179],[-450,-187]],
-  [[-467,-114],[-443.21,-92.43],[-414,-82],[-369,-66],[-359,-62],[-298.58,-39]],
-  [[-293.01,-74.41],[-300,-30]],
-  [[-392.27,-111.65],[-352,-94],[-293.01,-74.41]],
-  [[-372.29,-144.69],[-325,-131],[-245.78,-118.75]],
-  [[-359,-62],[-352,-94],[-337.43,-109.4]],
-  [[-357.32,14.41],[-308,41],[-268.4,70.95]],
-  [[-199.99,42.63],[-215,88],[-163,109],[-128.97,102.24]],
-  [[37.78,55],[71,71],[115.46,98.13],[82.82,135.06],[65.59,146.63]],
-  [[71,71],[49,111.8],[29.96,128.04]],
-  [[-139.28,-105.45],[-148.2,-75.18],[-160,-31.33]],
-  [[-173.94,-84.45],[-165,-113.3]],
-  [[-77.87,43.65],[-49,43],[-5.71,56.12]],
-  [[-102.3,86],[-68,88],[-9.1,85.62]],
+// A proposed plan in local metres. The paving finds at San Filippo
+// and Manfredi, the two big monuments and the hillside constrain it.
+// A few alignments and anchor points © OpenStreetMap contributors,
+// ODbL 1.0. Modern access ways belong on the comparison layer only.
+// See docs/benevento/TRIGGIO.md for evidence and uncertainties.
+export const fork: P2 = [-82.87,-47.36];
+const upperBend: P2 = [-168,-30];
+const stage: P2 = [-254.31,-90.12];
+const westTurn: P2 = [-337.43,-109.4];
+const lowerTurn: P2 = [-381.13,-30.05];
+const bathFoot: P2 = [-463.72,-61.43];
+const tower: P2 = [-517,-14];
+// Draw this road only once, in ROADS. In particular there is no second
+// line skirting the theatre or parallel path across the bath junction.
+export const bridgeApproach: P2[] = [
+  fork,[-120,-39],upperBend,[-188,-57],[-208,-74],[-224,-81],
+  stage,[-284.5,-98.81],westTurn,[-359,-70],lowerTurn,
+  [-402,-36],bathFoot,[-483,-33],[-495,-20],tower,
 ];
 
+const potter: P2 = [-172.85,67.33];
+const theatreFoot: P2 = [-208.25,63.39];
+const corner: P2 = [-295,12.14];
+const widow: P2 = [-138.92,12.8];
+const orchards: P2 = [-82.5,65.56];
+const east: P2 = [-34,65];
+const shoulder: P2 = [-148,-75];
+const north: P2 = [-368.37,-167.53];
+const top: P2 = [-312.58,-152.88];
+const high: P2 = [-240.68,-136.33];
+const springs: P2 = [-392,-113];
+const bathCorner: P2 = [-445,-93];
+const descent: P2[] = [fork,[-111,-15],widow,[-159,41],potter];
+// Keep a lower axis past the theatre. It dwindles below the terraces.
+// No continuation around the later enclosure or through San Modesto.
+const lowerLane: P2[] = [
+  lowerTurn,[-341,-14],corner,[-256,43],theatreFoot,potter,
+  [-125,66],orchards,east,[14,60],[56,53],
+];
+const ridge: P2[] = [north,top,high,[-166,-114],[-132,-102],[-111,-70],[-120,-39]];
+const bathLane: P2[] = [north,springs,[-414,-117],bathCorner,bathFoot];
+const theatre: P2[] = [upperBend,[-184,-4],[-188,26],theatreFoot];
+const manfredi: P2[] = [[-208,-74],[-184,-86],shoulder,[-111,-70]];
+const kiln: P2[] = [[-467,-114],bathCorner,[-402,-82],[-359,-70]];
+export const mainLanes = new Set([descent,lowerLane,ridge,bathLane]);
 export const triggioPaths: P2[][] = [
-  descent, lowerLane,
-  // First alley into the worn path around the seating.
-  [[-148.5,25.7],[-184.89,-1.87]],
-  // Calata Olivella and the way round the foot of the slope.
-  [[-44.3,-21.9],[-58.69,-13.01],[-67.67,-4.91],[-77.67,15.36],[-84.17,33.12],[-86.73,42.08]],
-  [[-82.5,65.56],[-77.87,43.65],[-86.73,42.08],[-119.64,32.02],[-127.41,42.23],
-    [-128.44,47.92],[-127.19,52.06],[-125.25,56.17],[-125.58,65.91]],
-  [[-149.01,27.27],[-127.41,42.23]],
-  // A way around the gardens below the inhabited pockets.
-  [[-167.04,66.81],[-128.97,102.24],[-114.85,99.28],[-112,100.99],[-108.49,103.95],[-104.47,103.84],[-106.35,65.34]],
-  // Narrow cuts between long blocks. Vico Porta Nuova and the continuation
-  // of Via Bosco Lucarelli, plus two surviving cul-de-sacs off the main ways.
-  [[-114.85,99.28],[-116.46,65.82]],
-  [[-7.23,63.22],[-9.1,85.62],[-14.93,113.97]],
-  [[-142.24,-17.92],[-123.45,-2.91]],
-  [[-110.97,48.12],[-102.81,49.6],[-103.8,65.36]],
-  // The outer arcades constrain this link. Turn past the surviving
-  // rooms rather than cutting straight through their foundations.
-  [[-168,-30],[-179,-18],[-184.89,-1.87],[-186,25],[-191.45,45.33],[-208.25,63.39]],
-  [[-256.46,43.43],[-257.03,37.86],[-261.94,32.53],[-285.53,18.52],[-295,12.14],[-297,1],[-300,-30],[-296,-66]],
-  ...romanLinks,
+  ...mainLanes, theatre, manfredi, kiln,
+  [top,westTurn], [high,stage], [springs,westTurn],
+  [widow,[-184,-4]], [shoulder,upperBend],
+  [[-44.3,-21.9],[-67,-3],[-77,32],orchards],
+  [[-77,32],[-115,23],widow],
+];
+
+// The grid persists in the spacing of ruined houses even where the
+// route has fallen out of use. These are unpaved gaps between rows.
+// Never ink, signpost, surface or clear them as working streets.
+export const courtGaps: P2[][] = [
+  [north,[-410,-178],[-450,-187]],
+  [[-284.5,-98.81],[-291,-54],[-297,-22],corner],
+  [[-359,-70],[-291,-54]],
+  [[-402,-36],[-414,-8],[-465,-29]],
+  [[-341,-14],[-357,14],[-317,36],[-270,63]],
+  [theatreFoot,[-219,88],[-173,106],[-119,100],[-83,98],[-35,100],[13,108],[45,120],[69,129]],
+  [orchards,[-83,98]], [east,[-35,100]],
+  [[-77,32],[-37,41],[14,40],[42,34]],
+  [[14,60],[13,108]], [[56,53],[45,120]],
+  [[-166,-114],shoulder], [[-125,66],[-115,23]],
 ];
 
 // Same plot boundaries, threshold and roof decisions for the mesh and ink plan.

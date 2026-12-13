@@ -1,7 +1,7 @@
 import lowerCourts from './triggio-sites.json';
 import { mainLanes, courtPlan } from './triggio';
 import rows from './west-sites.json';
-import { westPaths, type WestSite } from './west-plan';
+import { westFrontages, westPaths, type WestSite } from './west-plan';
 
 /** The same site is used in the collision pass, worker streams, tree
  * reservations and inked plan. The offline packing test lives in tools/. */
@@ -14,7 +14,7 @@ for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[])
 
 // Index the ruins and the paths through them in 16 m cells. No per-tree
 // scans of the district, no extra texture to look up for the renderer.
-const index=new Map<number,WestSite[]>(), tracks=new Map<number,WestSite[]>();
+const index=new Map<number,WestSite[]>(), tracks=new Map<number,WestSite[]>(), gaps=new Map<number,WestSite[]>();
 const cell=(x:number,z:number)=>Math.floor(x/16)*4096+Math.floor(z/16);
 function insert(map:typeof index,p:WestSite){
   const r=.5*Math.hypot(p.w,p.d)+4;
@@ -27,9 +27,12 @@ function insert(map:typeof index,p:WestSite){
     }
 }
 for(const p of westSites)insert(index,p);
-for(const path of westPaths)for(let i=1;i<path.length;i++){
+for(const path of westFrontages)for(let i=1;i<path.length;i++){
   const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
-  insert(tracks,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:mainLanes.has(path)?4.5:3.25,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
+  // Keep trunks out of the middle of an abandoned passage, but let
+  // ground cover and shrubs return right across it.
+  const used=westPaths.includes(path);
+  insert(used?tracks:gaps,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:used?(mainLanes.has(path)?4.5:3.25):1.35,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
 }
 function inside(map:typeof index,x:number,z:number,pad:number){
   const list=map.get(cell(x,z));
@@ -41,7 +44,7 @@ function inside(map:typeof index,x:number,z:number,pad:number){
   return false;
 }
 export function westClearance(x:number,z:number,pad=0){
-  return inside(index,x,z,pad)||inside(tracks,x,z,pad);
+  return inside(index,x,z,pad)||inside(tracks,x,z,pad)||inside(gaps,x,z,pad);
 }
 
 // Scrub can take root in a ruined threshold but must clear the full
@@ -71,11 +74,12 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       if(edge<0)continue;
       const o=((z-T.z0)*T.w+x-T.x0)*4;
       const bare=1-Math.min(1,Math.abs(edge-1.25)/1.5);
-      const tread=plots ? u-(plots.find(q=>u<q.x+q.width)??plots[plots.length-1]).door : u;
+      const plot=plots && (plots.find(q=>u<q.x+q.width)??plots[plots.length-1]);
+      const tread=u-(plot?.door??0);
       const steps=Math.max(0,1-Math.abs(tread+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
       const wear=Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
       data[o+2]=Math.min(data[o+2],Math.round(193-150*wear));
-      if(p.kind!=='trace')data[o+1]=Math.max(data[o+1],Math.round(166*steps));
+      if(p.kind!=='trace')data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
     }
   }
   for(const path of westPaths)for(let i=1;i<path.length;i++){
@@ -88,10 +92,13 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       const px=x+(t*dx-drift*dz)/L,pz=z+(t*dz+drift*dx)/L;
       for(let j=Math.floor(pz)-span;j<=Math.floor(pz)+span;j++)for(let k=Math.floor(px)-span;k<=Math.floor(px)+span;k++){
         const o=((j-T.z0)*T.w+k-T.x0)*4, dist=Math.hypot(k+.5-px,j+.5-pz);
-        const wear=main ? Math.max(0,Math.min(1,2.42-dist))*(.91+.085*Math.sin(.25*t+x))
-          : Math.max(0,Math.min(1,1.55-dist))*(.76+.22*Math.sin(.34*t+x));
-        if(main && wear===0)continue;
-        data[o+1]=Math.max(data[o+1],Math.round(231*wear));
+        const wear=main ? Math.max(0,Math.min(1,2.03-dist))*(.91+.085*Math.sin(.25*t+x))
+          : Math.max(0,Math.min(1,1.32-dist))*(.76+.22*Math.sin(.34*t+x));
+        if(wear===0)continue;
+        // The green channel exposes cobbles. Keep a mud tread between
+        // patches of surviving pavement, especially on minor paths.
+        const paving=(main?142:72)+38*Math.sin(.21*px+.15*pz)+23*Math.cos(.53*px-.42*pz);
+        data[o+1]=Math.max(data[o+1],Math.round(paving*wear));
         data[o+2]=Math.min(data[o+2],Math.round(193*(1-wear)));
       }
     }

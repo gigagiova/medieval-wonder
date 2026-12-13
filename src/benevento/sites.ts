@@ -1,4 +1,4 @@
-import { portArsa, theatreLane, crossLane } from './triggio';
+import { bridgeApproach, fork as triggioFork } from './triggio';
 import { baseHeight, WALL700, GEO_STREETS, type P2 } from './geo';
 import { AUREA_CENTER } from './aurea-perimeter';
 
@@ -188,16 +188,16 @@ export const GATES: Gate[] = GATE_SPEC.map((g) => ({ id: g.id, name: g.name, mai
 
 // ---------------------------------------------------------------- roads outside the walls
 export interface Road { name: string; pts: P2[]; w: number }
-const triggioFork: P2 = [-82.87,-47.36];
+
 const g = (id: string) => GATES.find((x) => x.id === id)!.at;
+export const porticusFork = siteToWorld(SITES.quadraginta, 61, 1.8);
 export const ROADS: Road[] = [
   // The Appia: Ponte Leproso, north past the amphitheatre and the Santi Quaranta, to Porta S. Lorenzo.
   // Over the bridge it runs from ramp foot to ramp foot (pons.ts: the bridge's axis is OSM's).
   { name: 'Via Appia', w: 3.4, pts: [[-1120, 40], [-990, 18], [-900, -10], [-845, -30], [-808.0, -30.5], [-714.4, -178.9], [-700, -184], [-664, -246], [-630, -294], [-590, -326], [-520, -347], [-460, -345], g('laurentii')] },
   // From the Arcus Sacramenti down past the theatre and Torre della Catena to the Sabato, along its
   // bank upstream of the bridge, and up to the bridge's town-side ramp.
-  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), triggioFork, [-100,-43.1], [-120, -38], [-168, -30], // Use the same street beds as the frontages through the west.
-    ...theatreLane.slice(0,6).reverse(), crossLane[2], ...portArsa.slice(6), [-517, -14], [-570, -30], [-640, -70], [-690, -98], [-736.9, -115.1], [-714.4, -178.9]] },
+  { name: 'Via ad Pontem Leprosum', w: 2.8, pts: [g('sacramenti'), ...bridgeApproach, [-570, -30], [-600, -48], [-640, -70], [-690, -98], [-705, -134], [-700, -184]] },
   // Outside the older curtain, below the pentagonal tower. Inferred
   // approach to the old San Modesto parcel along the Via Episcopio side.
   { name: 'Ad Sanctum Modestum', w: 2.2, pts: [triggioFork, [-78.1,-46.1], [-63.5,-36.3],
@@ -218,7 +218,7 @@ export const ROADS: Road[] = [
   // It is not evidence for a buried connection to Porta S. Lorenzo.
   { name: 'Semita Porticus', w: 2.65, pts: [
     siteToWorld(SITES.quadraginta, 30, 0), siteToWorld(SITES.quadraginta, 44, 0),
-    siteToWorld(SITES.quadraginta, 61, 1.8), siteToWorld(SITES.quadraginta, 76, 6.1), [-460, -345],
+    porticusFork, siteToWorld(SITES.quadraginta, 76, 6.1), [-460, -345],
   ] },
   // A track from Porta Rectoris down the bluff to the Calore meadows.
   { name: 'Semita Caloris', w: 1.6, pts: [g('rectoris'), [192, -320], [170, -380], [150, -440], [140, -520]] },

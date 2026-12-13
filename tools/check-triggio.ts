@@ -16,7 +16,7 @@ import { SITES } from '../src/benevento/sites';
 import { buildSanModesto } from '../src/benevento/san-modesto';
 
 import { theatrum } from '../src/benevento/theatrum';
-import { westernRows } from '../src/benevento/west-plan';
+import { westFrontages, westPaths } from '../src/benevento/west-plan';
 import { amphitheatrum } from '../src/benevento/monuments';
 import { quadragintaRuins } from '../src/benevento/porticus';
 import { buildBaths } from '../src/baths';
@@ -58,7 +58,7 @@ const plots = rows.flatMap((p) => courtPlan(p.w, p.d, p.lots!, p.seed, !!p.inhab
 assert(plots.length > 650);
 assert.equal(plots.filter((q) => q.home).length, 26);
 assert(plots.length - rows.length >= 390, 'too few shared partitions');
-// Compare both sides of the seven streets shared with ad3cc30. Shoot a
+// Compare both sides of the principal lanes and theatre connections. Shoot a
 // five-metre perpendicular at half-metre intervals. Count plot area,
 // including open yards, excluding the clearance margins of the bake.
 const envelopes = rows.map((p) => {
@@ -96,7 +96,7 @@ for (const path of triggioPaths.slice(0, 7))
 console.log(near.toFixed(1), 'of', span.toFixed(1), 'metres with nearby plots');
 assert(near / span > 0.55, 'street frontages too sparse');
 const reached = ROADS.map((r) => r.pts);
-const remaining = new Set(triggioPaths);
+const remaining = new Set(westPaths);
 while (remaining.size) {
   const size = remaining.size;
   for (const lane of remaining) {
@@ -114,7 +114,8 @@ while (remaining.size) {
 }
 const player = new Player(mesh, new THREE.Vector3(), new THREE.PerspectiveCamera(), stub as unknown as HTMLElement);
 let total = 0;
-for (const lane of [...triggioPaths, ...westernRows]) {
+const approach = ROADS.find((r) => r.name === 'Via ad Pontem Leprosum')!.pts;
+for (const lane of [...westFrontages, approach]) {
   const [x, z] = lane[0];
   player.pos.set(x, worldTerrain(x, z) + 1.8, z);
   for (let i = 0; i < 60; i++) player.update(1 / 60);

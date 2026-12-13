@@ -4,8 +4,8 @@
 import { writeFileSync } from 'node:fs';
 import { WALL700, RIVERS, baseHeight, inPoly, type P2 } from '../src/benevento/geo';
 import { ROADS, SITES, modestoFrame, siteToWorld } from '../src/benevento/sites';
-import { mainLanes, triggioPaths as paths } from '../src/benevento/triggio';
-import { westernRows, westPaths, type WestSite } from '../src/benevento/west-plan';
+import { courtGaps, mainLanes, triggioPaths as paths } from '../src/benevento/triggio';
+import { westernRows, westFrontages, type WestSite } from '../src/benevento/west-plan';
 import old from '../src/benevento/west-sites.json';
 import { gap, protect } from './west-fit';
 import { enclosure, outerEdge } from './benevento/western-extent';
@@ -15,7 +15,7 @@ const occupied: Box[] = old.map(([, x, z, ry, w, d]) => ({ x: +x, z: +z, ry: +ry
 const [x, z] = siteToWorld(modestoFrame, 6, 9);
 occupied.push({ x, z, w: 33, d: 37, ry: modestoFrame.rot });
 const lanes: Box[] = [];
-for (const path of westPaths) protect(lanes, path, mainLanes.has(path) ? 2.02 : 1.57);
+for (const path of westFrontages) protect(lanes, path, mainLanes.has(path) ? 2.02 : 1.57);
 for (const road of ROADS) protect(lanes, road.pts, road.w / 2 + 1.75);
 protect(lanes, [...WALL700, WALL700[0]], 11);
 const added: WestSite[] = [];
@@ -68,7 +68,7 @@ function fits(p: Box, barriers: Box[]) {
 // collinear links so the cadastral divisions continue across them.
 const runs: [P2, P2, number][] = [];
 // Preserve the long bearing of a street across small kinks in the
-// surveyed centreline. Split a building line only at meaningful bends.
+// proposed centreline. Split a building line only at meaningful bends.
 function frontage(path: P2[], setback = 2.12) {
   let i = 0;
   while (i + 1 < path.length) {
@@ -87,19 +87,21 @@ function frontage(path: P2[], setback = 2.12) {
   }
 }
 // Reserve the prime frontages first. Side lanes take the remainder
-// between corners. The road to the bridge shares three of the lanes.
+// between corners. Split the road to the bridge at the theatre turn.
 for (const path of mainLanes) frontage(path, 2.25);
 for (const path of paths) if (!mainLanes.has(path)) frontage(path, 1.87);
-frontage(ROADS[1].pts.slice(1, 5), 3.45);
+frontage(ROADS[1].pts.slice(1, 4), 3.45);
 frontage(ROADS[2].pts.slice(0, 4), 3.1);
 for (const path of westernRows) frontage(path);
+// Take contiguous stretches. Filtering vertices by a bounding box
+// can bridge a bend with an invented chord at the edge of the area.
 for (const road of ROADS) {
-  if (['Via Appia', 'Via ad Pontem Leprosum', 'Semita Porticus'].includes(road.name))
-    frontage(
-      road.pts.filter(([x]) => x >= -700 && x <= -168),
-      road.w / 2 + 2.05,
-    );
+  if (road.name === 'Via Appia') frontage(road.pts.slice(6), road.w / 2 + 2.05);
+  if (road.name === 'Via ad Pontem Leprosum') frontage(road.pts.slice(3), road.w / 2 + 2.05);
+  if (road.name === 'Semita Porticus') frontage(road.pts, road.w / 2 + 2.05);
 }
+
+for (const path of courtGaps) frontage(path, 1.78);
 
 // A row spans up to four adjoining plots. A regular parcel subdivision
 // follows the front even where the backs have been quarried down.
