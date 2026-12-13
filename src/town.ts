@@ -7,6 +7,7 @@ import { arcadeGeo } from './shapes';
 import { brazier } from './lights';
 import { Acc, Frame, box as kbox, voussoirs, coppo } from './arch/kit';
 import { tiledGable, tiledLeanTo } from './arch/roof';
+import { FARMS } from './benevento/farmsteads';
 import { byCourt } from './benevento/trescene';
 import { facade } from './arch/facade';
 import { planFront, buildFront, sideFace, sideLine } from './arch/dress';
@@ -185,8 +186,13 @@ export function buildHouse(b: Builder, lot: Lot) {
   // old roofs sag more along the ridge.
   const shU = rand(), sagU = rand();
   const shingle = shU < (lombard ? .36 : front ? 0.06 : h < 6 ? 0.3 : 0.12);
-  const opts = { pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .122 + sagU * .31, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
-  if (rand() < 0.16) {
+  // Light roofs on cottages and farmsteads. Leave the shop streets,
+  // towers, upper-storey houses and broad spans to tile and shingles.
+  const farm = h < 3.5 && FARMS.some(f=>Math.hypot(centre.x-f.x,centre.y-f.z)<1);
+  const thatch = farm || (h<4.5 && Math.min(lenU,lenV)<6.4 && (!front || (lot.street??2)<3.6) &&
+    shU < (front ? .27 : .58));
+  const opts = { thatch, pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .122 + sagU * .31, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
+  if (rand() < 0.16 && !thatch) {
     const ryL = ryOf(e) + (rand() < 0.5 ? 0 : Math.PI), run = lenV + 0.6, hHigh = h + lenV * 0.28, hLow = h - 0.15;
     tiledLeanTo(acc, lenU + 0.5, run, hHigh, hLow, centre.x, centre.y, ryL, opts.pitch);
     // The walls carried up under the slope to its boards (high side and the
@@ -198,7 +204,7 @@ export function buildHouse(b: Builder, lot: Lot) {
       if (ya < h + 0.03 && yq < h + 0.03) continue;
       acc.quad(gm, new THREE.Vector3(a.x, h - 0.05, a.y), new THREE.Vector3(q.x, h - 0.05, q.y), new THREE.Vector3(q.x, Math.max(h, yq), q.y), new THREE.Vector3(a.x, Math.max(h, ya), a.y), mid);
     }
-  } else if (lenU > lenV || rand() < 0.3) {
+  } else if (lenU > lenV || (!thatch && rand() < 0.3)) {
     tiledGable(b, acc, lenU, lenV, lenV * (R(0.22, 0.326) + (lombard ? .085 : 0)), centre.x, h, centre.y, ryOf(e), R(0.42, 0.76), opts);
   } else {
     tiledGable(b, acc, lenV, lenU, lenU * (R(0.22, 0.326) + (lombard ? .085 : 0)), centre.x, h, centre.y, ryOf(n), R(0.42, 0.76), opts);

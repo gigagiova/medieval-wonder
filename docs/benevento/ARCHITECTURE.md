@@ -65,10 +65,13 @@ plausible reading, flagged in the game as such).
   **shingles** (*scandulae*) (**attested**; quoted from the standard
   edition, not re-checked online in this session). Low-pitched roofs of
   curved tiles (*coppi*, Roman *imbrices* over *tegulae*, later coppi over
-  coppi) are the Roman and later Italian norm, so tile for the better
-  houses and shingle for sheds and poorer houses is the game's split
-  (**inferred**). Thatch is attested for rural houses; the game has no
-  thatch material yet (see §4).
+  coppi) are the Roman and later Italian norm. The game also uses
+  steep straw roofs for small cottages on narrower streets, some timber
+  huts, sunken huts and the farms. The division is **inferred** from size
+  and setting. No survey gives roofing materials by household in 700.
+  [Tugurium](VOTUM.md) uses the same folded thatch with a rounded eave.
+  The thatch scan is a modern material reference. Its coordinates follow
+  the arc of the roof at both levels of detail.
 - **Tower houses** (*case-torri*) of the urban elite are attested in
   Italian towns mostly from the 10th-11th centuries on; for Benevento c. 700
   they are a **hypothesis**, kept rare and only near the duke's curtis and
@@ -211,8 +214,6 @@ gains a draw call from them; the cart adds one while in range.
 
 ## 4. Not done / next
 
-- No thatch or moss material (the shaders and materials belong to the
-  visual work; a straw material would be the next addition).
 - Vertex-colour grime and drip stains need a vertex-colour path in the
   surface shader (not changed here).
 - Hanging herbs, strings of garlic, baskets on hooks by the doors.

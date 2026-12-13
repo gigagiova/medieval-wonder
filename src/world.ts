@@ -34,7 +34,8 @@ import { buildLibrary } from './library';
 import { setSite, worldTerrain, fastTerrain, terrain, toLocalXZ } from './displace';
 import { placeProp, commitProps, rand01, propSize, propsLoaded, type PropId } from './props';
 import { BOUNDS, RIVERS, WALL700, CIVITAS_NOVA, MEDIEVAL_OUTLINE, insideWalls, insideness, riverAt, inPoly, type P2 } from './benevento/geo';
-import { SITES, GATES, ROADS, siteToWorld, inModesto, DISTRICTS, onWall, type SiteDef } from './benevento/sites';
+import { oxShelter, shelterClearance } from './benevento/ox-shelter';
+import { OX_SITE, SITES, GATES, ROADS, siteToWorld, inModesto, DISTRICTS, onWall, type SiteDef } from './benevento/sites';
 import { layoutTown, density, FREE, STREET, RESERVED, HOUSE, PLOT, type Layout } from './benevento/layout';
 import { REGISTERED_WALL_TOWERS } from './benevento/tower-sites';
 import { makeChunks, buildChunk, wallPlan, CHUNK, lotForm, type Hole, type ChunkItems } from './benevento/fabric';
@@ -187,7 +188,8 @@ export function getTeleports(): Teleport[] {
   at('Iseum', S.iseum, -19, .4, -19, -14);
   at('Ad Caballum', S.caballus, -6.6, 3.45, 4, 2.9);
   at('Coemeterium Langobardorum', S.necropolis, 0, 11, 0, 0);
-  at('Nux Sacra', S.nux, -9.4, 1.5, -1.25, -9);
+  at('Nux Sacra', S.nux, -9.4, 1.5, 2, -6.6);
+  at(OX_SITE.name, OX_SITE, -.45, 7.5, -.61, 1.4);
   at('Molendinum', S.molendinum, 8, -9, 4, 0);
   out.push(tp('Gradus Muri',645.74,-157.09,660,-147));
   at('Hortus Curtis', S.hortusSophiae, 0, 8, 0, 0);
@@ -517,11 +519,13 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
   buildForest(scene, bc, {
     inside: (x, z) => insideness(x, z) > 0.35,
     keepOut,
-    reserve:westClearance,
+    reserve:(x,z,r)=>westClearance(x,z,r)||shelterClearance(x,z,r),
     // Coppice skirts the old walnut. The approach, lamp and west door stay open.
     grove: [[-11,-7],[-13,-3],[-9,-12],[-5,-15],[-4,-18],[1,-17],[9,-17],[12,-14],
       [13,-7],[9,-2],[6,1],[3,4],[-6,5],[-11,7],[16,2],[11,6],[17,-8],[-15,-12]]
-      .map(([x,z])=>({x:SITES.nux.x+x,z:SITES.nux.z+z})),
+      .map(([x,z])=>({x:SITES.nux.x+x,z:SITES.nux.z+z}))
+      .concat([[-6,-2],[-9,2],[-3,-6],[1,-5],[6,-4],[5,1],[8,4],[2,6],[5,9],[-8,8],[0,11]]
+        .map(([x,z])=>({x:OX_SITE.x+x,z:OX_SITE.z+z}))),
     // A new generation of trees is taking root against the old houses.
     verge:westVerge,
     saplings:westSites.flatMap(p=>{
@@ -535,7 +539,7 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
     }),
     groundKeepOut: (x,z) => {
       const rv=riverAt(x,z,45);
-      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true) || westUnderstory(x,z);
+      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true) || westUnderstory(x,z) || shelterClearance(x,z,.25);
     },
     density: woodDensity,
     bounds: BOUNDS,
@@ -608,6 +612,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('By the old horse', 0.675, S.caballus, () => M.adCaballum(b));
   await at('Among the Lombard graves', 0.69, S.necropolis, () => M.necropolis(b));
   await at('By the old walnut', 0.7, S.nux, () => M.nux(b));
+  await at('Beneath the oaks', 0.705, OX_SITE, () => oxShelter(b));
   await at('At the mill', 0.71, S.molendinum, (g) => M.molendinum(b,g));
   await at("In the dukes' orchard", 0.72, S.hortusSophiae, () => M.cisterna(b));
   await at('At the water-castle', 0.73, S.castellumAquae, () => M.castellumAquae(b));
@@ -881,11 +886,12 @@ function townTexture(L: Layout): THREE.DataTexture {
   clear(SITES.curtis,40,-23,40,44);
   clear(SITES.arcusTraiani,0,0,14,18);
   clear(SITES.caballus,4,2,24,10);
+  clear(OX_SITE,0,.18,6.3,5.4);
   clear(SITES.nux,4,-9,11.6,6.35);
   // Two treads in the wet grass meet below the chapel. Follow the
-  // contour past the bull, leaving the planting against the wall.
+  // contour uphill, leaving the planting against the wall.
   for (const [x0,z0,x1,z1] of [[-9,1,-5,-2],[-5,-2,-2.5,-3.8],[-2.5,-3.8,-2.4,-8],
-    [-2.4,-8,-1.5,-9],[-1.5,-9,0,-9],[-5,-2,-5.9,-4.5],[-5,-2,-1,.9]]) {
+    [-2.4,-8,-1.5,-9],[-1.5,-9,0,-9],[-5,-2,-1,.9]]) {
     for(let t=0;t<=1;t+=.06) {
       const x=SITES.nux.x+x0+(x1-x0)*t, z=SITES.nux.z+z0+(z1-z0)*t;
       for(let i=Math.floor(x)-1;i<=x+1;i++)for(let j=Math.floor(z)-1;j<=z+1;j++){
@@ -918,6 +924,7 @@ export function regionName(p: THREE.Vector3): string {
   if (ly < -2.4 && near(S.hortusSophiae, 30)) return 'Cisterna';
   if (ly < -1.0 && near(S.triggioBurials, 16)) return 'Sepulcra Langobardorum';
   if (ly < -1.0 && near(PACCA_SITE, 12)) return 'Sepulcra Sancti Petri';
+  if (Math.hypot(p.x-OX_SITE.x,p.z-OX_SITE.z)<6) return OX_SITE.name;
   if (p.x>S.nux.x && p.x<S.nux.x+9 && Math.abs(p.z-S.nux.z+9)<2.55) return 'Sancta Maria de Voto';
   if (near(PACCA_SITE, 10)) return 'Sanctus Petrus ad Forum';
   if (inModesto(p.x,p.z,2)) return 'Sanctus Modestus';

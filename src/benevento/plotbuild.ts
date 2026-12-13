@@ -316,7 +316,7 @@ function hut(b: Builder, h: Hut) {
   // Roof: ridge along the long side; steep and reaching low on the sunken hut.
   const acc = new Acc();
   const steep = h.kind === 'sunken' ? 0.75 : 0.5;
-  tiledGable(b, acc, h.w, h.d, h.d * steep, h.x, H, h.z, h.ry, h.kind === 'sunken' ? 0.55 : 0.4, { shingle: true, gableMat: 'wood', pitch: 0.6, course: 1.0, seg: 2 });
+  tiledGable(b, acc, h.w, h.d, h.d * steep, h.x, H, h.z, h.ry, h.kind === 'sunken' ? 0.55 : 0.4, { thatch:h.kind==='sunken'||h.seed%3!==0, shingle: true, gableMat: 'wood', pitch: 0.6, course: 1.0, seg: 2 });
   acc.flush(b);
   // A smoke hole's soot and a ladder or bench against the wall now and then.
   if (r() < 0.5) { const [x, z] = at(h.w / 2 + 0.25, R(-h.d / 4, h.d / 4)); flat(b, 'wood', 0.4, 0.45, 1.2, x, -0.1, z, h.ry); }

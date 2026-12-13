@@ -368,7 +368,7 @@ export class Builder {
       }
       for (const [m, geos] of b) {
         // Preserve local coordinates for the gallery, inscribed granite and painted surfaces.
-        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive') for (const g of geos) g.deleteAttribute('uv');
+        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive' && m !== 'thatch') for (const g of geos) g.deleteAttribute('uv');
         const merged = mergeGeometries(geos, false)!;
         geos.length = 0;
         merged.computeBoundingSphere();

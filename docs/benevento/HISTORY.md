@@ -252,8 +252,11 @@ World coordinates in metres (x, z).
 - **The walnut** (−330, 478): legend only. The *Vita Barbati* tells of the sacred tree; the later
   witches' walnut was "by the Sabato". Placed by the Sabato south of the town.
   [Votum](VOTUM.md) reviews the sources for the chapel of Santa Maria del Voto, the conflicting
-  Bue Apis findspots and the later Janare tradition. The chapel in 700, the surviving stump,
-  the placement of the bull alongside it and the family vigil are conjectural.
+  Bue Apis findspots and the later Janare tradition. The chapel in 700, the surviving stump
+  and the family vigil are conjectural.
+- **The woodland shed** (25, 454) imagines a clandestine offering beside the granite bull.
+  The [findspot accounts](VOTUM.md#which-bull-and-where) disagree. The game places it
+  well away from the walnut and leaves the god unnamed.
 - **Mill** (−692, 2) on a leat of the Sabato: mills and baths on the rivers appear in charters of the
   early 8th c. (inferred).
 - **Hortus Curtis / site of S. Sofia** (566, −16): S. Sofia was founded c. 760 by Gisulf II and

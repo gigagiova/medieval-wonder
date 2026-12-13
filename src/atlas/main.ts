@@ -210,7 +210,7 @@ function start(data: Plan) {
     const mid: Point = f.id === 'platea' ? [162.26, -125.95] : f.pts[Math.floor(f.pts.length / 2)];
     let p = polygon(f) ? point(f) : mid;
     v.k = polygon(f) ? Math.min(9, W / 72) : f.pts.length === 1 ? Math.min(4, W / 125) : Math.min(3, W / 280);
-    if (['nux', 'votum', 'redOx'].includes(f.id)) v.k = Math.min(21, W / 32);
+    if (['nux', 'votum', 'redOx', 'tugurium'].includes(f.id)) v.k = Math.min(21, W / 32);
     if (f.id === 'cellarulo') v.k = Math.min(12, W / 60);
     if (f.pts.length > 1 && !polygon(f)) {
       const span = Math.max(...f.pts.map((q) => Math.hypot(q[0] - mid[0], q[1] - mid[1])));

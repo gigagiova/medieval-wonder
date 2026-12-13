@@ -7,7 +7,7 @@ import { Acc, coppo, reseedKit } from '../src/arch/kit';
 import { tiledGable, tiledLeanTo } from '../src/arch/roof';
 import { polyRoof, reseedTown } from '../src/town';
 import { layoutTown } from '../src/benevento/layout';
-import { makeChunks } from '../src/benevento/fabric';
+import { bake, buildChunk, makeChunks } from '../src/benevento/fabric';
 import { field } from '../src/displace';
 import { byCourt } from '../src/benevento/trescene';
 
@@ -21,7 +21,7 @@ function render(build: (a: Acc, b: Builder) => void, rigid = false) {
   a.flush(b, false, rigid);
   return b;
 }
-function meshes(b: Builder, m: 'roof' | 'wood') {
+function meshes(b: Builder, m: 'roof' | 'wood' | 'thatch') {
   return (b.parts.get(m) ?? []).map((g) => new T.Mesh(g, visible));
 }
 let probes = 0,
@@ -42,7 +42,17 @@ for (const seg of [2, 3, 4, 5])
       const p = new T.Vector3(553, 4, -142),
         end = p.clone().add(new T.Vector3(0, slope * 0.5, 0.5));
       const b = render((a) =>
-        coppo(a, 'roof', p, end, new T.Vector3(0, 1, -slope).normalize(), new T.Vector3(sign, 0, 0), 0.108, 0.069, seg),
+        coppo(
+          a,
+          'roof',
+          p,
+          end,
+          new T.Vector3(0, 1, -slope).normalize(),
+          new T.Vector3(sign, 0, 0),
+          0.108,
+          0.069,
+          seg,
+        ),
       );
       const tile = meshes(b, 'roof');
       const g = tile[0].geometry;
@@ -69,18 +79,78 @@ for (const seg of [2, 3, 4, 5])
     }
 
 const layout = layoutTown();
-const lots = [...makeChunks(layout, []).values()].flatMap((c) => c.lots);
+const chunks = [...makeChunks(layout, []).values()];
+const lots = chunks.flatMap((c) => c.lots);
 for (const mid of [false, true]) {
   DETAIL.mid = mid;
-  for (const style of ['lean', 'gable', 'shingles']) {
+  // The streamed renderer sorts positions and UVs together. Measure
+  // the chart after sorting, on real pitched and displaced farm roofs.
+  const farms = chunks.filter((c) => c.plots.some((p) => p.farm));
+  assert.equal(farms.length, 3);
+  for (const c of farms) {
+    const b = new Builder();
+    b.mode = 'render';
+    buildChunk(b, c);
+    const coat = bake(b, c).find((part) => part.m === 'thatch');
+    assert(coat?.uv);
+    assert.equal(coat.uv.length, (coat.pos.length / 3) * 2);
+    let worst = 1;
+    for (let i = 0; i < coat.pos.length / 3; i++) {
+      const j = i % 3 === 2 ? i - 2 : i + 1;
+      const p = new T.Vector3().fromArray(coat.pos, 3 * i);
+      const length = p.distanceTo(new T.Vector3().fromArray(coat.pos, 3 * j));
+      const u = new T.Vector2().fromArray(coat.uv, 2 * i);
+      const chart = u.distanceTo(new T.Vector2().fromArray(coat.uv, 2 * j));
+      worst = Math.max(worst, chart / length, length / chart);
+    }
+    console.log(c.plots.find((p) => p.farm)?.farm, mid ? 'mid' : 'near', 'maximum stretch', worst.toFixed(2));
+    assert(worst < 1.6);
+  }
+  for (const style of ['lean', 'gable', 'shingles', 'thatch']) {
     reseedKit(12);
     const b = render((a, b) => {
       if (style === 'lean') tiledLeanTo(a, 8, 5, 6, 3, 0, 0, 0);
       else
-        tiledGable(b, a, 7.55, 4.25, 1.74, 0, 4, 0, 0, 0.5, { shingle: style === 'shingles', smoke: true, gableMat: null });
+        tiledGable(b, a, 7.55, 4.25, 1.74, 0, 4, 0, 0, 0.5, {
+          thatch: style === 'thatch',
+          shingle: style === 'shingles',
+          smoke: style === 'gable',
+          gableMat: null,
+          sag: 0.17,
+        });
     });
-    const parts = meshes(b, 'wood');
-    for (let i = -25; i <= 25; i++) for (let j = -15; j <= 15; j++) under(parts, i * 0.15 + 0.004, j * 0.15 + 0.01, style);
+    // At a rolled eave the straw returns under the edge of the boards.
+    const parts = [...meshes(b, 'wood'), ...meshes(b, 'thatch')];
+    for (let i = -25; i <= 25; i++)
+      for (let j = -15; j <= 15; j++) under(parts, i * 0.15 + 0.004, j * 0.15 + 0.01, style);
+  }
+
+  // A silhouette from across the ridge must have no sky slit between
+  // the highest visible point and the body of the roof, including LOD.
+  for (const thatch of [true, false]) {
+    reseedKit(1234);
+    const b = render(
+      (a, b) =>
+        tiledGable(b, a, 6, 4.6, 2.06, 0, 2.34, 0, 0, 0.44, {
+          thatch,
+          shingle: !thatch,
+          gableMat: null,
+          sag: 0.17,
+        }),
+      true,
+    );
+    const parts = [...b.parts.values()].flat().map((g) => new T.Mesh(g, visible));
+    if (thatch) assert(b.parts.has('thatch') && !b.parts.has('roof'));
+    for (let i = -6; i <= 6; i++) {
+      let sky = false;
+      for (let y = 3.96; y < 5.35; y += 0.025) {
+        ray.set(new T.Vector3(0.4 * i + 0.017, y, 6), new T.Vector3(0, 0, -1));
+        const hits = ray.intersectObjects(parts, false);
+        if (!hits.length) sky = true;
+        else assert(!sky, 'Detached crest ' + [thatch, mid, i, y]);
+        probes++;
+      }
+    }
   }
 
   // Trace just inside each real roof edge at player-facing eaves.
@@ -108,8 +178,8 @@ for (const mid of [false, true]) {
         const v = p.clone().lerp(q, t).addScaledVector(normal, 0.18);
         // Probe in the displaced frame. A house can lean farther than
         // its entire overhang by the time we reach the top storey.
-        const delta = field(v.x, l.h - .23, v.y, 'stone', new T.Vector3());
-        under(parts, v.x+delta.x, v.y+delta.z, 'hip ' + l.seed);
+        const delta = field(v.x, l.h - 0.23, v.y, 'stone', new T.Vector3());
+        under(parts, v.x + delta.x, v.y + delta.z, 'hip ' + l.seed);
       }
     }
     hips++;

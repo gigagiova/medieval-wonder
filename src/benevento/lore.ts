@@ -251,9 +251,9 @@ const L: Lore[] = [
     source: 'Vita Barbati, MGH SS rer. Lang., pp. 557 and 560. The remnant and renewed offering are imagined.',
   },
   {
-    id: 'redOx', title: 'The ear of the ox', kind:'relic', status:'legend', range:3.25,
+    id:'oxVow', title:'The two bowls', kind:'relic', status:'legend', range:2.65,
     latin:'Bos lapideus.',
-    english:'“A stone ox.” Red crystals show through the dirt. The belly and the slab between the legs are one stone. Someone has wiped the rain from the hollow where the ear should be. A little lamp burns at its feet. Ask the woman by the root.',
+    english:'“A stone ox.” Red crystals show through the dirt. The belly and the slab between the legs are one stone. The hollow where the ear broke off is polished smooth. Two clay bowls sit at its feet. The right one is heaped with barley. In the left, a few husks cling to a damp finger mark. Leo at Casa Leonis grows barley.',
     source:'Modelled after the standing bull outside Porta San Lorenzo, known as the Bue Apis. Identification, placement and offerings are uncertain.',
   },
   {

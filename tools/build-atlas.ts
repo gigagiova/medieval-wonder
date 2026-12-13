@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { initLayout, getMapData } from '../src/world';
 import { appiaTrace } from '../src/benevento/appia';
 import { outerEdge } from './benevento/western-extent';
-import { SITES } from '../src/benevento/sites';
+import { OX_LOCAL, OX_SITE, SITES } from '../src/benevento/sites';
 import { inset, courtPlan, courtLines } from '../src/benevento/triggio';
 import { westFrontages } from '../src/benevento/west-plan';
 import { FARMS } from '../src/benevento/farmsteads';
@@ -193,13 +193,15 @@ for (const s of [...Object.values(SITES), PACCA_SITE]) {
   const visit = d.teleports.find((t) => s.name === t.name || s.name.startsWith(t.name + ' '));
   site(s.id, s.name, s.x, s.z, visit?.name);
 }
-// The roof and the inclined sculpture are separate, selectable features.
+// Keep the house and the relic selectable, even before the in-game discovery.
 const votumAt = (x:number,z:number): Point => [SITES.nux.x+x,SITES.nux.z+z];
 add({id:'votum', type:'house', title:'Sancta Maria de Voto', visit:'Nux Sacra',
   pts:[votumAt(-.3,-11.86),votumAt(7.7,-11.86),votumAt(7.7,-10.9),
     ...Array.from({length:13},(_,j)=>votumAt(7.4+1.94*Math.sin(j*Math.PI/12),-9-1.94*Math.cos(j*Math.PI/12))),
     votumAt(7.7,-7.1),votumAt(7.7,-6.14),votumAt(-.3,-6.14)]});
-site('redOx','Bue Apis',SITES.nux.x-5.9,SITES.nux.z-5.65,'Nux Sacra','relic');
+add({id:OX_SITE.id, type:'house',title:OX_SITE.name,visit:OX_SITE.name,
+  pts:[[-2.95,-2.3],[2.95,-2.3],[2.95,2.3],[-2.95,2.3]].map(([x,z]):Point=>[OX_SITE.x+x,OX_SITE.z+z])});
+site('redOx','Bue Apis',OX_SITE.x+OX_LOCAL.x,OX_SITE.z+OX_LOCAL.z,OX_SITE.name,'relic');
 site('cellarulo',cellarulo.name,cellarulo.x,cellarulo.z,cellarulo.name);
 for(const p of ruins){
   const [a,b,c,d]=p.bounds;

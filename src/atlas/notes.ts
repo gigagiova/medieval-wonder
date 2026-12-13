@@ -19,8 +19,11 @@ export const sources = `
 <p><a href="#id=cellarulo">Explore the terrace between the rivers</a>. Archaeologists found workshops here and traces of earlier settlement up on the hill. The extent of Samnite Maleventum is uncertain. Select a broken wall to see what inspired it.</p>
 <p>${source('CELLARULO','Finds and interpretation')}</p></details>
 <details><summary>Votum and the river</summary>
-<p><a href="#id=nux">The walnut</a> · <a href="#id=votum">Santa Maria del Voto</a> · <a href="#id=redOx">The granite bull</a></p>
-<p>${source('VOTUM','Barbatus, the bull and the Janare')}</p></details>
+<p><a href="#id=nux">The walnut</a> · <a href="#id=votum">Santa Maria del Voto</a></p>
+<p>${source('VOTUM','Barbatus and the Janare')}</p></details>
+<details><summary>A hidden offering</summary>
+<p><a href="#id=tugurium">The woodland shed</a> · <a href="#id=redOx">The granite bull</a></p>
+<p>${source('VOTUM','Accounts of the bull’s discovery')}</p></details>
 <details><summary>Roman streets and the Lombard town</summary>
 <p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. These are geometric comparisons with the local bearing of the Appia. They do not establish the age of a street.</p>
 <p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
@@ -122,6 +125,11 @@ const sites: Record<string, [string, string, string?]> = {
   votum: [
     'Conjectural oratory',
     'Santa Maria del Voto is remembered as a chapel at the site of the tree. Its date, precise location, painted apse and use by local families in 700 are conjectural.',
+    'VOTUM',
+  ],
+  tugurium: [
+    'Imagined shelter',
+    'A timber shed southwest of Leo’s farm hides a stone bull. Leo’s family, the barley and the whispered name are fiction. One account places the find on the road to Maccabei. The precise spot is unknown.',
     'VOTUM',
   ],
   redOx: [

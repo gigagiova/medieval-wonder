@@ -438,7 +438,11 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   }
 }
 #endif
-#if MAT == 35
+#if MAT == 36
+uniform sampler2D uCulm;
+uniform sampler2D uCulmNormal;
+varying vec2 vSignsUv;
+#elif MAT == 35
 uniform sampler2D uPaint;
 varying vec2 vSignsUv;
 #elif MAT == 30
@@ -448,7 +452,23 @@ varying vec2 vSignsUv;
 ${masonryGLSL}
 Surf surface(vec3 p, vec3 n){
   Surf s; s.emi = vec3(0.); s.rough = 0.9; s.ao = 1.0; s.nrm = n; s.alb = vec3(0.2); s.h = 0.5; s.wet = 0.0;
-#if MAT == 12 || MAT == 32
+#if MAT == 36
+  // Metric coordinates baked along the curved coat. Derive the tangent
+  // frame here to avoid another per-vertex stream for the roof.
+  vec2 uv=vSignsUv/.76;
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  vec3 x=dFdx(p), y=dFdy(p);
+  vec3 a=cross(y,n), b=cross(n,x);
+  vec3 t=a*dx.x+b*dy.x, v=a*dx.y+b*dy.y;
+  float inv=inversesqrt(max(1.e-15,max(dot(t,t),dot(v,v))));
+  vec3 fibres=texture2D(uCulm,uv).rgb;
+  vec2 grooves=texture2D(uCulmNormal,uv).xy*2.-1.;
+  float dry=smoothstep(.15,.84,vnoise(p*1.35)*.63+texture2D(uNoise,p.xz*.085).b*.37);
+  s.alb=fibres*mix(vec3(.95,.79,.56),vec3(2.88,2.03,1.17),dry);
+  s.nrm=normalize(n+inv*(grooves.x*t+grooves.y*v)*.83);
+  s.ao=.79+.21*dry;
+  s.rough=1.;
+#elif MAT == 12 || MAT == 32
   facing(s,p,n);
   weather(s,p,n,.39);
 #elif defined(TILE) && MAT != 1 && MAT != 4

@@ -39,6 +39,10 @@ export interface SiteDef extends Frame2 {
   floors?: P2[][];
 }
 
+// Unmarked until discovered. Keep the hut out of the public landmark list.
+export const OX_SITE: SiteDef = { id:'tugurium', name:'Tugurium', x:25, z:454, rot:0 };
+export const OX_LOCAL = { x:.3, z:-1.1 };
+
 // ---------------------------------------------------------------- the sites
 // Module-authored sites carry their old local origin (lx, lz).
 export const SITES: Record<string, SiteDef> = {

@@ -246,6 +246,23 @@ export const households: Tales = {
   ],
   'farm-rufina.0': [
     {
+      needs:'ox-seen',
+      ask:'The left bowl by the stone ox is empty.',
+      la:'Ergo venit. Pater meus claudum bovem habebat. Cum puer essem, me quoque misit ut hordeum tollerem. Nunc filius meus vadit.',
+      en:'So he went. My father had a lame ox. When I was small he sent me to fetch the barley too. Now it’s my boy who goes.',
+      next:[{
+        ask:'What does he do with it?',
+        la:'Bovi dat, e manu sua. Dum edit, nomen in aurem dicit. Quod nomen sit, ne me quidem interrogabis.',
+        en:'Feeds it to the ox from his palm. While it eats, he whispers a name into its ear. Don’t ask me whose.',
+      }],
+    },
+    {
+      ask:'Why is there barley in your sleeve?',
+      la:'Bos meus minor claudicat. In silva inter meridiem et occidentem tugurium est. Duas ibi pateras implevi. Vide, quaeso, an sinistra vacua sit.',
+      en:'My younger ox has gone lame. There’s a shed in the wood southwest of here. I filled two bowls there. If you pass that way, see if the left one is empty.',
+      gives:'ox-hut',
+    },
+    {
       needs: 'pear-fruit',
       ask: 'What did the first pears taste like?',
       la: 'Dura ut lapides. Sub cinere calido dulcia fiunt ut mel. Dic hoc viduae.',

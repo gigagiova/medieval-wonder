@@ -20,13 +20,20 @@ export function castSpeaker(person: object, group: GroupId, station?: string) {
   speakers.set(person, specific || tales[group] || []);
 }
 
-export function questions(person: object, reply?: Question) {
+function remember(...clues: (string | undefined)[]) {
   const previous = heard.size;
-  if (reply?.gives) heard.add(reply.gives);
-  if (reply?.needs) heard.add('answered:' + reply.needs);
+  for (const clue of clues) if (clue) heard.add(clue);
   if (heard.size > previous) {
     try { localStorage.setItem(key, JSON.stringify([...heard])); } catch { /* In-memory only. */ }
   }
+}
+
+// Finding the offering on your own also opens Leo's final question.
+export const examineOffering = () => remember('ox-seen');
+export const knowsOxShelter = () => heard.has('ox-hut') || heard.has('ox-seen');
+
+export function questions(person: object, reply?: Question) {
+  if (reply) remember(reply.gives, reply.needs && 'answered:' + reply.needs);
   const available = (q: Question) => !q.needs || heard.has(q.needs);
   const topics = (speakers.get(person) ?? []).filter(q => available(q) && q !== reply);
   // A follow-up is always first. The other topics are still available,
@@ -80,6 +87,10 @@ export const threads: Thread[] = [
     ['forum.tablet', 'Synagoga', 'Ask about the writing tablet'],
     ['forum.savedStrip', 'Porta Aurea', 'Bring the news to Menas'],
   ], ending: 'Menas leaves the cloth in the girl’s hands.' },
+  { title: 'Two bowls of barley', stages: [
+    ['ox-hut', 'Tugurium', 'Find the shed southwest of Leo’s farm. Look at the bowls inside'],
+    ['ox-seen', 'Casa Leonis', 'Tell Leo which bowl was empty'],
+  ], ending: 'Leo’s boy came for the barley, just as his father did before him.' },
   { title: 'The widow’s pear tree', stages: [
     ['pear-cutting', 'Casa Felicis', 'Find Felix near the Roman galleries'],
     ['pear-name', 'Casa Ursi', 'Ask Ursus about Cat’s Paw'],

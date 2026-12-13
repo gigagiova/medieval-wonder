@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Builder } from '../builder';
 import type { MatName } from '../materials';
 import { Acc, R, chance, coppo } from './kit';
+import { strawCoat } from './thatch';
 import { DETAIL } from '../builder';
 
 // Low Italian roofs of coppi: a sagging boarded underlay, real half-round
@@ -19,6 +20,7 @@ export interface RoofOpts {
   gableMat?: MatName | null;
   /** Wooden shingles (*scandulae*) in lapped courses instead of coppi. */
   shingle?: boolean;
+  thatch?: boolean;
   /** Extra sag of the ridge (old, tired roofs). */
   sag?: number;
   /** Facets per cover tile (3 near the lanes, 2 on the back roofs). */
@@ -34,6 +36,7 @@ export interface RoofOpts {
 export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: number, x: number, y: number, z: number, ry: number, over = 0.45, o: RoofOpts = {}) {
   const X = v3(Math.cos(ry), 0, -Math.sin(ry)), Z = v3(Math.sin(ry), 0, Math.cos(ry)), Y = v3(0, 1, 0);
   const P = (lx: number, ly: number, lz: number) => v3(x + X.x * lx + Z.x * lz, y + ly, z + X.z * lx + Z.z * lz);
+  if (o.thatch) hr = Math.max(hr, d * .447);
   const run = d / 2 + over;
   const tanA = hr / (d / 2);
   const W = w + over * 1.2;
@@ -54,6 +57,10 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
     const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false });
     g.translate(0, 0, -w / 2);
     b.geo(o.gableMat ?? 'rubble', g, x, y, z, ry + Math.PI / 2, false);
+  }
+  if (o.thatch) {
+    strawCoat(b,acc,P,W,run,hr,tanA,Math.min(.24,sag));
+    return;
   }
   const pitch = o.pitch ?? 0.34, course = o.course ?? 0.46;
   const nx = Math.max(2, Math.round(W / 0.9));
@@ -125,9 +132,26 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
   // Ridge: bigger coppi along the top.
   const nR = Math.max(2, Math.round(W / 0.42));
   if (o.shingle) {
-    // A capping board on each side of the ridge.
-    for (const sd of [-1, 1]) acc.hexa('wood', [P(-W / 2, top(-W / 2, 0), 0), P(W / 2, top(W / 2, 0), 0), P(W / 2, top(W / 2, sd * 0.22) + 0.01, sd * 0.22), P(-W / 2, top(-W / 2, sd * 0.22) + 0.01, sd * 0.22),
-      P(-W / 2, top(-W / 2, 0) + 0.07, 0), P(W / 2, top(W / 2, 0) + 0.07, 0), P(W / 2, top(W / 2, sd * 0.22) + 0.06, sd * 0.22), P(-W / 2, top(-W / 2, sd * 0.22) + 0.06, sd * 0.22)], true);
+    // Seat the cap in the same bowed ridge samples as the underlay.
+    // The two skirts share the fold and only the gable ends need caps.
+    for (const sd of [-1, 1]) {
+      const strip = (i: number) => {
+        const x = W * (i / nx - .5), z = sd * .22;
+        return [P(x, top(x,0)-.084,0), P(x, top(x,0)+.055,0),
+          P(x, top(x,z)+.036,z), P(x, top(x,z)-.084,z)];
+      };
+      let l = strip(0);
+      for (let i = 1; i <= nx; i++) {
+        const r = strip(i), core = l[0].clone().lerp(r[2],.5);
+        for (let k=1; k<4; k++) {
+          const j = (k+1)%4;
+          acc.quad('wood',l[k],l[j],r[j],r[k],core);
+        }
+        if (i===1) acc.quad('wood',l[0],l[1],l[2],l[3],core);
+        if (i===nx) acc.quad('wood',r[0],r[1],r[2],r[3],core);
+        l=r;
+      }
+    }
   }
   for (let i = 0; i < nR && !o.shingle; i++) {
     const a = -W / 2 + (W * i) / nR - 0.03, c = -W / 2 + (W * (i + 1)) / nR;

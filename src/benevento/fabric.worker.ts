@@ -31,6 +31,6 @@ self.onmessage = (e: MessageEvent<{ items: ChunkItems; mid?: boolean }>) => {
     return;
   }
   const transfer: Transferable[] = [];
-  for (const x of res.baked) { transfer.push(x.pos.buffer, x.nor.buffer, x.start.buffer, x.count.buffer, x.box.buffer); if (x.ids) transfer.push(x.ids.buffer); }
+  for (const x of res.baked) { transfer.push(x.pos.buffer, x.nor.buffer, x.start.buffer, x.count.buffer, x.box.buffer); if (x.ids) transfer.push(x.ids.buffer); if(x.uv) transfer.push(x.uv.buffer); }
   (self as unknown as Worker).postMessage({ ...res, mid }, transfer);
 };

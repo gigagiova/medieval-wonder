@@ -45,6 +45,8 @@ export function textureSet(slot: string): TexSet {
 const grass = { a: load('textures/sward_a.webp', true), n: load('textures/sward_n.webp', false) };
 const lateres = load('textures/lateres.png', false);
 const tufelli = load('textures/tufelli.png', false);
+const culm = load('textures/culm.jpg',true);
+const culmNormal = load('textures/culm-n.jpg',false);
 const socle = load('textures/socle.png', false);
 const noiseTex = load('textures/noise.png', false);
 noiseTex.anisotropy = 1;
@@ -87,6 +89,7 @@ export const MAT = {
   soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
+  thatch: 36,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
@@ -138,6 +141,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   if (id === MAT.brick || id === MAT.reticulate || id === MAT.curtain)
     uniforms.uLateres = {value: lateres};
   if (id === MAT.reticulate) uniforms.uTufelli = {value: tufelli};
+  if (id === MAT.thatch) Object.assign(uniforms,{uCulm:{value:culm},uCulmNormal:{value:culmNormal}});
   if (id === MAT.curtain) uniforms.uSocle = {value: socle};
   if (cfg) {
     const t = textureSet(cfg.set);
@@ -163,12 +167,13 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, uniforms, {uPaper:{value:stock}});
     const misc = id === MAT.misc;
+    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.thatch;
     const courses = id === MAT.reticulate;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (id === MAT.granite || id === MAT.votive ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (mapped ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
       .replace(
         '#include <project_vertex>',
-        `#include <project_vertex>${courses ? '\nvCourse = uv;' : ''}${id === MAT.granite || id === MAT.votive ? '\nvSignsUv = uv;' : ''}${misc ? '\nvMat = matId;' : ''}
+        `#include <project_vertex>${courses ? '\nvCourse = uv;' : ''}${mapped ? '\nvSignsUv = uv;' : ''}${misc ? '\nvMat = matId;' : ''}
         #ifdef USE_INSTANCING
           vWPos = (modelMatrix * instanceMatrix * vec4(transformed,1.0)).xyz;
           vWNrm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);

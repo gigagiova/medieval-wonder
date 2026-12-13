@@ -60,7 +60,7 @@ class Page {
   free: Range[] = [];
   slots = new Set<Slot>();
   dirty = false;
-  private bufs: { pos: WebGLBuffer; nor: WebGLBuffer; ids: WebGLBuffer | null } | null = null;
+  private bufs: { pos: WebGLBuffer; nor: WebGLBuffer; ids: WebGLBuffer | null; uv: WebGLBuffer | null } | null = null;
   private index!: THREE.BufferAttribute;
   // Three also needs a sphere for render sorting when frustum culling is off.
   // Positions live only on the GPU, so preserve conservative CPU-side bounds.
@@ -93,10 +93,12 @@ class Page {
       return b;
     };
     const o = this.bufs, oc = this.cap;
-    const bufs = { pos: mk(cap * 12, o?.pos ?? null, oc * 12), nor: mk(cap * 3, o?.nor ?? null, oc * 3), ids: this.ids ? mk(cap, o?.ids ?? null, oc) : null };
+    const bufs = { pos: mk(cap * 12, o?.pos ?? null, oc * 12), nor: mk(cap * 3, o?.nor ?? null, oc * 3), ids: this.ids ? mk(cap, o?.ids ?? null, oc) : null,
+      uv:this.m==='thatch' ? mk(cap*8,o?.uv??null,oc*8) : null };
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.GLBufferAttribute(bufs.pos, g.FLOAT, 3, 4, cap) as unknown as THREE.BufferAttribute);
     geo.setAttribute('normal', new THREE.GLBufferAttribute(bufs.nor, g.BYTE, 3, 1, cap, true) as unknown as THREE.BufferAttribute);
+    if (bufs.uv) geo.setAttribute('uv',new THREE.GLBufferAttribute(bufs.uv,g.FLOAT,2,4,cap) as unknown as THREE.BufferAttribute);
     if (bufs.ids) geo.setAttribute('matId', new THREE.GLBufferAttribute(bufs.ids, g.UNSIGNED_BYTE, 1, 1, cap) as unknown as THREE.BufferAttribute);
     this.index = new THREE.BufferAttribute(new Uint32Array(cap), 1);
     this.index.setUsage(THREE.DynamicDrawUsage);
@@ -108,7 +110,7 @@ class Page {
     const old = this.mesh.geometry;
     this.mesh.geometry = geo;
     old.dispose();
-    if (o) { g.deleteBuffer(o.pos); g.deleteBuffer(o.nor); if (o.ids) g.deleteBuffer(o.ids); }
+    if (o) { g.deleteBuffer(o.pos); g.deleteBuffer(o.nor); if (o.ids) g.deleteBuffer(o.ids); if(o.uv) g.deleteBuffer(o.uv); }
     // The new space is one free range at the end (merged with a free tail).
     const tail = this.free.find((r) => r.off + r.n === oc);
     if (tail) tail.n += cap - oc; else this.free.push({ off: oc, n: cap - oc });
@@ -161,6 +163,7 @@ class Page {
     };
     put(this.bufs!.pos, off * 12, bk.pos);
     put(this.bufs!.nor, off * 3, bk.nor);
+    if (this.bufs!.uv && bk.uv) put(this.bufs!.uv,off*8,bk.uv);
     if (this.bufs!.ids && bk.ids) put(this.bufs!.ids, off, bk.ids);
     const s: Slot = { page: this, off, n, start: bk.start, count: bk.count, entry };
     this.slots.add(s);

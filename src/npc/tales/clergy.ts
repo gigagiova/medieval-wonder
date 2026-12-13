@@ -261,13 +261,13 @@ export const clergy: Tales = {
 
   'nux.0': [
     {
-      ask:'Who lights the lamp by the bull?',
+      ask:'Who lights the lamp at the root?',
       la:'Ego. Mater mea oleum huc ferebat, et mater eius ante eam. Faustinus dicit unam lucernam deesse. Quaere cui.',
       en:'I do. My mother brought oil here. Her mother before her. Faustinus says we’re a lamp short. Ask him who it’s for.',
       gives:'votum-oil',
-      next:[{ask:'What did your mother call the stone?',
-        la:'Bovem. Cum flumen crescebat, ad auriculam eius verba dicebat. Nunc aures non habet.',
-        en:'The ox. When the river rose she’d whisper into its ear. The ears have worn away.'}],
+      next:[{ask:'Why leave the oil outside?',
+        la:'Prima gutta radici, dicebat mater. Deinde lucernam implebat. Ita et ego facio.',
+        en:'“The first drop for the root,” Mother used to say. Then she’d fill the lamp. I still do it that way.'}],
     },
     {
       ask:'Did you see Barbatus cut the tree?',

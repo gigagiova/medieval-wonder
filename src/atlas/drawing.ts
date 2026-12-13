@@ -448,7 +448,7 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
           c.translate(0.75, 1.35);
           fill(path, '#68422170');
           c.restore();
-          fill(path, compare ? '#c58a62' : ['#b65533', '#c36a3b', '#a44425', '#be592e', '#c37346'][colour]);
+          fill(path, f.id==='tugurium' ? '#a9894d' : compare ? '#c58a62' : ['#b65533', '#c36a3b', '#a44425', '#be592e', '#c37346'][colour]);
           c.save();
           c.clip(path);
           c.translate((r + l) / 2, (t + b) / 2);

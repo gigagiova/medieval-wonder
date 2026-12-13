@@ -10,7 +10,6 @@ import { fastTerrain, toWorldXZ } from '../displace';
 import { placeProp } from '../props';
 import { markReadable } from './readables';
 import { overgrow } from './west-growth';
-import bull from './votum-bull.json';
 
 const { sin, cos, PI } = Math;
 const P = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -53,45 +52,6 @@ function offering(b: Builder, x: number, z: number, h: number, ry: number, brigh
   b.absY = null;
 }
 
-// A single continuous carving. The legs, narrow stone web and worn
-// sole are part of the same block. No modern inscribed pedestal.
-function ox(b: Builder) {
-  const x = -5.9,
-    z = -5.65;
-  b.absY = level(x, z);
-  const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-  const g = new T.BufferGeometry();
-  const p = new Int16Array(bytes(bull.vertices).buffer);
-  g.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      Float32Array.from(p, (n) => n / 20000),
-      3,
-    ),
-  );
-  g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(bull.indices).buffer), 1));
-  g.computeVertexNormals();
-  g.rotateX(0.075).rotateZ(0.12).rotateY(-0.38).translate(x, -0.122, z);
-  b.add(
-    g,
-    'granite',
-    undefined,
-    true,
-    true,
-    true,
-    new T.BoxGeometry(1.87, 1.31, 0.56).rotateY(-0.38).translate(x, 0.54, z),
-  );
-  markReadable('redOx', x + 0.3, 0.94, z + 0.19, b.absY);
-  b.absY = null;
-  for (let i = 0; i < 8; i++) {
-    const u = x + R(-1.08, 0.55),
-      v = z + R(-0.56, 0.32);
-    placeProp(null, i % 3 ? 'fern_02' : 'dry_branches_medium_01', u, -0.06, v, R(0, 6), R(0.4, 0.78));
-  }
-  // A small offering wedged into the downslope earth.
-  offering(b, x + 1.06, z + 0.91, 0.204, -0.67, 0.21);
-}
-
 // Curved plaster is also the painted surface. The exterior, soffit and
 // roof share stations so the half-dome cannot leave slivers of sky.
 function apse(b: Builder) {
@@ -125,8 +85,8 @@ function apse(b: Builder) {
       [at(i - 1, r, h), at(i, r, h), at(i, R, H), at(i - 1, R, H)] as const;
     const core = at(i - 0.5, 1.65, 1.6);
     a.quad('rubble', ...panel(1.94, -0.62, 1.88, 2.61), core);
-    a.quad('brick', ...panel(1.88, 2.6, 1.96, 2.68), core);
-    a.quad('wood', ...panel(1.96, 2.68, 2.13, 2.62), core);
+    a.quad('brick', ...panel(1.88, 2.61, 1.96, 2.68), core);
+    a.quad('wood', ...panel(1.96, 2.68, 2.13, 2.62), at(i - 0.5, 2.02, 2.76));
     a.quad('roof', ...panel(2.13, 2.62, 2.13, 2.77), core);
     a.tri('roof', at(i - 1, 2.13, 2.77), at(i, 2.13, 2.77), at(0, 0, 3.72), core);
     if (i % 2 === 0)
@@ -401,7 +361,6 @@ export function nux(b: Builder) {
           placeProp(null, kind, x + R(-1.03, 1.03), -0.026, z + R(-0.41, 0.41), R(0, 6.28), R(0.62, 1.28));
         }
       }
-      ox(b);
       oratory(b);
     });
   } finally {

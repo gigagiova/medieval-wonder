@@ -31,3 +31,5 @@ The grass and trodden soil in `sward_a` and `sward_n` come from
 [Grass Path 2](https://polyhaven.com/a/grass_path_2) by Poly Haven,
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The colour and
 normal maps were reduced to 768 px and encoded as WebP and KTX2.
+
+* `culm.jpg` and `culm-n.jpg` use [Thatch Roof Angled](https://polyhaven.com/a/thatch_roof_angled) by Dimitrios Savva and Rob Tuytel, CC0. The game uses resized diffuse and OpenGL normal maps on measured roof surfaces.
