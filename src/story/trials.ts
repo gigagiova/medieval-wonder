@@ -40,8 +40,8 @@ export function trial(task: Task, el: HTMLElement, complete: () => void, act: (v
         if (++count === 2) complete();
       });
       b.ariaLabel = old
-        ? t('Turn Martin’s coin', 'Volta la moneta di Martino')
-        : t('Turn the sample', 'Volta il campione');
+        ? t('Turn Martin’s coin', 'Gira la moneta di Martino')
+        : t('Turn the goldsmith’s coin', 'Gira la moneta dell’orafo');
       b.innerHTML = flan(false, old);
     }
   }
@@ -103,7 +103,7 @@ export function trial(task: Task, el: HTMLElement, complete: () => void, act: (v
       if (x < 0.28 || x > 0.72) {
         note.textContent = t(
           'Wait for the light to reach the gold band.',
-          'Attendi che la luce entri nella fascia dorata.',
+          'Aspetta che la luce entri nella fascia dorata.',
         );
         pulse();
         return;

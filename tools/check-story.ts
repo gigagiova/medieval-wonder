@@ -26,9 +26,15 @@ for (const language of ['en', 'it'] as const) {
     siege: 'siege',
     bridge: 'crossing',
     roll: 'roll',
+    baths: 'baths',
   }))
     assert.equal(parse(key), value);
   const outcomes = new Set<string>();
+  const questions = new Set<string>();
+  const courier = tale(new Set(['courier']), 0);
+  const motive = tale(new Set(['motive']), 0);
+  assert.notDeepEqual(courier.isis.lines, motive.isis.lines);
+  assert.notDeepEqual(courier.gallery.lines, motive.gallery.lines);
   // Direct entries after the Forum have no signer, so nobody can remember one.
   const skip = tale(new Set(), 0);
   for (const key of ['letter', 'refuge', 'judgment', 'truth', 'iron', 'peace']) {
@@ -75,6 +81,8 @@ for (const language of ['en', 'it'] as const) {
         assert(starts.every((id) => path.has(id)));
         if (key === 'truth') assert(path.has('copy') || path.has('witness') || path.has('catch'));
         assert.notEqual(path.has('kin'), path.has('wages'));
+        assert.notEqual(path.has('courier'), path.has('motive'));
+        questions.add((path.has('courier') ? 'courier' : 'motive') + '-' + key);
         assert(!stop.lines.at(-1)!.who, 'verdict title must be visible');
         const result = key + (path.has('kin') ? '-kin' : '-wages');
         if (!outcomes.has(result)) {
@@ -96,6 +104,7 @@ for (const language of ['en', 'it'] as const) {
     walk('summons', new Set(), 0);
   }
   assert.equal(outcomes.size, 6);
+  assert.equal(questions.size, 6);
   assert.deepEqual(omens, new Set(['Nux Sacra', 'Pons Leprosus', 'missed']));
   for (const key of Object.keys(tale(new Set(), 0))) assert(reached.has(key), key);
   console.log(

@@ -19,7 +19,7 @@ These links go into the scene after loading. The game never displays a chapter s
 | [7](https://gigagiova.github.io/medieval-wonder/?chapter=7) | [gallery](https://gigagiova.github.io/medieval-wonder/?chapter=gallery) | Santi Quaranta |
 | [8](https://gigagiova.github.io/medieval-wonder/?chapter=8) | [judgment](https://gigagiova.github.io/medieval-wonder/?chapter=judgment) | Ducal assembly |
 
-Inspect the [Forum dispute](https://gigagiova.github.io/medieval-wonder/?chapter=roll), the [siege](https://gigagiova.github.io/medieval-wonder/?chapter=siege), the [Dianare](https://gigagiova.github.io/medieval-wonder/?chapter=dianare) or the [river crossing](https://gigagiova.github.io/medieval-wonder/?chapter=bridge) directly. Chapter 8 starts with both forms of testimony and the rescued son so all verdicts are available. The seal is the default for the opening choice. Links starting after the Forum omit the disputed entry and its consequences. Direct entry requires a tap or keystroke before browsers will play sound.
+Inspect the [Forum dispute](https://gigagiova.github.io/medieval-wonder/?chapter=roll), the [siege](https://gigagiova.github.io/medieval-wonder/?chapter=siege), [Wido at the baths](https://gigagiova.github.io/medieval-wonder/?chapter=baths), the [Dianare](https://gigagiova.github.io/medieval-wonder/?chapter=dianare) or the [river crossing](https://gigagiova.github.io/medieval-wonder/?chapter=bridge) directly. Chapter 8 starts with both forms of testimony and the rescued son so all verdicts are available. The seal is the default for the opening choice. Links starting after the Forum omit the disputed entry and its consequences. Direct entry requires a tap or keystroke before browsers will play sound.
 
 ## The disputed entry
 
@@ -27,9 +27,17 @@ In the Forum, Natan recognises a word that could cost his nephew his freedom. Ch
 
 After the verdict, find Natan among the speakers in the Forum. His first remark reflects the signature and, if he signed, the verdict. The next conversation returns to his everyday dialogue. See [historical basis and limits](HISTORY.md#a-disputed-word-in-the-forum).
 
+| First choice before the dialogue pass | Revised request and replies |
+|---|---|
+| ![Gisulf asks what you need](iron-crown/summons-before.jpg) | ![Gisulf asks how you will get the shops to open](iron-crown/summons.jpg) |
+
+## Wido at the baths
+
+Ask about Martin to hear Wido describe the sewing of the letter. Leo has a different account of what Martin asked for. Ask about Aldo instead and Wido will tell you how many boys were taken the previous spring. Rodelinda remembers what happened after they came home. Both conversations lead to the Iseum and keep the same three possible verdicts. The earlier ransom and its survivors are fictional.
+
 ## How to check the story
 
-Run `npm run build`, `npx tsx tools/check-story.ts`, `npx tsx tools/check-tales.ts` and `npx tsx tools/check-votum.ts`. The story test enumerates every combination of the two branches of chance and the written choices. It checks terminal states, actor directions, the meeting points, both possible river sites and the option to miss them, both languages and the public URL keys. It counts words on the selected route, including the answers chosen. The English routes contain 2,100–2,349 words. At 165–200 words per minute the text takes about eleven to fourteen minutes. Allow additional time for choices, movement and puzzles. Walking the full distance takes longer.
+Run `npm run build`, `npx tsx tools/check-story.ts`, `npx tsx tools/check-tales.ts` and `npx tsx tools/check-votum.ts`. The story test enumerates every combination of the two branches of chance and the written choices. It checks terminal states, actor directions, the meeting points, both possible river sites and the option to miss them, both languages and the public URL keys. It counts words on the selected route, including the answers chosen. The 4,416 routes per language contain 1,972–2,235 words in English and 1,936–2,171 in Italian. At 165–200 words per minute the text takes about ten to fourteen minutes. Allow additional time for choices, movement and puzzles. Walking the full distance takes longer.
 
 For an interaction test, flip both coins. During the siege, run in the gold band three times, or follow the crowd. Rake the light across the tablet until the numeral appears. Try a wrong bell before sounding low, high, low. For a route without the public verdict, spare Ansprand, return the tablet and show Aldo his son. For a route with that verdict, keep the signed copy or call Ansprand or catch Wido. Check that the court and the abbess remember the outcome in free exploration.
 

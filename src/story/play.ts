@@ -11,7 +11,7 @@ import { trial } from './trials';
 const endings = ['iron', 'truth', 'peace'];
 const titles: Record<string, () => string> = {
   iron: () => t('The Iron Crown', 'La corona di ferro'),
-  truth: () => t('The People’s Truth', 'La verità del popolo'),
+  truth: () => t('In Open Court', 'A porte aperte'),
   peace: () => t('The Duke’s Peace', 'La pace del duca'),
 };
 

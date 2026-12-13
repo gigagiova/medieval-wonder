@@ -5,7 +5,7 @@ export const starts = ['summons', 'gold', 'gate', 'bishop', 'cloister', 'isis', 
 export function startFrom(params: URLSearchParams) {
   const key = params.get('chapter')?.toLowerCase().trim();
   if (key === 'dianare') return 'water';
-  if (key === 'roll') return 'roll';
+  if (key === 'roll' || key === 'baths') return key;
   if (key === 'siege') return 'siege';
   if (key === 'bridge') return 'crossing';
   return starts.find((s, i) => key === s || key === String(i + 1));
@@ -69,50 +69,54 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     summons: stop(
       court,
       scene(
-        'The last petitioners have gone. The servant brings his lamp closer. In the light you see why the duke has been washing his hands.',
-        'Gli ultimi supplici sono usciti. Il servo avvicina la lanterna. Alla luce capisci perché il duca continuava a lavarsi le mani.',
+        'The servant brings the lamp over. There’s still blood under the duke’s nails.',
+        'Il servo avvicina il lume. Il duca ha ancora del sangue sotto le unghie.',
       ),
       duke(
-        'You still write with your left hand? Good. I knew your father’s hand anywhere. Tonight I need a page nobody at this table will recognise.',
-        'Scrivi ancora con la sinistra? Bene. Avrei riconosciuto ovunque la mano di tuo padre. Stanotte mi serve una pagina che nessuno a questa tavola sappia riconoscere.',
+        'You still write left-handed? Good. Everyone here knows my clerk’s writing. Tonight I want the report in yours.',
+        'Scrivi ancora con la sinistra? Bene. Qui la grafia del mio scrivano la conoscono tutti. Stasera voglio che sia tu a scrivere cosa è successo.',
       ),
       duke(
-        'They found my courier Martin in the reeds. A letter sewn into his coat. Twelve gold pieces in his mouth. I made them wash the coins.',
-        'Hanno trovato il mio corriere Martino fra le canne. Una lettera cucita nella veste. Dodici monete d’oro in bocca. Ho fatto lavare le monete.',
+        'They found Martin down by the river. My courier. Someone sewed this letter into his coat and put twelve gold coins in his mouth.',
+        'Hanno trovato Martino in riva al fiume. Il mio corriere. Qualcuno gli ha cucito questa lettera nella veste e gli ha messo in bocca dodici monete d’oro.',
       ),
       scene(
-        'The wax smells of incense. A line in Greek beneath the bishop’s mark reads, “For the twelve. At the second bell give up the western gate.”',
-        'La cera sa d’incenso. Sotto il segno del vescovo una riga in greco dice «Per i dodici. Alla seconda campana cedete la porta occidentale».',
+        'Under the bishop’s seal you read a line in Greek. “For the twelve. At the second bell, hand over the west gate.”',
+        'Sotto il sigillo del vescovo leggi una riga in greco. «Per i dodici. Al secondo rintocco consegnate la porta occidentale».',
       ),
       duke(
-        'Thirty-seven winters ago an emperor came here to take my father’s city. Tonight, it seems, one means to buy it.',
-        'Trentasette inverni fa un imperatore venne a prendersi la città di mio padre. Stanotte, a quanto pare, un altro vuole comprarla.',
+        'My father held that gate against an emperor. Now I’m supposed to believe our bishop sold it for twelve coins?',
+        'Mio padre ha tenuto testa a un imperatore per difendere quella porta. E adesso dovrei credere che il vescovo l’abbia venduta per dodici monete?',
       ),
       ask(
         duke(
-          'At dawn my Lombards will want to ride. Your father could hold them here with one line of Latin. What do you need?',
-          'All’alba i miei longobardi vorranno partire a cavallo. A tuo padre bastava una riga di latino per tenerli qui. A te cosa serve?',
+          'My Lombards will be here at dawn asking when we ride. Find out where that gold came from. Who’ll open up for you this late?',
+          'All’alba avrò i miei longobardi qui a chiedermi quando si parte. Scopri da dove viene quell’oro. Come pensi di farti aprire le botteghe a quest’ora?',
         ),
-        choice('warrant', 'Your seal. I speak with your authority.', 'Il vostro sigillo. Parlerò in vostro nome.'),
-        choice('quiet', 'A loaf. Let them think I deliver bread.', 'Una pagnotta. Crederanno che porti il pane.'),
+        choice('warrant', 'Lend me your seal. They’ll talk.', 'Datemi il vostro sigillo. Parleranno.'),
+        choice(
+          'quiet',
+          'Give me a loaf. I’ll say the baker sent me.',
+          'Datemi una pagnotta. Dirò che mi manda il fornaio.',
+        ),
       ),
     ),
     warrant: stop(
       court,
       ask(
         duke(
-          'Wear it where they can see it. Count the men who bow. Remember the ones who leave before you speak.',
-          'Portalo bene in vista. Conta quelli che si inchinano. Ricordati di chi se ne va prima che tu apra bocca.',
+          'Here. Keep it in sight. If anyone slips out the back, I want a name.',
+          'Tieni. Fa’ che si veda. Se qualcuno esce dal retro, voglio sapere chi è.',
         ),
-        go('gold', 'Take the purse to the Forum', 'Porta la borsa al Foro'),
+        go('gold', 'Take the coins to the Forum', 'Porta le monete al Foro'),
       ),
     ),
     quiet: stop(
       court,
       ask(
         duke(
-          'Take two. Martin has a little boy in the market. The child will be waiting for his father to come home with supper.',
-          'Prendine due. Martino ha un bambino al mercato. Aspetterà che il padre torni con la cena.',
+          'Take two. Martin’s boy waits for him by the stalls. His father usually brings him supper.',
+          'Prendine due. Il figlio di Martino lo aspetta al mercato. Di solito è suo padre a portargli la cena.',
         ),
         go('gold', 'Carry the bread to the Forum', 'Porta il pane al Foro'),
       ),
@@ -122,23 +126,23 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       'Forum',
       !warrant
         ? scene(
-            'You give the smaller loaf to a boy under the awning. He divides it carefully and puts half away for his father.',
-            'Dai il pane più piccolo al bambino sotto la tenda. Lo divide con cura e ne mette via metà per il padre.',
+            'Martin’s boy takes the smaller loaf. He breaks it in two and saves half for his father.',
+            'Il figlio di Martino prende la pagnotta più piccola. La spezza in due e ne mette via metà per suo padre.',
           )
         : scene(
-            'A boy under an awning sees the ducal seal and hides behind a barrel. A man from the court slips away between the stalls.',
-            'Un bambino sotto la tenda vede il sigillo ducale e si nasconde dietro una botte. Un uomo di corte sguscia via tra i banchi.',
+            'A boy ducks behind a barrel when he sees the seal. Between the stalls you catch a glimpse of a man from court hurrying away.',
+            'Al vedere il sigillo un bambino si nasconde dietro una botte. Fra i banchi intravedi un uomo di corte che si allontana in fretta.',
           ),
       line(
         'Menas',
-        'Let me see. Justinian. They cut off his nose five years ago. Then the fleet lost Carthage, and the men who sailed home made another emperor. Try keeping accounts in my trade.',
-        'Fa’ vedere. Giustiniano. Gli tagliarono il naso cinque anni fa. Poi la flotta perse Cartagine e gli uomini di ritorno elessero un altro imperatore. Prova tu a tenere i conti nel mio mestiere.',
+        'Justinian. See the nose? He lost it five years ago. We’ve had two emperors since. The sailors picked the last one on their way back from Carthage.',
+        'Giustiniano. Vedi il naso? Gliel’hanno tagliato cinque anni fa. Da allora abbiamo cambiato due imperatori. L’ultimo l’hanno scelto i marinai di ritorno da Cartagine.',
       ),
       ask(
         line(
           'Menas',
-          'Old face, fresh gold. Take it to the smith. Wait. That’s Natan shouting. He only ever raises his voice to sing.',
-          'Volto antico, oro appena battuto. Portalo all’orafo. Aspetta. È Natan che grida. Di solito alza la voce solo per cantare.',
+          'Funny, though. The edge still catches on my sleeve. Ask the goldsmith. Wait, is that Natan? I’ve only heard him that loud when he sings.',
+          'Strano però. Il bordo mi si impiglia ancora nella manica. Chiedi all’orafo. Aspetta, ma quello è Natan? Una voce così gli esce solo quando canta.',
         ),
         go('roll', 'Step between the two men', 'Mettiti fra i due uomini'),
       ),
@@ -146,32 +150,32 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     roll: stop(
       'Forum',
       natan(
-        'Read it out, Paulus. The name on your list of missing men. There, under your thumb.',
-        'Leggilo ad alta voce, Paolo. Il nome nell’elenco degli scomparsi. Lì, sotto il pollice.',
+        'Go on, Paulus. Read me the next name on the list. The one under your thumb.',
+        'Avanti, Paolo. Leggimi il nome che viene dopo. Quello che copri col pollice.',
       ),
       clerk(
-        '“Sabbatius, slave of Aldo.” Aldo’s brother dictated it. I put it into Latin.',
-        '«Sabbazio, schiavo di Aldo». Me l’ha dettato il fratello di Aldo. Io l’ho messo in latino.',
+        '“Sabbatius, slave of Aldo.” That’s what Aldo’s brother told me to put. I just wrote it in Latin.',
+        '«Sabbazio, schiavo di Aldo». Così mi ha detto di scrivere il fratello di Aldo. Io l’ho solo messo in latino.',
       ),
       natan(
-        'I know what servus means. My nephew drove those mules for wages. Who paid him, Paulus?',
-        'So cosa vuol dire servus. Mio nipote conduceva quei muli a giornata. Chi gli dava la paga, Paolo?',
+        'I know what servus means. My nephew got paid by the day to drive those mules. Who paid him, Paulus?',
+        'Lo so cosa vuol dire servus. Mio nipote portava quei muli a giornata. Chi lo pagava, Paolo?',
       ),
       clerk(
-        'I did. My family drew up deeds here before the Lombards came. Now I take orders from a man who can’t read his own name.',
-        'Io. In casa mia si scrivevano atti già prima che arrivassero i longobardi. Ora prendo ordini da uno che non sa leggere il proprio nome.',
+        'I did. My family was writing deeds here before the Lombards came. And now I have to ask a man who can’t read what I’m allowed to write.',
+        'Io. In casa mia si scrivevano atti già prima che arrivassero i longobardi. E adesso per scrivere due righe devo chiedere il permesso a uno che non sa leggere.',
       ),
       natan(
-        'Last Sabbath he read in our synagogue. His mother stood on a bench to see him. If he comes home, who can claim him with that scrap of parchment?',
-        'Sabato scorso ha letto nella nostra sinagoga. Sua madre è salita su una panca per vederlo. Se torna, chi potrà portarselo via con quel pezzo di pergamena?',
+        'Last Sabbath he read in our synagogue. His mother stood on a bench to see him. What do I tell her if Aldo comes for him with that paper?',
+        'Sabato scorso ha letto nella nostra sinagoga. Sua madre è salita su una panca per vederlo. Se Aldo viene a prenderselo con quel foglio in mano, che le dico?',
       ),
       ask(
         clerk(
-          'I’ll strike out the word. Whose name goes beside the correction? Aldo’s brother can close Natan’s dye shop. He can put another man at my desk by morning.',
-          'Cancello la parola. Chi firma la correzione? Il fratello di Aldo può far chiudere la tintoria di Natan. E domattina al mio posto può esserci un altro.',
+          'All right. I’ll cross it out. Who signs? Aldo’s brother can shut Natan’s shop. If I sign, I’ll be out of work by morning.',
+          'Va bene, lo cancello. Chi firma? Il fratello di Aldo può far chiudere la bottega a Natan. Se firmo io, domattina sono senza lavoro.',
         ),
-        choice('kin', 'Let Natan sign for his family.', 'Facciamo firmare Natan per la famiglia.'),
-        choice('wages', 'Sign for the wages you paid.', 'Firma tu per la paga che gli hai dato.'),
+        choice('kin', 'Natan, will you sign for your nephew?', 'Natan, te la senti di firmare per tuo nipote?'),
+        choice('wages', 'You paid him, Paulus. You sign.', 'Lo pagavi tu, Paolo. Firma tu.'),
       ),
     ),
     kin: stop(
@@ -188,8 +192,8 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       'Forum',
       ask(
         clerk(
-          'There. My father always said I’d write myself out of a living. He thought it would be my spelling.',
-          'Ecco. Mio padre diceva sempre che con questa penna avrei perso il pane. Pensava agli errori di ortografia.',
+          'There. I’d better go and tell my wife before somebody else does.',
+          'Ecco fatto. Meglio che vada a dirlo a mia moglie prima che glielo dica qualcun altro.',
         ),
         go('die', 'Find the goldsmith', 'Cerca l’orafo'),
       ),
@@ -197,87 +201,87 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     die: stop(
       'Aurifices',
       smith(
-        'Hold it closer. My daughter spots the flaws before I do. Two good eyes to my one and a half.',
-        'Avvicinala. Mia figlia vede i difetti prima di me. Ha due occhi buoni contro il mio occhio e mezzo.',
+        'A bit closer. That’s it. My daughter can spot a bad coin from the doorway. I need it under my nose.',
+        'Un po’ più vicino. Ecco. Mia figlia le monete false le riconosce dalla porta. A me le devi mettere sotto il naso.',
       ),
       test(
         'coin',
         scene(
-          'The goldsmith lends you a coin from his bench. Turn both pieces over. Look at the foot of each cross.',
-          'L’orafo ti presta una moneta dal banco. Volta entrambe le monete. Guarda il piede di ciascuna croce.',
+          'He sets one of his coins beside Martin’s. Turn them both over and look at the steps under the crosses.',
+          'Mette una sua moneta accanto a quella di Martino. Girale tutte e due e guarda i gradini sotto le croci.',
         ),
       ),
       ask(
         smith(
-          'That little split in the bottom step. What does it tell you?',
-          'Quella piccola crepa nel gradino in basso. Che cosa ti dice?',
+          'See that crack in the bottom step? How did it get on both coins?',
+          'Vedi quella crepa sull’ultimo gradino? Come mai c’è su tutte e due?',
         ),
-        choice('dieMatch', 'Both came from the same die.', 'Vengono dallo stesso conio.'),
-        choice('dieBad', 'Someone clipped the gold.', 'Qualcuno ha tosato le monete.'),
+        choice('dieMatch', 'You used the same die for both.', 'Le avete battute con lo stesso conio.'),
+        choice('dieBad', 'Someone shaved a bit off each one.', 'Qualcuno ha limato via un po’ d’oro.'),
       ),
     ),
     dieBad: stop(
       'Aurifices',
       ask(
         smith(
-          'On twelve coins, at exactly the same place? Even my daughter couldn’t do that. The fault is in the iron.',
-          'Su dodici monete, nello stesso identico punto? Neppure mia figlia ci riuscirebbe. Il difetto è nel ferro.',
+          'That would leave a mark on the edge. Look again. It’s the die that’s cracked.',
+          'Allora vedresti il segno sul bordo. Guarda bene. È il conio che si è spaccato.',
         ),
-        choice('dieMatch', 'Whose iron?', 'Di chi è il ferro?'),
+        choice('dieMatch', 'Who made the die?', 'Chi ha fatto il conio?'),
       ),
     ),
     dieMatch: stop(
       'Aurifices',
       smith(
-        'My father cut that die. We’ve made emperors in this street for as long as I can remember. Your gold was struck for the duke, here in Benevento.',
-        'Quel conio lo incise mio padre. In questa strada facciamo imperatori da che ho memoria. Il tuo oro è stato battuto per il duca, qui a Benevento.',
+        'My father cut it. We put the emperor’s face on the duke’s gold. Always have. These were struck here in Benevento.',
+        'Lo incise mio padre. Sull’oro del duca ci mettiamo la faccia dell’imperatore. Si è sempre fatto così. Queste le abbiamo battute qui a Benevento.',
       ),
       ask(
         smith(
-          'Martin paid me with one yesterday. He wanted a silver tooth for a comb. A present for his wife. Ask Ansprand who rode out with him.',
-          'Ieri Martino me ne ha data una. Voleva un dente d’argento per un pettine. Un dono per sua moglie. Chiedi ad Ansprando chi è uscito a cavallo con lui.',
+          'Martin spent one here yesterday. Had me fix his wife’s comb. He was heading for the arch. Ask Ansprand who went with him.',
+          'Ieri Martino mi ha pagato con una di queste. Gli ho aggiustato il pettine della moglie. Andava verso l’arco. Chiedi ad Ansprando chi c’era con lui.',
         ),
-        go('gate', 'Question the watch at Trajan’s arch', 'Interroga la guardia all’arco di Traiano'),
+        go('gate', 'Find Ansprand at Trajan’s Arch', 'Cerca Ansprando all’Arco di Traiano'),
       ),
     ),
 
     gate: stop(
       arch,
       scene(
-        'Beneath the marble emperor, a guard is teaching a little girl to count the carved figures. When he sees the purse he sends her inside.',
-        'Sotto l’imperatore di marmo una guardia insegna a una bambina a contare le figure scolpite. Quando vede la borsa la manda dentro.',
+        'Ansprand’s daughter is counting the figures on the arch. He sees the purse and sends her inside.',
+        'La figlia di Ansprando conta le figure sull’arco. Appena vede la borsa, lui la manda dentro.',
       ),
       guard(
-        'Aldo rode beside him. I’d swear to it. Except that I already swore, an hour ago, that Martin rode alone.',
-        'Aldo cavalcava al suo fianco. Lo giurerei. Se non avessi già giurato, un’ora fa, che Martino era solo.',
+        'Aldo went with him. Look, an hour ago I swore Martin was alone. I’ve been standing here trying to think how to take it back.',
+        'Con lui c’era Aldo. Solo che un’ora fa ho giurato che Martino era solo. È da allora che sto qui a pensare a come rimangiarmi la parola.',
       ),
       guard(
-        'My father swore his oath in Lombard. His mother made him repeat it in Latin at supper. She wanted to know what he’d promised away.',
-        'Mio padre giurò in longobardo. A cena sua madre gli fece ripetere il giuramento in latino. Voleva sapere a cosa avesse rinunciato.',
+        'When my father took his oath in Lombard, my grandmother made him say it again in Latin over supper. She wanted to know what he’d agreed to.',
+        'Mio padre giurò in longobardo. A cena mia nonna glielo fece ripetere in latino. Voleva sapere in che guaio s’era cacciato.',
       ),
       guard(
-        'Aldo says one false oath can save a city. See that head scratched into the marble? My grandmother Galla always covered it with her thumb.',
-        'Aldo dice che un giuramento falso può salvare una città. Vedi quella testa graffita nel marmo? Mia nonna Galla la copriva col pollice ogni volta che mi portava qui.',
+        'Aldo said it’d keep the peace if I left his name out. I can just hear my grandmother asking me to say that again.',
+        'Aldo mi ha detto che se tenevo fuori il suo nome evitavamo una guerra. Me la sento già, mia nonna, che mi chiede di ripeterlo.',
       ),
       ask(
         guard(
-          'When I was little I thought she was keeping him from seeing me. Then I grew tall enough to read his name.',
-          'Da piccolo credevo che volesse impedire a quell’uomo di vedermi. Poi diventai abbastanza alto da leggere il suo nome.',
+          'See that face scratched into the stone? She used to put her thumb over it. I was about my girl’s age when she told me why.',
+          'Vedi quella faccia incisa nella pietra? La copriva col pollice. Avevo più o meno l’età di mia figlia quando mi ha detto perché.',
         ),
-        choice('siege', 'Trace the letters in the marble', 'Segui le lettere sul marmo'),
+        choice('siege', 'What did she tell you?', 'Che ti ha raccontato?'),
       ),
     ),
     siege: stop(
       arch,
       line(
         t('Galla · Benevento, 663', 'Galla · Benevento, 663'),
-        'The flour on my arms turned to paste in the heat. I was twelve. I had never seen a house burn from the inside.',
-        'Per il calore la farina sulle mie braccia diventò colla. Avevo dodici anni. Non avevo mai visto una casa bruciare da dentro.',
+        'I was twelve. We’d just put the bread in when the house next door caught fire. I ran outside with flour up to my elbows.',
+        'Avevo dodici anni. Avevamo appena infornato il pane quando la casa accanto ha preso fuoco. Sono corsa fuori con la farina fino ai gomiti.',
         'siege',
       ),
       scene(
-        'The emperor’s men have brought a prisoner under the walls. Sesuald, tutor to the young duke. He has promised to tell the city that no help is coming.',
-        'Gli uomini dell’imperatore hanno condotto un prigioniero sotto le mura. Sesualdo, precettore del giovane duca. Ha promesso di dire alla città che nessuno verrà in soccorso.',
+        'The emperor’s men bring Sesuald, the young duke’s tutor, up to the walls. They’ve made him promise to tell the town that no help is coming.',
+        'I soldati dell’imperatore portano sotto le mura Sesualdo, il maestro del giovane duca. Gli hanno fatto promettere di dire a tutti che nessuno verrà in aiuto.',
         'siege',
       ),
       line(
@@ -289,36 +293,32 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       test(
         'run',
         scene(
-          'You are Galla. Carry his words through the crush. Run when a gap opens in the crowd.',
-          'Sei Galla. Porta le sue parole oltre la calca. Corri quando si apre un varco nella folla.',
+          'Get Sesuald’s message to Romuald. Run when the crowd parts.',
+          'Porta il messaggio di Sesualdo a Romualdo. Corri quando si apre un varco.',
           'siege',
         ),
       ),
       line(
         'Galla',
-        'Romuald asked me to say it again. I thought he hadn’t heard. Then I saw his face. He wanted to be told twice that his father was coming.',
-        'Romualdo mi chiese di ripeterlo. Pensavo che non avesse sentito. Poi gli vidi il viso. Voleva sentirsi dire due volte che suo padre stava arrivando.',
+        '“Say it again,” Romuald said. I shouted it the second time. He’d heard me fine. He just wanted to hear that his father was coming.',
+        '«Dimmelo un’altra volta», ha detto Romualdo. La seconda volta ho urlato. Mi aveva sentito benissimo. Voleva solo sentirsi dire ancora che suo padre stava arrivando.',
         'siege',
       ),
       ask(
         guard(
-          'They killed Sesuald for those words. My grandmother lived long enough to bury three husbands. She never would let anybody call her brave.',
-          'Per quelle parole uccisero Sesualdo. Mia nonna visse tanto da seppellire tre mariti. Non volle mai che la chiamassero coraggiosa.',
+          'That’s Sesuald up there. They killed him for saying that. Gran said she could still hear him whenever she went out this gate.',
+          'Quello lassù è Sesualdo. L’hanno ammazzato per quelle parole. La nonna diceva che ogni volta che passava di qui lo sentiva ancora.',
         ),
-        choice('witness', 'Will you say Aldo’s name before the Duke?', 'Dirai il nome di Aldo davanti al duca?'),
-        choice(
-          'spare',
-          'Keep your oath. I’ll find another witness.',
-          'Mantieni il giuramento. Troverò un altro testimone.',
-        ),
+        choice('witness', 'Will you tell the duke it was Aldo?', 'Te la senti di dire al duca che era Aldo?'),
+        choice('spare', 'I’ll leave you out of it.', 'Terrò fuori il tuo nome.'),
       ),
     ),
     witness: stop(
       arch,
       ask(
         guard(
-          'I’ll come. If I lose my post, tell my little girl why. You’ll find her at Saint Hilary’s, feeding my supper to the dog.',
-          'Verrò. Se perdo il posto, spiega a mia figlia il perché. La troverai a Sant’Ilario che dà la mia cena al cane.',
+          'I’ll come. If I lose this post, you get to explain it to my daughter. She’s at Saint Hilary’s, feeding my supper to the dog.',
+          'Vengo. Se perdo il posto, a mia figlia lo spieghi tu. È a Sant’Ilario che dà la mia cena al cane.',
         ),
         go('church', 'Step inside Sant’Ilario', 'Entra a Sant’Ilario'),
       ),
@@ -327,8 +327,8 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       arch,
       ask(
         guard(
-          'At Saint Hilary’s there is a priest who heard Martin’s last confession. Ask him about the empty graves.',
-          'A Sant’Ilario c’è un prete che ha ascoltato l’ultima confessione di Martino. Chiedigli delle tombe vuote.',
+          'Thank you. Try Marcellus at Saint Hilary’s. Ask him why the women keep bringing lamps to empty graves.',
+          'Grazie. Prova a parlare con Marcello a Sant’Ilario. Chiedigli perché le donne continuano a portare le lampade a delle tombe vuote.',
         ),
         go('church', 'Visit Sant’Ilario', 'Vai a Sant’Ilario'),
       ),
@@ -343,43 +343,43 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       ask(
         line(
           'Marcellus',
-          '“The walk home is dark. I wait for my friends.” The bishop knows their sons are alive. Tell him I can’t keep singing for the dead.',
-          '«È buio per tornare a casa. Aspetto le mie amiche». Il vescovo sa che i figli sono vivi. Digli che non posso più cantare per i morti.',
+          '“It’s dark on the way home,” she said. “I’m waiting for my friends.” The bishop knows the boys are alive. How much longer am I supposed to pray for the dead?',
+          '«Per strada è buio», mi ha detto. «Aspetto le mie amiche». Il vescovo lo sa che i ragazzi sono vivi. Per quanto devo ancora dire le preghiere per i morti?',
         ),
-        go('bishop', 'Seek an audience at the cathedral', 'Chiedi udienza in cattedrale'),
+        go('bishop', 'Ask the bishop about the boys', 'Chiedi al vescovo dei ragazzi'),
       ),
     ),
 
     bishop: stop(
       'Sancta Maria',
       scene(
-        'The bishop raises a plain gold chalice to the light. A kink in the rim catches your eye.',
-        'Il vescovo alza verso la luce un calice d’oro liscio. Noti una piccola piega sull’orlo.',
+        'The bishop turns a gold cup in his hands. There’s a dent in the rim.',
+        'Il vescovo gira fra le mani un calice d’oro. Ha un’ammaccatura sul bordo.',
       ),
       ask(
         bishop(
-          'When the holy Barbatus cut down the tree, they say he had the duke’s golden viper melted into this cup. Some old men still turn it round before they drink.',
-          'Quando il santo Barbato abbatté l’albero, dicono che fece fondere la vipera d’oro del duca in questa coppa. Certi vecchi la girano ancora prima di bere.',
+          'See that dent? They say Barbatus had this cup made from the duke’s golden viper when he cut down the tree. The old men always drink from that side.',
+          'Vedi qui? Dicono che quando Barbato tagliò il noce fece fondere la vipera d’oro del duca per farne questo calice. I vecchi bevono sempre da questa parte.',
         ),
-        choice('viper', 'What are they afraid of?', 'Che cosa temono?'),
-        choice('letter', 'Lay the letter beside the chalice', 'Posa la lettera accanto al calice'),
+        choice('viper', 'Why that side?', 'Perché proprio da lì?'),
+        choice('letter', 'Is this your seal?', 'È vostro questo sigillo?'),
       ),
     ),
     viper: stop(
       altar,
       ask(
         bishop(
-          'Afraid? They want to kiss the head. I used to turn it back. These days I let them.',
-          'Temono? Vogliono baciare la testa. Una volta rimettevo il calice al suo posto. Ora li lascio fare.',
+          'That’s where they think the head was. They give it a little kiss. I used to turn the cup round. They’d turn it right back.',
+          'Pensano che lì ci fosse la testa. Le danno un bacio. Una volta giravo il calice. Loro lo rigiravano subito.',
         ),
-        choice('letter', 'Show him the mark in the wax', 'Mostragli il segno nella cera'),
+        choice('letter', 'Show him the letter', 'Mostragli la lettera'),
       ),
     ),
     letter: stop(
       altar,
       bishop(
-        'Yes, I sealed a letter. Twelve of our boys were taken in a raid. I entrusted Martin with the terms of their release. The sisters of Saint Peter sold their winter wool to pay for it.',
-        'Sì, ho sigillato una lettera. Dodici dei nostri ragazzi furono presi in una razzia. Affidai a Martino le condizioni del riscatto. Le sorelle di San Pietro vendettero la lana per l’inverno per pagarla.',
+        'The seal’s mine. Let me see the rest. I sent Martin to arrange a ransom for twelve boys taken in a raid. The sisters at San Pietro sold their winter wool to pay it.',
+        'Il sigillo è mio. Fammi vedere il resto. Ho mandato Martino a trattare il riscatto di dodici ragazzi presi in una razzia. Per pagarlo le monache di San Pietro hanno venduto la lana per l’inverno.',
       ),
       ...(kin || wages
         ? [
@@ -394,23 +394,23 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
           ]
         : []),
       bishop(
-        'Aldo’s heir is among them. His brother has taken charge of the boy’s fields, his mill, his tenants. A son who comes home is an expensive surprise.',
-        'Tra loro c’è l’erede di Aldo. Il fratello di Aldo amministra i campi del ragazzo, il mulino, i coloni. Un figlio che torna a casa è una sorpresa costosa.',
+        'One of them is Aldo’s son. His uncle’s been running the mill for him. And collecting the rents. He’ll have to give all that back.',
+        'Fra loro c’è il figlio di Aldo. In sua assenza lo zio tiene il mulino e incassa gli affitti. Se il ragazzo torna, gli tocca restituire tutto.',
       ),
       ask(
         bishop(
-          'Look along the fold. The thread went through twice. Somebody opened it. At the stripped arch below us a man waits for the price of his silence.',
-          'Guarda lungo la piega. Il filo è passato due volte. Qualcuno l’ha aperta. All’arco spoglio qui sotto un uomo aspetta il prezzo del suo silenzio.',
+          'Wait. I never told them to hand over the gate. See the two rows of holes? Someone’s sewn it up again. Find Leo down by the arch. His brother Maurus wrote the draft.',
+          'Aspetta. Io non ho mai detto di consegnare la porta. Vedi le due file di buchi? Qualcuno l’ha ricucita. Cerca Leo giù all’arco. La prima copia l’ha scritta suo fratello Mauro.',
         ),
-        go('arch', 'Descend to the Arch of the Sacrament', 'Scendi all’Arco del Sacramento'),
+        go('arch', 'Look for Leo at the arch', 'Cerca Leo all’Arco del Sacramento'),
       ),
     ),
     arch: stop(
       'Arcus Sacramenti',
       ask(
         scene(
-          'A boy in a blue tunic darts between the brick piers. He drops a wax tablet wrapped in a strip of altar linen. The wax is freshly smoothed. A tiny M has been cut into the wooden frame.',
-          'Un ragazzo in tunica azzurra guizza fra i piloni di mattoni. Lascia cadere una tavoletta cerata avvolta in un lembo di tovaglia d’altare. La cera è appena lisciata. Nel legno è incisa una piccola M.',
+          'A boy in blue sees you and bolts. He drops a wax tablet wrapped in linen. The wax is smooth, but there’s an M cut into the frame.',
+          'Un ragazzino in azzurro ti vede e scappa. Gli cade una tavoletta avvolta in un panno di lino. La cera è liscia. Sul bordo di legno c’è incisa una M.',
         ),
         go('cloister', 'Find Maurus at San Modesto', 'Cerca Mauro a San Modesto'),
       ),
@@ -420,137 +420,174 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       'Sanctus Modestus',
       line(
         t('Brother Maurus', 'Frate Mauro'),
-        'I wrote the bishop’s letter. I warmed the tablet to wipe the draft away, as I was told. But these old fingers went deep enough to score the wood.',
-        'Ho scritto io la lettera del vescovo. Come mi era stato ordinato ho scaldato la tavoletta per cancellare la minuta. Ma queste vecchie dita hanno inciso persino il legno.',
+        'Yes, it’s mine. I wrote out the bishop’s letter on it. They told me to smooth the wax over. Lucky for you I press too hard.',
+        'Sì, è mia. Ci ho scritto la lettera del vescovo. Mi hanno detto di spianare la cera. Per fortuna tua, quando scrivo calco troppo.',
       ),
       test(
         'wax',
         scene(
-          'Tilt the lamp along the grain. Find the angle where the cuts cast shadows.',
-          'Inclina il lume lungo le venature. Cerca l’angolo in cui i solchi fanno ombra.',
+          'Move the lamp until you can read the scratches in the wood.',
+          'Sposta il lume finché riesci a leggere i segni sul legno.',
         ),
       ),
       scene(
-        '“For the twelve. At the second bell give up the twelve captives before the western gate.” A few strokes of the pen turned a prisoner exchange into a surrender.',
-        '«Per i dodici. Alla seconda campana consegnate i dodici alla porta occidentale». Pochi tratti di penna hanno trasformato uno scambio di prigionieri in una resa.',
+        '“At the second bell, hand over the twelve captives at the west gate.” In Martin’s letter, they’re handing over the gate instead of the boys.',
+        '«Al secondo rintocco consegnate i dodici prigionieri alla porta occidentale». Nella lettera di Martino al posto dei ragazzi si consegna la porta.',
       ),
       ask(
         line(
           t('Brother Maurus', 'Frate Mauro'),
-          'I can make a fair copy, but I must sign it. My brother serves in Aldo’s household. I wish I had never taught the boy to carry my things.',
-          'Posso farne una copia in bella, ma dovrò firmarla. Mio fratello serve in casa di Aldo. Se solo non avessi mai insegnato al ragazzo a portarmi le cose.',
+          'I’ll copy it for you. But if I sign it, Aldo will know who brought you the tablet. My little brother sleeps under his roof.',
+          'Te la ricopio. Ma se la firmo, Aldo capirà chi ti ha portato la tavoletta. Mio fratello dorme in casa sua.',
         ),
-        choice('copy', 'Have Maurus sign a copy', 'Chiedi una copia firmata a Mauro'),
-        choice('erase', 'Return the tablet and protect him', 'Restituisci la tavoletta e proteggilo'),
+        choice('copy', 'I need your signature, Maurus.', 'Mi serve la tua firma, Mauro.'),
+        choice('erase', 'Keep it. I’ll leave Leo out of this.', 'Tienila. Lasciamo fuori Leo.'),
       ),
     ),
     copy: stop(
       'Sanctus Modestus',
       ask(
         scene(
-          'He signs twice. Once in ink, once with a thumb dipped in soot. From the theatre comes the broken sound of a horn.',
-          'Firma due volte. Prima con l’inchiostro, poi col pollice intinto nella fuliggine. Dal teatro giunge il suono spezzato di un corno.',
+          'Maurus signs, then presses a sooty thumb beside his name. A horn sounds from the theatre.',
+          'Mauro firma e accanto al nome lascia l’impronta del pollice sporco di fuliggine. Dal teatro arriva il suono di un corno.',
         ),
-        go('theatre', 'Follow the horn', 'Segui il corno'),
+        go('theatre', 'See who’s at the theatre', 'Vai a vedere chi c’è al teatro'),
       ),
     ),
     erase: stop(
       'Sanctus Modestus',
       ask(
         scene(
-          'He kisses the wood, then drops it on the coals. Before you leave he begs you to look for his brother among the arches of the theatre.',
-          'Bacia il legno e lo getta sulle braci. Prima di lasciarti andare ti implora di cercare suo fratello fra gli archi del teatro.',
+          'He drops the tablet on the coals. As the wax melts, he asks you to look for Leo at the theatre.',
+          'Getta la tavoletta sulle braci. Mentre la cera si scioglie ti chiede di cercare Leo al teatro.',
         ),
-        go('theatre', 'Look for the boy in blue', 'Cerca il ragazzo in azzurro'),
+        go('theatre', 'Look for Leo at the theatre', 'Cerca Leo al teatro'),
       ),
     ),
     theatre: stop(
       'Theatrum',
       scene(
-        'The old seats carry a whisper all the way across the theatre. Two men are arguing where the stage once stood. You recognise Aldo by his cough.',
-        'I vecchi gradini portano un sussurro da un capo all’altro del teatro. Due uomini litigano dove sorgeva la scena. Riconosci Aldo dalla tosse.',
+        'Two men are arguing down by the stage. Up here in the seats, you can hear every word. You recognise Aldo’s cough.',
+        'Due uomini litigano vicino al palco. Fin quassù sulle gradinate si sente ogni parola. Riconosci la tosse di Aldo.',
       ),
       line(
         'Aldo',
-        'My brother can keep the mill. I want my boy back. You promised me the Greeks would bring him to the bridge.',
-        'Mio fratello può tenersi il mulino. Rivoglio mio figlio. Mi avevi promesso che i Greci lo avrebbero portato al ponte.',
+        'Let my brother keep the mill. Where’s my boy? You said the Greeks would bring him to the bridge.',
+        'Mio fratello può tenersi il mulino. Dov’è mio figlio? Avevi detto che i Greci l’avrebbero portato al ponte.',
       ),
       ask(
         line(
           t('A familiar voice', 'Una voce familiare'),
-          'They will. When you hear the bells, ride. The duke will give you every horse in Benevento once he reads what I wrote.',
-          'Lo faranno. Quando senti le campane, parti. Il duca ti darà tutti i cavalli di Benevento quando leggerà ciò che ho scritto.',
+          'They will. Ride on the second bell. Once Gisulf thinks the Greeks are buying his gate, he’ll send every rider he’s got.',
+          'Ce lo porteranno. Parti al secondo rintocco. Se Gisulfo crede che i Greci vogliano comprarsi la porta, manderà tutti i cavalieri che ha.',
         ),
-        go('baths', 'Follow the second man into the baths', 'Segui il secondo uomo alle terme'),
+        go('baths', 'Follow the other man into the baths', 'Segui l’altro uomo alle terme'),
       ),
     ),
     baths: stop(
       'Thermae',
       scene(
-        'A sandal slips on wet brick. The stranger turns and calls you by the pet name your father used. It is Wido, the keeper of the duke’s seal. The man who taught you to write.',
-        'Un sandalo scivola sul mattone bagnato. Lo sconosciuto si volta e ti chiama col nomignolo che usava tuo padre. È Guido, custode del sigillo ducale. L’uomo che ti insegnò a scrivere.',
-      ),
-      line(
-        t('Wido', 'Guido'),
-        'Every spring they take a few more of us. Every winter we buy them back. How long before the price of a child is written on a board in the Forum?',
-        'Ogni primavera ce ne portano via qualcuno. Ogni inverno li ricompriamo. Quanto manca prima che il prezzo di un bambino sia scritto su una tavola al Foro?',
+        'Your foot slips on a wet brick. The man turns. It’s Wido, keeper of the duke’s seal. He taught you to write.',
+        'Ti scivola un piede su un mattone bagnato. L’uomo si volta. È Guido, il custode del sigillo ducale. Ti ha insegnato lui a scrivere.',
       ),
       ask(
         line(
           t('Wido', 'Guido'),
-          'I gave the duke a reason to fight. He gave me your father’s place for less. Go on. Ask the boy what happened to Martin. He hides among the Egyptian stones.',
-          'Ho dato al duca un motivo per combattere. Per molto meno diede a me il posto di tuo padre. Su, chiedi al ragazzo che cosa è successo a Martino. Si nasconde tra le pietre egizie.',
+          'You’ve still got ink on that left cuff. How much of the letter did you work out?',
+          'Ti sporchi ancora il polsino sinistro d’inchiostro. Allora, quanto hai capito della lettera?',
         ),
-        go('isis', 'Search the ruined sanctuary', 'Cerca nel santuario in rovina'),
+        choice('courier', 'Did Martin know you’d changed it?', 'Martino sapeva che l’avevi cambiata?'),
+        choice('motive', 'Why send Aldo to the bridge?', 'Perché mandare Aldo al ponte?'),
+      ),
+    ),
+    courier: stop(
+      'Thermae',
+      line(
+        t('Wido', 'Guido'),
+        'He saw me thread the needle. Asked what I was doing sewing up a coat his wife had mended that morning.',
+        'Mi ha visto infilare l’ago. Mi ha chiesto perché ricucivo una veste che sua moglie gli aveva già rammendato quella mattina.',
+      ),
+      ask(
+        line(
+          t('Wido', 'Guido'),
+          'I told him to go home to his boy. He wouldn’t leave without the letter. Ask Leo if you don’t believe me. He ran off towards the old temple.',
+          'Gli ho detto di tornare a casa da suo figlio. Senza la lettera non se ne voleva andare. Chiedilo a Leo se non mi credi. È scappato verso il tempio.',
+        ),
+        go('isis', 'Find Leo at the old temple', 'Cerca Leo al vecchio tempio'),
+      ),
+    ),
+    motive: stop(
+      'Thermae',
+      line(
+        t('Wido', 'Guido'),
+        'Last spring we paid for six boys. This time it’s twelve. I know because I wrote down every name. How many do you think they’ll take next year?',
+        'La primavera scorsa abbiamo pagato per sei ragazzi. Stavolta sono dodici. I nomi li ho scritti tutti io. Quanti pensi che se ne prenderanno l’anno prossimo?',
+      ),
+      ask(
+        line(
+          t('Wido', 'Guido'),
+          'We pay them, they come back for more. I want Gisulf to fight for once. Ask Leo what happened to Martin. You’ll find him at the old temple.',
+          'Noi paghiamo e loro tornano a prendersene altri. Voglio che per una volta Gisulfo combatta. Chiedi a Leo cos’è successo a Martino. Lo trovi al vecchio tempio.',
+        ),
+        go('isis', 'Hear Leo’s side of it', 'Senti cosa dice Leo'),
       ),
     ),
 
     isis: stop(
       'Iseum',
       scene(
-        'Someone has rubbed lampblack into the eyes of a fallen statue. Under its chin a pair of bare heels sticks out. The boy is praying very quickly.',
-        'Qualcuno ha strofinato nerofumo negli occhi di una statua caduta. Sotto il mento spuntano due talloni nudi. Il ragazzo prega a gran voce.',
+        'Behind a fallen statue, a boy is whispering a prayer. He starts the same line three times.',
+        'Dietro una statua caduta un ragazzino prega sottovoce. Ricomincia tre volte dallo stesso punto.',
       ),
       line(
         'Leo',
-        'Wido made Martin kneel to kiss the seal. When Martin fell I ran. I heard the coins against his teeth. I can still hear them when I swallow.',
-        'Guido fece inginocchiare Martino per baciare il sigillo. Quando Martino è caduto sono scappato. Ho sentito le monete contro i suoi denti. Le sento ancora quando ingoio.',
+        seen.has('courier')
+          ? 'Wido said that? I was there. Martin begged to go home. Wido said, “On your knees first.”'
+          : 'I was hiding by the river. Wido told Martin to get down on his knees and kiss the duke’s seal. Martin did as he was told.',
+        seen.has('courier')
+          ? 'Guido ti ha detto così? C’ero anch’io. Martino gli ha chiesto se poteva tornare a casa. Guido gli ha detto «Prima in ginocchio».'
+          : 'Ero nascosto vicino al fiume. Guido ha detto a Martino di mettersi in ginocchio e baciare il sigillo del duca. Martino gli ha dato retta.',
+      ),
+      line(
+        'Leo',
+        'When Martin fell, Wido put the coins in his mouth. I heard them knock against his teeth. I ran all the way here.',
+        'Quando Martino è caduto, Guido gli ha messo le monete in bocca. Le ho sentite battere contro i denti. Sono corso fin qui.',
       ),
       ask(
         line(
           'Leo',
-          'He gave me a cord with twelve knots. I was to take it to the woman who keeps the lamps by the walnut. Please, will you come? She knows when I lie.',
-          'Mi ha dato un cordone con dodici nodi. Dovevo portarlo alla donna che cura le lampade al noce. Ti prego, vieni con me? Lei sa quando dico le bugie.',
+          'Martin gave me this cord earlier. I promised I’d take it to Ermena. She looks after the chapel by the walnut stump. Will you come with me?',
+          'Prima Martino mi aveva dato questa corda. Gli ho promesso di portarla a Ermena. È lei che tiene in ordine la cappella al noce. Vieni con me?',
         ),
-        go('walnut', 'Accompany Leo to the chapel', 'Accompagna Leo alla cappella'),
+        go('walnut', 'Go with Leo', 'Vai con Leo'),
       ),
     ),
     walnut: stop(
       river,
       line(
         'Ermena',
-        'Twelve knots. I tied those myself for the mothers. Give one tug for each son when he crosses. That way I can count without seeing their faces in the dark.',
-        'Dodici nodi. Li ho fatti io per le madri. Uno strappo per ogni figlio che passa. Così posso contarli senza vederli in faccia al buio.',
+        'Oh, good. I tied a knot for each boy. When they cross, slide one through your fingers each time. In the dark it’s easy to count the same boy twice.',
+        'Meno male. Ho fatto un nodo per ogni ragazzo. Mentre passano, fatti scorrere un nodo tra le dita per ciascuno. Al buio è facile contare due volte lo stesso ragazzo.',
       ),
       ...(late
         ? [
             ask(
               scene(
-                'Leo is halfway up the bank before you notice that he has left his sandals by the stump. He refuses to go back for them.',
-                'Leo è già a metà della salita quando ti accorgi che ha lasciato i sandali al ceppo. Non vuole tornare a prenderli.',
+                'Halfway up the bank, Leo realises he’s left his sandals by the stump. He’d rather go barefoot than fetch them.',
+                'A metà della salita Leo si accorge di aver lasciato i sandali accanto al ceppo. Preferisce andare scalzo piuttosto che tornare a prenderli.',
               ),
               go('gallery', 'Take Leo to Santi Quaranta', 'Porta Leo ai Santi Quaranta'),
             ),
           ]
         : [
             scene(
-              'Leo steps into the oratory. The priest stops midway through a blessing. Water is running uphill across the floor, towards the little lamp under the cross.',
-              'Leo entra nell’oratorio. Il prete si interrompe a metà della benedizione. L’acqua risale il pavimento in pendenza verso la lucerna sotto la croce.',
+              'The priest stops halfway through a blessing. Water is trickling up the slope of the chapel floor, towards the cross.',
+              'Il prete si ferma a metà della benedizione. Un rivolo d’acqua scorre in salita sul pavimento della cappella, verso la croce.',
             ),
             ask(
               scene(
-                'A lamp burns under the water. Leo turns his back on it and starts reciting the names of the apostles. He keeps missing Thomas.',
-                'Una lampada arde sott’acqua. Leo le volta le spalle e comincia a recitare i nomi degli apostoli. Si scorda sempre di Tommaso.',
+                'The little lamp under the cross is still burning. It’s under water. Leo turns away and starts naming the apostles. He keeps missing Thomas.',
+                'La lucerna sotto la croce è sommersa eppure la fiamma è accesa. Leo si volta e comincia a elencare gli apostoli. Salta sempre Tommaso.',
               ),
               choice('water', 'Shade the lamp with your hand', 'Fai ombra al lume con la mano'),
               go('gallery', 'Take Leo straight to the galleries', 'Porta subito Leo alle gallerie'),
@@ -561,43 +598,47 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       bridge,
       ask(
         scene(
-          'There are two little sandals on the bank, still warm. A woman sings the first half of a psalm. The answer comes out of the leather. Leo crosses himself with both hands.',
-          'Sulla riva ci sono due piccoli sandali ancora caldi. Una donna canta la prima parte di un salmo. La risposta viene dal cuoio. Leo si fa il segno della croce con entrambe le mani.',
+          'Leo’s sandals are here by the bridge. A woman sings half a psalm across the water. From the bank beside you, a boy sings the rest. Leo’s mouth is shut.',
+          'I sandali di Leo sono qui, accanto al ponte. Una donna intona un salmo sull’altra riva. Al tuo fianco risponde la voce di un bambino. Leo ha la bocca chiusa.',
         ),
-        choice('water', 'Listen for the next verse', 'Ascolta il versetto successivo'),
+        choice('water', 'Listen a little longer', 'Resta ad ascoltare'),
         onward,
       ),
     ),
     water: stop(
       bank,
       scene(
-        'Three women stand in the shallows, winding red wool from hand to hand. Their hems are dry. The water has stopped moving around their legs.',
-        'Tre donne stanno nella corrente e si passano di mano in mano un filo di lana rossa. Hanno gli orli asciutti. L’acqua si è fermata intorno alle loro gambe.',
+        'Three women pass a strand of red wool between them. The water comes up to their knees. Their skirts are dry.',
+        'Tre donne si passano un filo di lana rossa. L’acqua arriva alle ginocchia. Le gonne sono asciutte.',
         'river',
       ),
       line(
         'Leo',
-        'Dianare. That’s what the old woman calls them in her sleep. Father says there’s no such word. Why is the one on the left wearing my mother’s face?',
-        'Dianare. Così le chiama la vecchia nel sonno. Mio padre dice che la parola non esiste. Perché quella a sinistra ha la faccia di mia madre?',
+        'Dianare. That’s what Gran calls them. Father gets angry if I say it. Can you see the one on the left? I think that’s my mother.',
+        'Dianare. La nonna le chiama così. Se lo dico io, mio padre si arrabbia. La vedi quella a sinistra? Mi sa che è mia madre.',
         'river',
       ),
       ask(
         line(
           t('The woman with the lamp', 'La donna col lume'),
-          'Twelve to cross. One to carry the word. Whose name did you leave out of the prayer?',
-          'Dodici per passare. Uno per portare la parola. Di chi hai scordato il nome nella preghiera?',
+          'You’ve got a knot for each boy. Where’s the one for the man who brought you the cord?',
+          'Hai un nodo per ogni ragazzo. E quello per chi vi ha portato la corda dov’è?',
           'river',
         ),
-        choice('thread', 'Martin. He had a son.', 'Martino. Aveva un figlio.'),
-        choice('silence', 'Keep your lips shut', 'Tieni le labbra serrate'),
+        choice(
+          'thread',
+          'Martin. His boy’s still waiting for him.',
+          'Martino. Suo figlio lo sta ancora aspettando.',
+        ),
+        choice('silence', 'Say nothing', 'Non dire niente'),
       ),
     ),
     thread: stop(
       bank,
       ask(
         scene(
-          'A thirteenth knot tightens against your palm. In your own voice, a woman whispers the bells of Saint Peter. Low, high, low. Leo insists you have been standing here alone.',
-          'Un tredicesimo nodo si stringe contro il palmo. Con la tua voce una donna sussurra le campane di San Pietro. Grave, acuta, grave. Leo giura che qui non c’era nessun altro.',
+          'You feel a thirteenth knot. The woman hums three notes, low, high, low. You catch yourself humming along. Leo asks who you’re talking to.',
+          'Senti un tredicesimo nodo. La donna canticchia tre note. Grave, acuta, grave. Senza accorgertene canti anche tu. Leo ti chiede con chi stai parlando.',
           'river',
         ),
         onward,
@@ -607,8 +648,8 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       bank,
       ask(
         scene(
-          'Your teeth ache with the cold. A blink later the bank is empty. Leo says he has never seen a woman stand in running water without leaving a wake.',
-          'Il freddo ti fa dolere i denti. Un battito di ciglia e la riva è deserta. Leo dice di non aver mai visto una donna nella corrente senza lasciare una scia.',
+          'You look down at the cord. When you look up, the women are gone. Leo is holding on to your sleeve with both hands.',
+          'Abbassi gli occhi sulla corda. Quando li rialzi, le donne sono sparite. Leo ti stringe la manica con tutte e due le mani.',
         ),
         onward,
       ),
@@ -617,32 +658,40 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     gallery: stop(
       'Porticus Romanae',
       scene(
-        'At the mouth of the galleries two mothers kneel. Ten more wait inside. The abbess has brought a lantern with two shutters.',
-        'Due madri sono in ginocchio all’imbocco delle gallerie. Altre dieci aspettano dentro. La badessa ha portato una lanterna con due sportelli.',
+        'Two mothers kneel at the entrance. Ten more wait inside. The abbess hands you a lantern.',
+        'Due madri sono in ginocchio all’ingresso. Altre dieci aspettano dentro. La badessa ti porge una lanterna.',
       ),
       sister(
-        'Wido planted that gold. Martin brought us the ransom. I paid it this afternoon. The duke’s mother founded our house. He still thinks the wool is his.',
-        'Quell’oro era l’esca di Guido. Martino ci portò il riscatto. L’ho pagato oggi. La madre del duca fondò la nostra casa. Lui crede ancora che la lana sia sua.',
+        'The coins in his mouth? Wido put them there to make it look like Martin took a bribe. Martin brought me the ransom himself. I paid it this afternoon.',
+        'Le monete in bocca? Guido voleva far credere che Martino si fosse fatto comprare. I soldi del riscatto me li ha portati Martino in persona. Ho pagato oggi pomeriggio.',
       ),
       sister(
-        'One light for the town. Two for the far bank. The bells at Saint Peter’s will tell us when the boys are clear. Listen. Low, high, low. Practise it on the hand bells.',
-        'Una luce per la città. Due per l’altra riva. Le campane di San Pietro ci diranno quando i ragazzi saranno in salvo. Ascolta. Grave, acuta, grave. Prova sui campanelli.',
+        seen.has('motive')
+          ? 'Six last spring, yes. Four of them came back to help us shear the sheep this year. Did Wido put that on his list?'
+          : 'If Gisulf asks about the wool, remind him his mother gave us San Pietro. The sheep came with it.',
+        seen.has('motive')
+          ? 'Sei la primavera scorsa, sì. Quest’anno quattro di loro sono venuti a darci una mano a tosare le pecore. Guido l’ha scritto sul suo elenco?'
+          : 'Se Gisulfo chiede della lana, ricordagli che sua madre ci ha dato il convento. Pecore comprese.',
+      ),
+      sister(
+        'Flash once for this bank, twice for the other. When the boys are safe you’ll hear three bells from San Pietro. Low, high, low. Try it.',
+        'Un lampo per questa riva, due per l’altra. Quando i ragazzi saranno al sicuro sentirai tre note da San Pietro. Grave, acuta, grave. Prova.',
       ),
       test(
         'bells',
         scene(
           thread
-            ? 'Your hand closes around the extra knot. You heard these notes before the abbess opened her mouth.'
-            : 'Repeat the three notes so the mothers know you can recognise the signal.',
+            ? 'Your thumb finds the extra knot. It’s the tune the woman hummed. Play it back.'
+            : 'Play the signal back to the abbess.',
           thread
-            ? 'Stringi il nodo in più. Hai sentito queste note prima che la badessa aprisse bocca.'
-            : 'Ripeti le tre note perché le madri sappiano che riconosci il segnale.',
+            ? 'Sotto il pollice senti il nodo in più. È il motivo che canticchiava la donna. Prova a suonarlo.'
+            : 'Ripeti il segnale per la badessa.',
         ),
       ),
       ask(
         sister(
-          'Aldo thinks the second bell is the order to ride. He’ll hear the first two notes and charge straight into his own son. Get to the bridge.',
-          'Aldo pensa che la seconda campana sia l’ordine di partire. Sentirà le prime due note e si lancerà dritto contro suo figlio. Corri al ponte.',
+          'Aldo’s been told to ride on the second bell. By the time he sees his son in the crowd it’ll be too late. Go!',
+          'Hanno detto ad Aldo di partire al secondo rintocco. Quando vedrà suo figlio in mezzo alla calca sarà troppo tardi. Corri!',
         ),
         go(late ? 'song' : 'crossing', 'Carry the lantern to Ponte Leproso', 'Porta la lanterna a Ponte Leproso'),
       ),
@@ -650,41 +699,41 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     crossing: stop(
       bridge,
       scene(
-        'Across the Sabato, a lamp winks twice. A file of men steps onto the bridge. You hear the first horse before you see it.',
-        'Sull’altra riva del Sabato un lume brilla due volte. Una fila di uomini avanza sul ponte. Senti il primo cavallo ancor prima di vederlo.',
+        'Two flashes across the Sabato. The boys file onto the bridge. Behind you, horses are coming up the Appian Way.',
+        'Due lampi dall’altra parte del Sabato. I ragazzi imboccano il ponte in fila. Alle tue spalle arrivano i cavalli lungo l’Appia.',
       ),
       scene(
-        'A low bell. A high bell. Hooves striking the pavement of the Appian Way. On the bridge, a fight breaks out between the escort and the first riders.',
-        'Una campana grave. Una acuta. Zoccoli sul selciato dell’Appia. Sul ponte scoppia una mischia fra la scorta e i primi cavalieri.',
+        'The low bell sounds, then the high one. Aldo rides straight into the escort. Someone shouts for the boys to get down.',
+        'Un rintocco grave, poi quello acuto. Aldo piomba sulla scorta. Qualcuno grida ai ragazzi di buttarsi a terra.',
         'riders',
       ),
       ask(
         scene(
-          'Aldo’s son clings to the parapet. Below, Wido is slipping away through the reeds. You have time to throw the light one way.',
-          'Il figlio di Aldo si aggrappa al parapetto. Sotto, Guido scivola via tra le canne. Hai tempo di puntare la luce da una parte sola.',
+          'Aldo’s son is hanging on to the parapet. Down below, Wido is getting away through the reeds. Where do you point the lantern?',
+          'Il figlio di Aldo è aggrappato al parapetto. Sotto il ponte Guido sta scappando fra le canne. Dove punti la lanterna?',
           'riders',
         ),
-        choice('save', 'Show Aldo his son', 'Mostra ad Aldo suo figlio'),
-        choice('catch', 'Expose Wido in the reeds', 'Illumina Guido fra le canne'),
+        choice('save', 'Light up the boy so Aldo can see him', 'Illumina il ragazzo per farlo vedere ad Aldo'),
+        choice('catch', 'Show the guards where Wido is', 'Indica Guido alle guardie'),
       ),
     ),
     save: stop(
       bridge,
       ask(
         scene(
-          'Aldo sees the boy. His cry cuts through the shouting. The riders break away into the shallows. By the last bell Wido has vanished, leaving only his empty seal case.',
-          'Aldo vede il ragazzo. Il suo grido copre le urla. I cavalieri deviano nell’acqua bassa. All’ultima campana Guido è sparito. Resta solo l’astuccio vuoto del sigillo.',
+          'Aldo spots his son and pulls him up. The riders turn into the shallows. By the third bell, Wido’s gone.',
+          'Aldo vede il figlio e lo tira su. I cavalieri deviano verso il guado. Al terzo rintocco Guido è sparito.',
           'riders',
         ),
-        go('refuge', 'Count the living at San Pietro', 'Conta i vivi a San Pietro'),
+        go('refuge', 'Check who made it to San Pietro', 'Vedi chi è arrivato a San Pietro'),
       ),
     ),
     catch: stop(
       bridge,
       ask(
         scene(
-          'The watch drags Wido up the bank. When the last bell sounds, eleven men have crossed. Aldo rides in circles in the river calling for his son.',
-          'Le guardie trascinano Guido sulla riva. All’ultima campana sono passati in undici. Aldo gira in tondo nel fiume gridando il nome di suo figlio.',
+          'The guards haul Wido up the bank. You count eleven boys. The third bell never sounds. Aldo is still out in the water calling his son’s name.',
+          'Le guardie trascinano Guido a riva. Conti undici ragazzi. Il terzo rintocco non arriva. Aldo è ancora in acqua che chiama suo figlio.',
           'riders',
         ),
         go('refuge', 'Bring the prisoner to San Pietro', 'Conduci il prigioniero a San Pietro'),
@@ -693,33 +742,33 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
     refuge: stop(
       'Sanctus Petrus',
       scene(
-        'In the cloister the abbess calls each man’s name into the dark. From behind a shutter, a woman answers.',
-        'Nel chiostro la badessa chiama nel buio il nome di ogni uomo. Da dietro un’imposta risponde una donna.',
+        'In the cloister, the abbess calls out the boys’ names. At each one, a mother answers.',
+        'Nel chiostro la badessa chiama i ragazzi per nome. A ogni nome risponde una madre.',
       ),
       ...(kin || wages
         ? [
             nephew(
               kin
-                ? 'They called for Aldo’s slave at the bridge. Uncle Natan shouted my name over them. I’d forgotten how loud he sings.'
-                : 'Aldo’s men had me by the sleeves. Then the abbess read out my wages. In front of everybody. Even the bit I owe her for the mule.',
+                ? 'They kept shouting for Aldo’s slave. Then I heard my uncle yell “Sabbatius!” You can hear Natan from the other side of town.'
+                : 'Aldo’s men had me by the sleeves. The abbess read them my whole pay list. Right down to what I still owe her for the mule.',
               kin
-                ? 'Al ponte chiamavano lo schiavo di Aldo. Zio Natan ha gridato il mio nome più forte di loro. Non ricordavo che voce avesse quando canta.'
-                : 'Gli uomini di Aldo mi tenevano per le maniche. Poi la badessa ha letto il conto delle mie paghe. Davanti a tutti. Persino quello che le devo per il mulo.',
+                ? 'Continuavano a chiamare lo schiavo di Aldo. Poi ho sentito mio zio urlare «Sabbazio!». Quando grida Natan si sente dall’altra parte della città.'
+                : 'Quelli di Aldo mi tenevano per le maniche. La badessa gli ha letto tutto il conto delle mie paghe. Anche quanto le devo ancora per il mulo.',
             ),
           ]
         : []),
       sister(
         saved
-          ? 'Twelve bowls. I’ve filled them all. One boy tried to pay me with a pebble. He thought he was still dreaming.'
-          : 'Eleven bowls. I’ve left the twelfth by the door. His father is out there in water up to his chest.',
+          ? 'All twelve. One of them just asked for a second bowl. He’s the one who swore he’d never eat my soup again.'
+          : 'Eleven. I’ll keep this bowl warm. Has anyone managed to get Aldo out of the river yet?',
         saved
-          ? 'Dodici scodelle. Le ho riempite tutte. Un ragazzo ha cercato di pagarmi con un sassolino. Pensava ancora di sognare.'
-          : 'Undici scodelle. Ho lasciato la dodicesima alla porta. Suo padre è ancora là fuori con l’acqua al petto.',
+          ? 'Tutti e dodici. Uno ha già chiesto un’altra scodella. Proprio quello che aveva giurato di non toccare mai più la mia minestra.'
+          : 'Undici. Questa la tengo in caldo. Qualcuno è riuscito a tirare Aldo fuori dal fiume?',
       ),
       ask(
         sister(
-          'A man from the court came before you. He asked what reward would buy your silence. I said I didn’t know. Do you?',
-          'Un uomo di corte ti ha preceduto. Mi ha chiesto quale ricompensa comprerebbe il tuo silenzio. Ho detto che non lo sapevo. Tu lo sai?',
+          'A man from court came by. He wanted to know how much it would cost to keep you quiet. I told him to ask you himself.',
+          'È passato uno della corte. Voleva sapere quanto ci voleva per farti stare zitto. Gli ho detto di chiederlo a te.',
         ),
         go('judgment', 'Return to Gisulf before dawn', 'Torna da Gisulfo prima dell’alba'),
       ),
@@ -730,23 +779,23 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       ...(thread
         ? [
             scene(
-              'As you reach for the door, the red cord slips out of your sleeve. Twelve knots. When you say Martin’s name aloud, the clerk beside you begins to count again.',
-              'Quando alzi la mano verso la porta ti scivola dalla manica il cordone rosso. Dodici nodi. Dici il nome di Martino e lo scrivano al tuo fianco ricomincia a contarli.',
+              'The cord slips out of your sleeve. You count twelve knots. You say Martin’s name and try again. Thirteen.',
+              'La corda ti scivola dalla manica. Conti dodici nodi. Dici «Martino» e riconti. Tredici.',
             ),
           ]
         : []),
       scene(
         seen.has('witness')
-          ? 'Ansprand is waiting outside the hall. His daughter has sewn a hare on his blue cloak. He steps forward beside you.'
-          : 'At the door a clerk asks for the gatekeeper’s name. You leave the space empty. Behind you the doors close.',
-        seen.has('witness')
+          ? 'Ansprand waits by the door, picking at a loose stitch on his cloak. When the doors open, he goes in with you.'
+          : 'A clerk asks for the name of the guard on duty. You leave the line blank.',
+        seen.has('Uno scrivano ti chiede il nome della guardia di turno. Lasci la riga in bianco.')
           ? 'Ansprando aspetta fuori dalla sala. Sua figlia ha cucito una lepre sul suo mantello blu. Avanza al tuo fianco.'
           : 'Alla porta uno scrivano chiede il nome del guardiano. Lasci lo spazio vuoto. Alle tue spalle le porte si chiudono.',
       ),
       ...signed(
         natan(
-          'They’ve put a lock on my door, my lord. My daughter’s inside. She says the wool will spoil if we talk much longer.',
-          'Hanno messo un lucchetto alla mia porta, signore. Mia figlia è dentro. Dice che se parliamo ancora a lungo la lana è da buttare.',
+          'They’ve locked up my shop, my lord. My daughter’s still inside. She says if we’re going to be much longer, could somebody at least let her put the fire out?',
+          'Signore, hanno chiuso la bottega con mia figlia dentro. Dice che se qui si va per le lunghe vorrebbe almeno spegnere il fuoco.',
         ),
         clerk(
           'There’s a stranger at my desk already. He asked me how to spell Sabbatius. I made him write it twice.',
@@ -755,58 +804,62 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
       ),
       duke(
         saved
-          ? 'Aldo brought me his boy, still dripping. Wido has gone. And the men in the courtyard want to know why they were called out of their beds.'
-          : 'I have Wido under guard and a father begging me for war. What do I tell him when he asks where his boy is?',
+          ? 'Aldo brought his boy in here soaking wet. Wido’s gone. Now I’ve got a courtyard full of men asking why we got them out of bed.'
+          : 'Wido’s under guard. Aldo wants me to send every man I have across that bridge. Has anybody seen his boy?',
         saved
-          ? 'Aldo mi ha portato suo figlio ancora fradicio. Guido è sparito. E gli uomini nel cortile vogliono sapere perché li abbiamo tirati giù dal letto.'
-          : 'Ho Guido sotto guardia e un padre che mi implora di fare guerra. Che cosa gli rispondo quando mi chiede dov’è suo figlio?',
+          ? 'Aldo mi ha portato qui il figlio, fradicio. Guido è sparito. Ho il cortile pieno di gente che mi chiede perché li abbiamo tirati giù dal letto.'
+          : 'Guido è sotto guardia. Aldo vuole che mandi tutti i miei uomini di là dal ponte. Qualcuno ha visto suo figlio?',
       ),
       duke(
         warrant
-          ? 'You wore my seal. Each word you spoke tonight is already mine. I wish I knew whether I could afford it.'
-          : 'You fed Martin’s little boy. His mother came asking for the other half of the loaf. It was the only way she could think to ask me if her husband was dead.',
+          ? 'You had my seal. Before I go out there, is there anything I ought to know about what I’ve promised?'
+          : 'Martin’s wife came to thank me for the bread. She stood right there for ages before she could bring herself to ask about him.',
         warrant
-          ? 'Portavi il mio sigillo. Ogni parola che hai detto stanotte è già mia. Vorrei sapere se posso permettermela.'
-          : 'Hai sfamato il piccolo di Martino. Sua madre è venuta a chiedermi l’altra metà del pane. Era l’unico modo che aveva trovato per chiedermi se suo marito fosse morto.',
+          ? 'Avevi il mio sigillo. Prima che esca, c’è qualcosa che dovrei sapere su quello che ho promesso in giro?'
+          : 'La moglie di Martino è venuta a ringraziarmi per il pane. È rimasta lì in piedi un bel pezzo prima di trovare il coraggio di chiedermi di lui.',
       ),
       ask(
         duke(
-          'Your father sat on that stool. He called it the iron crown. The man who writes what happened decides what the next duke remembers. Sit down.',
-          'Tuo padre sedeva su quello sgabello. Lo chiamava la corona di ferro. Chi scrive ciò che è accaduto decide cosa ricorderà il duca che verrà. Siediti.',
+          'Sit down. Your father used to call that stool the iron crown. I asked him why once. He said, “Well, who writes the orders?”',
+          'Siediti. Tuo padre quello sgabello lo chiamava la corona di ferro. Una volta gli ho chiesto perché. «E gli ordini chi li scrive?», mi ha detto.',
         ),
-        choice('iron', 'Record treason. Take Wido’s office.', 'Scrivi «tradimento». Prendi il posto di Guido.'),
-        choice('peace', 'Tell Gisulf alone. Protect the exchange.', 'Parla solo a Gisulfo. Proteggi lo scambio.'),
+        choice('iron', 'Blame the emperor. Take Wido’s place.', 'Accusa l’imperatore. Prendi il posto di Guido.'),
+        choice(
+          'peace',
+          'Tell Gisulf in private. Keep the peace.',
+          'Racconta tutto a Gisulfo in privato. Evita la guerra.',
+        ),
         ...(copy || seen.has('witness') || !saved
-          ? [choice('truth', 'Read the evidence to the assembly', 'Leggi le prove davanti all’assemblea')]
+          ? [choice('truth', 'Tell the whole court what happened.', 'Di’ a tutti cos’è successo.')]
           : []),
       ),
     ),
     iron: stop(
       court,
       duke(
-        'Write that an emperor offered gold for my city. Leave the name of the emperor blank. By the time the ink dries he may have changed again.',
-        'Scrivi che un imperatore ha offerto oro per la mia città. Lascia in bianco il nome dell’imperatore. Quando l’inchiostro sarà asciutto potrebbe essercene un altro.',
+        'Write that the emperor tried to buy the gate. Leave his name blank for now. I’d like to know who’s on the throne this week.',
+        'Scrivi che l’imperatore ha provato a comprare la porta. Per il nome aspetta. Vorrei sapere chi c’è sul trono questa settimana.',
       ),
       ...signed(
         duke(
-          'Open the dye house. I want every rider in that red by spring. Tell Natan we shall settle after the campaign.',
-          'Riapri la tintoria. A primavera voglio tutti i cavalieri vestiti di quel rosso. Di’ a Natan che pagheremo al ritorno.',
+          'Open the shop. I want all my riders in that red by spring. Tell Natan I’ll pay him when we get back.',
+          'Fate riaprire la bottega. Per primavera voglio tutti i cavalieri vestiti di quel rosso. A Natan digli che pago al ritorno.',
         ),
         duke(
-          'Paulus can earn his bread again. Set him to writing the names of the men who fail to ride.',
-          'Paolo può tornare a guadagnarsi il pane. Mettilo a scrivere i nomi di quelli che non partono.',
+          'Give Paulus his desk back. He can start with a list of the men who didn’t turn up tonight.',
+          'Ridate a Paolo il suo posto. Può cominciare con l’elenco di quelli che stanotte sono rimasti a casa.',
         ),
       ),
       scene(
-        'The iron key to the seal chest is warm from the duke’s hand. In the yard the men cheer as your first order is read aloud. Before the riders leave, a woman comes to you for the price of twelve fleeces.',
-        'La chiave di ferro del cofano dei sigilli è calda della mano del duca. Nel cortile gli uomini acclamano il tuo primo ordine. Prima che partano i cavalieri una donna viene a chiederti il prezzo di dodici velli.',
+        'Gisulf hands you the key to the seal chest. Outside, they’re reading out your first order. At the door, one of the sisters asks who’s paying for twelve fleeces.',
+        'Gisulfo ti dà la chiave del cofano dei sigilli. Fuori leggono il tuo primo ordine. Alla porta una monaca chiede chi paga i dodici velli.',
       ),
     ),
     peace: stop(
       court,
       duke(
-        'Give me the false letter. My son will learn what was done here when he is old enough to keep his mouth shut. Tomorrow we pay the sisters back.',
-        'Dammi la lettera falsa. Mio figlio saprà che cosa è successo qui quando sarà abbastanza grande da tenere chiusa la bocca. Domani ripagheremo le sorelle.',
+        'Leave the letter with me. I’ll tell them we’ve got a truce. And tomorrow, before the abbess comes knocking, we’ll pay her back.',
+        'Lasciami la lettera. Dirò che abbiamo una tregua. E domani, prima che la badessa venga a bussare, le ridiamo i suoi soldi.',
       ),
       ...signed(
         duke(
@@ -814,28 +867,28 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
           'Porta il mio mantello al tintore. Vedrai come salta fuori la chiave alla vista della mia fibbia.',
         ),
         duke(
-          'The bishop needs a copyist. Paulus will have a roof there. He’ll miss the pay.',
-          'Al vescovo serve un copista. Paolo avrà un tetto. Gli mancherà la paga.',
+          'The bishop needs a copyist. There’s a room for Paulus if he wants it. He’ll earn less.',
+          'Al vescovo serve un copista. Se Paolo vuole, una stanza c’è. La paga è più bassa.',
         ),
       ),
       scene(
-        'The assembly hears that the bishop has secured a truce. Martin’s widow receives a purse in plain wool. For the rest of her life she refuses to spend a single coin.',
-        'L’assemblea apprende che il vescovo ha ottenuto una tregua. La vedova di Martino riceve una borsa di lana grezza. Per il resto della vita rifiuterà di spendere anche una sola moneta.',
+        'The riders go home. Martin’s widow opens the purse Gisulf sent her. She counts out twelve coins, ties it up again and sends it back.',
+        'I cavalieri tornano a casa. La vedova di Martino apre la borsa che le ha mandato Gisulfo. Conta dodici monete, richiude la borsa e la rimanda indietro.',
       ),
     ),
     truth: stop(
       court,
       scene(
         copy
-          ? 'Maurus’s signature passes from hand to hand. The bishop reads the missing line twice. The second time the mothers in the doorway say it with him.'
+          ? 'You pass round the copy Maurus signed. The bishop reads the missing words aloud. One of the mothers asks him to read them again.'
           : seen.has('witness')
-            ? 'Ansprand tells the hall exactly who rode out with Martin. When the clerk demands his belt of office, he puts it on the table himself.'
-            : 'Wido is brought before the assembly. When you read the false letter, he corrects your Greek before he can stop himself.',
+            ? 'Ansprand tells everyone who rode out with Martin. Before the clerk can ask for his belt, Ansprand unbuckles it and lays it on the table.'
+            : 'You read the letter aloud and change one word. “I didn’t write that,” Wido says. The clerk looks up from his page.',
         copy
-          ? 'La firma di Mauro passa di mano in mano. Il vescovo legge due volte la riga mancante. La seconda volta le madri sulla soglia la recitano con lui.'
+          ? 'Fai girare la copia firmata da Mauro. Il vescovo legge ad alta voce le parole che mancavano. Una delle madri gli chiede di rileggerle.'
           : seen.has('witness')
-            ? 'Ansprando racconta chi uscì con Martino. Quando lo scrivano reclama il cinturone della guardia lo posa lui stesso sul tavolo.'
-            : 'Guido viene condotto davanti all’assemblea. Quando leggi la lettera falsa non riesce a trattenersi dal correggere il tuo greco.',
+            ? 'Ansprando racconta a tutti chi è uscito con Martino. Prima che lo scrivano gli chieda il cinturone, se lo slaccia e lo posa sul tavolo.'
+            : 'Leggi la lettera ad alta voce e cambi una parola. «Non ho scritto così», dice Guido. Lo scrivano alza gli occhi dal foglio.',
       ),
       ...signed(
         duke(
@@ -843,13 +896,13 @@ export function tale(seen: ReadonlySet<string>, chance: number): Record<string, 
           'Da’ la chiave a Natan. E portami chi ha chiuso quella porta. Che si spieghi finché ci sono ancora le madri.',
         ),
         duke(
-          'Paulus, take back your stool. Read the correction aloud. I want Aldo’s brother to hear the price of a day’s work.',
-          'Paolo, riprenditi il tuo posto. Leggi la correzione a voce alta. Voglio che il fratello di Aldo senta quanto vale una giornata di lavoro.',
+          'Paulus, sit down. Read out the correction. Make sure Aldo’s brother can hear you back there.',
+          'Paolo, siediti. Leggi la correzione ad alta voce. Fatti sentire dal fratello di Aldo, là in fondo.',
         ),
       ),
       scene(
-        'Outside, the mothers take up the names. In the hall the riders wait for an order. Gisulf lets the women finish.',
-        'Fuori le madri ripetono i nomi. Nella sala i cavalieri attendono un ordine. Gisulfo lascia che le donne finiscano.',
+        'The mothers start calling out names. The riders look to Gisulf. He pulls up a stool and listens.',
+        'Le madri cominciano a fare i nomi. I cavalieri aspettano un ordine da Gisulfo. Lui si tira vicino uno sgabello e ascolta.',
       ),
     ),
   };

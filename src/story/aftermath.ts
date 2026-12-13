@@ -16,8 +16,8 @@ export function recollection(name: string, actor: { title?: string }) {
   if (name === 'Natan' && actor.title === 'tinctor de Venusia') {
     if (events.has('wages'))
       return t(
-        'My nephew went to thank Paulus. The two of them spent all morning arguing over half a day’s wages. A fine sound.',
-        'Mio nipote è andato a ringraziare Paolo. Hanno passato la mattina a discutere di mezza giornata di paga. Che bel suono.',
+        'My nephew went to thank Paulus. They’ve been arguing over half a day’s pay all morning. I’ve missed that.',
+        'Mio nipote è andato a ringraziare Paolo. È tutta la mattina che litigano per mezza giornata di paga. Mi mancava sentirli.',
       );
     if (events.has('kin')) {
       if (outcome === 'iron')
@@ -39,13 +39,13 @@ export function recollection(name: string, actor: { title?: string }) {
   if (name === 'Gisulf') {
     if (outcome === 'iron')
       return t(
-        'You have the key now. Remember who is allowed to read the page before the wax sets.',
-        'Ora hai la chiave. Ricorda chi può leggere la pagina prima che la cera si rapprenda.',
+        'Bring me the orders before you seal them. Every one. I should’ve asked Wido to do that.',
+        'Prima di mettere il sigillo portami gli ordini. Tutti. Dovevo chiederlo anche a Guido.',
       );
     if (outcome === 'truth')
       return t(
-        'My son is learning your speech by heart. I wish he would learn his letters first.',
-        'Mio figlio impara a memoria il tuo discorso. Preferirei che imparasse prima le lettere.',
+        'My boy’s been doing an impression of you at supper. He’s got the voice just right.',
+        'Mio figlio ti ha fatto il verso a cena. La voce è proprio la tua.',
       );
     return t(
       'The wool has been paid for. Tell the abbess I have kept my word.',

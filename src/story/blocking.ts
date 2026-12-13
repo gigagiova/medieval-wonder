@@ -71,6 +71,8 @@ export function blocking(key: string, i: number, l: Line, seen: ReadonlySet<stri
     case 'theatre':
       return cast(['aldo', 'wido'], i === 2 ? 1 : 0, i === 0);
     case 'baths':
+    case 'courier':
+    case 'motive':
       return cast(['wido']);
     case 'walnut':
       return cast(['ermena', 'leo'], i ? 1 : 0);
