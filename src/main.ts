@@ -1,3 +1,8 @@
+import { Stage } from './story/stage';
+import { story } from './story/play';
+import { startFrom, tale } from './story/tale';
+import { t, selectLanguage } from './story/copy';
+import { connectVoice } from './story/sound';
 import { session } from './session';
 import { verge } from './vegetation/verge';
 import * as THREE from 'three';
@@ -28,7 +33,7 @@ import { updateLibrary, pushOutOfSecretDoor } from './library';
 import { isReading } from './codex';
 import { residentAssets } from './people/assets';
 import { laneAnimals, loadAnimals } from './animals/lanes';
-import { loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
+import { preparePerformers, loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
 import { registerPopulationOutfits, populationDirector, popDebug } from './npc/population';
 Object.assign(window, { __npc: npcDebug });
 import type { Lamp, Cell, PropKind } from './builder';
@@ -68,7 +73,24 @@ scene.add(sky);
 // is written on the card instead of leaving it hanging.
 const start = document.querySelector<HTMLButtonElement>('#overlay .enter')!;
 const enterEl = start.querySelector('span')!;
+const atlasStart = document.querySelector<HTMLButtonElement>('.atlasStart')!;
+const languages = document.querySelectorAll<HTMLButtonElement>('.languages button');
+function front() {
+  document.documentElement.lang = t('en','it');
+  document.querySelector('.epoch')!.textContent=t('Lombard Italy  ✦  AD 700','Italia longobarda  ✦  700 d.C.');
+  document.querySelector('.subtitle')!.textContent=t('The Iron Crown','La corona di ferro');
+  atlasStart.textContent=t('Open Map','Apri mappa');
+  languages.forEach(b=>b.setAttribute('aria-pressed',String(b.lang===document.documentElement.lang)));
+  if(!start.disabled) enterEl.textContent=params.has('at')?t('Enter the city','Entra in città'):t('Enter Story Mode','Inizia la storia');
+  document.getElementById('capture-hint')!.textContent=t('Mouse capture unavailable. Click to retry or swipe with two fingers to turn.','Puntatore libero. Fai clic per riprovare o scorri con due dita per girarti.');
+  document.getElementById('hint')!.textContent=matchMedia('(pointer: coarse)').matches
+    ? t('It is dark. Tap the lantern to light it.', 'È buio. Tocca la lanterna per accenderla.')
+    : t('Press F to light your lantern','Premi F per accendere la lanterna');
+}
+languages.forEach(b=>b.onclick=()=>{selectLanguage(b.lang==='it'?'it':'en');front()});
+front();
 function loadStage(label: string, fraction: number) {
+  label=t(label,'Cala la sera');
   enterEl.textContent = label + '… ' + Math.round(100*fraction) + '%';
   start.style.setProperty('--load', (100*fraction)+'%');
 }
@@ -256,9 +278,10 @@ const say = (t: string, keep = false) => {
 };
 async function waitForTownsfolkRetry() {
   npcStatus.hidden = false;
-  say('Townsfolk could not load. ', true);
+  npcStatus.style.zIndex='15';
+  say(t('Townsfolk could not load. ','Gli abitanti non sono stati caricati. '), true);
   const retry = document.createElement('button');
-  retry.textContent = matchMedia('(pointer: coarse)').matches ? 'Try again' : 'Try again (R)';
+  retry.textContent = t('Try again','Riprova') + (matchMedia('(pointer: coarse)').matches?'':' (R)');
   retry.style.cssText = 'pointer-events:auto;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;padding:10px;cursor:pointer';
   retry.onpointerdown = event => event.stopPropagation();
   npcStatus.append(retry);
@@ -267,6 +290,7 @@ async function waitForTownsfolkRetry() {
       window.removeEventListener('online', resume);
       window.removeEventListener('keydown', key);
       retry.remove();
+      npcStatus.style.zIndex='6';
       resolve();
     };
     const key = (event: KeyboardEvent) => { if (event.code === 'KeyR') resume(); };
@@ -275,6 +299,8 @@ async function waitForTownsfolkRetry() {
     retry.onclick = resume;
   });
 }
+let readyCast!:()=>void;
+const castLoaded=new Promise<void>(resolve=>{readyCast=resolve});
 const summonTownsfolk = () => setTimeout(async () => {
   const t0 = performance.now();
   try {
@@ -291,6 +317,7 @@ const summonTownsfolk = () => setTimeout(async () => {
       });
       try {
         await loadNpcAssets(assets);
+        readyCast();
         break;
       } catch (e) {
         // Only retry the asset stage. Spawning twice would duplicate people.
@@ -545,7 +572,10 @@ await texturesReady;
 await envLoaded;
 await progress('Building the lanes about you', 0.9);
 {
-  const named = startPoint();
+  const landing = startFrom(params);
+  const named = landing && !params.has('shot')
+    ? getTeleports().find(p=>p.name===tale(new Set(),0)[landing].place)
+    : startPoint();
   const at = named ? [named.x, 0, named.z] : params.has('shot') ? params.get('shot')!.split(',').map(Number) : [SPAWN.x, 0, SPAWN.z];
   stream.update(new THREE.Vector3(at[0], 0, at[2]));
   const pump = setInterval(() => stream.update(new THREE.Vector3(at[0], 0, at[2])), 100);
@@ -555,7 +585,7 @@ await progress('Building the lanes about you', 0.9);
 await progress('Lighting the candles', 0.97);
 try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first frame instead */ }
 const input = session(player, renderer.domElement, params.has('shot'));
-const atlas = initMap(camera, async (target) => {
+async function travel(target:Teleport) {
   const veil = input.loading;
   veil.textContent = target.name;
   veil.hidden = false;
@@ -571,17 +601,39 @@ const atlas = initMap(camera, async (target) => {
     clearInterval(pump);
     veil.hidden = true;
   }
-});
+}
+const atlas = initMap(camera, travel);
 summonTownsfolk();
+function startSound() {
+  if (!audio) { try { audio = new Soundscape(); connectVoice(audio.ctx); } catch { return; } }
+  if (audio.ctx.state !== 'running') void audio.ctx.resume().catch(()=>{});
+}
+const stage=new Stage(scene,camera,floorBelow);
+let companyReady:Promise<void>|undefined;
+async function storyTravel(target:Teleport){
+  companyReady??=castLoaded.then(preparePerformers);
+  input.loading.hidden=false;
+  input.loading.textContent=target.name;
+  await companyReady;
+  await travel(target);
+}
+const campaign = story(player,getTeleports(),storyTravel,startSound,stage);
+const chapter = startFrom(params);
 start.addEventListener('click', () => {
-  if (!audio) { try { audio = new Soundscape(); } catch { /* no audio */ } }
-  audio?.ctx.resume();
+  startSound();
+  // Preserve direct inspection links to the 3D game.
+  if(!chapter && params.has('at')) return;
+  campaign.begin(chapter ?? 'summons');
 });
+atlasStart.onclick=()=>{
+  input.enter(); startSound();
+  document.getElementById('mapbtn')!.click();
+};
 const lanternBtn = document.getElementById('lanternbtn')!;
 const setLantern = (v: boolean) => { lanternOn = v; lanternBtn.classList.toggle('on', v); lanternBtn.setAttribute('aria-pressed', String(v)); };
 lanternBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
 lanternBtn.addEventListener('click', (e) => { e.stopPropagation(); setLantern(!lanternOn); });
-if (matchMedia('(pointer: coarse)').matches) hintEl.textContent = 'It is dark. Tap the lantern to light it.';
+
 let region = '';
 let regionTimer = 0;
 
@@ -746,7 +798,7 @@ let fps = 60;
 let frames = 0;
 function frame() {
   const rawDt = clock.getDelta();
-  if (!params.has('shot') && frames > 1 && input.suspended()) {
+  if (!params.has('shot') && frames > 1 && input.suspended() && !campaign.holding()) {
     requestAnimationFrame(frame);
     return;
   }
@@ -762,13 +814,18 @@ function frame() {
 
   let pt = perfT();
   if (!isReading() && !isReadingSecret()) player.update(dt);
-  guardFall(dt);
-  pushOutOfSecretDoor(player.pos);
+  if (campaign.holding()) stage.frame(dt);
+  else {
+    guardFall(dt);
+    pushOutOfSecretDoor(player.pos);
+    pushOutOfTownsfolk(player.pos);
+  }
   updateLibrary(libCam());
-  pushOutOfTownsfolk(player.pos);
   perfAdd('player', pt); pt = perfT();
-  updateTownsfolk(dt, camera, player);
-  animals?.update(dt,camera);
+  if (!campaign.holding()) {
+    updateTownsfolk(dt, camera, player);
+    animals?.update(dt,camera);
+  }
   perfAdd('npc', pt); pt = perfT();
 
   const camY = camera.position.y;
@@ -830,6 +887,7 @@ function frame() {
   lantern.intensity += (lt * 9 * (0.9 + 0.1 * noise1(t * 1.3)) - lantern.intensity) * Math.min(1, dt * 8);
   tmp.set(0.35, -0.45 + Math.sin(player.stepPhase * 2) * 0.03 * player.bob, -0.4).applyEuler(camera.rotation);
   lantern.position.copy(camera.position).add(tmp);
+  if(campaign.holding()) stage.light(lantern);
 
   const name = regionName(player.pos);
   if (name !== region) {
@@ -848,8 +906,11 @@ function frame() {
   lightField.update(camera.position, stream.stats.ready, dt);
   cull(isUnder, camLocal);
   perfAdd('cull', pt); pt = perfT();
-  updateSecrets(camera);
-  input.prompts();
+  if (!campaign.holding()) {
+    updateSecrets(camera);
+    input.prompts();
+    campaign.update();
+  }
   atlas.update();
   if(audio){
     if(lastWaterSample.distanceToSquared(player.pos)>2){
@@ -894,8 +955,14 @@ if (params.has('at')) {
   if (params.has('shot')) overlay.classList.add('hidden');
 }
 frame();
-enterEl.textContent = 'Enter the city';
-start.disabled = false;
+start.disabled = atlasStart.disabled = false;
+front();
+if (chapter && !params.has('shot')) {
+  input.enter();
+  campaign.begin(chapter);
+  // Deep links have no opening user gesture.
+  document.addEventListener('pointerdown',startSound,{once:true});
+}
 (window as unknown as { __ready: boolean }).__ready = true;
 // Screenshot tools: tweak the look and draw single frames after a shot has settled.
 Object.assign(window, {

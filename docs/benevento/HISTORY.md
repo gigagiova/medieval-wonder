@@ -1354,3 +1354,9 @@ The Roman pottery industry informs the workshop ranges. The larger
 courtyard farms draw on a Campanian comparison at Boscoreale. Individual
 streets, plot boundaries and the degree of salvage are conjectural.
 The proposed Roman layout cannot establish the plan of Samnite Maleventum.
+
+## The Iron Crown
+
+The story takes place in winter around AD 700. Paul the Deacon, *Historia Langobardorum* V.7–8, supplies the episode of Sesuald under siege in 663, as told decades after the event. The game retells it through the fictional baker’s daughter Galla. The ducal family and the monastery associated with Theuderada draw on V.25, V.29 and VI.1–2. See also [the population notes](PEOPLE.md). The loss of Carthage and the changes of emperor in the late 690s surface as a trader’s news. The imperial types of Beneventan gold coinage make a portrait ambiguous evidence of origin. The particular damaged die and its ownership are inventions.
+
+The murdered courier, letters, ransom, Wido’s plot, exchange at the bridge, verdicts and spoken words are historical fiction. The title is a scribe’s metaphor. No royal regalia are placed in Benevento. The [Votum source review](VOTUM.md) distinguishes the ninth-century *Vita Barbati* narrative from later local folklore. The viper appears in a story told about a chalice. The encounter with the Dianare imports later folklore as an unsettling possibility. The name, knotted thread, voices, river lights and rites are literary inventions in this setting. There is no claim of a documented seventh-century congregation. The separate bull shelter retains its own story.

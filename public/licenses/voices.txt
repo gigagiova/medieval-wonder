@@ -1,0 +1,7 @@
+The Iron Crown • voice fragments
+Original short Latin phrases synthesised offline with Piper, performed
+through Italian and German phonetics for atmosphere. No reconstruction
+of the lost Lombard language is claimed. No voice models run in game.
+Source datasets for the two voices are identified as CC0 on their cards.
+Paola (it_IT, medium) https://huggingface.co/rhasspy/piper-voices/blob/main/it/it_IT/paola/medium/MODEL_CARD
+Thorsten (de_DE, medium) https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/thorsten/medium/MODEL_CARD

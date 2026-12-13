@@ -11,7 +11,8 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   const hud = element('hud');
   const map = element('mapov');
   const loading = element('passage');
-  const paused = () => !loading.hidden || !map.hidden || isReading() || isReadingSecret();
+  const story = element('story');
+  const paused = () => !story.hidden || !loading.hidden || !map.hidden || isReading() || isReadingSecret();
   const active = () => title.classList.contains('hidden') && !paused();
   // Preserve the player's choice across the map, books and travel. Escape
   // (including the browser's own unlock gesture) cancels until a scene click.
@@ -58,7 +59,10 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     else if (locked() && action && !action.hidden) action.click();
     else capture();
   });
-  start.addEventListener('click', e => { enter(); if (mouse(e)) capture(); });
+  start.addEventListener('click', e => {
+    enter();
+    if (new URLSearchParams(location.search).has('at') && mouse(e)) capture();
+  });
   window.addEventListener('blur', () => release());
   document.addEventListener('pointerlockerror', captureFailed);
   document.addEventListener('pointerlockchange', () => {
@@ -85,7 +89,7 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   // A player can press a movement key before the next animation frame.
   window.addEventListener('keydown', suspended, true);
   const observer = new MutationObserver(sync);
-  for (const node of [map, title, loading]) observer.observe(node,{attributes:true,attributeFilter:['class','hidden','open']});
+  for (const node of [map, title, loading, story]) observer.observe(node,{attributes:true,attributeFilter:['class','hidden','open']});
   sync();
   let action: HTMLButtonElement | null = null;
   function prompts() {
@@ -96,7 +100,7 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   }
   window.addEventListener('keydown', e => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || isReading() || isReadingSecret() || !loading.hidden) return;
-    if (!map.hidden) return;
+    if (!map.hidden || !story.hidden) return;
     if (!active()) {
       if (e.code==='Enter' && !(e.target instanceof HTMLButtonElement)) start.click();
       return;
@@ -113,5 +117,5 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     }
     e.preventDefault();
   });
-  return { suspended, prompts, loading };
+  return { suspended, prompts, loading, enter };
 }

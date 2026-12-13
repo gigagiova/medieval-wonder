@@ -15,10 +15,22 @@
     <div class="coin"><img src="/seal.svg" width="62" height="62" alt=""></div>
     <div class="epoch">Lombard Italy &nbsp; ✦ &nbsp; AD 700</div>
     <h1>Beneventum</h1>
-    <p>At dusk the river mist steals through the gates. In the lanes of Benevento, they still whisper of the golden viper.</p>
+    <p class="subtitle">The Iron Crown</p>
     <button class="enter" disabled><span role="status">Gathering mist…</span><i></i></button>
+    <button class="atlasStart gilded" disabled>Open Map</button>
+    <div class="languages"><button lang="en">English</button><span>✦</span><button lang="it">Italiano</button></div>
   </div>
 </main>
+<button id="trail" hidden></button>
+<section id="story" role="dialog" aria-modal="true" tabindex="-1" hidden>
+  <div class="sparks" aria-hidden="true"></div>
+  <button class="roam"></button>
+  <div class="words">
+    <div aria-live="polite" aria-atomic="true"><div class="actor"></div><p class="caption"></p></div>
+    <div class="trial"></div>
+    <div class="answers"></div>
+  </div>
+</section>
 <div id="region"></div>
 <div id="hint">Press F to light your lantern</div>
 <div id="capture-hint" role="status" hidden>Mouse capture unavailable. Click to retry or swipe with two fingers to turn.</div>

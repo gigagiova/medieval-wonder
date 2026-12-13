@@ -1,0 +1,53 @@
+import type { Scene } from 'three';
+import { performer, type Look } from '../npc';
+import { stories } from '../npc/stories';
+import type { Part } from './blocking';
+
+type Costume = [outfit: string, body: number, tunic: number, mantle: number, look: Look, station?: string];
+const costumes: Record<Part, Costume> = {
+  duke: ['soldierCloak', 1, 0, 0, { brooch: 'right', belt: 'leather', scale: 1.04 }, 'gisulf.0'],
+  attendant: ['peasantHood', 0, 0x825f48, 0x592a23, { beard: 0.16, scale: 0.96 }],
+  menas: ['robeCloak', 1, 0x386363, 0xa16b36, { hair: 0x271914, beard: 0.69, manner: 'bright' }],
+  child: ['peasantHood', 0, 0x88472e, 0x4d3b27, { scale: 0.69, headScale: 1.18 }],
+  smith: ['peasantHood', 2, 0x99533c, 0x3c2422, { apron: 0x48291a, manner: 'dry', grey: 0.52 }],
+  guard: ['soldierCloak', 1, 0x935336, 0x304a64, { ansprand: true, brooch: 'right', beard: 0.57 }],
+  girl: ['woman', 1, 0x396864, 0x3d463c, { scale: 0.67, headScale: 1.2 }],
+  galla: ['woman', 1, 0x80542d, 0x6d4531, { scale: 0.81, headScale: 1.12, manner: 'bright' }],
+  sesuald: ['robe', 2, 0xa99977, 0x483428, { grey: 0.71, manner: 'measured' }],
+  escort: ['soldier', 0, 0x70392a, 0x796248, { beard: 0.38, scale: 1.04 }],
+  priest: ['robeCloak', 1, 0, 0, { belt: 'cord' }, 'hilariusPriest.0'],
+  bishop: ['robeCloak', 2, 0xd9c7a3, 0x623039, { grey: 0.93, brooch: 'throat', beard: 0.79, manner: 'measured' }],
+  maurus: ['monk', 0, 0, 0, { belt: 'cord' }, 'modestoScribe.0'],
+  aldo: ['soldierCloak', 1, 0x763a30, 0x91643d, { grey: 0.48, beard: 0.91, manner: 'bright', brooch: 'right' }],
+  wido: ['robeCloak', 0, 0x54313a, 0x293637, { hair: 0x2a1916, grey: 0.23, beard: 0.18, manner: 'dry' }],
+  leo: ['peasantHood', 0, 0x47646b, 0x624837, { scale: 0.8, headScale: 1.12, hair: 0x5a301a, manner: 'bright' }],
+  ermena: ['womanShawl', 0, 0, 0, {}, 'nux.0'],
+  lamp: ['womanShawl', 0, 0x602426, 0x30242b, { hair: 0x311f1c, grey: 0.46, scale: 1.08, manner: 'measured' }],
+  spinner: ['woman', 1, 0x465554, 0x423a35, { hair: 0x2e1912, manner: 'warm' }],
+  mother: ['womanShawl', 0, 0x393642, 0x88765b, { grey: 0.87, scale: 0.98, manner: 'dry' }],
+  abbess: ['womanShawl', 1, 0, 0, { belt: 'cord' }, 'petrusAbbess.0'],
+  son: ['peasantHood', 0, 0x8b7654, 0x553424, { scale: 0.94, beard: 0, manner: 'warm' }],
+};
+export function castPart(scene: Scene, part: Part) {
+  const [outfit, body, dye, over, look, key] = costumes[part];
+  const identity = key ? stories[key] : undefined;
+  const seed = [...part].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 31);
+  const actor = performer(
+    scene,
+    outfit,
+    identity?.body ?? body,
+    seed,
+    {
+      lantern: part === 'lamp' || part === 'attendant' || part === 'priest' || part === 'abbess',
+      helmet: part === 'escort',
+    },
+    {
+      name: part,
+      ...identity,
+      ...look,
+      colors: { tunic: identity?.dye ?? dye, over: identity?.mantle ?? over, head: 0x503731 },
+    },
+  );
+  actor.group.name = 'Iron Crown · ' + part;
+  return actor;
+}

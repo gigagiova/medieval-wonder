@@ -1,3 +1,4 @@
+import { t as tr } from './story/copy';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, bothSides } from './builder';
@@ -320,11 +321,11 @@ export function updateLibrary(camera: THREE.Camera) {
   btn.hidden = !target && !door;
   const label = btn.querySelector('span')!, small = btn.querySelector('small')!;
   if (door) {
-    label.textContent = secret.target === 0 ? 'Examine' : 'Close';
-    small.textContent = secret.target === 0 ? 'this press sits oddly' : 'the hidden door';
+    label.textContent = secret.target === 0 ? tr('Examine','Esamina') : tr('Close','Chiudi');
+    small.textContent = secret.target === 0 ? tr('this press sits oddly','questo armadio è storto') : tr('the hidden door','la porta nascosta');
     btn.setAttribute('aria-label', secret.target === 0 ? 'Examine the press' : 'Close the hidden door');
   } else if (target) {
-    label.textContent = 'Read';
+    label.textContent = tr('Read','Leggi');
     small.textContent = target.text.rubric.replace(/^Incipit (liber )?/, '').split(' ').slice(0, 4).join(' ');
     btn.setAttribute('aria-label', 'Read the book');
   }

@@ -99,6 +99,9 @@ function step(phase: number, length: number) {
 }
 
 export class Movement {
+  // Optional acting direction. Applied before the rig's joint filters,
+  // hand articulation, sleeve deformation and shoulder-cloth simulation.
+  direction?: {open:number, reach:number, lift:number, bow:number, hand:number, grip:number};
   weights = neutral();
   phase: number;
   time: number;
@@ -115,6 +118,10 @@ export class Movement {
   private follow = new Follow();
   private speechIndex = 0;
   private speaking = false;
+  startLine() {
+    this.gesture = 0;
+    this.speaking = false;
+  }
   private lastPace = 0;
   private brake = 0;
   private readonly voice: number;
@@ -321,7 +328,7 @@ export class Movement {
           move(2) +
           this.brake -
           0.032 * speech * line.draw) +
-      0.185 * kneel;
+      0.185 * kneel + (this.direction?.bow ?? 0);
     const lean = this.follow.get(2, forwardLean, 29, dt);
     b.Spine2.position.z = 0.058 * lean;
     b.Spine2.rotation.set(lean, chestYaw - twist, bank - roll, 'YXZ');
@@ -472,6 +479,15 @@ export class Movement {
       } else {
         a += perform(channel) * 0.13;
         flex += 0.08 * perform(channel + 2);
+      }
+      const cue=this.direction;
+      if(cue && !laden && (cue.hand===0 || cue.hand===s)){
+        a -= .53*cue.reach + .24*cue.lift;
+        spread += .45*cue.open;
+        flex = mix(flex, 1.56, cue.lift);
+        spin = mix(spin, -.26*s, cue.lift);
+        palm += .72*cue.open;
+        curl = mix(curl,.95,cue.grip);
       }
       const base = 4 + 8 * i;
       a = this.follow.get(base, a, 38, dt);

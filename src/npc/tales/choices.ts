@@ -1,3 +1,4 @@
+import { local } from '../../story/copy';
 import type { Question } from './types';
 
 // Numbered questions work equally with a captured mouse or free fingers.
@@ -36,7 +37,7 @@ export function dialogueChoices(panel: HTMLElement) {
       list.replaceChildren(...items.map((q, i) => {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = q.ask;
+        button.textContent = local(q.ask);
         button.dataset.number = String(i+1);
         if (i === 0) button.setAttribute('aria-current','true');
         if (q.needs) button.classList.add('clue');

@@ -76,3 +76,85 @@ body #lorecard .eng{font-size:18px}
   h1{margin:2px 0}.enter{min-height:44px;padding:9px}
   body.touch :is(#talkbtn,#readbtn,#lorebtn){bottom:var(--bottom);max-width:50vw}
 }
+
+/* Night office */
+.front .subtitle{font:italic clamp(23px,2.15vw,39px) 'IM Fell English',serif;color:#f0d6ab;margin:-4px auto 3.2vh}
+.atlasStart{display:block;margin:6px auto 0;color:#eedec5;font-size:15px;min-height:46px}
+.atlasStart:disabled{opacity:.42}
+.languages{margin-top:3.5vh;font:17px 'IM Fell English',serif;color:#cec4b8}
+.languages span{font-size:10px;color:#b99a67}
+.languages button{padding:11px 15px;min-height:44px}
+.languages [aria-pressed=true]{color:#ffda98;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+body #speech .en{font:19px/1.4 'IM Fell English',serif;opacity:1}
+body.in-story :is(#hud,#talkbtn,#speech,#region,#hint,#capture-hint,#joy,#readbtn,#lorebtn,#waypoint){display:none}
+#story{position:fixed;inset:0;z-index:10;isolation:isolate;overflow-y:auto;overscroll-behavior:contain;outline:none;display:flex;box-sizing:border-box;padding:calc(var(--top) + 56px) 6vw var(--bottom);align-items:center}
+#story:after,.sparks{position:fixed;inset:0;pointer-events:none;z-index:-1}
+#story:after{content:"";background:linear-gradient(90deg,#090807 3%,#090807ee 20%,#090807b8 38%,transparent 64%),radial-gradient(ellipse at 66% 40%,transparent 30%,#0e090570 74%,#070709df)}
+.roam,#trail{position:fixed;left:max(18px,env(safe-area-inset-left));top:var(--top);min-height:44px;font:italic 17px 'IM Fell English',serif;padding:9px 16px;background:#0e0b0ad6;color:#f6dcb1;border:1px solid #c49a6070;border-radius:99px}
+#trail{z-index:5;max-width:calc(100vw - 164px)}
+body:has(#hud[inert],#speech.open) #trail{visibility:hidden}
+.roam:hover,#trail:hover{border-color:var(--gold)}
+.words{width:min(820px,93vw);margin:auto auto 1.6vh;text-align:center;text-shadow:0 2px 7px #000,0 0 25px #000}
+#story .words{margin:auto 0;width:min(38vw,590px);text-align:left}
+.actor{color:#f2c886;letter-spacing:.14em;font:clamp(15px,1.3vw,23px) Cinzel,serif;text-wrap:balance}
+.actor:before{content:'✦';font-size:12px;margin-right:12px;color:#dcaf77}
+.caption{margin:14px 0 23px;font:clamp(21px,1.8vw,32px)/1.43 'IM Fell English',serif;color:#ffefdb;text-wrap:pretty}
+.caption.narrated{font-style:italic}
+.answers{display:flex;flex-direction:column;align-items:center;gap:4px}
+#story .answers{align-items:flex-start}
+.answers button,.trial button{color:#f3cb90;text-shadow:0 1px 4px #000;padding:10px;min-height:46px;font-size:clamp(18px,1.4vw,24px);line-height:1.2;text-align:inherit}
+#story .answers button{padding-inline:0}
+.answers button:not(.further,.walk):before{content:'◇';margin-right:.65em;font-size:.75em}
+.answers button:hover,.trial button:hover{color:white;text-shadow:0 0 13px #fbad51}
+.answers .walk{font-style:italic;color:#d9c7ab;font-size:17px}
+.answers .further{font:15px Cinzel,serif;letter-spacing:.15em}
+.trial:not(:empty){padding-bottom:6px}
+.trial output{display:block;font-style:italic}
+.trial button{border:var(--edge);border-radius:6px;background:#100d0be0;margin:4px 8px}
+.trial button:disabled{opacity:.7}
+.coin.trial{margin:0}
+.coin.trial:empty,.coin.trial:before,.coin.trial:after{display:none}
+.coin.trial button{width:min(26vw,22vh,175px);padding:0;line-height:0;background:none;border:none;filter:drop-shadow(0 5px 9px #0009);opacity:1}
+.turned{animation:turnDie .55s}
+@keyframes turnDie{from{transform:rotateY(-90deg)}to{transform:none}}
+.wax div{margin:0 auto 12px;padding:22px 8px;width:min(335px,76vw);font:23px Cinzel,serif;color:transparent;text-shadow:none;border:8px ridge #714a31;background:radial-gradient(circle at var(--light,10%) 55%,#e9bb72,#97532c 38%,#3a1d12);border-radius:8px}
+.wax input{width:min(320px,75vw);height:36px;accent-color:var(--gold);cursor:ew-resize}
+.run div{position:relative;background:linear-gradient(90deg,#5554 28%,#cda163 28% 72%,#5554 72%);border-radius:2px;margin:22px 0 15px;height:5px}
+.run i{position:absolute;width:13px;height:13px;top:-4px;background:#fffae8;box-shadow:0 0 14px 3px #fd9022;border-radius:50%;animation:dart 1.45s ease-in-out infinite alternate}
+@keyframes dart{from{left:0}to{left:98%}}
+.danger .sparks{background:radial-gradient(ellipse at 72% 110%,#e75b1336,transparent 56%);animation:flare 1.34s infinite alternate}
+.sparks i{position:absolute;bottom:-3%;height:4px;width:2px;border-radius:50%;background:#fbc786;box-shadow:0 0 6px #ff5e00;animation:ash 5s linear infinite}
+#story:not(.danger) .sparks i{display:none}
+@keyframes ash{0%{transform:translate(0,0)}48%{transform:translate(-5vw,-35vh);opacity:.88}100%{transform:translate(4vw,-92vh);opacity:0}}
+@keyframes flare{0%,43%,68%{opacity:.52}30%,80%,100%{opacity:1}}
+@media(max-aspect-ratio:1/1){
+  .front .subtitle{margin-bottom:1.4vh}
+  #story{padding-inline:6vw;align-items:flex-end}
+
+  #story .words{margin:auto 0 1vh;width:100%;text-align:center}
+  #story:after{background:linear-gradient(0deg,#0c0909 5%,#0c0909e0 31%,transparent 62%)}
+  #story .answers{align-items:center}
+  .caption{font-size:clamp(19px,5vw,25px);margin:11px 0;line-height:1.34}
+  .answers button{padding:8px}
+  .roam{font-size:15px}
+}
+@media(max-height:550px){
+  .languages{margin:0}.front .subtitle{font-size:20px;margin:0 auto}.atlasStart{margin:0;padding:5px}
+  #story{padding:56px 4vw 10px}
+  .caption{font-size:18px;margin:6px 0;line-height:1.24}
+  .actor{font-size:14px}
+  .answers button,.trial button{min-height:34px;font-size:16px;padding:6px}
+  #story .words{width:46vw}
+  .roam{top:5px;min-height:35px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .run i{animation:none;left:50%}
+  .danger .sparks,.sparks i{display:none}
+  .turned{animation:none}
+}
+#trail{display:flex;align-items:center;gap:8px}
+#trail i{font:23px Georgia,serif;display:block}
+@media(prefers-reduced-motion:no-preference){
+  #overlay:not(.hidden) .coin img{animation:candle 5s infinite alternate ease-in-out}
+  @keyframes candle{0%{filter:drop-shadow(0 0 4px #f5b45c24)}100%{filter:drop-shadow(0 0 15px #f5b45c63)}}
+}

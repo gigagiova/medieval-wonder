@@ -1,3 +1,4 @@
+import { local, t as tr } from './story/copy';
 import { attrition } from './benevento/fringe-wear';
 import { fringeInk } from './benevento/fringe-plan';
 import { distPolyline } from './benevento/geo';
@@ -942,8 +943,8 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     selected=t;
     detail.hidden=false;
     get('h3').textContent=t.name+' · '+Math.round(dist(t))+' m';
-    get('footer p').textContent=describe(t.name);
-    guide.textContent=goal===t?'Clear bearing':'Guide me';
+    get('footer p').textContent=local(describe(t.name));
+    guide.textContent=local(goal===t?'Clear bearing':'Guide me');
     x=t.x;
     // Leave the chosen marker above the floating travel controls.
     z=t.z+(detail.offsetHeight+20)/(2*k);
@@ -966,26 +967,29 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     const pending=VIPER_TRAIL.findIndex(id=>!ids.includes(id));
     const count=VIPER_TRAIL.filter(id=>ids.includes(id)).length;
     const next=d.teleports.find(t=>t.name===trailStops[pending]);
-    const trail=row('The golden viper · '+count+'/5',next?'Next clue · '+next.name:'Trail complete · The gold became a chalice',()=>{
+    const trail=row(tr('The golden viper · ','La vipera d’oro · ')+count+'/5',next?tr('Next clue · ','Prossimo indizio · ')+next.name:tr('Trail complete · The gold became a chalice','Percorso concluso · L’oro divenne un calice'),()=>{
       if(next){pick(next);guide.focus()}
     });
     trail.disabled=!next;
     const finds=cellaruloFinds.filter(([id])=>ids.includes(id)).length;
     const yard=d.teleports.find(t=>t.name==='Cellarulo');
-    if(yard)row('Between the rivers · '+finds+'/4',finds===4?'All four finds recorded · Cellarulo':'Seek the old potters’ yard · Cellarulo',()=>{pick(yard);guide.focus()});
+    if(yard)row(tr('Between the rivers · ','Tra i fiumi · ')+finds+'/4',finds===4?tr('All four finds recorded · Cellarulo','Quattro ritrovamenti annotati · Cellarulo'):tr('Seek the old potters’ yard · Cellarulo','Cerca il cortile dei vasai · Cellarulo'),()=>{pick(yard);guide.focus()});
     for (const {title, note, place} of conversationNotes()) {
       const stop = d.teleports.find(t => t.name === place);
-      const entry = row(title, stop ? note + ' · ' + stop.name : note, () => {
+      const entry = row(local(title), stop ? local(note) + ' · ' + stop.name : local(note), () => {
         if (stop) { pick(stop); guide.focus(); }
       });
       entry.disabled = !stop;
     }
-    if(!ids.length) list.insertAdjacentHTML('beforeend','<p>Read an inscription or examine a relic to keep its words here.</p>');
-    for(const id of ids.reverse()) row(LORE[id].title,'Read again',()=>{close();reread(id)});
+    if(!ids.length) list.insertAdjacentHTML('beforeend','<p>'+local('Read an inscription or examine a relic to keep its words here.')+'</p>');
+    for(const id of ids.reverse()) row(local(LORE[id].title),local('Read again'),()=>{close();reread(id)});
     list.scrollTop=0;
     get('#journal .dismiss').focus({preventScroll:true});
   }
   function open(){
+    toggle.textContent=get('#journal h2').textContent=local('Journal');
+    get('.visit').textContent=local('Travel');
+    beacon.title=local('Clear bearing');
     if(document.pointerLockElement) document.exitPointerLock();
     if(!d) {
       d=getMapData();

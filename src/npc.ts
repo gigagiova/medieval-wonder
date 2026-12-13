@@ -1,3 +1,6 @@
+import { recollection } from './story/aftermath';
+import { t, local } from './story/copy';
+import { murmur, hush } from './story/sound';
 import { questions } from './npc/tales';
 import { dialogueChoices } from './npc/tales/choices';
 import type { Question } from './npc/tales/types';
@@ -1231,6 +1234,20 @@ export function makePerson(scene: THREE.Scene, role: Role, o: { outfit?: number;
   return dress(scene, cast(role, o));
 }
 
+// A performer uses the town tailor, but never joins its walkers, collision
+// list or conversation UI. Its lifetime belongs to the scene director.
+export function performer(scene:THREE.Scene, outfit:string, body:number, seed:number, gear:Gear, look:Look) {
+  const def=(OUTFITS as Record<string, OutfitDef>)[outfit];
+  const role=def.sex==='woman'?'woman':outfit==='monk'?'monk':outfit.startsWith('soldier')?'soldier':'peasant';
+  return new Resident(scene,role,def,mulberry(seed),gear,look,facesFor(def.sex)[body]);
+}
+export async function preparePerformers(){
+  if (!residents) {
+    const loader = new GLTFLoader();
+    await loadResidents(u=>loadGltf(u,loader));
+  }
+}
+
 function dress(scene: THREE.Scene, c: Casting) {
   const { role, id, rnd } = c;
 
@@ -1770,8 +1787,8 @@ class Town {
     a.mode = 'talk'; a.talkCycle=0;
     if (a.partner) { a.partner.mode = 'walk'; a.partner.partner = null; a.partner = null; }
     const p = a.p;
-    const line = p.lines[p.line % p.lines.length];
-    p.line++;
+    const memory = recollection(p.name,p);
+    const line = memory ? {en: memory, la: 'Memento.'} : p.lines[p.line++ % p.lines.length];
     this.speak(a, line);
   }
 
@@ -1782,6 +1799,7 @@ class Town {
     a.talkCycle = 0;
     this.blessing = !!line.bless;
     p.startGesture(this.blessing ? 'bless' : 'talk');
+    murmur(p.name, line.la, p.outfit.sex==='woman');
     this.ui.say(`${p.name} · ${p.title}`, line, questions(p, reply), q => this.speak(a, q, q));
   }
 
@@ -1856,27 +1874,27 @@ function makeUI() {
   panel.id = 'speech';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-live', 'polite');
-  panel.innerHTML = `<div class="who"></div><p class="la" lang="la"></p><p class="en"></p>`;
+  panel.innerHTML = `<div class="who"></div><p class="en"></p>`;
   document.body.append(btn, panel);
   const choices = dialogueChoices(panel);
   const ui = {
     onActivate: () => {},
     show(v: boolean, text: string, who: string) {
+      text=text==='Goodbye'?t('Goodbye','Saluta'):t('Talk','Parla');
       if (btn.hidden === !v && label.textContent === text && small.textContent === who) return;
       btn.hidden = !v;
       label.textContent = text;
       small.textContent = who;
-      btn.setAttribute('aria-label', text === 'Goodbye' ? 'Say farewell' : `Speak with ${who}`);
+      btn.setAttribute('aria-label', who ? text+' · '+who : text);
     },
     say(who: string, l: Line, items: Question[], answer: (q: Question) => void) {
       choices.set(items, answer);
       panel.querySelector('.who')!.textContent = who;
-      panel.querySelector('.la')!.textContent = `“${l.la}”`;
-      panel.querySelector('.en')!.textContent = l.en;
+      panel.querySelector('.en')!.textContent = local(l.en);
       panel.scrollTop = 0;
       panel.classList.add('open');
     },
-    close() { panel.classList.remove('open'); choices.set([], () => {}); },
+    close() { hush(); panel.classList.remove('open'); choices.set([], () => {}); },
     dispose() { choices.dispose(); btn.remove(); panel.remove(); style.remove(); },
   };
   const go = (e: Event) => { e.stopPropagation(); ui.onActivate(); };
