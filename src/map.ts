@@ -1,3 +1,4 @@
+import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
 import { conversationNotes } from './npc/tales';
 import * as THREE from 'three';
@@ -313,6 +314,13 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  ctx.strokeStyle='#514632cc';ctx.lineWidth=1.05*k;
+  for(const r of ruins)for(const [a,b] of ruinInk(r)){
+    ctx.beginPath();ctx.moveTo(...P(...a));ctx.lineTo(...P(...b));ctx.stroke();
+  }
+  ctx.fillStyle='#aa4622';ctx.beginPath();
+  for(const q of shelterInk)ctx.lineTo(...P(...q));
+  ctx.closePath();ctx.fill();
   for(const p of d.westSites){
     ctx.save();ctx.translate(...P(p.x,p.z));ctx.rotate(-p.ry);ctx.scale(k,k);
     const u=p.w/2-1.21,v=p.d/2-1.21,mark=seeded(p.seed);
@@ -776,6 +784,7 @@ const places: Record<string,string> = {
   'Ad Sepulcra Sancti Petri':'Inside San Pietro ad Forum',
   'Pons Leprosus':'The Via Appia across the Sabato',
   'Pons Sancti Onuphrii':'Crossing of the Calore',
+  'Cellarulo':'Between the rivers · the old gate and kilns',
   'Pons Maior (Ponte Fratto)':'The great bridge beyond the city',
   'Domus Audoini':'An old soldier’s home · Search by the bed',
   'Domus Graeca':'The household icon', 'Domus Fabri':'The joiner’s house',
@@ -940,6 +949,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       if(next){pick(next);guide.focus()}
     });
     trail.disabled=!next;
+    const finds=cellaruloFinds.filter(([id])=>ids.includes(id)).length;
+    const yard=d.teleports.find(t=>t.name==='Cellarulo');
+    if(yard)row('Between the rivers · '+finds+'/4',finds===4?'All four finds recorded · Cellarulo':'Seek the old potters’ yard · Cellarulo',()=>{pick(yard);guide.focus()});
     for (const {title, note, place} of conversationNotes()) {
       const stop = d.teleports.find(t => t.name === place);
       const entry = row(title, stop ? note + ' · ' + stop.name : note, () => {

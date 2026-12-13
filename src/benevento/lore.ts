@@ -27,6 +27,30 @@ export interface Lore {
 
 const L: Lore[] = [
   {
+    id:'clayTwins', title:'The inseparable jars', place:'Cellarulo', kind:'relic', status:'style', range:3.1,
+    latin:'Duae ollae, unum corpus.',
+    english:'“Two pots, one body.” Where their shoulders touch, a blister of glassy clay has welded them together. The potter never sold this pair. Across the path, someone kept a much smaller piece of fired clay beside the hearth.',
+    source:'Modern Latin caption. Kilns and workshop rooms at Cellarulo in Giampaola and Simon (1994). The failed firing and find spot are imagined.',
+  },
+  {
+    id:'spindleStone', title:'A thread through the ashes', place:'Cellarulo', kind:'relic', status:'style', range:2.65,
+    latin:'Quis hic filum duxit?',
+    english:'“Who drew out thread here?” A clay whorl once kept a spindle turning. The shaft has rotted away. By the fire a traveller has put the whorl on a stone to dry. Follow the path towards the bridge and look at the great pale blocks on your left.',
+    source:'Modern Latin caption. A conjectural object of domestic work, without a date or ethnic attribution.',
+  },
+  {
+    id:'gateStone', title:'Whose wall?', place:'Cellarulo', kind:'relic', status:'style', range:3.5,
+    latin:'Saxa manent. Nomina perierunt.',
+    english:'“The stones remain. The names are lost.” Great blocks of limestone turn back around a hollow room. Did the Samnites set them here, or did later builders use their stone again? Inside the tower, something green glints on the low ledge beside the fire.',
+    source:'Modern Latin caption. A reported gate and tower at Cellarulo informed this conjecture. The limestone and Samnite connection are unverified.',
+  },
+  {
+    id:'malies', title:'The bull with a man’s face', place:'Cellarulo', kind:'relic', status:'paraphrase', range:2.55,
+    latin:'MALIES',
+    english:'A tiny bronze, green at the edges. A man’s face looks out from the body of a bull. The letters may preserve a name for this place before the Romans called it Beneventum. A coin travels easily. How far did this one come?',
+    source:'Normalised legend. Early bronze type associated with Maleventum, Giampaola and Simon (1994). The illustration is an interpretation and the discovery here is fictional.',
+  },
+  {
     id: 'porticusOil', place:'Porticus Romanae', title:'The last of the oil',
     kind:'relic', status:'attested', range:3.1,
     latin:'Date nobis de oleo vestro, quia lampades nostrae exstinguuntur.',

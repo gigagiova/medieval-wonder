@@ -179,6 +179,7 @@ const priority = [
   'rufina',
   'necropolis',
   'nux',
+  'cellarulo',
   'fratto',
   'gloriosa',
   'triggioBurials',
@@ -243,6 +244,11 @@ function miniature(c: C, f: Feature, x: number, y: number, size: number) {
     shape('M8 6l5-3v-14L8-9Z', shade);
     shape('M-12-9l5-3h21l-5 3z', stone);
     shape('M-12-8H9M-12-5H9M-9-4V5M6-4V5M-12 6H-5M3 6H9');
+  } else if (id==='cellarulo') {
+    shape('M-15 6V-4L-11-3L-9-10L-5-8L-1-9V5Z',stone);
+    shape('M-1 5V-9L4-12V2Z',shade);
+    shape('M-14 1H-1M-11-3H-1M-9 1V5M-6-3V1M-8-7V-3');
+    shape('M3 6Q3-3 7-5L11-4Q16-3 17 6H13Q10-2 8 6Z',tile);
   } else if (id.startsWith('pontes') || id === 'fratto') {
     shape('M-18 4V-1L0-7 18-2V4H15A4 4 0 0 0 7 4H5A5 6 0 0 0-5 4H-7A4 4 0 0 0-15 4Z', stone);
     shape('M-18-3L0-9 18-4');

@@ -1,3 +1,5 @@
+import { buildCellarulo } from './cellarulo-build';
+import { cellarulo } from './cellarulo-plan';
 import {innerCourt} from './frontages';
 import {courtPlan} from './triggio';
 import { passages, pontile, byCourt, windlass } from './trescene';
@@ -102,6 +104,7 @@ export interface Hole { pts: P2[] }
 export interface WellSpec { x: number; z: number; seed: number }
 export interface ChunkItems {
   crossings?: number[];
+  cellarulo?: boolean;
   west?: WestSite[];
   key: number; i: number; j: number;
   lots: LotData[]; bridges: (BridgeSpec & { seed: number })[]; plots: PlotData[]; wells: WellSpec[];
@@ -475,6 +478,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
   if (!coll) for (const br of it.bridges) { reseedTown(br.seed); reseedKit(br.seed + 1); reseedShapes(br.seed + 2); buildBridge(b, br); }
   for (const i of it.crossings ?? []) withStream(passages[i].seed,()=>pontile(b,passages[i]));
   for (const p of it.plots) plot(b, p);
+  if(it.cellarulo) buildCellarulo(b);
   for (const p of it.west ?? []) westBuilding(b,p);
   for (const w of it.walls) curtain(b, w);
   for (const t of it.towers) tower(b, t);
@@ -558,6 +562,7 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
   }
   for (const w of lay.wells) get(w.x, w.z).wells.push({ x: w.x, z: w.z, seed: 70000 + seed++ * 31 });
   passages.forEach((p,i)=>(get(p.x,p.z).crossings ??= []).push(i));
+  get(cellarulo.x+4,cellarulo.z+2).cellarulo=true;
   for(const p of westSites)(get(p.x,p.z).west ??= []).push(p);
   const wp = wallPlan();
   for (const p of wp.pieces) get((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2).walls.push(p);

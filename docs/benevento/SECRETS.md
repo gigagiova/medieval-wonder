@@ -118,3 +118,12 @@ Underground and high places:
   upside down in the wall by Porta Rufina (`spoliaTitulus`, style), the headless cuirassed "iron man" on
   his base at the forum (`spoliaImperator`, style), and the sphinx built into the wall by Porta Summa
   (`spoliaSphinx`, paraphrase: Iseum pieces did come out of Benevento's walls).
+
+## Between the rivers
+
+[Cellarulo](CELLARULO.md) has a separate four-find journal entry.
+Inspect the fused jars by the kiln (`clayTwins`), the whorl on the stone
+by the courtyard fire (`spindleStone`), the gate’s pale corner
+(`gateStone`) and the bronze resting on the ledge inside the tower
+(`malies`). Turn the coin to compare the bull and Apollo. Any order
+works. The fourth discovery reveals Pliny’s account of the old name.

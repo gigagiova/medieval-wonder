@@ -1,3 +1,4 @@
+import { atCellarulo, cellarulo, cellaruloFinds } from './benevento/cellarulo-plan';
 import {innerCourt} from './benevento/frontages';
 import { courtPlan } from './benevento/triggio';
 import { passages } from './benevento/trescene';
@@ -46,7 +47,7 @@ import { buildRivers } from './benevento/rivers';
 import { interiorAnchors } from './benevento/interiors';
 import { PLACED, markReadable, markReadableWorld } from './benevento/readables';
 import { LORE, explorableLore } from './benevento/lore';
-import { buildPonteFratto, ponsTeleport, inPons, PONS as PONS_FRATTO, PONS_LANDMARK } from './benevento/pontefratto';
+import { bankPath, buildPonteFratto, ponsTeleport, inPons, PONS as PONS_FRATTO, PONS_LANDMARK } from './benevento/pontefratto';
 import { buildSpolia } from './benevento/spolia';
 import { addTrajanReliefs } from './benevento/trajan-reliefs';
 import { planFront } from './arch/dress';
@@ -230,6 +231,7 @@ export function getTeleports(): Teleport[] {
     out.push(tp(name, a.outside[0], a.outside[1], a.door[0], a.door[1]));
   }
   out.push(ponsTeleport());
+  out.push(tp(cellarulo.name,...atCellarulo(0,21),...atCellarulo(7.3,12.4)));
   // Approach along the farm track and face the person tending the yard.
   const names = {appia: 'Casa Felicis', latina: 'Casa Ursi', rufina: 'Casa Leonis'};
   for (const farm of FARMS) {
@@ -405,7 +407,7 @@ export function getMapData() {
   }
   landmarks.push({ name: PACCA_SITE.name, ...W(PACCA_SITE), kind: 'site' });
   for (const g of GATES) landmarks.push({ name: g.name, x: g.at[0], z: g.at[1], kind: 'gate' });
-  landmarks.push(PONS_LANDMARK);
+  landmarks.push(PONS_LANDMARK,cellarulo);
   return {
     bounds: BOUNDS,
     raster: lay.r,
@@ -416,7 +418,7 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind, reference: s.reference })),
-    westSites:[...westSites,...lay.plots.flatMap(p=>innerCourt(p.frontage,p.seed)??[])], westPaths, passages,
+    westSites:[...westSites,...lay.plots.flatMap(p=>innerCourt(p.frontage,p.seed)??[])], westPaths:[...westPaths,bankPath], passages,
     gateRooms: (() => {
       const {ruins,shells}=traianaRooms();
       const site=S.arcusTraiani;
@@ -549,6 +551,10 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
     ],
   });
   buildPonteFratto(scene, b);
+  for(const [id,u,y,v] of cellaruloFinds){
+    const [x,z]=atCellarulo(u,v);
+    markReadableWorld(id,x,y,z);
+  }
   await progress('Old stones in new walls', 0.79);
   await buildSpolia(scene, b, [b, bc], lay);
   townProps(scene);
@@ -858,6 +864,11 @@ function townTexture(L: Layout): THREE.DataTexture {
       if (room.use) clear({x: room.x, z: room.z, rot: room.ry}, 0, .28, room.w + 1, room.d + 1.64);
     }
   }
+  const yard = { x: cellarulo.x, z: cellarulo.z, rot: cellarulo.ry };
+  clear(yard,-12.8,13.6,5.9,6.2); // salvaged roof and brazier
+  clear(yard,-8.5,16.8,2.7,2.7);
+  clear(yard,-5.6,-3.8,4,2.9);
+  clear(yard,8,13,4.7,4.8); // kiln and flues
   for(const church of [SITES.episcopium,SITES.sanctusPetrus]) clear(church,-15,-47,32,42);
   clear(SITES.hortusSophiae,0,0,12,14);
   clear(SITES.sanctusPetrus,-36,-49,31,34);
@@ -893,6 +904,7 @@ export function regionName(p: THREE.Vector3): string {
   const named: [SiteDef, number][] = [[S.iseum, 13], [S.caballus, 15], [S.curtis, 26], [S.episcopium, 30], [S.forum, 18], [S.theatrum, 50], [S.thermae, 28], [S.amphitheatrum, 55], [S.quadraginta, 48],
     [S.turrisCatenae, 14], [S.sanctusHilarius, 16], [S.sanctusPetrus, 32], [S.necropolis, 28], [S.nux, 14], [S.molendinum, 14], [S.hortusSophiae, 16], [S.castellumAquae, 26], [S.pontesLeprosus, 50], [S.pontesOnuphrii, 45]];
   for (const [s, r] of named) if (near(s, r)) return s.name;
+  if(Math.hypot(p.x-cellarulo.x,p.z-cellarulo.z)<42)return cellarulo.name;
   if (inPons(p.x, p.z)) return PONS_FRATTO.name;
   for (const d of DISTRICTS) if (d.poly && inPoly(p.x, p.z, d.poly)) return d.name;
   const rv = riverAt(p.x, p.z, 40);

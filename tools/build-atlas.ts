@@ -1,3 +1,4 @@
+import { cellarulo, atCellarulo, ruins, ruinInk, pottersWay, shelterInk } from '../src/benevento/cellarulo-plan';
 import { romanAxes } from './benevento/roman-axes';
 // Run the same deterministic layout as the game without creating a WebGL context.
 // Only two-dimensional geometry and survey samples go to the inspection page.
@@ -11,7 +12,7 @@ import { westFrontages } from '../src/benevento/west-plan';
 import { FARMS } from '../src/benevento/farmsteads';
 import { byCourt } from '../src/benevento/trescene';
 import { PACCA_SITE } from '../src/benevento/pacca-burials';
-import { PONS_LANDMARK } from '../src/benevento/pontefratto';
+import { bankPath, PONS_LANDMARK } from '../src/benevento/pontefratto';
 import { terrain } from '../src/benevento/geo.json';
 
 import corso from './benevento/corso.json';
@@ -74,6 +75,10 @@ for (const [i, s] of lay.streets.entries()) {
   });
 }
 for (const [i, pts] of westFrontages.entries()) {
+  if(pts===pottersWay){
+    add({type:'track',id:'pottersWay',title:'Track to Cellarulo',pts:[...pts,...bankPath.slice(1)]});
+    continue;
+  }
   const active = d.westPaths.includes(pts);
   add({ type: active ? 'track' : 'gap', id: 'west-' + i, title: active ? 'Western lane' : 'Abandoned frontage', pts });
 }
@@ -186,6 +191,12 @@ for (const s of [...Object.values(SITES), PACCA_SITE]) {
   const visit = d.teleports.find((t) => s.name === t.name || s.name.startsWith(t.name + ' '));
   site(s.id, s.name, s.x, s.z, visit?.name);
 }
+site('cellarulo',cellarulo.name,cellarulo.x,cellarulo.z,cellarulo.name);
+for(const p of ruins){
+  const [a,b,c,d]=p.bounds;
+  add({type:'court',id:p.id,title:p.title,kind:'cellRoom',pts:box(atCellarulo,a,b,c-a,d-b),detail:ruinInk(p),visit:cellarulo.name});
+}
+add({id:'cellShelter',type:'house',title:'A shelter in the ruins',pts:shelterInk});
 site('fratto', PONS_LANDMARK.name, PONS_LANDMARK.x, PONS_LANDMARK.z, 'Pons Maior (Ponte Fratto)');
 for (const t of d.teleports)
   if (!features.some((f) => f.visit === t.name)) site(slug(t.name), t.name, t.x, t.z, t.name, 'arrival');

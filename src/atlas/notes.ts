@@ -15,6 +15,9 @@ export const sources = `
 <p>Terracotta roofs mark buildings in use. Broken lines follow abandoned walls. A red corner in an open court marks a single room brought back into use. Landmark drawings mark locations and grow independently of the scale. Small groves illustrate the countryside.</p>
 <p>Lengths and areas describe the model. Heights come from modern bare earth, before game terraces. The x and z coordinates give metres east and south of the game origin.</p>
 </details>
+<details><summary>Before Rome · Cellarulo</summary>
+<p><a href="#id=cellarulo">Explore the terrace between the rivers</a>. Archaeologists found workshops here and traces of earlier settlement up on the hill. The extent of Samnite Maleventum is uncertain. Select a broken wall to see what inspired it.</p>
+<p>${source('CELLARULO','Finds and interpretation')}</p></details>
 <details><summary>Roman streets and the Lombard town</summary>
 <p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. These are geometric comparisons with the local bearing of the Appia. They do not establish the age of a street.</p>
 <p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
@@ -128,6 +131,14 @@ const sites: Record<string, [string, string, string?]> = {
     'Historic crossing',
     'The bridge below Porta Gloriosa crosses the Calore near today’s Ponte Vanvitelli. The spans, parapet and winter water level are inferred.',
   ],
+  cellarulo: ['Ancient settlement, proposed plan',
+    'Between the Sabato and Calore, excavations at Cellarulo revealed Roman kilns and workshops. One interpretation places earlier Maleventum here. Pre-Roman finds elsewhere on the hill leave the extent of the Samnite settlement open. The gateway, rooms and small finds form an imagined walk.', 'CELLARULO'],
+  pottersWay: ['Inferred track','A dirt path leads from the Appia towards Ponte Fratto. Its bends and use in 700 are conjectural.', 'CELLARULO'],
+  cellTower: ['Reported tower','A site account describes a rectangular tower at a gate. The courses here imagine what a traveller might have seen. The limestone cannot tell us who first laid it.', 'CELLARULO'],
+  cellSill: ['Conjectural remains','The short return across from the tower suggests the other side of a gateway. Its width and position are unknown.', 'CELLARULO'],
+  cellYard: ['Illustrative household','An older domestic courtyard survives as low footings. The hearth and spinning whorl evoke household work. This particular house is conjectural.', 'CELLARULO'],
+  cellShelter: ['Imagined reuse','A traveller has roofed one room of the ruined courtyard with old tiles. The shelter suggests temporary use and is not evidence of continuous occupation.', 'CELLARULO'],
+  cellKiln: ['Attested craft','Pottery production is documented at Cellarulo. The cutaway kiln, workshop plan and failed firing are reconstructed.', 'CELLARULO'],
   fratto: [
     'Roman crossing',
     'Ponte Fratto crosses the Calore beyond Cellarulo. The game depicts the great bridge before its collapse. This is a separate crossing from Ponte Leproso.',

@@ -1,3 +1,5 @@
+import { cellaruloFinds } from './cellarulo-plan';
+import { bronze } from './malies';
 import * as THREE from 'three';
 import { PLACED } from './readables';
 import { LORE, VIPER_TRAIL, type Lore } from './lore';
@@ -41,7 +43,8 @@ function ui() {
   #lorecard .latin.ins { text-transform: uppercase; letter-spacing: 0.12em; font-size: 16px; }
   #lorecard .eng { font-size: 16px; line-height: 1.5; margin: 0 0 12px; }
   #lorecard .trail { margin-top: 12px; font-size: 14px; color: #5a1a0c; }
-  #lorecard button { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 26px; color: #5a1a0c; cursor: pointer; min-width: 44px; min-height: 44px; }`;
+  #lorecard .turn { display:flex; flex-direction:column; align-items:center; gap:4px; margin:0 auto 12px; font:italic 16px Cardo,serif; color:#5a1a0c; background:none; border:0; cursor:pointer; }
+  #lorecard button[aria-label="Close"] { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 26px; color: #5a1a0c; cursor: pointer; min-width: 44px; min-height: 44px; }`;
   document.head.appendChild(style);
   btn = document.createElement('button');
   btn.id = 'lorebtn'; btn.type = 'button'; btn.hidden = true;
@@ -52,7 +55,7 @@ function ui() {
   card = document.createElement('div');
   card.id = 'lorecard';
   card.addEventListener('pointerdown', (e) => e.stopPropagation());
-  card.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === card || (e.target as HTMLElement).tagName === 'BUTTON') hide(); });
+  card.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === card || (e.target as HTMLElement).closest('button[aria-label="Close"]')) hide(); });
   document.body.appendChild(card);
   addEventListener('keydown', (e) => {
     if (!e.repeat && open && (e.code === 'Escape' || e.code === 'KeyE')) { hide(); e.stopImmediatePropagation(); }
@@ -72,11 +75,22 @@ function show(l: Lore) {
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const t = VIPER_TRAIL.indexOf(l.id);
   const trail = t >= 0 ? `<p class="trail">The golden viper · ${VIPER_TRAIL.every(id=>found.has(id)) ? 'Trail complete. All five accounts are in your journal.' : VIPER_TRAIL.filter(id=>found.has(id)).length + ' of 5 found'}</p>` : '';
+  const local=cellaruloFinds.some(([id])=>l.id===id);
+  const count=cellaruloFinds.filter(([id])=>found.has(id)).length;
   card.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(l.title)}"><button aria-label="Close">×</button>
     <h2>${esc(l.title)}</h2>
+    ${l.id==='malies'?'<button class="turn" type="button"></button>':''}
     <p lang="${l.language ?? (l.greek ? 'el' : 'la')}" dir="${l.language === 'he' ? 'rtl' : 'ltr'}" class="latin ${l.kind === 'inscription' || l.kind === 'graffito' ? 'ins' : ''}">${esc(l.latin)}</p>
     <p class="eng">${esc(l.english)}</p>
-    ${trail}</div>`;
+    ${local && count===4?'<p class="trail">“Beneventum, given a more fortunate name, was once called Maleventum.”<br>Pliny, <i>Natural History</i> III.105</p>':''}
+    ${local?`<p class="trail">Between the rivers · ${count===4?'All four finds recorded in your journal.':count+' of 4 found'}</p>`:trail}</div>`;
+  const coin=card.querySelector<HTMLButtonElement>('.turn');
+  if(coin){
+    let face=false;
+    const draw=()=>{coin.innerHTML=bronze(face)+(face?'Turn to the bull':'Turn to Apollo')};
+    coin.onclick=()=>{face=!face;draw()};
+    draw();
+  }
   card.classList.add('open');
   card.querySelector('button')?.focus();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -103,7 +117,8 @@ export function updateSecrets(camera: THREE.Camera) {
   target = open ? null : best;
   btn!.hidden = !target;
   if (target) {
+    btn!.querySelector('span')!.textContent=target.kind==='relic'?'Examine':'Read';
     btn!.querySelector('small')!.textContent = (found.has(target.id) ? '✓ ' : '') + target.title;
-    btn!.setAttribute('aria-label', 'Read: ' + target.title);
+    btn!.setAttribute('aria-label', (target.kind==='relic'?'Examine ':'Read ') + target.title);
   }
 }

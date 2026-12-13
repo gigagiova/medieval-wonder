@@ -1328,3 +1328,13 @@ identifies the urban Appia with the principal decumanus. Continuity of several
 street directions into AD 700 is inferred from the evidence assembled by Rotili
 (1992, 2004). The parcel divisions, survival of particular walls and greater
 concentration of repaired roofs inside the circuit are hypotheses.
+
+## Cellarulo and pre-colonial Maleventum
+
+[Between the rivers](CELLARULO.md) distinguishes the evidence for pre-Roman
+occupation on the hill from excavated Roman workshops on the western plain.
+Giampaola and Simon (1994) review the earlier western hypothesis. The gate
+and rectangular tower follow a later site account (ArcheoMedia, 2025).
+Their placement and appearance are conjectural. A reported local limestone
+find inspired the blocks. Their attribution to Samnite builders remains
+open. Pliny, *Natural History* III.105, attests the old name.

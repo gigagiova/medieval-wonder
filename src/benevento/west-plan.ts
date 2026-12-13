@@ -1,3 +1,4 @@
+import {pottersWay} from './cellarulo-plan';
 import { porticusFork } from './sites';
 import { courtGaps, triggioPaths } from './triggio';
 
@@ -33,5 +34,5 @@ const outerGaps: [number,number][][] = [
 
 // Only the tracks still in use leave a continuous tread or a map line.
 export const westernRows = [...outerTracks, ...outerGaps];
-export const westPaths = [...outerTracks, ...triggioPaths];
-export const westFrontages = [...westernRows, ...triggioPaths, ...courtGaps];
+export const westPaths = [...outerTracks, ...triggioPaths, pottersWay];
+export const westFrontages = [...westernRows, ...triggioPaths, ...courtGaps, pottersWay];

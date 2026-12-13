@@ -1,3 +1,4 @@
+import {cellarulo,atCellarulo,ruins} from './cellarulo-plan';
 import lowerCourts from './triggio-sites.json';
 import { mainLanes, courtPlan } from './triggio';
 import rows from './west-sites.json';
@@ -26,7 +27,11 @@ function insert(map:typeof index,p:WestSite){
       list.push(p);
     }
 }
-for(const p of westSites)insert(index,p);
+const workshops=ruins.map(({bounds:[a,b,c,d]}):WestSite=>{
+  const [x,z]=atCellarulo((a+c)/2,(b+d)/2);
+  return {x,z,ry:cellarulo.ry,w:c-a+5,d:d-b+5,kind:'trace',seed:0};
+});
+for(const p of [...westSites,...workshops])insert(index,p);
 for(const path of westFrontages)for(let i=1;i<path.length;i++){
   const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
   // Keep trunks out of the middle of an abandoned passage, but let
@@ -63,7 +68,7 @@ export function westVerge(x:number,z:number){
 // Darken the earth in doorways. Keep grass in the hollows, worn patches
 // beside collapsed walls, and a broken tread only along informal tracks.
 export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
-  for(const p of westSites){
+  for(const p of [...westSites,...workshops]){
     const c=Math.cos(p.ry),s=Math.sin(p.ry);
     const plots=p.lots?courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited):undefined;
     const r=Math.ceil(Math.hypot(p.w,p.d)*.5)+1;

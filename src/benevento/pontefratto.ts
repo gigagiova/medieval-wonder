@@ -1,3 +1,4 @@
+import { pottersWay } from './cellarulo-plan';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
@@ -292,7 +293,7 @@ function worldAt(s: number, w: number, y: number): [number, number, number] {
 const ROAD_W: P2[] = [at(-END - RAMP, 0), at(-END - RAMP - 26, -3), at(-END - RAMP - 60, -9)];
 const ROAD_E: P2[] = [at(END + RAMP, 0), at(END + RAMP + 24, 4), (() => { const [x, z] = at(END + RAMP + 24, 4); return [x + 34, z + 26] as P2; })()];
 /** The path south along the east bank, into the map. */
-const PATH_S: P2[] = [ROAD_E[1], [-1290, -900], [-1300, -840], [-1306, -790]];
+export const bankPath: P2[] = [pottersWay.at(-1)!, [-1300,-840], [-1290,-900], ROAD_E[1], ROAD_E[0]];
 
 function distLine(x: number, z: number, P: P2[]) {
   let d = Infinity;
@@ -306,7 +307,7 @@ function distLine(x: number, z: number, P: P2[]) {
 const BRIDGE_LINE: P2[] = [at(-END - RAMP, 0), at(END + RAMP, 0)];
 /** Keep the wood off the bridge, its embankments and the roads. */
 export function ponsKeepOut(x: number, z: number) {
-  return distLine(x, z, BRIDGE_LINE) < WIDTH / 2 + 3.5 || distLine(x, z, ROAD_W) < 3.5 || distLine(x, z, ROAD_E) < 3.5 || distLine(x, z, PATH_S) < 2.2;
+  return distLine(x, z, BRIDGE_LINE) < WIDTH / 2 + 3.5 || distLine(x, z, ROAD_W) < 3.5 || distLine(x, z, ROAD_E) < 3.5 || distLine(x, z, bankPath) < 2.2;
 }
 
 function road(b: Builder) {

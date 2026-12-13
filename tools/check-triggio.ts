@@ -1,3 +1,4 @@
+import { atCellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
 // Walk all the proposed lanes with the game's player and terrain, including
 // the lower connection to the established street near the theatre.
 import { triggioPaths, courtPlan, inset } from '../src/benevento/triggio';
@@ -34,7 +35,11 @@ const site = SITES.sanctusModestus;
 const { lay, holes } = initLayout(),
   all = makeChunks(lay, holes);
 const chunks = new Map(
-  [...all].filter(([, it]) => Math.abs((it.i + 0.5) * CHUNK + 300) < 470 && Math.abs((it.j + 0.5) * CHUNK + 155) < 350),
+  [...all].filter(
+    ([, it]) =>
+      (Math.abs((it.i + 0.5) * CHUNK + 300) < 470 && Math.abs((it.j + 0.5) * CHUNK + 155) < 350) ||
+      distPolyline((it.i + 0.5) * CHUNK, (it.j + 0.5) * CHUNK, pottersWay) < CHUNK * 1.6,
+  ),
 );
 const b = new Builder();
 b.mode = 'collide';
@@ -103,7 +108,8 @@ while (remaining.size) {
     if (
       reached.some(
         (path) =>
-          lane.some(([x, z]) => distPolyline(x, z, path) < 0.05) || path.some(([x, z]) => distPolyline(x, z, lane) < 0.05),
+          lane.some(([x, z]) => distPolyline(x, z, path) < 0.05) ||
+          path.some(([x, z]) => distPolyline(x, z, lane) < 0.05),
       )
     ) {
       reached.push(lane);
@@ -115,7 +121,29 @@ while (remaining.size) {
 const player = new Player(mesh, new THREE.Vector3(), new THREE.PerspectiveCamera(), stub as unknown as HTMLElement);
 let total = 0;
 const approach = ROADS.find((r) => r.name === 'Via ad Pontem Leprosum')!.pts;
-for (const lane of [...westFrontages, approach]) {
+// Start at the travel point, inspect both yards and then enter the
+// tower. Each stop uses the player position for the matching E prompt.
+const findWalk = [
+  [0, 21],
+  [0, 13],
+  [4, 13],
+  [5.5, 14.9],
+  [3, 13.5],
+  [-6.36, 14.52],
+  [-5.73, 17.88],
+  [-12.83, 17.2],
+  [-12.83, 13.8],
+  [-12.83, 17.2],
+  [-5.73, 17.88],
+  [-6.36, 14.52],
+  [-3, 13],
+  [-1.5, 3.14],
+  [-1, 4.3],
+  [-6, 4.3],
+  [-6, -0.48],
+  [-6.64, -2.8],
+].map(([u, v]) => atCellarulo(u, v));
+for (const lane of [...westFrontages, approach, pottersWay.slice().reverse(), findWalk]) {
   const [x, z] = lane[0];
   player.pos.set(x, worldTerrain(x, z) + 1.8, z);
   for (let i = 0; i < 60; i++) player.update(1 / 60);
@@ -131,7 +159,10 @@ for (const lane of [...westFrontages, approach]) {
       player.yaw = Math.atan2(-dx, -dz);
       player.keys.add('KeyW');
       player.update(1 / 60);
-      assert(Math.abs(player.pos.y - worldTerrain(player.pos.x, player.pos.z) - 1.65) < 0.6, 'left ground');
+      assert(
+        Math.abs(player.pos.y - worldTerrain(player.pos.x, player.pos.z) - 1.65) < 0.6,
+        'left ground at ' + player.pos.toArray(),
+      );
     }
     player.keys.clear();
     assert(frames < timeout, 'stopped at ' + player.pos.toArray() + ' en route to ' + [px, pz]);
@@ -160,7 +191,10 @@ for (const p of rows) {
     player.keys.clear();
     const dx = player.pos.x - x,
       dz = player.pos.z - z;
-    assert(-dx * s - dz * c > 2.75 && Math.abs(dx * c - dz * s) < 0.34, 'blocked court ' + [p.seed, q.key, x, z, dx, dz]);
+    assert(
+      -dx * s - dz * c > 2.75 && Math.abs(dx * c - dz * s) < 0.34,
+      'blocked court ' + [p.seed, q.key, x, z, dx, dz],
+    );
     entries++;
   }
 }
