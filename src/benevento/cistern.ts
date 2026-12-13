@@ -26,7 +26,7 @@ function flight(b:Builder,a:Acc) {
   const walls=new Acc();
   for(const s of [-1,1]){
     box(walls,'rubble',F,s*1.19,2.75,-.65,.195,2.88,3.65,0,true);
-    for(let k=0;k<9;k++)box(a,'stone',F,s*1.175,5.66,2.595-.81*k,.202,.095,.412,.009);
+    for(let k=0;k<9;k++)box(a,'limestone',F,s*1.175,5.66,2.595-.81*k,.202,.095,.412,.009);
   }
   box(walls,'brick',F,0,4.18,-4.385,1.41,1.44,.223,0,true);
   box(a,'block',F,0,5.67,-4.38,1.38,.104,.181,.01);
@@ -43,12 +43,12 @@ function flight(b:Builder,a:Acc) {
     let l=section(-1.03);
     for(const x of [-.48,.11,.54,1.03]) {
       const r=section(x);
-      for(let k=1;k<5;k++)a.quad(i%6?'block':'stone',l[k-1],l[k],r[k],r[k-1],F.p(0,h-.15,z-run*.5));
+      for(let k=1;k<5;k++)a.quad(i%6?'block':'limestone',l[k-1],l[k],r[k],r[k-1],F.p(0,h-.15,z-run*.5));
       l=r;
     }
   }
   // Behind the first riser the paving has a closed vertical edge.
-  box(a,'stone',F,0,5.045,3.04,1.04,.145,.048,0,true);
+  box(a,'limestone',F,0,5.045,3.04,1.04,.145,.048,0,true);
   voussoirs(a,'brick',F,0,1.99,.95,1.24,-4.24,-4.08);
 }
 
@@ -69,9 +69,9 @@ function vaults(b:Builder,a:Acc){
       const f=Frame.facade(0,z,1,0,0,1,depth);
       const point=f.p.bind(f);
       f.p=(x,y,w)=>point(x,2.12+(y-2.12)*.74,w);
-      voussoirs(a,'stone',f,cx,2.12,2.76,3.28,-.135,.135,0,Math.PI,.42);
+      voussoirs(a,'limestone',f,cx,2.12,2.76,3.28,-.135,.135,0,Math.PI,.42);
       box(a,'block',F,side*5.89,1.05,z,.16,1.09,.215,.016);
-      box(a,'stone',F,side*5.82,2.11,z,.22,.119,.28,.01);
+      box(a,'limestone',F,side*5.82,2.11,z,.22,.119,.28,.01);
     }
   }
 }
@@ -97,7 +97,7 @@ function chamber(b:Builder,a:Acc){
     for(let k=0;k<3;k++)voussoirs(a,'brick',face,-8.47-k*3.27,1.54,1.151,1.465,.31,.418,0,Math.PI,.25);
     for(const z of [-7.06,-10.1,-13.36,-16.39]){
       box(a,'block',F,0,.14,z,.5,.162,.47,.018);
-      box(a,'stone',F,0,1.52,z,.481,.115,.49,.009);
+      box(a,'limestone',F,0,1.52,z,.481,.115,.49,.009);
     }
     // Rounded waterproof fillet and two brick repair courses.
     for(let i=0;i<16;i++){
@@ -110,14 +110,14 @@ function chamber(b:Builder,a:Acc){
   // shares the light model of the surrounding stone, with its own ripple.
   box(a,'pool',F,3.93,.012,-11.07,1.69,.031,4.337,0,true);
   for(const x of [2.22,5.65])for(let j=0;j<13;j++)
-    box(a,'stone',F,x,.055,-7.05-.668*j,.132,.108,.34,.012);
+    box(a,'limestone',F,x,.055,-7.05-.668*j,.132,.108,.34,.012);
   for(const z of [-6.8,-15.35])for(let i=0;i<6;i++)
-    box(a,'stone',F,2.5+.575*i,.055,z,.29,.11,.137,.009);
+    box(a,'limestone',F,2.5+.575*i,.055,z,.29,.11,.137,.009);
   for(let i=0;i<3;i++) {
     const z=-8.27-i*2.44;
     const f=Frame.facade(5.976,0,0,1,-1,0,depth);
     voussoirs(a,'brick',f,z,.93,.297,.5,-.035,.12,0,Math.PI,.17);
-    box(a,'stone',f,z,.76,.085,.32,.053,.27,.011);
+    box(a,'limestone',f,z,.76,.085,.32,.053,.27,.011);
   }
 }
 
@@ -143,7 +143,7 @@ function hollow(b:Builder,a:Acc){
   for(let i=0;i<48;i++)for(let j=0;j<8;j++)
     a.quad('iron',ring(i,j),ring(i,j+1),ring(i+1,j+1),ring(i+1,j),line.getPoint((i+.5)/48));
   for(const [x,y,z] of [[cx+.42,.87,-15.91],[-.79,1.11,-7],[5.1,.18,-6.82],[2.24,.18,-13.92],[.83,3.73,.65]]){
-    if(x<0&&z>-10 || z>0)box(a,'stone',F,x,y-.086,z,.2,.089,.245,.009);
+    if(x<0&&z>-10 || z>0)box(a,'limestone',F,x,y-.086,z,.2,.089,.245,.009);
     lucerna(b,x,depth+y,z,0,true);
     b.lamps[b.lamps.length-1].intensity=z>0?.8:1.32;
   }

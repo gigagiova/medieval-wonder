@@ -152,7 +152,7 @@ export function buildHouse(b: Builder, lot: Lot) {
   if (front) {
     const width = lot.street ?? 2;
     jetty = facade(b, acc, { a: front.a, b: front.b, out: front.out, base, h1, h: Math.max(h, h1 + 0.01), lower, upper, street: width, lamp: rand() < 0.28, stair: fp?.stair, seed, lombard });
-    withStream(seed * 11 + 4, () => buildFront(acc, front, fp!, lower === 'brick' ? 'brick' : 'block', seed));
+    withStream(seed * 11 + 4, () => buildFront(acc, front, fp!, seed));
     if (jetty > 0) c = c.map((p, i) => (i < 2 ? p.clone().addScaledVector(front.out, jetty) : p));
   } else {
     backWindows(acc, c, base, h, lower);

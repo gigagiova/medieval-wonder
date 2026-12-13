@@ -108,7 +108,7 @@ export function galleryCourt(b: Builder, p: WestSite) {
         const h=top(x);
         const spring = x===x0 ? start : x===x1 ? end : 0;
         const y = spring || h*.5;
-        const worn = !mid && ((left && x===x0) || (right && x===x1)) ? .112 : 0;
+        const worn = !mid && ((left && x===x0) || (right && x===x1)) ? .138+.018*Math.cos(wobble+3*x) : 0;
         const row = [course(x,base,worn)];
         if (!mid) row.push(course(x,.09+.036*Math.sin(wobble+2*x),.013+worn));
         row.push(course(x,y,worn));
@@ -160,7 +160,11 @@ export function galleryCourt(b: Builder, p: WestSite) {
         const t=i*Math.PI/n, x=g.x-g.r*Math.cos(t);
         const y=(i===0 || i===n) ? g.spring : g.spring+g.r*.88*Math.sin(t);
         const h=top(x);
-        const row=[course(x,y)];
+        // Keep both seats welded to their piers while easing the
+        // brick into the soffit. The lip is part of the same sweep.
+        const wear=mid || i===0 || i===n ? 0 : (.052+.009*Math.cos(wobble+6*t))*Math.sin(t)**.5;
+        const row=[course(x,y,wear)];
+        if (!mid) row.push(course(x,y+wear));
         if (!mid) row.push(course(x,h-.148));
         row.push(course(x,h,.125));
         return row;
@@ -171,7 +175,7 @@ export function galleryCourt(b: Builder, p: WestSite) {
         const inside=at(g.x-(g.r+.18)*Math.cos(t),g.spring+(g.r*.88+.18)*Math.sin(t));
         faces.quad(m,a[0][0],a[0][1],z[0][1],z[0][0],inside);
         for (let j=1;j<a.length;j++) for(const k of [0,1])
-          faces.quad(j===1?m:'rubble',a[j-1][k],a[j][k],z[j][k],z[j-1][k],inside);
+          faces.quad(!mid&&j===a.length-1?'rubble':m,a[j-1][k],a[j][k],z[j][k],z[j-1][k],inside);
         const l=a.length-1;
         faces.quad('rubble',a[l][0],a[l][1],z[l][1],z[l][0],at(g.x-g.r*Math.cos(t),.24));
         a=z;
@@ -245,7 +249,7 @@ export function galleryCourt(b: Builder, p: WestSite) {
         const u=x+reach*Math.cos(q), v=z+reach*Math.sin(q);
         const rad=between(.11,.31), y=.04+rad*(1.28-reach);
         const rim = (k:number,t:number,h:number)=>f.p(u+rad*t*Math.cos(k),h,v+rad*.77*t*Math.sin(k));
-        const m = r()<.36 ? 'brick' : 'rubble';
+        const m = r()<.36 ? 'clay' : 'limestone';
         const inside=f.p(u,-.11,v);
         for(let l=0;l<5;l++) {
           const a=q+l*2*Math.PI/5, d=a+2*Math.PI/5;

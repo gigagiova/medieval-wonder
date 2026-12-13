@@ -50,6 +50,37 @@ function panel(b: Builder, m: MatName, f: Frame, L: number, y0: number, y1: numb
   addBent(b, g, m, M);
 }
 
+/** A splayed footing or a rolled stringcourse, with buried ends. The seven
+ * sections use seven draws each, matching the old jittered box so later
+ * details stay on the same seeded stream in both detail levels. */
+function course(acc: Acc, m: MatName, f: Frame, u0: number, u1: number, floor?: number) {
+  const length = u1 - u0, lip = Math.min(.088, length * .13);
+  let prev: THREE.Vector3[] = [];
+  for (let i = 0; i <= 6; i++) {
+    const end = i === 0 || i === 6;
+    const offset = R(-.038, .038);
+    const u = i <= 1 ? u0 + i * lip : i >= 5 ? u1 - (6-i) * lip : u0 + length * ((i-1)/4 + offset);
+    const top = R(.176, .27), w = R(.093, .13) - (end ? .215 : 0);
+    const toe = R(-.39, -.32), rise = R(.053, .079);
+    const bevel = R(.029, .05), roll = R(.007, .024);
+    if (DETAIL.mid && (i === 2 || i === 4)) continue;
+    const row: THREE.Vector3[] = [];
+    if (floor === undefined) {
+      row.push(f.p(u, toe, w + .012), f.p(u, top-rise, w-roll));
+      if (!DETAIL.mid) row.push(f.p(u, top-.018, w-bevel));
+      row.push(f.p(u, top, -.118));
+    } else {
+      const y = floor - .04 + (top - .22)*.53;
+      row.push(f.p(u, y-.07, -.135), f.p(u, y-rise+.02, w-roll));
+      if (!DETAIL.mid) row.push(f.p(u, y+.035, w-.018));
+      row.push(f.p(u, y+bevel+.021, -.135));
+    }
+    // Right-handed facade frame, increasing u then height faces the street.
+    for (let j = 1; j < prev.length; j++) acc.quad(m, prev[j-1], row[j-1], row[j], prev[j]);
+    prev = row;
+  }
+}
+
 /** Planked leaf filling an opening at depth w (arched tops follow the arch). */
 function leaf(acc: Acc, f: Frame, o: Opening, w: number, straps = true) {
   const r = (o.u1 - o.u0) / 2, c = (o.u0 + o.u1) / 2;
@@ -87,7 +118,6 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   // Keep the frame right-handed (u × v = w) so extrusions are not mirrored.
   if (v3(e.x, 0, e.y).cross(v3(0, 1, 0)).dot(out3) < 0) { [A, B] = [B, A]; e = e.negate(); }
   const f = Frame.facade(A.x, A.y, e.x, e.y, s.out.x, s.out.y);
-  const stoneM: MatName = s.lower === 'brick' ? 'brick' : 'block';
   const T = R(0.5, 0.72);
 
   // ---- ground floor: a door (arched or under a lintel), maybe a slit or a shop arch
@@ -222,7 +252,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
       for (const u of [0, L]) box(acc, s.upper, f, u + (u ? -0.06 : 0.06), (lowTop + s.h) / 2, jetty / 2 - 0.05, 0.06, (s.h - lowTop) / 2, jetty / 2 + 0.05);
     } else {
       // A string course or a slight set-back where the build changes.
-      box(acc, stoneM === 'brick' ? 'brick' : 'block', f, L / 2, lowTop - 0.04, 0.03, L / 2, 0.06, 0.07, 0.01);
+      course(acc, s.lower === 'brick' ? 'brick' : 'limestone', f, 0, L, lowTop);
     }
   }
 
@@ -235,7 +265,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
       // voussoirs exactly: flush, the wall swallowed some and left a spiky sunburst), and
       // its depth goes with the opening: deep rings on small windows read as spikes.
       const ring = brick ? THREE.MathUtils.clamp(r * 0.55, 0.15, 0.36) : THREE.MathUtils.clamp(r * 0.5, 0.17, 0.32);
-      voussoirs(acc, brick ? 'brick' : stoneM, f, c, o.v1, r, r + ring * R(0.9, 1.1), wFace - 0.09, wFace + 0.04, 0, Math.PI, brick ? 0.075 : R(0.17, 0.24));
+      voussoirs(acc, brick ? 'brick' : 'limestone', f, c, o.v1, r, r + ring * R(0.9, 1.1), wFace - 0.09, wFace + 0.04, 0, Math.PI, brick ? 0.075 : R(0.17, 0.24));
       // Jamb stones up the sides of doorways.
       if (isDoor && !brick) {
         for (const side of [-1,1]) {
@@ -245,22 +275,22 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
             courses.push({y,h,width:k%2 ? R(.22,.3) : R(.34,.46)});
             y+=h;
           }
-          masonry(acc,stoneM,f,side<0?o.u0:o.u1,side,wFace,courses);
+          masonry(acc,'limestone',f,side<0?o.u0:o.u1,side,wFace,courses);
         }
       }
     } else {
       // Timber lintel (end grain shows past the jambs), or a stone one; relieving arch above.
       const wood = chance(0.6);
       const ext = R(0.2, 0.32);
-      box(acc, wood ? 'wood' : stoneM, f, c, o.v1 + 0.1, wFace - (big ? T / 2 : 0.15) + 0.02, r + ext, 0.1, big ? T / 2 + 0.02 : 0.17, 0.012);
+      box(acc, wood ? 'wood' : 'limestone', f, c, o.v1 + 0.1, wFace - (big ? T / 2 : 0.15) + 0.02, r + ext, 0.1, big ? T / 2 + 0.02 : 0.17, 0.012);
       if (big || chance(0.4)) {
         const rr = r + ext * 0.7;
         voussoirs(acc, 'brick', f, c, o.v1 + 0.2, rr, rr + 0.18, wFace - 0.06, wFace + 0.035, 0.25, Math.PI - 0.25, 0.075);
       }
     }
     // Sill or threshold.
-    if (isDoor) box(acc, 'slab', f, c, -0.06, wFace - T / 2 + 0.06, r + 0.08, 0.08, T / 2 + 0.08, 0.01);
-    else box(acc, stoneM, f, c, o.v0 - 0.06, wFace - 0.12, r + R(0.06, 0.12), 0.06, 0.2, 0.01);
+    if (isDoor) box(acc, 'limestone', f, c, -0.06, wFace - T / 2 + 0.06, r + 0.08, 0.08, T / 2 + 0.08, 0.01);
+    else box(acc, 'limestone', f, c, o.v0 - 0.06, wFace - 0.12, r + R(0.06, 0.12), 0.06, 0.2, 0.01);
   };
 
   // Door: planked leaf set back in the deep reveal; sometimes standing ajar.
@@ -280,7 +310,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     detailOpening(o, 0, true, false);
     // Counter: a parapet of the wall's own stuff, a slab on top reaching out.
     box(acc, s.lower, f, c, 0.4, -T * 0.55, w / 2 + 0.02, 0.48, T * 0.45, 0.01);
-    box(acc, 'slab', f, c, 0.9, -T * 0.4 + 0.12, w / 2 + 0.06, 0.05, T * 0.4 + 0.14, 0.01);
+    box(acc, 'limestone', f, c, 0.9, -T * 0.4 + 0.12, w / 2 + 0.06, 0.05, T * 0.4 + 0.14, 0.01);
     // The dark shop behind (firelit now and then).
     box(acc, chance(0.25) ? 'window' : 'iron', f, c, (o.v1 + 0.95 + w / 2) / 2, -T + 0.03, w / 2 + 0.02, (o.v1 + w / 2 - 0.95) / 2 + 0.02, 0.01);
     // The shutter, hinged at the springing, propped out over the street on two poles.
@@ -384,7 +414,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   if (s.lower !== 'brick' || chance(0.4)) {
     for (const [u, dir] of [[0, 1], [L, -1]] as const) {
       if (chance(0.25)) continue;
-      const qm: MatName = chance(0.15) ? 'marble' : stoneM === 'brick' ? 'block' : stoneM;
+      const qm: MatName = chance(0.15) ? 'marble' : 'limestone';
       const courses = [];
       for(let y=s.base+.3,k=0;y<(oneMass?s.h:lowTop)-.15;k++){
         const h=R(.26,.38);
@@ -400,7 +430,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   if (ops.includes(door)) segs.push([0, door.u0 - 0.05], [door.u1 + 0.05, L]); else segs.push([0, L]);
   for (const [u0, u1] of segs) {
     if (u1 - u0 < 0.2) continue;
-    box(acc, stoneM === 'brick' ? 'rubble' : stoneM, f, (u0 + u1) / 2, -0.05, 0.04, (u1 - u0) / 2, 0.28, 0.08, 0.02);
+    course(acc, s.lower === 'brick' ? 'rubble' : 'bigstone', f, u0, u1);
   }
 
   // ---- a reused Roman block, an old arch walled up
@@ -414,11 +444,28 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     const blk: Opening = { u0, u1: u0 + bw, v0: 0, v1: R(1.3, 1.7), arch: true };
     if (free(blk.u0, blk.u1)) {
       voussoirs(acc, 'brick', f, u0 + bw / 2, blk.v1, bw / 2, bw / 2 + 0.32, -0.06, 0.04, 0, Math.PI, 0.09);
-      box(acc, s.lower === 'brick' ? 'rubble' : 'brick', f, u0 + bw / 2, blk.v1 / 2, 0.006, bw / 2 - 0.02, blk.v1 / 2, 0.01);
-      for (let k = 0; k < 7; k++) {
-        const a = (k + 0.5) / 7 * Math.PI, rr = bw / 2 - 0.05;
-        box(acc, s.lower === 'brick' ? 'rubble' : 'brick', f, u0 + bw / 2 + Math.cos(a) * rr * 0.55, blk.v1 + Math.sin(a) * rr * 0.55, 0.006, rr * 0.3, rr * 0.3, 0.01);
+      // A single slumped patch of infill. The outer edge turns back into
+      // the reveal so there are no overlapping square tips above the arch.
+      const mat = s.lower === 'brick' ? 'rubble' : 'brick';
+      const radius = bw / 2, centre = u0 + radius;
+      const rim: [number,number][] = [];
+      for (let i=0; i<=12; i++) {
+        const a = i * Math.PI/12;
+        rim.push([Math.cos(a)*radius, blk.v1 + Math.sin(a)*(radius-.061)]);
       }
+      rim.push([-radius,.7], [-radius,0], [0,0], [radius,0], [radius,.7]);
+      const core = f.p(centre, blk.v1*.79, .074);
+      const ring = rim.map(([x,y],i) => {
+        const u = centre + x + .027*Math.sin(i*7+u0);
+        return [f.p(u,y,-.097), f.p(u-.051*x,.95*y+.05*blk.v1,.063+.013*Math.sin(i*3+u0))];
+      });
+      for (let i=0;i<ring.length;i++) {
+        const [a,b]=ring[i], [c,d]=ring[(i+1)%ring.length];
+        acc.quad(mat,a,c,d,b);
+        acc.tri(mat,b,d,core);
+      }
+      // Preserve the stream used for the eight discarded masonry boxes.
+      for (let i=0; i<8*25; i++) R(0,1);
     }
   }
 

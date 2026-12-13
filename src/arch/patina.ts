@@ -100,7 +100,7 @@ export function openLeaves(b:Builder,f:Frame,L:number,u:number,w:number,seed:num
     for(const side of [-1,1]) {
       const x=u+side*(w*.5+.11);
       for(let j=0;j<5;j++) box(acc,j===0||j===4?'block':'brick',f,x,.16+j*.29,-.025,.152,.139,.15,.012);
-      box(acc,'slab',f,x,1.45,.023,.229,.077,.191,.009);
+      box(acc,'limestone',f,x,1.45,.023,.229,.077,.191,.009);
     }
     thresholds(acc,f,L,seed,[u-w*.5,u+w*.5]);
     acc.flush(b);

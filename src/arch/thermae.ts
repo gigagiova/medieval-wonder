@@ -54,7 +54,7 @@ export function bathArch(b: Builder, f: Frame, half: number, spring: number, r: 
       voussoirs(skin, 'brick', front, 0, spring, r + .16, r + .62, w - .31, w + .125, 0, PI, .43);
       for (const s of [-1, 1]) {
         const at = new Frame(front.p(s * (r + .32), 0, 0), front.x, front.y, front.z);
-        cornice(skin, at, 'stone', spring - .06, w - .025, .47, .2, .26, seed + s);
+        cornice(skin, at, 'limestone', spring - .06, w - .025, .47, .2, .26, seed + s);
         const n = Math.ceil(spring / .73);
         masonry(skin, 'block', front, s * (r + .09), s, w + .045,
           Array.from({ length: n }, (_, j) => ({
@@ -135,7 +135,7 @@ export function bathEntrance(b: Builder) {
       b.collide(new CylinderGeometry(.57,.68,h,10).translate(p.x,h/2,p.z));
     }
   }
-  cornice(a, f, 'stone', 9.3, .82, 4.97, .31, .64, 136);
+  cornice(a, f, 'limestone', 9.3, .82, 4.97, .31, .64, 136);
   a.flush(b);
   brazier(b, -16.92,32.13,0);
 }

@@ -143,7 +143,7 @@ function frontFrame(fr: FrontLine) {
 }
 
 /** Render the stair and the things in front of a house. */
-export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, stoneM: MatName, seed: number) {
+export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, seed: number) {
   const r = rng(seed * 7 + 3);
   const R = (a: number, b: number) => a + (b - a) * r();
   const { f } = frontFrame(fr);
@@ -159,7 +159,7 @@ export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, stoneM: MatNam
     // Landing slab on a rubble pier, its edge a row of flat stones.
     const lu0 = Math.min(uE, uL), lu1 = Math.max(uE, uL);
     box(acc, 'rubble', f, (lu0 + lu1) / 2, (s.hL - 0.3) / 2 - 0.15, D / 2, (lu1 - lu0) / 2, (s.hL - 0.15) / 2 + 0.15, D / 2, 0.02);
-    box(acc, 'slab', f, (lu0 + lu1) / 2, s.hL - 0.06, D / 2 + 0.03, (lu1 - lu0) / 2 + 0.04, 0.07, D / 2 + 0.05, 0.01);
+    box(acc, 'limestone', f, (lu0 + lu1) / 2, s.hL - 0.06, D / 2 + 0.03, (lu1 - lu0) / 2 + 0.04, 0.07, D / 2 + 0.05, 0.01);
     // The flight: each step a stone on a sloping rubble wall that carries it.
     const n = Math.max(4, Math.round(s.hL / 0.235));
     const rise = s.hL / n, tread = (s.run - 0.1) / n;
@@ -170,7 +170,7 @@ export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, stoneM: MatNam
       const top = y + rise - 0.1;
       const q = (uu: number, v: number, w: number) => f.p(uu, v, w);
       acc.hexa('rubble', [q(ua, -0.2, 0), q(ub, -0.2, 0), q(ub, -0.2, D - 0.04), q(ua, -0.2, D - 0.04), q(ua, top, 0), q(ub, top, 0), q(ub, top, D - 0.04), q(ua, top, D - 0.04)], true, true);
-      box(acc, stoneM === 'brick' ? 'block' : stoneM, f, u + dir * 0.02 + R(-0.01, 0.01), top + 0.05, D / 2 + R(-0.01, 0.01), tread / 2 + 0.03, 0.05, D / 2 + R(0, 0.03), 0.01);
+      box(acc, 'limestone', f, u + dir * 0.02 + R(-0.01, 0.01), top + 0.05, D / 2 + R(-0.01, 0.01), tread / 2 + 0.03, 0.05, D / 2 + R(0, 0.03), 0.01);
     }
     // A pole rail on the open side.
     const rails = [lu0 + 0.05, lu1 - 0.05];
@@ -184,8 +184,8 @@ export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, stoneM: MatNam
       else box(acc,'wood',f,(u0+u1)/2,it.h/2,D/2,it.len/2,it.h/2,D/2,.02);
     } else if (it.kind === 'bench') {
       // A slab on two rough stones (or a reused column drum).
-      box(acc, 'slab', f, (u0 + u1) / 2, 0.4, D / 2, (u1 - u0) / 2, 0.05, D / 2, 0.01);
-      for (const u of [u0 + 0.2, u1 - 0.2]) box(acc, r() < 0.2 ? 'marble' : 'block', f, u, 0.17, D / 2 - 0.02, 0.14, 0.2, D / 2 - 0.05, 0.02);
+      box(acc, 'limestone', f, (u0 + u1) / 2, 0.4, D / 2, (u1 - u0) / 2, 0.05, D / 2, 0.01);
+      for (const u of [u0 + 0.2, u1 - 0.2]) box(acc, r() < 0.2 ? 'marble' : 'limestone', f, u, 0.17, D / 2 - 0.02, 0.14, 0.2, D / 2 - 0.05, 0.02);
     } else if (it.kind === 'jars') {
       // Handled storage jars.
       for (let u = u0 + 0.2; u < u1; u += R(0.3, 0.42)) jar(acc, f, u, D / 2 + R(-0.05, 0.05), R(0.42, 0.72), R(0.14, 0.2), r);
@@ -432,7 +432,7 @@ export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1:
   const plan = planFront(fr, street, h, seed, true);
   const taken = plan.items.map((it) => [it.u - 0.2, it.u + it.len + 0.2] as [number, number]);
   const clear = (u0: number, u1: number, v0: number) => holes.every((o) => u1 < o.u0 - 0.5 || u0 > o.u1 + 0.5 || v0 > o.v1 + 0.6 || v0 < o.v0 - 2) && u0 > 0.35 && u1 < L - 0.35;
-  const stone: MatName = m === 'brick' ? 'brick' : 'block';
+  const stone: MatName = 'limestone';
   // A side door at street level.
   if (L > 3.2 && r() < 0.4) {
     const dw = R(0.85, 1.05), u0 = R(0.5, L - 0.5 - dw), top = R(1.8, 2.05);
@@ -446,7 +446,7 @@ export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1:
       for (const t of [0.22, 0.78]) box(acc, 'iron', f, c - 0.05, top * t, 0.05, dw * 0.38, 0.022, 0.006, 0, true);
       for (const s of [-1, 1]) box(acc, 'wood', f, c + s * (dw / 2 - 0.02), top / 2, 0.035, 0.05, top / 2, 0.04, 0.005);
       box(acc, r() < 0.5 ? 'wood' : stone, f, c, top + 0.1, 0.05, dw / 2 + R(0.18, 0.3), 0.1, 0.07, 0.01);
-      box(acc, 'slab', f, c, -0.04, 0.12, dw / 2 + 0.08, 0.06, 0.16, 0.01);
+      box(acc, 'limestone', f, c, -0.04, 0.12, dw / 2 + 0.08, 0.06, 0.16, 0.01);
       if (street > 1.8 && r() < 0.45) {
         // A pentice of boards on two brackets over it.
         const run = Math.min(0.75, street * 0.35), y = top + 0.45;
@@ -497,5 +497,5 @@ export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1:
   // Washing out of an upper window over a narrow lane.
   const up = holes.filter((o) => o.v0 > 2.5);
   if (up.length && r() < (street < 3.2 ? 0.35 : 0.2)) { const o = up[Math.floor(r() * up.length)]; washing(acc, f, (o.u0 + o.u1) / 2, o.v0 + 0.05, 0.02, street, r); }
-  buildFront(acc, fr, plan, stone, seed);
+  buildFront(acc, fr, plan, seed);
 }

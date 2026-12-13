@@ -53,7 +53,7 @@ export function iseumPodium(b:Builder) {
     const edge=(u:number,v:number,s:number,t:number)=>{
       const l=side(u,v),r=side(s,t);
       for(let k=1;k<l.length;k++){
-        const m=k<=4?'slab':k===6||k===8?'brick':k===5||k===9?'block':'rubble';
+        const m=k<=4?'limestone':k===6||k===8?'brick':k===5||k===9?'block':'rubble';
         middle.y=(l[k].y+l[k-1].y)*.5;
         stone.quad(m,l[k-1],r[k-1],r[k],l[k],middle);
       }

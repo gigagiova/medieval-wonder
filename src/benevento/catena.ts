@@ -102,7 +102,7 @@ function skin(b:Builder,width:number,depth:number,thickness:number,ceiling:numbe
           const bed=(k:number)=>[r[k].at(-2)!,r[k].at(-1)!,next[k][0],next[k][1]];
           const low=bed(i-1), high=bed(i);
           const belt=[6.32,10.39,13.42].includes(levels[i]);
-          const mat=belt?'brick':(i+3*j)%7===3?'rubble':'block';
+          const mat=belt?'brick':(i+3*j)%7===3?'limestone':'block';
           const ring=(t:number,raise:number)=>{
             const at=(k:number)=>low[k].clone().lerp(high[k],t);
             const c=at(1), d=at(2);

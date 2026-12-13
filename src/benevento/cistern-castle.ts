@@ -42,7 +42,7 @@ function drum(b:Builder,a:Acc) {
   course('bigstone',[[-.68,1.96],[.41,1.92],[.82,1.84],[.91,1.76]]);
   course('rubble',[[.77,1.8],[1.64,1.74],[2.8,1.65],[4.48,1.62],[5.23,1.6]]);
   course('brick',[[3.84,1.6],[3.89,1.683],[4.04,1.674],[4.09,1.58]]);
-  course('stone',[[5.12,1.58],[5.18,1.68],[5.28,1.7],[5.34,1.58]]);
+  course('limestone',[[5.12,1.58],[5.18,1.68],[5.28,1.7],[5.34,1.58]]);
   course('rubble',[[5.21,1.23],[6.91,1.19]]);
   const ring = (i:number,r:number) => [p(i,5.3,r),p(i+1,5.3,r),p(i+1,6.56,r),p(i,6.56,r)];
   for(let i=0;i<n;i++){
@@ -94,7 +94,7 @@ function precinct(b:Builder,a:Acc) {
       // The jambs step outward as they approach the plinth.
       for(let j=0;j<5;j++){
         const w=.21+(4-j)*.012;
-        box(a,j===0?'marble':'stone',f,side*(1.334+w),j*.391+.17,.32,w,.204,.285,.013);
+        box(a,j===0?'marble':'limestone',f,side*(1.334+w),j*.391+.17,.32,w,.204,.285,.013);
       }
       box(a,'marble',f,1.59*side,1.963,.34,.323,.102,.333,.008);
     }
@@ -115,7 +115,7 @@ function precinct(b:Builder,a:Acc) {
   }
   cornice(a,g,'brick',4.072,0,5.53,.10,.647,431);
   cornice(a,g,'block',4.35,0,5.59,.124,.674,433);
-  for(let i=0;i<4;i++)box(a,'bigstone',g,2.34+i*.931,.242,.285,.475,.455,.282,.031);
+  for(let i=0;i<4;i++)box(a,'limestone',g,2.34+i*.931,.242,.285,.475,.455,.282,.031);
   // Recut dedicatory stone with a flared cross over the keystone.
   box(a,'marble',g,0,3.783,.556,.291,.299,.102,.01);
   box(a,'brick',g,0,3.78,.655,.041,.041,.042,0,true);
@@ -171,7 +171,7 @@ function upperHall(b:Builder,a:Acc) {
     cornice(a,front,h>8?'wood':'brick',h,0,5.513,.137,.315,171+Math.floor(h));
   }
   for(let i=-8;i<=8;i++){
-    box(a,'stone',front,i*.607,6.056+R(-.079,.072),.063,.104,.192,.15,.012);
+    box(a,'limestone',front,i*.607,6.056+R(-.079,.072),.063,.104,.192,.15,.012);
   }
   // Recessed slit lights in asymmetric stone surrounds, paired in the
   // central bay so some light reaches the court through the grille.
@@ -182,7 +182,7 @@ function upperHall(b:Builder,a:Acc) {
     prev=x+.376;
     b.box('rubble',.77,.97,.69,x,3.65,-.54,0,false);
     b.geo('rubble',arcadeGeo(.79,2.01,.678,1,.238,.94),x,4.561,-.546,0,false,0,0,true);
-    box(a,'stone',front,x,4.548,.008,.344,.071,.159,.011);
+    box(a,'limestone',front,x,4.548,.008,.344,.071,.159,.011);
     box(a,'brick',front,x,5.68,.015,.322,.097,.142,.009);
     box(a,Math.abs(x)<1?'window':'iron',front,x,5.035,-.295,.175,.613,.035,0,true);
   }
@@ -191,7 +191,7 @@ function upperHall(b:Builder,a:Acc) {
   tiledGable(b,a,10.57,6.113,1.975,0,8.94,-3.259,0,.604,{pitch:.434,course:.831,seg:2,sag:.073});
   bracketLantern(b,2.09,1.894,-.392,0);
   // Low stone seat in the deep shadow of the court, jug and an oil lamp.
-  box(a,'bigstone',F,-4.22,.199,-3.02,.384,.23,1.254,.023);
+  box(a,'limestone',F,-4.22,.199,-3.02,.384,.23,1.254,.023);
   box(a,'marble',F,-4.19,.43,-3.02,.414,.067,1.294,.013);
   lucerna(b,-4.01,.499,-2.149,1.83);
   const rings=[[.469,.168],[.59,.24],[.815,.262],[.963,.172],[1.031,.11],[1.102,.13],[1.146,.119]];

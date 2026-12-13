@@ -6,6 +6,8 @@ after Bishop **Barbatus** (bishop 663–682) and Duke **Romuald I** (662–687) 
 not yet built. Scratch map: `scratch-map.svg` / `scratch-map.png` (the reconstruction drawn over the
 user's plan, in plan pixels). Mysteries and readable texts: `SECRETS.md`.
 
+See [Worn stone and single blocks](MASONRY.md#worn-stone-and-single-blocks) for the inferred stone finishes, construction details and limits of the visual reconstruction.
+
 ## 1. Sources
 
 Primary and scholarly (consulted directly or through the encyclopaedic syntheses that quote them):

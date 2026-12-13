@@ -501,9 +501,9 @@ function floor(a: Acc) {
       o.clone().add(new T.Vector3(Math.sin((j * tau) / 24) * r, 0, Math.cos((j * tau) / 24) * r));
     const below = o.clone().add(new T.Vector3(0, -0.3, 0));
     a.tri('marble', o, q(i, 0.29), q(i + 1, 0.29), below);
-    a.tri('brick', q(i, 0.29), q(i + 1, 0.29), q(i + 0.5, 0.75), below);
+    a.tri('clay', q(i, 0.29), q(i + 1, 0.29), q(i + 0.5, 0.75), below);
     a.tri('marble', q(i, 0.29), q(i - 0.5, 0.75), q(i + 0.5, 0.75), below);
-    a.quad(i % 2 ? 'block' : 'marble', q(i - 0.5, 0.75), q(i + 0.5, 0.75), q(i + 0.5, 0.849), q(i - 0.5, 0.849), below);
+    a.quad(i % 2 ? 'limestone' : 'marble', q(i - 0.5, 0.75), q(i + 0.5, 0.75), q(i + 0.5, 0.849), q(i - 0.5, 0.849), below);
   }
   // The projecting marble lip has worn in front of the seat. The bed and
   // coping run as a single skin, with recessed joints at unequal intervals.
@@ -531,12 +531,12 @@ function floor(a: Acc) {
         const inside = p(u, 0.057, 0.347);
         for (let j = 0; j < row.length; j++) {
           const n = (j + 1) % row.length;
-          a.quad(j >= 2 && j < 7 ? 'marble' : 'block', last[j], last[n], row[n], row[j], inside);
+          a.quad(j >= 2 && j < 7 ? 'marble' : 'limestone', last[j], last[n], row[n], row[j], inside);
         }
       }
       if (!last.length || (k === joins.length - 2 && t === 0.972)) {
         const inside = p(u + (last.length ? -0.13 : 0.13), 0.063, 0.18);
-        for (let j = 1; j < row.length - 1; j++) a.tri('block', row[0], row[j], row[j + 1], inside);
+        for (let j = 1; j < row.length - 1; j++) a.tri('limestone', row[0], row[j], row[j + 1], inside);
       }
       last = row;
     }

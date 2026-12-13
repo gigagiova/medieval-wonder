@@ -34,8 +34,8 @@ const _a = v3(), _b = v3(), _n = v3(), _c = v3();
 
 /** Edge wear per material (metres): dressed stone more, brick a little, timber none. */
 /** Corner jitter per material (metres, capped at 9% of the block's smallest edge). */
-const IRREG: Partial<Record<MatName, number>> = { block: 0.03, stone: 0.03, bigstone: 0.045, rubble: 0.045, marble: 0.02, slab: 0.025, brick: 0.012, plaster: 0.03, roof: 0.014 };
-const BEVEL: Partial<Record<MatName, number>> = { block: 0.035, stone: 0.035, bigstone: 0.045, marble: 0.03, rubble: 0.04, slab: 0.025, brick: 0.02, plaster: 0.04 };
+const IRREG: Partial<Record<MatName, number>> = { block: 0.03, limestone: 0.03, stone: 0.03, bigstone: 0.045, rubble: 0.045, marble: 0.02, slab: 0.025, brick: 0.012, plaster: 0.03, roof: 0.014 };
+const BEVEL: Partial<Record<MatName, number>> = { block: 0.035, limestone: 0.046, stone: 0.035, bigstone: 0.045, marble: 0.03, rubble: 0.04, slab: 0.025, brick: 0.02, plaster: 0.04 };
 
 /** Numeric key for a position on a 4 mm lattice (±250 m around the origin set by keyOrigin). */
 let KO = [0, 0, 0];
@@ -106,13 +106,16 @@ export class Acc {
   }
   private bevelled(m: MatName, c: V3[], F: number[][], ctr: V3, r: number) {
     // Q(f, k): corner k pulled into face f along its two in-face edges.
-    const Q = (fi: number, k: number) => {
+    const Q = (fi: number, k: number, setback: number) => {
       const f = F[fi], i = f.indexOf(k);
       const p = c[f[(i + 3) % 4]], n = c[f[(i + 1) % 4]];
       const d1 = v3().subVectors(p, c[k]).normalize(), d2 = v3().subVectors(n, c[k]).normalize();
-      return c[k].clone().addScaledVector(d1, r).addScaledVector(d2, r);
+      return c[k].clone().addScaledVector(d1, setback).addScaledVector(d2, setback);
     };
-    const q = F.map((f, fi) => f.map((k) => Q(fi, k)));
+    // Use one setback per corner across its three faces. Uneven wear
+    // tapers the bevel without cracks or drawing from the layout RNG.
+    const wear = c.map((p) => r * (.92 + .16 * Math.sin(3.7*p.x + 5.3*p.y - 2.1*p.z)));
+    const q = F.map((f, fi) => f.map((k) => Q(fi, k, wear[k])));
     for (let fi = 0; fi < 6; fi++) this.quad(m, q[fi][0], q[fi][1], q[fi][2], q[fi][3], ctr);
     // Edge bevels: for every edge shared by two faces.
     const seen = new Set<string>();
@@ -159,7 +162,8 @@ export class Acc {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
       g.computeVertexNormals();
-      const sm = toCreasedNormals(g, (50 * Math.PI) / 180);
+      const crease = m === 'limestone' || m === 'block' ? 59 : 50;
+      const sm = toCreasedNormals(g, (crease * Math.PI) / 180);
       g.setAttribute('normal', sm.attributes.normal);
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       b.add(g, m, undefined, solid, true, true);

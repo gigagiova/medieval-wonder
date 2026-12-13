@@ -198,6 +198,13 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
   }
 }
 
+// Retain the original traversable solids independently of edge wear.
+function flushProxy(b:Builder,proxy:Acc) {
+  const mode=b.mode;
+  b.mode='collide';
+  try { proxy.flush(b,true,true); } finally { b.mode=mode; }
+}
+
 function flight(b:Builder,f:Flight) {
   const {head, toe, inward,low,high}=f;
   const dx=head[0]-toe[0], dz=head[1]-toe[1],len=Math.hypot(dx,dz);
@@ -216,7 +223,7 @@ function flight(b:Builder,f:Flight) {
           const u=lerp(l,r,t),y=lerp(h0,h1,t)+.51+.023*Math.sin(2*u);
           return [fr.p(u,y-.05,.545),fr.p(u,y-.05,.902),fr.p(u,y+.1,.902),fr.p(u,y+.1,.545)];
         };
-        m.hexa('block',[...cap(i/stones),...cap((i+1)/stones)]);
+        m.hexa('limestone',[...cap(i/stones),...cap((i+1)/stones)]);
       }
     }
   };
@@ -232,7 +239,7 @@ function flight(b:Builder,f:Flight) {
     proxy.hexa('rubble',[...section(-.8),...section(.7)],true,true);
     box(proxy,'block',fr,len,h/2,-.58,1.03,h/2,1.38,0,true);
     kerb(proxy,true);
-    const old=b.mode;b.mode='collide';proxy.flush(b,true,true);b.mode=old;
+    flushProxy(b,proxy);
     if(b.mode==='collide')return;
   }
   const steps=Math.ceil(h/.201),run=end/steps,rise=h/steps;
@@ -247,7 +254,7 @@ function flight(b:Builder,f:Flight) {
   let prev=profile(-.1,-.06,0);
   function join(row:T.Vector3[],vertical:boolean) {
     const inside=fr.p(len,-2,0);
-    for(let j=0;j<3;j++)a.quad('block',prev[j],prev[j+1],row[j+1],row[j],inside);
+    for(let j=0;j<3;j++)a.quad('limestone',prev[j],prev[j+1],row[j+1],row[j],inside);
     const A=prev[3],B=row[3];
     if(!vertical){
       const base=(v:T.Vector3)=>V(v.x,fastTerrain(v.x,v.z)-.68,v.z);
@@ -299,7 +306,7 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     bar(-1.25,1.25,0);
     if(inner)bar(-1.25,-.99,.52,-.18);
     if(outer)bar(.81,1.25,.98,-.18);
-    const old=b.mode;b.mode='collide';body.flush(b,true,true);b.mode=old;
+    flushProxy(b,body);
     if(b.mode==='collide')return;
   }
   skin=true;
@@ -331,7 +338,11 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
       const y=course(j,rise-.12);
       p.push(at(stagger(j),1.253+foot(y)+.033*Math.sin(2*s+.71*y)+.037*Math.sin(3.5*y),y));
     }
-    p.push(at(t,1.157,rise),at(t,.91,rise-.02),at(t,.81,rise-.123));
+    // A rolled, weathered outer edge. Both detail levels share the same
+    // section at the joints between independently streamed spans.
+    const wear=.014*Math.sin(1.86*s);
+    p.push(at(t,1.224+wear,rise-.048),at(t,1.135+wear,rise),
+      at(t,.945+wear,rise-.007),at(t,.854+wear,rise-.046),at(t,.81,rise-.134));
     if(outer)p.push(at(t,.784,.021));
     const pavement=p.length-1;
     p.push(at(t,-.13,-.012+.012*Math.cos(s*3)),at(t,-.962,.014));
@@ -342,7 +353,7 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     }
     profiles.push(p);
     if(i)for(let j=1;j<p.length;j++) {
-      const mat=j===pavement+1||j===pavement+2?'slab':j>=rows&&j<pavement?'block':'curtain';
+      const mat=j===pavement+1||j===pavement+2?'slab':j>rows&&j<pavement?'limestone':'curtain';
       // Winding from outer foot up and over towards the town.
       const courseIndex=j<=rows?j:p.length-j;
       if(!depth && courseIndex>=2 && courseIndex<=4 && length/count>.29){
@@ -356,7 +367,7 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     // wall below the paving, including the edge of every upper doorway.
     if(!i || i===count){
       const inside=at(i?.97:.03,0,-.45);
-      if(outer)for(let j=rows;j<pavement;j++)mesh.tri('block',p[j],p[j+1],at(t,1.24,0),inside);
+      if(outer)for(let j=rows;j<pavement;j++)mesh.tri('limestone',p[j],p[j+1],at(t,1.24,0),inside);
       if(inner)for(let j=pavement+2;j<pavement+5;j++)mesh.tri('rubble',p[j],p[j+1],at(t,-1.25,0),inside);
     }
     last=p;
@@ -392,17 +403,59 @@ export function wallWalk(b:Builder,wall:WallPiece) {
     const y=walk.end.level+.052, h=y-fastTerrain(x,z)+1.34;
     const knee=new T.CylinderGeometry(r,r+.13,h,22).translate(x,y-.5*h,z);
     b.add(knee,'curtain',undefined,true,true,true);
-    const coping=new Acc();
+    const coping=new Acc(), proxy=new Acc();
     const point=(i:number,k:number,v:number)=>V(x+k*Math.cos(i*Math.PI/11),y+v,z+k*Math.sin(i*Math.PI/11));
     for(let i=0;i<22;i++) {
       const p=point(i+.5,r-.29,0);
       if(distPolyline(p.x,p.z,path)<1.38)continue;
       const row=(y:number)=>[point(i,r-.4,y),point(i+1,r-.4,y),point(i+1,r,y),point(i,r,y)];
-      coping.hexa('block',[...row(-.08),...row(.83+.12*Math.sin(i*2))]);
+      const corners=[...row(-.08),...row(.83+.12*Math.sin(i*2))];
+      if(b.mode!=='render') proxy.hexa('block',corners);
+      if(b.mode!=='collide') withStream(wall.seed+i,()=>coping.hexa('limestone',corners));
     }
-    coping.flush(b,true,true);
+    if(b.mode!=='render')flushProxy(b,proxy);
+    if(b.mode!=='collide')coping.flush(b,false,true);
   }
   b.absY=old;
+}
+
+// A rounded square with extra samples in the turns. The same 32 rays
+// carry the faces of the shaft, gallery, eaves and roof up to the ridge.
+function towerOutline(n:number):P2 {
+  const theta=(n-.36*Math.sin(n*Math.PI/2))*Math.PI/16+Math.PI/4;
+  const x=Math.cos(theta),z=Math.sin(theta);
+  const scale=(x**8+z**8)**(-1/8);
+  return [x*scale,z*scale];
+}
+
+// Stitch indexed rings to keep the light continuous across each shoulder.
+// Seal the deck and roof, including the exposed underside of the eaves.
+function towerSkin(rows:number, point:(i:number,t:number)=>T.Vector3, lid:'deck'|'peak'|'soffit') {
+  const v:number[]=[],ix:number[]=[];
+  for(let j=0;j<=rows;j++)for(let i=0;i<32;i++) {
+    const p=point(i,j/rows);
+    v.push(p.x,p.y,p.z);
+    if(j) {
+      const a=(j-1)*32+i, b=(j-1)*32+(i+1)%32;
+      ix.push(a,a+32,b+32,a,b+32,b);
+    }
+  }
+  const k=v.length/3;
+  const down=lid==='soffit';
+  // Split the horizontal plane from the side for a clean normal at the edge.
+  if(lid==='deck') v.push(...v.slice(-96));
+  if(down) v.push(...v.slice(0,96));
+  const end=lid==='peak'?k-32:k;
+  v.push(0,point(0,down?0:1).y,0);
+  for(let i=0;i<32;i++){
+    const a=end+i,b=end+(i+1)%32;
+    ix.push(end+32,down?a:b,down?b:a);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(v,3));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g;
 }
 
 // The tower is solid only up to the guard room. The inner and outer skins
@@ -421,39 +474,52 @@ export function watchRoom(b:Builder,t:TowerSpec,w:number,d:number) {
   // The Panaro carving is cut for a lightly battered drum. Keep the same
   // batter through the lower courses and bring the top to a level bed.
   const base=ground-2.1, height=level-base;
-  const plinth=round?new T.CylinderGeometry(r*1.016,r*1.069,height,28,4):new T.BoxGeometry(w,height,d,6,8,6);
-  plinth.rotateY(yaw).translate(cx,base+height*.5-.033,cz);
-  const p=plinth.attributes.position;
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getZ(i),y=p.getY(i);
-    const a=.035*Math.sin(x*1.6+z*1.25+y*.78);
-    const toe=.037*Math.min(1,Math.max(0,(ground+1.62-y)*.61));
-    p.setXYZ(i,x+a+(x-cx)*toe,y,z+.036*Math.cos(2.27*y+z+x)+(z-cz)*toe);
-  }
   if(b.mode!=='render') b.collide((round?new T.CylinderGeometry(r*1.016,r*1.069,height,24):new T.BoxGeometry(w,height,d)).rotateY(yaw).translate(cx,base+height*.5-.033,cz));
-  if(b.mode!=='collide') b.add(plinth,'curtain',undefined,false,true,true);
+  if(b.mode!=='collide'){
+    const plinth=round?new T.CylinderGeometry(r*1.016,r*1.069,height,28,4)
+      :towerSkin(DETAIL.mid?4:7,(i,t)=>{
+        const [x,z]=towerOutline(i);
+        return V(x*w*.5,(t-.5)*height,z*d*.5);
+      },'deck');
+    plinth.rotateY(yaw).translate(cx,base+height*.5-.033,cz);
+    const p=plinth.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i),y=p.getY(i);
+      const a=.035*Math.sin(x*1.6+z*1.25+y*.78);
+      const toe=.037*Math.min(1,Math.max(0,(ground+1.62-y)*.61));
+      p.setXYZ(i,x+a+(x-cx)*toe,y,z+.036*Math.cos(2.27*y+z+x)+(z-cz)*toe);
+    }
+    if(!round)plinth.computeVertexNormals();
+    b.add(plinth,'curtain',undefined,false,true,true);
+  }
   const galleryHeight=Math.max(3.1,t.h+ground-level-1.24);
-  const course=new Acc(), trim=new Acc();
-  const rim=(n:number,depth:number,y:number)=>{
+  const course=new Acc(), trim=new Acc(), proxy=new Acc();
+  const rim=(n:number,depth:number,y:number,render=true)=>{
     const theta=n*Math.PI*2/ring+(round?0:Math.PI*.25);
-    let x=Math.cos(theta),z=Math.sin(theta);
+    const x=Math.cos(theta),z=Math.sin(theta);
     const scale=round?1:Math.max(Math.abs(x),Math.abs(z));
     const swell=.04*Math.cos(5*theta+y)*Math.min(1,Math.abs(y));
+    if(render && !round) {
+      const [u,v]=towerOutline(n);
+      return f.p(u*(w/2-depth+swell),y,v*(d/2-depth+swell));
+    }
     return f.p(x*((round?r:w/2)-depth+swell)/scale,y,z*((round?r:d/2)-depth+swell)/scale);
   };
   const open=Array.from({length:ring},(_,i)=>{
     if(!t.gallery) return false;
     // Include the inside edge. Oblique jambs may project into the lane.
     return [i,i+.5,i+1].some(n=>[.04,.52].some(offset=>{
-      const p=rim(n,offset,0);
+      const p=rim(n,offset,0,false);
       return distPolyline(p.x,p.z,t.gallery!.path)<1.06;
     }));
   });
   withStream(t.seed,()=>{
     for(let i=0;i<ring;i++){
-      const segment=(a:Acc,mat:'rubble'|'block'|'brick'|'marble',y0:number,y1:number,out:number,inside:number)=>{
-        const row=(y:number)=>[rim(i,out,y),rim(i+1,out,y),rim(i+1,inside,y),rim(i,inside,y)];
-        a.hexa(mat,[...row(y0),...row(y1)],true,true);
+      const segment=(a:Acc,mat:'rubble'|'limestone'|'brick',y0:number,y1:number,out:number,inside:number)=>{
+        const row=(y:number,render:boolean)=>[rim(i,out,y,render),rim(i+1,out,y,render),rim(i+1,inside,y,render),rim(i,inside,y,render)];
+        // The walk clearance and the openings use their surveyed proxy.
+        if(a===course && b.mode!=='render')proxy.hexa(mat,[...row(y0,false),...row(y1,false)],true,true);
+        if(b.mode!=='collide')a.hexa(mat,[...row(y0,true),...row(y1,true)],true,true);
       };
       const left=open[(i+ring-1)%ring],right=open[(i+1)%ring];
       // Raised sills between the stronger corner piers. Soldiers can see
@@ -463,17 +529,17 @@ export function watchRoom(b:Builder,t:TowerSpec,w:number,d:number) {
         const tall=corner||left||right;
         const h=tall?galleryHeight-.34:1+.08*Math.sin(i*1.13);
         segment(course,'rubble',-.21,h,-.01,.49);
-        segment(trim,'block',h-.12,h+.065,-.075,.54);
+        segment(trim,'limestone',h-.12,h+.065,-.075,.54);
         if(tall) {
           segment(trim,'brick',1.85,2.03,-.055,.51);
-          segment(trim,'block',-.17,.24,-.08,.56);
+          segment(trim,'limestone',-.17,.24,-.08,.56);
         }
       }
       const crown=galleryHeight+(t.roof?0:.114*Math.sin(.73*i));
       segment(course,'rubble',galleryHeight-.47,crown,-.04,.52);
       segment(trim,'brick',crown-.12,crown+.084,-.107,.56);
       const projecting=round ? i%5>=2 : i%8>=2&&i%8<=5;
-      if(!open[i] && projecting && !left && !right) {
+      if(b.mode!=='collide' && !open[i] && projecting && !left && !right) {
         // Recess the high lights under a shallow brick relieving arch.
         const under=(k:number)=>{
           const t=round?(i%5-2+k)/3:(i%8-2+k)/4;
@@ -489,19 +555,30 @@ export function watchRoom(b:Builder,t:TowerSpec,w:number,d:number) {
       }
       if(!DETAIL.mid)for(let j=0;j<5;j++) {
         const y=-(1.27*j+.3);
-        segment(trim,j===0?'block':'brick',y-.12,y,-.114,.12);
+        segment(trim,j===0?'limestone':'brick',y-.12,y,-.114,.12);
       }
     }
     // A continuous coping and cover above the open gallery.
     if(t.roof && b.mode!=='collide'){
-      const cap=round?new T.ConeGeometry(r+.46,1.82,28):new T.ConeGeometry(Math.SQRT1_2,1.82,4,3).rotateY(Math.PI/4).scale(w+.9,1,d+.9);
+      const eave=(i:number)=>.054*Math.sin(Math.PI*i/8+cx);
+      const cap=round?new T.ConeGeometry(r+.46,1.82,28):towerSkin(2,(i,t)=>{
+        const [x,z]=towerOutline(i);
+        const fall=1-.985*t;
+        return V(x*(w*.5+.45)*fall,(t-.5)*1.82+fall*eave(i),z*(d*.5+.45)*fall);
+      },'peak');
       cap.rotateY(yaw).translate(cx,level+galleryHeight+.917,cz);
       b.add(cap,'roof',undefined,false,true,true);
-      const soffit=round?new T.CylinderGeometry(r+.39,r+.31,.17,28):new T.BoxGeometry(w+.72,.17,d+.72);
+      const soffit=round?new T.CylinderGeometry(r+.39,r+.31,.17,28):towerSkin(1,(i,t)=>{
+        const [x,z]=towerOutline(i);
+        return V(x*(w*.5+.31+.14*t),lerp(-.12,.007+eave(i),t),z*(d*.5+.31+.14*t));
+      },'soffit');
       b.add(soffit.rotateY(yaw).translate(cx,level+galleryHeight,cz),'brick',undefined,false,true,true);
     }
   });
-  course.flush(b,true,true);
-  if(b.mode!=='collide')trim.flush(b,false,true);
+  if(b.mode!=='render')flushProxy(b,proxy);
+  if(b.mode!=='collide'){
+    course.flush(b,false,true);
+    trim.flush(b,false,true);
+  }
   b.absY=old;
 }

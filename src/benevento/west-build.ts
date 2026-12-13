@@ -44,13 +44,23 @@ function footing(b:Builder,p:WestSite){
     }
   }
   let previous:Vector3[]|undefined;
-  const section=(u:number,v:number,ang:number,h:number)=>{
+  const section=(u:number,v:number,ang:number,h:number,last=false)=>{
     const out=(r:number,y:number)=>f.p(u+Math.sin(ang)*r,y,v-Math.cos(ang)*r);
     const thickness=.36+.024*Math.sin(p.seed+v*2+u);
     const top=Math.max(-.23,h+.059*Math.sin(u*3.5+v*2.1+p.seed)+.041*Math.sin(v*4-u*7));
     const q=[out(-thickness-.06,-.47),out(-thickness,top-.083)];
-    if(!mid&&!coll)q.push(out(-.234,top),out(.23,top-.018));
+    if(!mid&&!coll){
+      const inset=.101+.02*Math.sin(2*u-v+p.seed);
+      q.push(out(inset-thickness,top),out(thickness-inset,top-.018));
+    }
     q.push(out(thickness,top-.09),out(thickness+.06,-.47));
+    if(!coll&&(!previous||last)){
+      const inside=out(0,-.33);
+      const sign=previous?-1:1;
+      inside.x+=sign*Math.cos(ang)*.15;
+      inside.z+=sign*Math.sin(ang)*.15;
+      for(let j=1;j<q.length-1;j++)a.tri(m,q[0],q[j],q[j+1],inside);
+    }
     if(previous){
       const centre=out(0,(top-.47)*.5);
       for(let j=1;j<q.length;j++)a.quad(j===3?'rubble':m,previous[j-1],previous[j],q[j],q[j-1],centre);
@@ -63,7 +73,7 @@ function footing(b:Builder,p:WestSite){
     const steps=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/(coll?2:mid?1.1:.34)));
     for(let j=1;j<=steps;j++){
       const t=j/steps;
-      section(x+(X-x)*t,z+(Z-z)*t,ang+(A-ang)*t,h+(H-h)*t);
+      section(x+(X-x)*t,z+(Z-z)*t,ang+(A-ang)*t,h+(H-h)*t,i===paths.length-1 && j===steps);
     }
   }
   a.flush(b,true);
@@ -76,7 +86,7 @@ function footing(b:Builder,p:WestSite){
     const r=.072+.28*rand()**2, base=f.p(u,-.14,v), tip=f.p(u+.05,r*.48,v);
     const chip=Array.from({length:5},(_,j)=>f.p(u+Math.cos(i+j*1.2566)*r,.021+rand()*r*.31,v+Math.sin(i+j*1.2566)*r*.68));
     for(let j=0;j<5;j++){
-      const k=(j+1)%5, mat=i%3?'roof':'marble';
+      const k=(j+1)%5, mat=i%3?'clay':'limestone';
       a.tri(mat,chip[j],chip[k],tip,base);
       a.quad(mat,chip[j],chip[k],chip[k].clone().setY(-.24),chip[j].clone().setY(-.24),base);
     }

@@ -253,7 +253,7 @@ export const WELLS: { x: number; z: number; rIn: number; rOut: number }[] = [];
  * 3 m down to black water, capped with a ring of irregular stones.
  * The ground must be pierced at (x, z) — see WELLS.
  */
-export function wellHead(b: Builder, m: MatName, x: number, y: number, z: number, rOut: number, h: number, cap: MatName = 'stone') {
+export function wellHead(b: Builder, m: MatName, x: number, y: number, z: number, rOut: number, h: number, cap: MatName = 'limestone') {
   const rIn = rOut - 0.4;
   if (b.mode === 'collide') { b.geo(m, new THREE.CylinderGeometry(rOut, rOut, h, 10, 1, true).translate(0, h / 2, 0), x, y, z, 0, true, 0, 0, true); return; }
   const shaft = 3.0;
@@ -295,7 +295,7 @@ export function archRings(b: Builder, m: MatName, x: number, y: number, z: numbe
     const f = new Frame(o, sd > 0 ? X.clone() : X.clone().negate(), new THREE.Vector3(0, 1, 0), Z.clone().multiplyScalar(sd));
     voussoirs(acc, m, f, 0, spring, openW / 2, openW / 2 + ring, -0.12, 0.025, 0, Math.PI, blk);
     // Imposts where the arch springs.
-    for (const side of [-1, 1]) kbox(acc, m === 'brick' ? 'stone' : m, f, side * (openW / 2 + 0.12), spring - 0.08, -0.05, 0.22, 0.08, 0.08, 0.01);
+    for (const side of [-1, 1]) kbox(acc, m === 'brick' ? 'limestone' : m, f, side * (openW / 2 + 0.12), spring - 0.08, -0.05, 0.22, 0.08, 0.08, 0.01);
   }
   acc.flush(b);
 }

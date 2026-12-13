@@ -46,7 +46,7 @@ export function clerestory(b: Builder, x: number, z: number, length: number, lig
       strip(a,c,9.2,10.28);
       cap(a,10.28,c,10.28,1);
     }
-    b.geo('slab',new THREE.BoxGeometry(.91,.115,2*r+.22),x,sill-.02,centre,0,false,.027*Math.cos(i));
+    b.box('limestone',.91,.115,2*r+.22,x,sill-.02-.115/2,centre,0,false,.027*Math.cos(i));
   }
   for(const sign of [-1,1]){
     const u=length*.5*sign;

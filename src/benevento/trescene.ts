@@ -128,7 +128,7 @@ export function pontile(b: Builder, p: (typeof passages)[number]) {
       const x = (lo + hi) / 2,
         y = floor + sag(x);
       for (const k of [1, 2])
-        a.quad('stone', pt(lo, k), pt(hi, k), pt(hi, k, 0.3), pt(lo, k, 0.3), pt(x, k === 1 ? 0 : 3, 0.17));
+        a.quad('limestone', pt(lo, k), pt(hi, k), pt(hi, k, 0.3), pt(lo, k, 0.3), pt(x, k === 1 ? 0 : 3, 0.17));
       for (const u of [lo, hi])
         a.quad(face, pt(u, 1), pt(u, 2), pt(u, 2, 0.3), pt(u, 1, 0.3), pt(u + Math.sign(u - x) * 0.23, 2, 0.1));
       const lit = x < 0.5;

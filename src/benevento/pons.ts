@@ -93,12 +93,17 @@ function bossed(acc: Acc, m: MatName, c: THREE.Vector3[], nrm: THREE.Vector3, bo
   for (const p of c) ctr.add(p);
   ctr.multiplyScalar(0.25);
   const inside = ctr.clone().addScaledVector(nrm, -1);
-  const mg = R(0.06, 0.1);
+  const mg = R(.055, .105);
   // Keep the centre and drafted edge inside the stone, even for thin
   // closing courses over the haunch. A fixed inset folded small faces.
   const depth = Math.min(boss, .24 * Math.min(c[0].distanceTo(c[1]), c[1].distanceTo(c[2])));
-  const I = c.map((p) => p.clone().lerp(ctr, Math.min(.43, mg * 1.4 / p.distanceTo(ctr)))
-    .addScaledVector(nrm, depth * R(.24, .54)));
+  // Slightly erode each corner of the dressed margin. Leave the broad
+  // centre nearly level so that grazing light reads stone, not a pyramid.
+  const I = c.map((p) => {
+    const wear = rand();
+    return p.clone().lerp(ctr, Math.min(.43, mg * (1.08 + wear) / p.distanceTo(ctr)))
+      .addScaledVector(nrm, depth * (.63 + wear * .22));
+  });
   const C = ctr.clone().lerp(c[0], R(-.12, .12)).lerp(c[1], R(-.1, .1)).addScaledVector(nrm, depth);
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
@@ -173,6 +178,29 @@ function holeEdge(holes: (y: number) => { a: number; b: number }[], y: number, h
   return best ? best[side] : mid;
 }
 
+/** Weathered cap of a triangular cutwater. The foot follows the actual
+ * sides of the pier. Only the crown softens and rolls over towards the
+ * river. The back buries into the wall, leaving no hidden base or back. */
+export function cutwaterCap(acc: Acc, point: (x: number, out: number, up: number) => THREE.Vector3,
+    radius: number, height: number, lean: number) {
+  const section = (t: number) => {
+    const width = radius * (1 - Math.abs(t));
+    const h = height * (1 - t) * (1 + .21 * t);
+    return [[-1,-.032],[-.93,.19],[-.35,.855],[lean,1],[.28,.912],[.91,.215],[1,-.032]]
+      .map(([x,y]) => point(x * width, t * radius, h * y));
+  };
+  let prev = section(-.04);
+  const inside = point(0, radius * .18, -height * .35);
+  for (const t of [0, .16, .51, .84]) {
+    const row = section(t);
+    for (let i = 1; i < row.length; i++)
+      acc.quad('limestone', prev[i-1], prev[i], row[i], row[i-1], inside);
+    prev = row;
+  }
+  const tip = point(0, radius, 0);
+  for (let i = 1; i < prev.length; i++) acc.tri('limestone', prev[i-1], prev[i], tip, inside);
+}
+
 // ---------------------------------------------------------------- the bridge
 export function ponsLeprosus(b: Builder) {
   rand = rng(1712);
@@ -201,7 +229,7 @@ export function ponsLeprosus(b: Builder) {
   for (const side of [1, -1]) {
     const o = xz(RAMP_NE, side * HW), nr: P2 = [N[0] * side, N[1] * side];
     const len = WALL_SW - RAMP_NE;
-    face(acc, 'block', o, D, nr, len, YF, (u) => top(u + RAMP_NE), (y) => {
+    face(acc, 'limestone', o, D, nr, len, YF, (u) => top(u + RAMP_NE), (y) => {
       const hs = holes(y);
       // Upstream, the cutwaters hide the piers' faces below the cornice.
       if (side > 0 && y < YS) for (let i = 0; i < 4; i++) hs.push({ a: arcCentre(i) + RAD - RAMP_NE, b: arcCentre(i) + RAD + PIER - RAMP_NE });
@@ -228,12 +256,12 @@ export function ponsLeprosus(b: Builder) {
       const nr: P2 = dir < 0 ? D : [-D[0], -D[1]];
       const U: P2 = [N[0] * -dir, N[1] * -dir];
       const o = xz(s, dir * HW);
-      face(acc, 'block', o, U, nr, 2 * HW, YF, () => YS, () => [], (u) => gr(s, dir * HW - dir * u));
+      face(acc, 'limestone', o, U, nr, 2 * HW, YF, () => YS, () => [], (u) => gr(s, dir * HW - dir * u));
       // The impost band the arches spring from, standing out into the opening (it carried the centring).
       for (let w0 = -HW; w0 < HW - 0.01; ) {
         const w1 = Math.min(HW, w0 + R(1.2, 2.0));
         const sIn = s + (dir < 0 ? 1 : -1) * BAND;
-        acc.hexa('block', [at(s, w0, YS), at(s, w1, YS), at(sIn, w1, YS), at(sIn, w0, YS),
+        acc.hexa('limestone', [at(s, w0, YS), at(s, w1, YS), at(sIn, w1, YS), at(sIn, w0, YS),
           at(s, w0, YS + CORN), at(s, w1, YS + CORN), at(sIn, w1, YS + CORN), at(sIn, w0, YS + CORN)]);
         w0 = w1;
       }
@@ -245,7 +273,7 @@ export function ponsLeprosus(b: Builder) {
     for (let s = s0; s < s1 - 0.01; ) {
       const e = Math.min(s1, s + R(1.3, 2.2));
       const y0 = YS, y1 = YS + CORN, wo = side * (HW + BAND);
-      acc.hexa('block', [at(s, side * HW, y0), at(e, side * HW, y0), at(e, wo, y0), at(s, wo, y0),
+      acc.hexa('limestone', [at(s, side * HW, y0), at(e, side * HW, y0), at(e, wo, y0), at(s, wo, y0),
         at(s, side * HW, y1), at(e, side * HW, y1), at(e, wo, y1), at(s, wo, y1)]);
       s = e;
     }
@@ -275,7 +303,7 @@ export function ponsLeprosus(b: Builder) {
         if (last) {
           const inside = pt(RAD + RING / 2, HW - .33);
           for (let a = 1; a < row.length; a++)
-            acc.quad(brick ? 'brick' : 'block', last[a-1], last[a], row[a], row[a-1], inside);
+            acc.quad(brick ? 'brick' : 'limestone', last[a-1], last[a], row[a], row[a-1], inside);
         }
         last = row;
       };
@@ -294,7 +322,7 @@ export function ponsLeprosus(b: Builder) {
       for (let j = 1; j < ws.length; j++) {
         const am = (k + .5) * Math.PI / n;
         const nr = v3(-Math.cos(am) * D[0], -Math.sin(am), -Math.cos(am) * D[1]);
-        bossed(acc, 'block', [q(k, RAD, ws[j-1]), q(k, RAD, ws[j]),
+        bossed(acc, 'limestone', [q(k, RAD, ws[j-1]), q(k, RAD, ws[j]),
           q(k+1, RAD, ws[j]), q(k+1, RAD, ws[j-1])], nr, R(.015, .046));
       }
     }
@@ -312,11 +340,9 @@ export function ponsLeprosus(b: Builder) {
       const mid = P(pm, HW + 0.8);
       let nr: P2 = [-U[1], U[0]];
       if ((o[0] + U[0] * len / 2 - mid[0]) * nr[0] + (o[1] + U[1] * len / 2 - mid[1]) * nr[1] < 0) nr = [-nr[0], -nr[1]];
-      face(acc, 'block', o, U, nr, len, YF, () => ct, () => [], (u) => fastTerrain(o[0] + U[0] * u, o[1] + U[1] * u));
+      face(acc, 'limestone', o, U, nr, len, YF, () => ct, () => [], (u) => fastTerrain(o[0] + U[0] * u, o[1] + U[1] * u));
     }
-    const capTop = at(pm, HW, ct + 1.5);
-    acc.tri('block', at(p0, HW, ct), at(pm, tip, ct), capTop, at(pm, HW, ct - 3));
-    acc.tri('block', at(pm, tip, ct), at(p1, HW, ct), capTop, at(pm, HW, ct - 3));
+    cutwaterCap(acc, (x, out, up) => at(pm + x, HW + out, ct + up), CUT, 1.47, .06 * Math.sin(pm));
   }
   // The platea: a footing of tuff blocks round the piers, showing at low water.
   for (let i = 0; i < 4; i++) {
@@ -336,12 +362,15 @@ export function ponsLeprosus(b: Builder) {
     // the gaps left by robbed stones. The old bed stopped 40 cm short.
     for (const side of [-1, 1]) if (s < WALL_SW) {
       const edge = (u: number, w: number) => at(u, side * w, top(u) + .023);
-      acc.quad('block', edge(s, HW-.55), edge(e, HW-.55), edge(e, HW+.035), edge(s, HW+.035), at(s, 0, 0));
+      acc.quad('limestone', edge(s, HW-.55), edge(e, HW-.55), edge(e, HW+.035), edge(s, HW+.035), at(s, 0, 0));
     }
     acc.quad('ground', at(s, -HW + 0.4, deck(s) - 0.1), at(e, -HW + 0.4, deck(e) - 0.1), at(e, HW - 0.4, deck(e) - 0.1), at(s, HW - 0.4, deck(s) - 0.1), below);
     s = e;
   }
-  // Basoli in rows across the road; on the ramps many have been taken.
+  // These basoli are individual stones. Use plain dark grain, since the
+  // slab texture would draw a second pavement across their bevels.
+  const chip = rng(1889);
+  const inset = () => .026 + .068 * chip() ** 2;
   for (let s = RAMP_NE + 0.4; s < RAMP_SW - 0.6; ) {
     const e = s + R(0.55, 0.85);
     const onBridge = s > S0 - 6 && s < S1 + 6;
@@ -353,11 +382,12 @@ export function ponsLeprosus(b: Builder) {
       const g = 0.015;
       const s0 = s + g + R(-0.04, 0.04), s1 = e - g + R(-0.04, 0.04), w0 = ws[j] + g, w1 = ws[j + 1] - g;
       const y0 = deck(s0) + R(-0.02, 0.015), y1 = deck(s1) + R(-0.02, 0.015);
-      const t = [at(s0 + 0.04, w0 + 0.04, y0), at(s0 + 0.04, w1 - 0.04, y0 + R(-0.01, 0.01)), at(s1 - 0.04, w1 - 0.04, y1), at(s1 - 0.04, w0 + 0.04, y1 + R(-0.01, 0.01))];
+      const t = [at(s0 + inset(), w0 + inset(), y0), at(s0 + inset(), w1 - inset(), y0 + R(-.01, .01)),
+        at(s1 - inset(), w1 - inset(), y1), at(s1 - inset(), w0 + inset(), y1 + R(-.01, .01))];
       const lo = [at(s0, w0, y0 - 0.09), at(s0, w1, y0 - 0.09), at(s1, w1, y1 - 0.09), at(s1, w0, y1 - 0.09)];
       const ins = at((s0 + s1) / 2, (w0 + w1) / 2, (y0 + y1) / 2 - 1);
-      acc.quad('slab', t[0], t[1], t[2], t[3], ins);
-      for (let q = 0; q < 4; q++) acc.quad('slab', lo[q], lo[(q + 1) % 4], t[(q + 1) % 4], t[q], ins);
+      acc.quad('block', t[0], t[1], t[2], t[3], ins);
+      for (let q = 0; q < 4; q++) acc.quad('block', lo[q], lo[(q + 1) % 4], t[(q + 1) % 4], t[q], ins);
     }
     s = e;
   }
@@ -381,11 +411,11 @@ export function ponsLeprosus(b: Builder) {
         if (previous) {
           const inside = p(centre, -.12);
           for (let j = 1; j < row.length; j++)
-            acc.quad('block', previous[j-1], previous[j], row[j], row[j-1], inside);
+            acc.quad('limestone', previous[j-1], previous[j], row[j], row[j-1], inside);
         }
         if (s === start || s === end) {
           const inside = at(s + (s === start ? .5 : -.5), side * centre, y);
-          for (let j = 1; j + 1 < row.length; j++) acc.tri('block', row[0], row[j], row[j+1], inside);
+          for (let j = 1; j + 1 < row.length; j++) acc.tri('limestone', row[0], row[j], row[j+1], inside);
         }
         previous = row;
       };
@@ -396,6 +426,7 @@ export function ponsLeprosus(b: Builder) {
         const next = kerb ? R(.168, .208) : rand() < .21 ? R(.23, .63) : R(.78, .995);
         profile(s, Math.min(h, next) - .03, .038);
         profile(s + R(.075, .16), next - R(.012, .044), .001);
+        if (!kerb) profile((s + e) / 2, next + .019 * Math.sin(s) + .012, -.008);
         profile(e - R(.11, .24), next + R(-.024, .014), R(-.014, .019));
         h = next;
         s = e;

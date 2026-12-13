@@ -21,7 +21,6 @@ export function gateSkin(g: GateSpec, far: boolean, quad: Quad) {
   const f = Frame.facade(g.x, g.z, g.dx, g.dz, -g.dz, g.dx);
   const phase = g.seed % 31;
   const fine = !far && !DETAIL.mid;
-  const dressed = g.main ? 'bigstone' : 'block';
   let last: THREE.Vector3[] = [];
   function section(t: number, joint: boolean) {
     // Parameters below zero and above one run down the two jambs.
@@ -38,18 +37,26 @@ export function gateSkin(g: GateSpec, far: boolean, quad: Quad) {
     const proud = joint ? .01 : .087 + .024*Math.cos(phase+t*18);
     const face = (side:number) => {
       if (far) return [at(0,side*1.5), at(1,side*1.5)];
-      const pts = [at(0,side*1.38), at(.063/span,side*(1.5+proud)),
-        at((width-.04)/span,side*(1.5+proud)),at(width/span,side*1.5)];
-      const n = fine ? 4 : 2;
-      for(let i=1;i<=n;i++) pts.push(at(THREE.MathUtils.lerp(width/span,1,i/n), side*1.5));
+      // The intrados turns into the face of each voussoir on a worn
+      // radius. Keep the face itself single stone, including the jambs.
+      const front=1.5+proud;
+      const wear=.104+.021*Math.sin(phase+23*t+side);
+      const pts = [at(0,side*(front-wear)),at(.28*wear/span,side*(front-.29*wear)),
+        at(wear/span,side*front),at((width-.051)/span,side*front),at(width/span,side*1.5)];
+      const n = fine ? 3 : 2;
+      for(let i=1;i<=n;i++) {
+        const fraction=i/n;
+        const bow=.048*Math.sin(Math.PI*fraction)*Math.cos(phase+5*t+side);
+        pts.push(at(THREE.MathUtils.lerp(width/span,1,fraction), side*(1.5+bow)));
+      }
       return pts;
     };
     const front = face(1), back = face(-1);
     const row = [...front, ...back.reverse()];
     if (last.length) for (let i=0; i<row.length; i++) {
       const k = (i+1)%row.length;
-      const rim = !far && (i<3 || i>=row.length-4);
-      quad(rim ? dressed : 'curtain',last[i],row[i],row[k],last[k]);
+      const rim = !far && (i<4 || i>=row.length-5);
+      quad(rim ? 'limestone' : 'curtain',last[i],row[i],row[k],last[k]);
     }
     last = row;
   }

@@ -100,7 +100,7 @@ function finish(a: Acc, f: IFrame, frame: Frame, r: () => number) {
       if (j < 3 || r() > 0.15 * j) {
         const y = 0.079 + r() * 0.01;
         const v = [p(u, y, w + 0.02), p(u + width - 0.01, y, w), p(u + width - 0.03, y, w + 0.307), p(u + 0.01, y, w + 0.312)];
-        const mat = r() < 0.28 ? 'brick' : 'slab';
+        const mat = r() < 0.28 ? 'clay' : 'limestone';
         a.quad(mat, v[0], v[1], v[2], v[3], down);
         for (let k = 0; k < 4; k++) {
           const l = (k + 1) % 4;
@@ -390,7 +390,7 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
   function hearth(x: number, z: number) {
     const h = 0.094;
     piece(
-      'stone',
+      'limestone',
       turn(
         [
           [0, 0],
@@ -956,7 +956,7 @@ export function sanctuary(b:Builder,x:number,z:number,altarX:number,altarZ:numbe
   // Bridge the seam beneath the curved rear wall, even over uneven fill.
   for(let i=0;i<12;i++){
     const angle=pi*.5+(i+.5)*pi/12+.08;
-    b.box('bigstone',1.18,1.57,1.24,altarX+Math.sin(angle)*3.48,-1.12,z+Math.cos(angle)*3.48,angle,false);
+    b.box('limestone',1.18,1.57,1.24,altarX+Math.sin(angle)*3.48,-1.12,z+Math.cos(angle)*3.48,angle,false);
   }
   b.box('marble',1.84,.11,1.12,altarX,.648,altarZ,.043,false);
   const foot=turn([[0,0],[.122,0],[.127,.017],[.104,.031],[.042,.056],[.036,.11],[.058,.131],[.029,.158],[.036,.19],[.097,.205],[.134,.266],[.139,.342],[.128,.344],[.119,.27],[.066,.217],[0,.212]],24);

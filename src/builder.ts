@@ -9,10 +9,16 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
  */
 function wornBox(w: number, h: number, d: number, r: number, L: number) {
   const lines = (s: number) => {
-    const half = s / 2, a = [-half, -half + r * 0.35, -half + r];
+    const half = s / 2, a = [-half];
+    // Two arc segments suffice on narrow lips. Keep the tangent points
+    // and welded corner normals, even on the smallest coping stones.
+    if (r >= .04) a.push(-half + r * .35);
+    a.push(-half + r);
     const n = Math.max(1, Math.ceil((s - 2 * r) / L));
     for (let i = 1; i < n; i++) a.push(-half + r + ((s - 2 * r) * i) / n);
-    a.push(half - r, half - r * 0.35, half);
+    a.push(half - r);
+    if (r >= .04) a.push(half - r * .35);
+    a.push(half);
     return a;
   };
   const X = lines(w), Y = lines(h), Z = lines(d);
@@ -63,7 +69,7 @@ export const DETAIL = { mid: false };
 /** Masonry never has knife edges: these materials get rounded, weathered arrises. */
 /** Materials whose pieces are thin cards, seen from both sides. */
 const THIN: Partial<Record<MatName, true>> = { leaf: true };
-const WORN: Partial<Record<MatName, number>> = { stone: 1, block: 1, bigstone: 1.3, rubble: 1.2, curtain: 1.2, brick: 0.8, marble: 0.9, slab: 0.7, plaster: 1.1, rock: 1.4, ground: 1.4, clay: 0.6 };
+const WORN: Partial<Record<MatName, number>> = { stone: 1, block: 1, limestone: 1.06, bigstone: 1.3, rubble: 1.2, curtain: 1.2, brick: 0.8, marble: 0.9, slab: 0.7, plaster: 1.1, rock: 1.4, ground: 1.4, clay: 0.6 };
 import { mat, MAT, SMALL, type MatName } from './materials';
 import { sortByCluster, newClusters, addClustered, type Clusters } from './clusters';
 import type { PoolEntry } from './benevento/pool';

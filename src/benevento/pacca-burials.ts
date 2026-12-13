@@ -58,7 +58,7 @@ function stair(a: Acc) {
     for (const dx of [-.57,-.24,.08,.38,.68,1]) {
       const next = cut(dx);
       for (let j = 1; j < next.length; j++)
-        a.quad(i===5 || i===19 ? 'slab':'block',last[j-1],last[j],next[j],next[j-1],V(C.stairX,y-.13,z+.12));
+        a.quad(i===5 || i===19 ? 'limestone':'block',last[j-1],last[j],next[j],next[j-1],V(C.stairX,y-.13,z+.12));
       last = next;
     }
   }
@@ -175,7 +175,7 @@ function cists(b: Builder) {
   // An incomplete run of paving, with the compacted soil showing between slabs.
   for (let i=0;i<9;i++) for (let j=0;j<3;j++) {
     if ((i===2 && j!==0) || (i===6 && j===1)) continue;
-    flag(a,'slab',room,-1.63+i*.944+(j%2)*.32,1.26+j*.765,R(.856,.939),R(.702,.754),R(.012,.032),.106);
+    flag(a,'limestone',room,-1.63+i*.944+(j%2)*.32,1.26+j*.765,R(.856,.939),R(.702,.754),R(.012,.032),.106);
   }
   for (let i=0;i<118;i++) {
     const x=R(.92,6.47), z=i%3 ? R(-2.28,-1.86) : R(.51,.88);

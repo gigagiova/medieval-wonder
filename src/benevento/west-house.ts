@@ -90,6 +90,19 @@ export function theatreHouse(b:Builder, p:WestSite) {
     const bevel = !mid && !collision;
     const light = windowWall && opening && !collision;
     const hasOpening = (u:Section) => light && u.z===0 && Math.abs(u.x-eye)<throat+.0001;
+    // Keep the full wall breadth until the last handspan of the run.
+    // The toes of exposed breaks are wider than their eroded crowns.
+    if(bevel) for(const sign of [1,-1]){
+      const i=sign===1?0:path.length-1;
+      const a=path[i], b=path[i+sign];
+      const d=Math.hypot(b.x-a.x,b.z-a.z);
+      if(d<.25)continue;
+      const t=.159/d;
+      path.splice(sign===1?1:i,0,{
+        x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,
+        h:a.h+(b.h-a.h)*t,angle:a.angle,
+      });
+    }
     function slice(k:Section,i:number) {
       const {x,z,h,angle} = k, u = Math.cos(angle), v = Math.sin(angle);
       const t = x+z*1.27+phase;
@@ -99,7 +112,10 @@ export function theatreHouse(b:Builder, p:WestSite) {
       const q = (y:number,d:number,dx=0) => f.p(x+v*d+u*dx,y,z-u*d+v*dx);
       const at = (y:number,w:number,retreat=0) => {
         const drift = collision?0:.025*ripple;
-        return [q(y,w+drift,bite*retreat),q(y,-w+drift,bite*retreat)];
+        const wear = bevel && bite ? .114+.015*rip+.011*Math.sin(y*2.7+t) : 0;
+        const d = w-wear*(y===top?.58:1);
+        const back = bite*retreat*(bevel?.54:1);
+        return [q(y,d+drift,back),q(y,-d+drift,back)];
       };
       const rows = [at(-.48,.343)];
       const width = .294+.022*ripple;
@@ -112,8 +128,8 @@ export function theatreHouse(b:Builder, p:WestSite) {
         // exposes more of the brickwork as it follows a robbed-out section.
         rows.push(at(.21+top*(.16+.05*rip),width+.012));
       }
-      if (bevel) rows.push(at(top-.12,width,.046));
-      rows.push(at(top,bevel ? width-.112 : width,.153));
+      if (bevel) rows.push(at(top-.122-.021*ripple,width,.046));
+      rows.push(at(top,bevel ? width-.112-.014*ripple : width,.153));
       return {rows,centre:q(top*.47,0)};
     }
     type Slice = ReturnType<typeof slice>;
@@ -194,7 +210,7 @@ export function theatreHouse(b:Builder, p:WestSite) {
         x+Math.cos(j*1.257+phase)*size,-.198,z+Math.sin(j*1.257+phase)*size*.76));
       const core=f.p(x,height,z), inside=f.p(x,-.14,z);
       const broken=edge.map(v=>v.clone().lerp(core,R(.27,.49)).setY(height*R(.61,1)));
-      const stone=i%3===0?'roof':m;
+      const stone=i%3===0?'clay':'limestone';
       for(let j=0;j<5;j++)a.quad(stone,edge[j],edge[(j+1)%5],broken[(j+1)%5],broken[j],inside);
       for(let j=1;j<4;j++)a.tri(stone,broken[0],broken[j],broken[j+1],inside);
     }
@@ -290,7 +306,7 @@ export function repairedBay(b:Builder,a:Acc,p:WestSite,f:Frame,r:()=>number,
     for(let i=0;i<12;i++){
       const top=R(.12,.214);
       a.tri('charcoal',f.p(x,.105,z),ring(i+1,.48,.06),ring(i,.48,.06),f.p(x,-.1,z));
-      a.hexa(i%3?'brick':'rubble',[-.145,top].flatMap(y=>[
+      a.hexa(i%3?'clay':'limestone',[-.145,top].flatMap(y=>[
         ring(i,.43,y),ring(i,.62,y),ring(i+.91,.61,y),ring(i+.91,.41,y)]),false,true);
     }
   }

@@ -51,8 +51,8 @@ export function obelisks(b:Builder) {
   const pedestals=new Acc();
   for(const side of [-1,1]){
     const x=-19+side*3.24,z=-7.38+.06*side,base=-.84;
-    plinth(pedestals,x,z,[[-2.69,.79,'block'],[-1.82,.76,'block'],[-1.72,.74,'slab'],
-      [-1.63,.66,'block'],[-1.56,.52,'carvedMarble'],[-1.18,.48,'block'],[-1.12,.56,'slab'],
+    plinth(pedestals,x,z,[[-2.69,.79,'block'],[-1.82,.76,'block'],[-1.72,.74,'limestone'],
+      [-1.63,.66,'block'],[-1.56,.52,'carvedMarble'],[-1.18,.48,'block'],[-1.12,.56,'limestone'],
       [-1.03,.62,'carvedMarble'],[-.97,.61,'block'],[base,.54,'block']]);
     const positions:number[]=[],uv:number[]=[];
     // Each long face receives its own column of signs. Between faces the
@@ -149,13 +149,13 @@ export function sanctum(b:Builder) {
   const seats=new Acc();
   for(const {id,x,z,y} of SCULPTURE){
     if(id==='isis'){
-      plinth(seats,x,z,[[1.06,1.39,'slab'],[1.34,1.33,'slab'],[1.43,1.16,'carvedMarble'],
-        [1.55,1.07,'granite'],[1.99,.98,'granite'],[2.09,1.18,'carvedMarble'],[y,1.21,'slab']],.83);
+      plinth(seats,x,z,[[1.06,1.39,'limestone'],[1.34,1.33,'limestone'],[1.43,1.16,'carvedMarble'],
+        [1.55,1.07,'granite'],[1.99,.98,'granite'],[2.09,1.18,'carvedMarble'],[y,1.21,'limestone']],.83);
       ledgeLamp(b,x-.77,y-.004,z+.76,.15);
     }else{
       const r=id==='sphinx'?.545:.69;
-      plinth(seats,x,z,[[1.05,r+.09,'slab'],[1.32,r+.05,'block'],[1.41,r-.047,'block'],
-        [y-.06,r+.02,'carvedMarble'],[y,r,'slab']],id==='sphinx'?2.08:1.02);
+      plinth(seats,x,z,[[1.05,r+.09,'limestone'],[1.32,r+.05,'block'],[1.41,r-.047,'block'],
+        [y-.06,r+.02,'carvedMarble'],[y,r,'limestone']],id==='sphinx'?2.08:1.02);
     }
   }
   seats.flush(b,true,true);

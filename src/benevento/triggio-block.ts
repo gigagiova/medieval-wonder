@@ -48,15 +48,20 @@ export function courtRow(b: Builder, p: WestSite) {
     // Cut an actual splayed opening in the thick rear wall of a reused
     // room. Keep the sill, reveals and lintel on the same cross-sections.
     const window = plaster && !coll && !mid;
-    const n = coll ? 1 : Math.max(window ? 8 : mid ? 2 : 4, Math.ceil(len / (mid ? 4 : 0.83)));
-    const tAt = (i: number) =>
-      !window
-        ? i / n
-        : i <= 3
-          ? (i * 0.55) / len
-          : i <= 5
-            ? (1.65 + (i - 3) * 0.44) / len
-            : (2.53 + ((i - 5) * (len - 2.53)) / (n - 5)) / len;
+    // Reserve a short station for each exposed jamb. The outer skins
+    // turn in toward the scar on the same sweep, with no applied trim.
+    const roll = !mid && !coll && !window && len > 0.75;
+    const start = roll && cap0 ? 1 : 0, stop = roll && cap1 ? 1 : 0;
+    const spans = coll ? 1 : Math.max(window ? 8 : mid ? 2 : 3, Math.ceil(len / (mid ? 4 : 0.94)));
+    const n = spans + start + stop;
+    const reach = roll ? 0.125 / len : 0;
+    const tAt = (i: number) => {
+      if (i === 0 || i === n) return i / n;
+      if (!window) return start * reach + ((i - start) / spans) * (1 - (start + stop) * reach);
+      if (i <= 3) return (i * 0.55) / len;
+      if (i <= 5) return (1.65 + (i - 3) * 0.44) / len;
+      return (2.53 + ((i - 5) * (len - 2.53)) / (n - 5)) / len;
+    };
     const phi = turn + x * 1.16 + z * 0.76;
     const section = (i: number) => {
       const t = tAt(i),
@@ -73,18 +78,30 @@ export function courtRow(b: Builder, p: WestSite) {
       const lean = coll ? 0 : 0.072 * midspan * Math.sin(u * 0.82);
       const w = coll ? 0.3 : 0.306 + 0.028 * Math.sin(3.1 * u);
       const tip = i === 0 && cap0 ? 1 : i === n && cap1 ? -1 : 0;
-      const point = (y: number, r: number, back = 0) =>
-        f.p(
-          x + t * (X - x) + dz * (r + lean) + tip * dx * back,
+      const scar = roll && tip ? 0.116 + 0.015 * Math.sin(u) : 0;
+      // Carry the crown's retreat through its shoulder so the two
+      // stations cannot turn back through each other on a low stub.
+      const shoulder = i === 1 && start ? 1 : i === n - 1 && stop ? -1 : 0;
+      const point = (y: number, r: number, back = 0) => {
+        const shift = (tip || shoulder) * back;
+        return f.p(
+          x + t * (X - x) + dz * (r + lean) + dx * shift,
           y,
-          z + t * (Z - z) - dx * (r + lean) + tip * dz * back,
+          z + t * (Z - z) - dx * (r + lean) + dz * shift,
         );
-      const base = Math.min((top - 0.106) * 0.77, 0.37 + 0.08 * Math.sin(u));
+      };
+      const wear = 0.121 + 0.026 * Math.cos(u * 2.8);
+      const base = Math.min((top - wear) * 0.77, 0.37 + 0.08 * Math.sin(u));
       const row = (y: number, width: number, back = 0) => [point(y, -width, back), point(y, width, back)];
       const rows =
         mid || coll
           ? [row(-0.52, w + 0.03), row(top, w, 0.07)]
-          : [row(-0.49, w + 0.06), row(base, w + 0.04), row(top - 0.106, w, 0.047), row(top, w - 0.092, 0.157)];
+          : [
+              row(-0.49, w + 0.06 - scar),
+              row(base, w + 0.04 - scar, 0.012),
+              row(top - wear, w - scar, 0.047),
+              row(top, w - wear * 0.91 - scar * 0.62, 0.157),
+            ];
       if (window) {
         const flare = i === 3 ? -0.072 : i === 5 ? 0.072 : 0;
         const sill = 1.21 + 0.024 * Math.cos(u),
@@ -102,7 +119,10 @@ export function courtRow(b: Builder, p: WestSite) {
     let prev = section(0);
     const cap = (q: typeof prev, inside: typeof prev.inside) => {
       for (let j = 1; j < q.rows.length; j++)
-        a.quad(mat, q.rows[j - 1][0], q.rows[j - 1][1], q.rows[j][1], q.rows[j][0], inside);
+        a.quad(
+          mid || coll ? mat : j === 1 ? 'bigstone' : j === q.rows.length - 1 ? 'rubble' : mat,
+          q.rows[j - 1][0], q.rows[j - 1][1], q.rows[j][1], q.rows[j][0], inside,
+        );
     };
     for (let i = 1; i <= n; i++) {
       const q = section(i),
@@ -113,7 +133,12 @@ export function courtRow(b: Builder, p: WestSite) {
           if (window && j === 3 && (i === 4 || i === 5)) continue;
           const finish =
             last === 1 ? mat : j === 1 ? 'bigstone' : j === last ? 'rubble' : plaster && k === 0 ? 'plaster' : mat;
-          a.quad(finish, prev.rows[j - 1][k], prev.rows[j][k], q.rows[j][k], q.rows[j - 1][k], inside);
+          // The crest can fall faster than the shoulder recedes. Wind the
+          // two skins by side so that no small triangle flips in a breach.
+          const A = prev.rows[j - 1][k], B = prev.rows[j][k], C = q.rows[j][k], E = q.rows[j - 1][k];
+          if (coll) a.quad(finish, A, B, C, E, inside);
+          else if (k === 0) a.quad(finish, A, E, C, B);
+          else a.quad(finish, A, B, C, E);
         }
       if (window && (i === 4 || i === 5)) {
         for (const j of [2, 3]) {
@@ -158,15 +183,30 @@ export function courtRow(b: Builder, p: WestSite) {
         rise = Math.sin(t);
       const low = 2.04 + rise * 0.69 * r;
       const high = h - 0.15 + 0.06 * Math.sin(turn + t * 4) - 0.075 * rise;
-      const at = (y: number, side: number) => f.p(u, y, D + side * 0.294);
-      return [at(low, -1), at(low, 1), at(high, 1), at(high, -1)];
+      const depth = 0.294 - 0.076 * Math.abs(Math.cos(t)) ** 10 + 0.009 * Math.sin(turn + 5 * t);
+      const at = (y: number, d: number) => f.p(u, y, D + d);
+      if (mid) return [at(low, -depth), at(low, depth), at(high, depth), at(high, -depth)];
+      // Round the brick into the underside, leaving the face continuous.
+      const lip = 0.043 + 0.009 * Math.cos(7 * t + turn);
+      return [
+        at(low, lip - depth), at(low, depth - lip), at(low + lip, depth),
+        at(high - 0.084, depth), at(high, depth - 0.092), at(high, 0.092 - depth),
+        at(high - 0.084, -depth), at(low + lip, -depth),
+      ];
     };
     let prev = section(0);
+    const close = (row: typeof prev, inside: (typeof row)[number]) => {
+      for (let j = 1; j < row.length - 1; j++) a.tri('brick', row[0], row[j], row[j + 1], inside);
+    };
     for (let i = 1; i <= n; i++) {
-      const row = section(i),
-        inside = prev[0].clone().lerp(row[2], 0.5);
-      for (let j = 0; j < 4; j++)
-        a.quad(j === 2 ? 'rubble' : 'brick', prev[j], prev[(j + 1) % 4], row[(j + 1) % 4], row[j], inside);
+      const row = section(i), count = row.length;
+      const inside = prev[0].clone().lerp(row[count / 2], 0.5);
+      if (i === 1) close(prev, inside);
+      if (i === n) close(row, inside);
+      for (let j = 0; j < count; j++) {
+        const k = (j + 1) % count;
+        a.quad(j === count / 2 ? 'rubble' : 'brick', prev[j], prev[k], row[k], row[j], inside);
+      }
       prev = row;
     }
   }
@@ -228,16 +268,24 @@ export function courtRow(b: Builder, p: WestSite) {
       if (!mid && !coll) {
         const room = rib + (key % 2 ? -1 : 1) * width * 0.19;
         const r = rng(p.seed + i);
-        for (let j = 0; j < 9; j++) {
-          const u = room + (r() - 0.5) * width * 0.25,
-            z = 0.46 + r() * 1.24,
-            h = 0.084 + r() * 0.23;
-          const v = f.p(u, h, z),
-            inside = f.p(u, -0.09, z);
-          const rim = Array.from({ length: 5 }, (_, k) =>
-            f.p(u + h * 1.52 * Math.cos(k * 1.257 + j), -0.18, z + h * 1.2 * Math.sin(k * 1.257 + j)),
-          );
-          for (let k = 0; k < 5; k++) a.tri(j % 3 === 0 ? 'roof' : 'rubble', v, rim[k], rim[(k + 1) % 5], inside);
+        // A handful of flat fired fragments and worn cores. No pointed
+        // apexes or miniature courses of masonry printed on a single chip.
+        for (let j = 0; j < 4; j++) {
+          const tile = j % 3 === 0, mat = tile ? 'clay' : 'limestone';
+          const u = room + (r() - 0.5) * width * 0.25, z = 0.46 + r() * 1.24;
+          const size = 0.11 + r() * 0.24, h = size * (tile ? 0.29 : 0.76);
+          const inside = f.p(u, -0.09, z), n = tile ? 4 : 5;
+          const rim = Array.from({ length: n }, (_, k) => {
+            const t = k * 2 * pi / n + j + turn, d = size * (0.89 + 0.18 * r());
+            const du = d * 1.28 * Math.cos(t), dv = d * Math.sin(t);
+            const scale = tile ? 0.91 : 0.5 + 0.19 * r();
+            return [f.p(u + du, -0.18, z + dv), f.p(u + du * scale, h + du * 0.16, z + dv * scale)];
+          });
+          for (let k = 0; k < n; k++) {
+            const [a0, a1] = rim[k], [b0, b1] = rim[(k + 1) % n];
+            a.quad(mat, a0, b0, b1, a1, inside);
+            if (k > 0 && k < n - 1) a.tri(mat, rim[0][1], a1, b1, inside);
+          }
         }
       }
     }

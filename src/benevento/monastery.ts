@@ -120,7 +120,7 @@ function walk(b:Builder,a:Acc,i:number){
   // Shared corner shafts, low imposts and shallow bands of Roman brick.
   for(let k=0;k<4;k++){
     const u=-6+3*k, c=f.p(u,0,0), r=k===0?.268:.171+.014*Math.sin(i+5*k);
-    const m=(i+k)%3?'marble':'stone';
+    const m=(i+k)%3?'marble':'limestone';
     const profile=[[1.44,-.26],[1.38,.17],[1.28,.218],[1.27,.282],[1,.34],[1.022,.82],
       [.873,1.79],[1.11,1.833],[1.12,1.907],[1.34,1.99],[1.39,2.105]];
     b.geo(m,new T.LatheGeometry(profile.map(([s,h])=>new T.Vector2(s*r,h)),14),c.x,0,c.z,0,true,0,0,true);
@@ -312,7 +312,7 @@ function graves(b:Builder,a:Acc){
     const f=Frame.facade(x,z,Math.cos(turn),-Math.sin(turn),Math.sin(turn),Math.cos(turn));
     const earth=new T.SphereGeometry(1,14,7).scale(.596,.261,1.193);
     b.geo('soil',earth,x,-.062,z,turn,false,0,0,true);
-    box(a,'slab',f,0,.076,-.98,.289,.27+.087*Math.sin(z*x),.103,.047);
+    box(a,'limestone',f,0,.076,-.98,.289,.27+.087*Math.sin(z*x),.103,.047);
     if(Math.sin(x*2-z*3)>.2){
       box(a,'brick',f,0,.173,-.034,.292,.053,.74,.044);
       box(a,'marble',f,0,.235,-.096,.038,.02,.43,.007);

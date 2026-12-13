@@ -51,7 +51,7 @@ export function iseumCella(b:Builder, capital:number) {
     }
   }
   const wall=(h:number):Course[]=>[
-    [1.04,.54,'block'],[1.53,.53,'block'],[1.63,.46,'slab'],
+    [1.04,.54,'block'],[1.53,.53,'block'],[1.63,.46,'limestone'],
     [1.65+(h-1.9)*.34,.42,'rubble'],[1.77+(h-1.9)*.34,.45,'brick'],
     [1.77+(h-1.9)*.71,.42,'rubble'],[h-.13,.39,'brick'],[h,.28,'rubble']
   ];
@@ -75,9 +75,9 @@ export function iseumCella(b:Builder, capital:number) {
   // A battered architrave and cornice, their two fasciae and drip edge
   // cut into the section. The last bay of the portico still bears a load.
   const cornice=(base:number)=>(h:number):Course[]=>[
-    [base-.11,.46,'stone'],[base+.12,.48,'slab'],[base+.18,.54,'marble'],
-    [base+.28,.53,'slab'],[base+.33,.45,'stone'],[h-.22,.45,'stone'],
-    [h-.17,.58,'slab'],[h-.08,.68,'marble'],[h,.62,'slab']
+    [base-.11,.46,'limestone'],[base+.12,.48,'limestone'],[base+.18,.54,'marble'],
+    [base+.28,.53,'limestone'],[base+.33,.45,'limestone'],[h-.22,.45,'limestone'],
+    [h-.17,.58,'limestone'],[h-.08,.68,'marble'],[h,.62,'limestone']
   ];
   // Concave cornice above the door and at the head of the inner shrine.
   const cavetto=(y:number)=>(h:number):Course[]=>[
@@ -116,7 +116,7 @@ export function iseumCella(b:Builder, capital:number) {
     const front=Frame.facade(-19,-13.95,1,0,0,1);
     for(const sign of [-1,1]){
       // Dressed stone reveals survive the stripping of the wall veneer.
-      for(let i=0;i<5;i++)box(carving,'slab',front,sign*1.69,1.55+.81*i,.04,.24,.43,.54,.011);
+      for(let i=0;i<5;i++)box(carving,'limestone',front,sign*1.69,1.55+.81*i,.04,.24,.43,.54,.011);
       box(carving,'marble',front,sign*1.69,5,.04,.36,.15,.62,.021);
       box(carving,'block',front,sign*1.69,1.37,.04,.38,.26,.67,.02);
     }
@@ -133,7 +133,7 @@ export function iseumCella(b:Builder, capital:number) {
     solarDisk(carving,rear,5.59,.92,.86);
     const side=Frame.facade(-23.63,-9.7,0,-1,-1,0);
     for(let i=0;i<19;i++)if(i!==6&&i!==15&&i!==16)
-      box(carving,'slab',side,-.39+i*.267,high-.25,.5,.093,.082,.092,.014);
+      box(carving,'limestone',side,-.39+i*.267,high-.25,.5,.093,.082,.092,.014);
   });
   carving.flush(b);
 }

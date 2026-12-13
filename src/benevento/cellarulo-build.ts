@@ -20,10 +20,12 @@ export function buildCellarulo(b: Builder) {
   const random = rng(268003),
     j = () => random() - 0.5;
 
-  // Turn a worn cross section around four individually chipped arrises.
+  // A dressed block keeps its broad bearing surface. Take more material
+  // off the exposed crown, with a different wear radius at each corner.
+  // All detail levels consume the same seven samples per corner so changing
+  // distance never shifts the joints (or the layout of the next course).
   function ashlar(
-    a: Acc,
-    m: MatName,
+    m: 'limestone' | 'clay',
     x: number,
     z: number,
     angle: number,
@@ -31,38 +33,55 @@ export function buildCellarulo(b: Builder) {
     d: number,
     lo: number,
     hi: number,
+    crown = true,
+    wear = 1,
   ) {
     const c = Math.cos(angle),
-      s = Math.sin(angle),
-      centre = pt(x, (lo + hi) / 2, z);
-    const edge = Math.min(0.069, w * 0.12, d * 0.14, (hi - lo) * 0.2);
+      s = Math.sin(angle);
+    const edge = Math.min(0.082 * wear, w * 0.1, d * 0.13, (hi - lo) * 0.2);
     const cross: number[][] = [];
     for (let i = 0; i < 4; i++) {
-      const sx = i == 0 || i == 3 ? -1 : 1,
+      const sx = i === 0 || i === 3 ? -1 : 1,
         sz = i < 2 ? -1 : 1;
-      const corner = edge * (1.75 + j());
-      for (const k of [0, 1]) {
-        const cut = (i + k) % 2;
-        cross.push([
-          sx * (w / 2 - cut * corner + j() * edge * 0.28),
-          sz * (d / 2 - (1 - cut) * corner + j() * edge * 0.33),
-          j() * edge * 0.54,
-        ]);
+      const radius = edge * (1.75 + j() * 1.2);
+      const u = sx * (w / 2 - radius + j() * edge * 0.36),
+        v = sz * (d / 2 - radius + j() * edge * 0.48);
+      const base = j() * edge * 0.42,
+        top = j() * edge * (crown ? 1.4 : 0.42);
+      const lip = edge * (1 + j() * 0.55),
+        bow = j();
+      const segments = cheap ? 1 : 2;
+      for (let k = 0; k <= segments; k++) {
+        const t = ((i + 2 + k / segments) * Math.PI) / 2;
+        cross.push([u + radius * Math.cos(t), v + radius * Math.sin(t), base, top, lip]);
       }
+      if (!cheap && i % 2 === 0)
+        cross.push([w * bow * 0.35, sz * (d / 2 + edge * (0.26 + bow * 0.56)), -base, -top * 0.68, edge]);
     }
-    const rings = (cheap ? [0, 3] : [0, 1, 2, 3]).map((i) =>
-      cross.map(([u, v, r]) => {
-        // Keep a broad bed through the centre of each block. Only the
-        // exposed shoulders taper away from the adjoining courses.
-        const bevel = !cheap && (i === 0 || i === 3) ? edge : 0;
-        u *= 1 - (0.67 * bevel) / w;
+    // Bed, belly and shoulder. Extra arc samples soften the lip where the
+    // next course is missing. The end joints are tighter than the faces.
+    const profile = cheap
+      ? [
+          [0, 0, 0],
+          [1, 0, 0],
+        ]
+      : [[0, 0, 0.84], [0, 0.8, 0], [1, 1, 0], ...(crown ? [[1, 0.3, 0.3]] : []), [1, 0, 1]];
+    const rings = profile.map(([upper, lift, inset]) =>
+      cross.map(([u, v, base, top, lip]) => {
+        const bevel = inset * lip;
+        u *= 1 - (1.3 * bevel) / w;
         v *= 1 - (2 * bevel) / d;
-        return pt(x + c * u - s * v, (i < 2 ? lo : hi) + (i === 1 ? edge : i === 2 ? -edge : 0) + r, z + s * u + c * v);
+        return pt(x + c * u - s * v, upper ? hi + top - lift * lip : lo + base + lift * lip, z + s * u + c * v);
       }),
     );
-    const top = rings.at(-1)!;
-    for (let i = 0; i < 8; i++) {
-      const k = (i + 1) % 8;
+    skin(solid, m, rings, x, z, lo, hi);
+  }
+
+  function skin(a: Acc, m: MatName, rings: ReturnType<typeof pt>[][], x: number, z: number, lo: number, hi: number) {
+    const centre = pt(x, (lo + hi) / 2, z),
+      top = rings.at(-1)!;
+    for (let i = 0; i < top.length; i++) {
+      const k = (i + 1) % top.length;
       for (let l = 1; l < rings.length; l++) {
         const prev = rings[l - 1],
           row = rings[l];
@@ -71,6 +90,26 @@ export function buildCellarulo(b: Builder) {
       if (lo > 0) a.tri(m, rings[0][k], rings[0][i], pt(x, lo, z), centre);
       a.tri(m, top[i], top[k], pt(x, hi, z), centre);
     }
+  }
+
+  // Hand-sized fragments need broken silhouettes, not tiny dressed blocks.
+  function fragment(m: MatName, x: number, z: number, angle: number, w: number, d: number, lo: number, hi: number) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    // Use the same random stream in both LODs so the fire ring, firewood
+    // and potsherds stay in place. Drop the belly ring in the distance.
+    const count = 7;
+    const edge = Array.from({ length: count }, (_, i) => {
+      const t = ((i + j() * 0.38) * tau) / count;
+      return [Math.cos(t) * (0.5 + j() * 0.16) * w, Math.sin(t) * (0.5 + j() * 0.16) * d, j()];
+    });
+    const profile = [[1, 0], ...(cheap ? [] : [[0.96, 0.66]]), [0.59, 0.93]];
+    const rings = profile.map(([r, h]) =>
+      edge.map(([u, v, k]) =>
+        pt(x + r * (u * c - v * s), lo + (hi - lo) * h * (1 + k * 0.35), z + r * (u * s + v * c)),
+      ),
+    );
+    skin(detail, m, rings, x, z, lo, hi);
   }
 
   for (const [index, building] of ruins.entries()) {
@@ -93,19 +132,10 @@ export function buildCellarulo(b: Builder) {
           const shift = j() * 0.085 + Math.sin(t * 4.1) * 0.057;
           const lo = row * rise - 0.21,
             hi = Math.min(lo + rise + 0.047, height + 0.055 * j());
-          const mat = fort
-            ? random() < 0.14
-              ? 'carvedMarble'
-              : 'marble'
-            : row === 0
-              ? 'stone'
-              : index === 3
-                ? 'brick'
-                : 'rubble';
+          const wear = fort ? 0.88 + random() * 0.48 : 1;
           if (hi - lo > 0.16)
             ashlar(
-              solid,
-              mat,
+              'limestone',
               x + dx * mid - dz * shift,
               z + dz * mid + dx * shift,
               angle + 0.034 * j(),
@@ -113,6 +143,8 @@ export function buildCellarulo(b: Builder) {
               thick - row * 0.036 + j() * 0.08,
               lo,
               hi,
+              height < hi + rise * 0.65,
+              wear,
             );
           at = end;
         }
@@ -123,23 +155,32 @@ export function buildCellarulo(b: Builder) {
   // Expose the inside of the pottery furnace through a fallen sector.
   // A thick, tapering shell returns around each break. Fired brick outside,
   // burned lining and a rounded shoulder on the flue side.
-  const n = cheap ? 20 : 48;
+  const n = cheap ? 20 : 60;
   const section = (i: number) => {
     const t = 0.43 + ((tau - 0.86) * i) / n;
     const h =
-      0.38 + 1.8 * Math.pow(Math.sin((i / n) * Math.PI), 0.76) + 0.11 * Math.sin(4 * t) + 0.04 * Math.sin(7 * t);
+      0.38 +
+      1.8 * Math.pow(Math.sin((i / n) * Math.PI), 0.76) +
+      0.11 * Math.sin(4 * t) +
+      0.052 * Math.sin(7 * t) +
+      0.034 * Math.sin(13 * t);
     const sample = (r: number, y: number) => {
       r += 0.036 * Math.sin(3 * t) + 0.024 * Math.sin(9 * t + y);
-      return pt(8 - r * Math.cos(t), y, 13 + r * Math.sin(t));
+      // Round the two torn returns into the mouth of the firing chamber.
+      const inward = Math.max(0, 1 - (12 * Math.min(i, n - i)) / n);
+      const theta = t + (i < n / 2 ? 1 : -1) * inward * (0.98 * (r - 1.72) ** 2 + 0.048 * y);
+      return pt(8 - r * Math.cos(theta), y, 13 + r * Math.sin(theta));
     };
     const lip = 1.91 - 0.11 * h * h;
     return [
       sample(1.98, -0.26),
       sample(1.96, h * 0.38),
-      sample(lip + 0.13, h * 0.88),
+      sample(lip + 0.145, h * 0.84),
+      sample(lip + 0.078, h * 0.965),
       sample(lip, h),
       sample(lip - 0.27, h - 0.028),
-      sample(lip - 0.42, h * 0.84),
+      sample(lip - 0.36, h * 0.94 - 0.03),
+      sample(lip - 0.42, h * 0.8),
       sample(1.47, h * 0.3),
       sample(1.53, -0.27),
     ];
@@ -147,19 +188,19 @@ export function buildCellarulo(b: Builder) {
   let prev = section(0);
   for (let i = 1; i <= n; i++) {
     const cur = section(i),
-      centre = prev[1].clone().lerp(cur[6], 0.5);
-    for (let k = 0; k < 7; k++)
-      solid.quad(k < 3 ? 'brick' : k === 3 ? 'clay' : 'rock', prev[k], cur[k], cur[k + 1], prev[k + 1], centre);
+      centre = prev[1].clone().lerp(cur[8], 0.5);
+    for (let k = 0; k < 9; k++)
+      solid.quad(k < 4 ? 'brick' : k === 4 ? 'clay' : 'rock', prev[k], cur[k], cur[k + 1], prev[k + 1], centre);
     if (i === 1 || i === n) {
       const end = i === 1 ? prev : cur;
-      for (let k = 0; k < 3; k++) solid.quad('rubble', end[k], end[k + 1], end[6 - k], end[7 - k], centre);
+      for (let k = 0; k < 4; k++) solid.quad('clay', end[k], end[k + 1], end[8 - k], end[9 - k], centre);
     }
     prev = cur;
   }
   // Two fire channels survive in the open bottom of the chamber.
   for (const side of [-1, 1]) {
-    ashlar(solid, 'brick', 8.25, 13 + side * 0.62, side * 0.05, 2.49, 0.32, -0.19, 0.44);
-    ashlar(solid, 'brick', 6.47, 13 + side * 0.84, side * -0.26, 1.48, 0.48, -0.21, 0.42);
+    ashlar('clay', 8.25, 13 + side * 0.62, side * 0.05, 2.49, 0.32, -0.19, 0.44);
+    ashlar('clay', 6.47, 13 + side * 0.84, side * -0.26, 1.48, 0.48, -0.21, 0.42);
   }
   // A patch of the firing floor bridges the channels. Build each surviving
   // vent right through the clay, with the broken end facing the visitor.
@@ -171,14 +212,29 @@ export function buildCellarulo(b: Builder) {
         const angle = (tau * n) / 16,
           c = Math.cos(angle),
           s = Math.sin(angle);
-        const r = 0.21 / Math.max(Math.abs(c), Math.abs(s));
+        // Round only the external corners, including the broken notch.
+        const exposed =
+          (n === 2 && i === 2 && k === 2) ||
+          (n === 6 && ((i === 0 && k === 1) || (i === 1 && k === 2))) ||
+          (n === 10 && i === 0 && k === 0) ||
+          (n === 14 && i === 2 && k === 0);
+        const r = (exposed ? 0.165 : 0.21) / Math.max(Math.abs(c), Math.abs(s));
         return [
           [r, 0.424],
           [r, 0.56],
           [0.086, 0.56],
           [0.065, 0.534],
           [0.066, 0.424],
-        ].map(([rho, h]) => pt(x + rho * c, h, z + rho * s));
+        ].map(([rho, h]) => {
+          // Shared coordinates keep the slab watertight across vent cells.
+          const u = x + rho * c,
+            v = z + rho * s;
+          return pt(
+            u + 0.018 * Math.sin(8 * v + u),
+            h + 0.012 * Math.sin(7 * u + 2 * v) + 0.007 * Math.sin(11 * v),
+            v + 0.026 * Math.sin(7 * u - 3 * v),
+          );
+        });
       };
       let a = ring(0);
       for (let n = 1; n <= 16; n++) {
@@ -203,8 +259,8 @@ export function buildCellarulo(b: Builder) {
       }
     }
   // A broken doorstep in the tower and a stone beside the hearth.
-  ashlar(solid, 'marble', -6.62, -4.08, 0.03, 1.87, 0.95, -0.15, 0.676);
-  ashlar(solid, 'stone', -7.2, 15.5, -0.33, 1.36, 0.76, -0.22, 0.54);
+  ashlar('limestone', -6.62, -4.08, 0.03, 1.87, 0.95, -0.15, 0.676);
+  ashlar('limestone', -7.2, 15.5, -0.33, 1.36, 0.76, -0.22, 0.54);
   // The open bay borrows the old back wall. Two uprights under the
   // bowed front beam leave a clear entrance from the hearth court.
   const { u, v, width, depth } = shelter;
@@ -295,9 +351,8 @@ export function buildCellarulo(b: Builder) {
   for (let i = 0; i < 34; i++) {
     const x = 6.5 + random() * 1.9,
       z = 13 + j() * 0.65;
-    ashlar(
-      detail,
-      i % 4 === 0 ? 'roof' : 'rock',
+    fragment(
+      i % 4 === 0 ? 'clay' : 'rock',
       x,
       z,
       j() * 3,
@@ -371,7 +426,7 @@ export function buildCellarulo(b: Builder) {
     const x = 6.12 + random() * 3.21,
       z = 15.98 + random() * 1.91;
     const r = 0.091 + random() * 0.094;
-    ashlar(detail, i % 3 ? 'clay' : 'roof', x, z, j() * 5, r * 1.42, 0.76 * r, -0.045, r * 0.41);
+    fragment('clay', x, z, j() * 5, r * 1.42, 0.76 * r, -0.045, r * 0.41);
   }
   // A small charcoal fire in a reused room. The kiln has long gone cold.
   for (const [x, z] of [
@@ -394,9 +449,8 @@ export function buildCellarulo(b: Builder) {
     for (let i = 0; i < 10; i++) {
       const t = (tau * i) / 10,
         r = 0.56 + 0.07 * j();
-      ashlar(
-        detail,
-        'rock',
+      fragment(
+        'limestone',
         x + r * Math.cos(t),
         z + r * Math.sin(t),
         t + 1.57,
@@ -431,17 +485,7 @@ export function buildCellarulo(b: Builder) {
             v = z + t * (Z - z) + offset * Math.cos(a);
           if (Math.abs(u) < 2 || Math.hypot(u + 6, v - 1) < 1.67) continue;
           const r = 0.09 + 0.41 * random() ** 3;
-          ashlar(
-            detail,
-            i === 3 ? 'roof' : i === 2 ? 'stone' : 'marble',
-            u,
-            v,
-            a + j() * 2.7,
-            r * 1.4,
-            0.74 * r,
-            -r * 0.4,
-            r * 0.48,
-          );
+          fragment(i === 3 ? 'clay' : 'limestone', u, v, a + j() * 2.7, r * 1.4, 0.74 * r, -r * 0.4, r * 0.48);
         }
       }
   }

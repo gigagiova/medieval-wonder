@@ -101,20 +101,20 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
   fol.flush(b);
   for (const g of plan.graves) {
     const c = Math.cos(g.ry), s = Math.sin(g.ry);
-    if (g.slab) flat(b, 'slab', 0.75, 0.12, 2.0, g.x, -0.04, g.z, g.ry);
+    if (g.slab) b.box('limestone', 0.75, 0.12, 2.0, g.x, -0.04, g.z, g.ry, false);
     else {
       const m = new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
       m.scale(0.42, 0.26, 1.0);
       b.geo('ground', m, g.x, -0.05, g.z, g.ry, false, 0, 0, true);
     }
     // A small stone at the head (the west end).
-    if (g.marker) flat(b, 'block', 0.36, 0.5, 0.1, g.x - s * 1.05, -0.1, g.z - c * 1.05, g.ry, false, R(-0.08, 0.08));
+    if (g.marker) b.box('limestone', 0.36, 0.5, 0.1, g.x - s * 1.05, -0.1, g.z - c * 1.05, g.ry, false, R(-0.08, 0.08));
   }
   if (plan.floor) {
     // A threshing floor: beaten earth ringed and set with flat stones.
     const f = plan.floor;
     b.geo('slab', new THREE.CylinderGeometry(f.r, f.r, 0.14, 22, 1), f.x, 0.0, f.z, R(0, 3), false, 0, 0, true);
-    for (let a = 0; a < Math.PI * 2; a += 0.42) flat(b, 'rubble', 1.0, 0.22, 0.34, f.x + Math.cos(a) * (f.r + 0.12), -0.08, f.z + Math.sin(a) * (f.r + 0.12), -a + Math.PI / 2 + R(-0.1, 0.1));
+    for (let a = 0; a < Math.PI * 2; a += 0.42) flat(b, 'limestone', 1.0, 0.22, 0.34, f.x + Math.cos(a) * (f.r + 0.12), -0.08, f.z + Math.sin(a) * (f.r + 0.12), -a + Math.PI / 2 + R(-0.1, 0.1));
   }
   for (const m of plan.middens) {
     const g = slump(m.r, R(.42, .58));

@@ -60,8 +60,8 @@ function stairs(b:Builder,a:Acc) {
   };
   for(let i=0;i<n;i++)for(let j=0;j<4;j++){
     const L=tread(i,j,true), R=tread(i,j+1,true), A=tread(i,j,false), B=tread(i,j+1,false);
-    flight.quad('stone',L,A,B,R);
-    flight.quad('stone',A,tread(i+1,j,true),tread(i+1,j+1,true),B);
+    flight.quad('limestone',L,A,B,R);
+    flight.quad('limestone',A,tread(i+1,j,true),tread(i+1,j+1,true),B);
     // Return the toe of the stair to the floor where it emerges past
     // the cheeks. The upper treads disappear into the retaining wall.
     if(i>=22 && !j)for(const k of [0,4]){
@@ -115,14 +115,14 @@ function stairs(b:Builder,a:Acc) {
   if(b.mode==='collide')return;
   stairArch(b);
   for(const u of [left-.166,right+.166]){
-    for(let j=0;j<7;j++) box(a,j===2?'marble':'stone',F,u,.67+.018*Math.cos(j),head+.28+j*.77,.219,.089,.403,.007);
+    for(let j=0;j<7;j++) box(a,j===2?'marble':'limestone',F,u,.67+.018*Math.cos(j),head+.28+j*.77,.219,.089,.403,.007);
     const lamp=p(u,head+.26,.754);
     lucerna(b,lamp.x,lamp.y,lamp.z,yaw);
   }
   const joints=[-1.49,-1.032,-.681,-.108,.439,.868];
   for(let i=1;i<joints.length;i++){
     const u=(joints[i]+joints[i-1])/2;
-    box(a,'stone',F,u,.665+.023*Math.cos(i*2.18),end,.5*(joints[i]-joints[i-1])+.021,.105,.245,.014);
+    box(a,'limestone',F,u,.665+.023*Math.cos(i*2.18),end,.5*(joints[i]-joints[i-1])+.021,.105,.245,.014);
   }
   const light=p(right+.06,11.62,-1.32);
   bracketLantern(b,light.x,light.y,light.z,yaw-Math.PI/2);
@@ -240,7 +240,7 @@ function galleries(b:Builder,a:Acc) {
     const start=-4.62+i*span, mid=start+span*.5;
     if(i){
       const shaft=p(start,arcade,0);
-      column(b,shaft.x,floor-.17,shaft.z,2.33,.235+.017*(i%3),0,i%3?'stone':'marble');
+      column(b,shaft.x,floor-.17,shaft.z,2.33,.235+.017*(i%3),0,i%3?'limestone':'marble');
       if(b.mode!=='collide')box(a,'marble',F,start,floor+2.13,arcade,.41,.105,.385,.012);
     }
     const opening=p(mid,front,0);
@@ -257,7 +257,7 @@ function galleries(b:Builder,a:Acc) {
     if(b.mode==='collide')continue;
     bathFront(a,mid,width);
     brickBay(b,F,mid,arcade,floor+2.1,span+.036,2.36,.59,2.88,.17,'brick');
-    if(i)box(a,'stone',F,mid,floor+1.022,front,1.276,.076,.445,.013);
+    if(i)box(a,'limestone',F,mid,floor+1.022,front,1.276,.076,.445,.013);
   }
 }
 

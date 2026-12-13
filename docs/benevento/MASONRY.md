@@ -44,3 +44,38 @@ For a fresh run, serve the production build and use Python Playwright with Chrom
 ```sh
 python tools/capture-masonry.py http://127.0.0.1:4173 /tmp/masonry-views
 ```
+
+## Worn stone and single blocks
+
+A modelled stone supplies its own joints. Use `limestone` on individual pale jambs, sills, stairs, coping, pedestals and the faces of recut blocks. The material samples the existing [dry boulder scan](https://polyhaven.com/a/rock_boulder_dry) in world space. Its packed height gives the grain some contrast under a nearby flame. Milder normals, high roughness and the same damp and wear treatment as the surrounding masonry keep the stone matte. This adds a material variant without adding a texture set. The scan is an artistic stand-in. The choice of pale limestone for particular pieces is inferred, especially in the speculative remains at Cellarulo.
+
+Use `block` for darker individual pieces, including basalt pavers. Reserve `slab` for whole paved expanses. The `stone`, `bigstone` and `rubble` scans already contain several pieces and mortar. Use those on masonry masses. Keep continuous brickwork on the Roman facings and the exposed undersides of brick arches. Small fired clay fragments and the kiln channels use `clay`.
+
+* Openings in the Roman courts turn in toward the broken edge. Front and back surfaces share the end profile. The walled-up arch in a domestic façade has a continuous recessed filling.
+* Gate arches, gallery corners and parapet tops have varying radii. Triangular bridge cutwaters retain their plan, with worn shoulders above the water. The circuit and bridge passage checks still use the original movement surfaces.
+* The large blocks at Cellarulo have separate foot, face and crown profiles. The nearer mesh spends more triangles on the silhouette. Small bevels elsewhere use fewer arc segments, with shared normals at the corners. Distant models simplify or omit bevels.
+
+The material and shape changes leave the terrain grid, road traces and building footprints in place. Run `node --import tsx tools/check-masonry.ts` to check the three limestone texture bindings, tower doorway visibility and reference collision hashes. The landmark and town face checks look for collapsed or isolated triangles. They cannot detect every overlapping or wrongly shaded face.
+
+### Worn stone comparison against 1b1d664
+
+The two face checks scanned 1,578,428 landmark triangles and 22,538,512 triangles from both detail levels across 363 streamed town sections. Neither reported isolated, invalid or collapsed triangles after cleanup. The route checks covered 3,066.6 m of wall walk, 701 thresholds on the street routes and 304 courtyard doors.
+
+The table samples 35 matched eye positions, with the same camera direction at 390 × 844. The median changed from 44 to 42 calls and from 83k to 83k triangles. The largest new counts across matched views were 84 calls and 248k triangles. These are single frames with the production shaders, rendered on demand after streaming in Chromium with SwiftShader. Phones still need timing and heat tests. To revisit the views with regular rendering, run `python tools/capture-masonry.py http://127.0.0.1:4173 /tmp/stone-views --limestone`.
+
+| View | Calls before | Calls after | Triangles before | Triangles after |
+| --- | ---: | ---: | ---: | ---: |
+| Cellarulo fireside | 48 | 45 | 121k | 123k |
+| Cellarulo gate | 47 | 45 | 87k | 90k |
+| Kiln | 46 | 43 | 97k | 101k |
+| Torre della Catena | 38 | 39 | 50k | 50k |
+| Wall stair | 32 | 33 | 50k | 50k |
+| Castellum Aquae | 64 | 66 | 135k | 135k |
+| Cistern | 52 | 49 | 79k | 74k |
+| Porta Summa | 38 | 39 | 133k | 126k |
+| Iseum | 68 | 69 | 154k | 151k |
+| San Modesto | 85 | 84 | 169k | 169k |
+| Ponte Fratto | 47 | 49 | 148k | 144k |
+| Ponte Leproso | 51 | 51 | 59k | 59k |
+| Curtain footing | 37 | 36 | 31k | 31k |
+| Western workshops | 35 | 36 | 38k | 38k |

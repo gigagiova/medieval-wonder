@@ -179,7 +179,7 @@ export function theatrum(b: Builder) {
         const sr0 = r0 + (q * rw.d) / 2, sr1 = r0 + ((q + 1) * rw.d) / 2 + 0.1;
         const yt = yPrev + (rw.h * (q + 1)) / 2 - R(0, 0.04), yb = yPrev - 0.12 + (rw.h * q) / 2;
         const nose = R(0.03, 0.08);
-        seatBlock(acc, 'stone', [P(sr0, s - half, yb), P(sr0, s + half, yb), P(sr1, s + half, yb), P(sr1, s - half, yb),
+        seatBlock(acc, 'limestone', [P(sr0, s - half, yb), P(sr0, s + half, yb), P(sr1, s + half, yb), P(sr1, s - half, yb),
           P(sr0, s - half, yt - nose), P(sr0, s + half, yt - nose * R(0.6, 1.3)), P(sr1, s + half, yt), P(sr1, s - half, yt)], q === 1 && k + 1 >= robbedN(s));
       }
     }
@@ -266,7 +266,7 @@ export function theatrum(b: Builder) {
     }
     for (let k = 0; k < 14; k++) {
       const a = R(-1.4, 1.4), r = R(1, RI - 1.5), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      b.box('slab', R(0.8, 1.4), 0.12, R(0.6, 1.0), x, hAt(r, a) - 0.05, z, R(0, 3), false, R(-0.04, 0.04), R(-0.04, 0.04));
+      b.box('limestone', R(0.8, 1.4), 0.12, R(0.6, 1.0), x, hAt(r, a) - 0.05, z, R(0, 3), false, R(-0.04, 0.04), R(-0.04, 0.04));
     }
   }
   acc.flush(b);

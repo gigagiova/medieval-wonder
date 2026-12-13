@@ -329,7 +329,7 @@ function yardThings(b: Builder, p: PlotData) {
   // The mouth: a soot-black arch on the front, a slab before it.
   const fx = Math.sin(ry), fz = Math.cos(ry);
   b.box('iron', 0.42, 0.42, 0.06, x + fx * (w * 0.47), 0.48, z + fz * (w * 0.47), ry, false);
-  b.box('slab', 0.7, 0.06, 0.4, x + fx * (w * 0.5 + 0.15), 0.5, z + fz * (w * 0.5 + 0.15), ry, false);
+  b.box('limestone', 0.7, 0.06, 0.4, x + fx * (w * 0.5 + 0.15), 0.5, z + fz * (w * 0.5 + 0.15), ry, false);
   // Woodpile beside it.
   const sx = Math.cos(ry), sz = -Math.sin(ry);
   for (let i = 0; i < 9; i++) {
@@ -485,7 +485,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
   for (const g of it.gates) gateway(b, g);
   for (const w of it.wells) {
     reseedShapes(w.seed);
-    wellHead(b, 'rubble', w.x, 0, w.z, 0.95, 0.85, 'stone');
+    wellHead(b, 'rubble', w.x, 0, w.z, 0.95, 0.85, 'limestone');
     if(!coll && byCourt(w.x,w.z)) windlass(b,w.x,w.z,w.seed);
   }
   if (!coll) ground(b, it);

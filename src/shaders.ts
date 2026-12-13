@@ -180,17 +180,20 @@ uniform sampler2D tA3; uniform sampler2D tN3; uniform sampler2D tM3;
 // noise picks one of 8 random offsets per region and blends between two.
 // The same offsets are reused for albedo, normal and packed maps.
 struct NT { vec2 uv; vec2 oa; vec2 ob; float f; vec2 dx; vec2 dy; };
-NT ntSetup(vec2 uv){
+NT ntSetupGrad(vec2 uv, vec2 dx, vec2 dy){
   NT t;
   t.uv = uv;
-  float k = texture2D(uNoise, uv*0.071).a;
+  float k = textureGrad(uNoise, uv*.071, dx*.071, dy*.071).a;
   float l = k*8.0;
   float ia = floor(l);
   t.f = fract(l);
   t.oa = sin(vec2(3.0,7.0)*ia);
   t.ob = sin(vec2(3.0,7.0)*(ia+1.0));
-  t.dx = dFdx(uv); t.dy = dFdy(uv);
+  t.dx = dx; t.dy = dy;
   return t;
+}
+NT ntSetup(vec2 uv){
+  return ntSetupGrad(uv,dFdx(uv),dFdy(uv));
 }
 // Blend weight between the two offsets; outside the transition band only one
 // fetch is needed (most pixels).
@@ -215,6 +218,14 @@ Smp sampleSet(sampler2D A, sampler2D Nm, sampler2D M, vec2 uv){
 }
 
 #ifdef TILE
+// Project the gradients of the continuous world position. Taking derivatives
+// after the axis switch would average distant texels into a stripe on a bevel.
+vec2 projectAxis(vec3 p, int axis){
+  return axis == 0 ? p.zy : axis == 1 ? p.xz : p.xy;
+}
+NT projectedTile(vec3 p, vec3 dx, vec3 dy, int axis){
+  return ntSetupGrad(projectAxis(p,axis), projectAxis(dx,axis), projectAxis(dy,axis));
+}
 // Biplanar mapping (two strongest axes, sharpened weights): no seams on
 // curved surfaces, a third cheaper than triplanar. Normals are reoriented
 // per projection (UDN) and summed onto the geometric normal.
@@ -232,9 +243,8 @@ Smp biplanar(vec3 p, vec3 n){
   int minor = an[ma.y] < an[ma.z] ? ma.y : ma.z;
   int middle = 3 - ma.x - minor;
   // Projection coordinates: (u, v) chosen so that v is world-up on walls.
-  vec2 uvX = vec2(p.z, p.y), uvY = vec2(p.x, p.z), uvZ = vec2(p.x, p.y);
-  vec2 u1 = ma.x == 0 ? uvX : ma.x == 1 ? uvY : uvZ;
-  vec2 u2 = middle == 0 ? uvX : middle == 1 ? uvY : uvZ;
+  vec3 tiled = p / TILE;
+  vec3 dx = dFdx(tiled), dy = dFdy(tiled);
   vec2 w = vec2(an[ma.x], an[middle]);
   // Keep weights normalised even at the corners of a bevel. Offset each
   // physical projection consistently when it switches rank across an edge.
@@ -243,7 +253,7 @@ Smp biplanar(vec3 p, vec3 n){
   // Relief on the dominant plane only. Hold the tile choice and texture
   // gradients constant as the offset moves across the scan. Offset limiting
   // avoids a swimming silhouette at a grazing angle and across bevels.
-  NT primary = ntSetup(u1 / TILE);
+  NT primary = projectedTile(tiled,dx,dy,ma.x);
   float blend = smoothstep(.30,.70,primary.f);
   #if MAT == 0 || MAT == 9 || MAT == 33 || MAT == 13 || MAT == 19
     vec3 eye = cameraPosition-p;
@@ -259,8 +269,10 @@ Smp biplanar(vec3 p, vec3 n){
   Smp s1 = sampleSetNT(tA,tN,tM,primary,blend);
   Smp s2 = s1;
   // Flat, axis-aligned faces (most walls, floors) need only one projection.
-  if (w.y > 0.02) s2 = sampleSet(tA, tN, tM, u2 / TILE);
-  else w = vec2(1.0, 0.0);
+  if (w.y > 0.02) {
+    NT secondary = projectedTile(tiled,dx,dy,middle);
+    s2 = sampleSetNT(tA,tN,tM,secondary,smoothstep(.30,.70,secondary.f));
+  } else w = vec2(1.0, 0.0);
   // World directions of +u and +v for each projection.
   vec3 U1 = ma.x == 0 ? vec3(0,0,1) : ma.x == 1 ? vec3(1,0,0) : vec3(1,0,0);
   vec3 V1 = ma.x == 0 ? vec3(0,1,0) : ma.x == 1 ? vec3(0,0,1) : vec3(0,1,0);
@@ -283,7 +295,7 @@ void weather(inout Surf s, vec3 p, vec3 n, float mossAmt){
   // Tone and roughness drift at several scales: no two metres of wall alike.
   float stain = smoothstep(.28,.73,nz.r*.67+nz2.b*.33);
   s.alb *= mix(vec3(.56,.50,.55),vec3(1.25,1.04,.78),stain);
-  #if MAT == 3 || MAT == 0 || MAT == 12 || MAT == 32 || MAT == 33 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 9
+  #if MAT == 3 || MAT == 0 || MAT == 12 || MAT == 32 || MAT == 33 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 9 || MAT == 34
     // Scoured grain. Advect broad strokes over the surface, using the same
     // swirls for colour, wear and normals across every joint in a course.
     vec3 phase = p + (nz2.gbr-.5)*.14;
@@ -459,6 +471,14 @@ Surf surface(vec3 p, vec3 n){
     float det=dot(px,tx);
     vec3 dg=tx*dFdx(signCut)+ty*dFdy(signCut);
     s.nrm=normalize(s.nrm+.004*sign(det)*dg/max(abs(det),.000001));
+  #endif
+  #if MAT == 34
+    // Shallow pits in chalky stone. The mesh already defines each joint.
+    float pores = smoothstep(.26,.67,s.h);
+    s.alb = mix(vec3(.395,.355,.284),s.alb,.72) * mix(.73,1.09,pores);
+    s.ao = mix(1.,s.ao,.73);
+    s.h = mix(.55,s.h,.71);
+    s.rough = max(.90,s.rough);
   #endif
   #if MAT == 21
     // Carved relief already has geometric depth. The generic masonry scan's

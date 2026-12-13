@@ -13,13 +13,16 @@ export function stoneFace(a:Acc, p:Vector3, q:Vector3, r:Vector3, s:Vector3,
   };
   const point=(u:number,v:number,h:number)=>p.clone().lerp(q,u)
     .lerp(s.clone().lerp(r,u),v).addScaledVector(out,h*strength);
-  const top=.037+.011*noise(20), centre=point(.49,.53,top+.005);
+  const top=.036+.008*noise(20), centre=point(.49+.04*noise(21),.53+.04*noise(22),top+.006);
   const bed=point(.5,.5,-1), corners=[p,q,r,s];
   const bevel=corners.map((c,i)=>{
     const w=Math.max(.16,c.distanceTo(corners[(i+1)%4]));
     const h=Math.max(.16,c.distanceTo(corners[(i+3)%4]));
-    const cut=(.029+.012*noise(i)+(noise(i+9)>.81?.04:0))/w;
-    const lip=(.025+.009*noise(i+8))/h;
+    // The arris recedes further at a worn corner than on the straight
+    // run. Keep most slopes below the crease threshold used by Acc.
+    const wear=.047+.009*noise(i)+(noise(i+9)>.81?.035:0);
+    const cut=wear/w;
+    const lip=(.73*wear+.009+.007*noise(i+8))/h;
     return c.clone().lerp(corners[(i+1)%4],Math.min(.2,cut))
       .lerp(corners[(i+3)%4],Math.min(.14,lip)).addScaledVector(out,(top+.004*noise(i+16))*strength);
   });
@@ -27,16 +30,17 @@ export function stoneFace(a:Acc, p:Vector3, q:Vector3, r:Vector3, s:Vector3,
     const j=(i+1)%4, split=splits?.[i];
     const A=corners[i], B=corners[j], C=bevel[j], D=bevel[i];
     if(DETAIL.mid && !split){
-      a.quad('marble',A,B,C,D,bed);
-      a.tri('marble',D,C,centre,bed);
+      a.quad('limestone',A,B,C,D,bed);
+      a.tri('limestone',D,C,centre,bed);
       continue;
     }
     const edge=split??A.clone().lerp(B,.5);
-    const shoulder=edge.clone().lerp(centre,.046+.018*noise(i+42))
+    const inset=(.034+.006*noise(i+42))/Math.max(.19,edge.distanceTo(centre));
+    const shoulder=edge.clone().lerp(centre,inset)
       .addScaledVector(out,(top-.005)*strength);
-    a.quad('marble',A,edge,shoulder,D,bed);
-    a.quad('marble',edge,B,C,shoulder,bed);
-    a.tri('marble',D,shoulder,centre,bed);
-    a.tri('marble',shoulder,C,centre,bed);
+    a.quad('limestone',A,edge,shoulder,D,bed);
+    a.quad('limestone',edge,B,C,shoulder,bed);
+    a.tri('limestone',D,shoulder,centre,bed);
+    a.tri('limestone',shoulder,C,centre,bed);
   }
 }

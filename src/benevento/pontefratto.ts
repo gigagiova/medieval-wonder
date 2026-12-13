@@ -1,3 +1,4 @@
+import { cutwaterCap } from './pons';
 import { pottersWay } from './cellarulo-plan';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
@@ -143,14 +144,14 @@ function pier(b: Builder, acc: Acc, s: number, top: number, broken = false) {
     const w = side * (WIDTH / 2), d = side < 0 ? PIER / Math.SQRT2 : PIER / Math.SQRT2 * 0.92;
     bbox(b, 'bigstone', s, w, foot, d, cwTop - foot, d, true, 0, 0, Math.PI / 4);
     if (!broken) {
-      const [x, z] = at(s, w + side * 0.3);
-      b.geo('block', new THREE.ConeGeometry(d * 0.72, 1.6, 4, 1), x, cwTop + 0.8, z, RY + Math.PI / 4, false);
+      cutwaterCap(acc, (x, out, up) => F.p(s + x, cwTop + up, w + side * out),
+        d / Math.SQRT2, side < 0 ? 1.24 : 1.04, .08 * Math.cos(s + side));
     }
   }
   // Coursed facing showing on the faces: a few proud blocks and open joints.
   for (let y = L + 0.4; y < top - 0.6; y += R(0.55, 0.7)) {
     if (rand() < 0.5) continue;
-    for (const side of [-1, 1]) kbox(acc, 'block', F, s + R(-PIER / 2 + 0.6, PIER / 2 - 0.6), y, side * (WIDTH / 2 + 0.02), R(0.35, 0.6), R(0.2, 0.28), 0.12, 0.03);
+    for (const side of [-1, 1]) kbox(acc, 'limestone', F, s + R(-PIER / 2 + 0.6, PIER / 2 - 0.6), y, side * (WIDTH / 2 + 0.02), R(0.35, 0.6), R(0.2, 0.28), 0.12, 0.03);
   }
 }
 
@@ -160,7 +161,7 @@ function arch(acc: Acc, s: number, w0: number, w1: number, a0 = 0, a1 = Math.PI)
   for (let i = 0; i < rings; i++) {
     const wa = w0 + ((w1 - w0) * i) / rings, wb = w0 + ((w1 - w0) * (i + 1)) / rings;
     const face = i === 0 || i === rings - 1;
-    voussoirs(acc, 'block', F, s, SPRING, RAD, RAD + (face ? 0.85 : 0.6), wa + 0.01, wb - 0.01, a0, a1, face ? 0.5 : 0.75);
+    voussoirs(acc, 'limestone', F, s, SPRING, RAD, RAD + (face ? 0.85 : 0.6), wa + 0.01, wb - 0.01, a0, a1, face ? 0.5 : 0.75);
   }
 }
 
@@ -172,7 +173,7 @@ function deck(b: Builder, s0: number, s1: number, w0: number, w1: number, parape
     if (!parapets[k]) continue;
     for (let s = s0; s < s1 - 0.4;) {
       const l = Math.min(s1 - s, R(1.5, 4.5));
-      if (rand() < 0.62) bbox(b, 'block', s + l / 2, w, DECK - 0.05, l - 0.05, R(0.35, 0.95), 0.5, true, 0, R(-0.03, 0.03));
+      if (rand() < 0.62) bbox(b, 'limestone', s + l / 2, w, DECK - 0.05, l - 0.05, R(0.35, 0.95), 0.5, true, 0, R(-0.03, 0.03));
       s += l + R(0, 1.5);
     }
   }
@@ -183,6 +184,28 @@ function bay(b: Builder, s: number, w0: number, w1: number, m: MatName = 'rubble
   const foot = Math.min(bedAt(s - BAY / 2), bedAt(s + BAY / 2)) - 0.8;
   const [x, z] = at(s, (w0 + w1) / 2);
   b.geo(m, arcadeGeo(BAY, DECK - 0.45 - foot, w1 - w0, 1, OPEN, SPRING - foot), x, foot, z, RY);
+}
+
+// Individual basalt pavers have clipped, uneven shoulders. The buried
+// underside is open. Keep the broad crown and two worn lips in 40 faces.
+function basolus(acc: Acc, x: number, y: number, z: number, length: number, width: number,
+    rx: number, ry: number, rz: number) {
+  const rotation = new THREE.Euler(rx, ry, rz, 'YXZ');
+  const centre = new THREE.Vector3(x, y + .1, z);
+  const p = (u: number, h: number, w: number) =>
+    new THREE.Vector3(length * u, h, width * w).applyEuler(rotation).add(centre);
+  const rim = [[-.35,-.5],[.32,-.48],[.5,-.33],[.49,.29],[.31,.5],[-.32,.47],[-.5,.24],[-.48,-.31]];
+  const crown = p(.021,.103,-.028);
+  const rows = rim.map(([u,w],i) => {
+    const wear = Math.sin(x*17 + z*3 + i*2.1);
+    const k = .832 + .061 * wear;
+    return [p(u,-.13,w),p(u,.036-.012*wear,w),p(k*u,.084+.009*wear,k*w)];
+  });
+  rows.forEach((a,i) => {
+    const b = rows[(i+1)%rows.length];
+    for(let j=0;j<2;j++) acc.quad('block',a[j],b[j],b[j+1],a[j+1],centre);
+    acc.tri('block',a[2],b[2],crown,centre);
+  });
 }
 
 function bridge(b: Builder) {
@@ -197,7 +220,12 @@ function bridge(b: Builder) {
   // Springers of the fallen half, and its broken spandrel over the piers.
   arch(acc, 12, -W2, 0.0, 0, 0.55);
   arch(acc, 12, -W2, 0.0, Math.PI - 0.38, Math.PI);
-  for (const sp of [6, 18]) for (let i = 0; i < 4; i++) bbox(b, 'rubble', sp + (sp < 12 ? 1 : -1) * R(0.8, 2.2), R(-W2 + 0.4, -0.3), SPRING + R(1.8, 3.6), R(0.8, 1.6), R(0.6, 1.4), R(0.8, 1.6), false, R(-0.2, 0.2), R(-0.2, 0.2));
+  // Keep the tails of the surviving blocks embedded in the pier.
+  for (const sp of [6, 18]) for (let i = 0; i < 4; i++) {
+    const s = sp + (sp < 12 ? 1 : -1) * R(1.18, PIER / 2);
+    bbox(b, 'limestone', s, R(-W2 + .4, -.3), SPRING + R(1.8, 3.6),
+      R(.8, 1.6), R(.6, 1.4), R(.8, 1.6), false, R(-.2, .2), R(-.2, .2));
+  }
   // Piers: the four standing to the deck; the middle arch (between ±6) is gone.
   for (const s of [-18, -6, 6, 18]) pier(b, acc, s, DECK - 0.45);
   arch(acc, 0, -W2, W2, 0, 0.42);
@@ -241,15 +269,18 @@ function bridge(b: Builder) {
       if (rand() > 0.45) continue;
       const k = Math.floor(rand() * n), x = top[k][0] + R(0, RAMP / n), y = top[k][1] + (top[k + 1][1] - top[k][1]) * ((x - top[k][0]) / (RAMP / n));
       const sl = (top[k + 1][1] - top[k][1]) / (RAMP / n);
-      bbox(b, 'slab', side * (END + x), R(-W2 + 0.6, W2 - 0.6), y - 0.12, R(0.6, 1.1), 0.2, R(0.5, 0.9), false, 0, side * Math.atan(sl) + R(-0.04, 0.04), R(-0.2, 0.2));
+      const [px,pz] = at(side * (END + x), R(-W2 + .6, W2 - .6));
+      const l = R(.6, 1.1), w = R(.5,.9), slope = side * Math.atan(sl) + R(-.04,.04);
+      basolus(acc, px, y - .12, pz, l, w, 0, RY + R(-.2,.2), slope);
     }
   }
   // The flood's wreckage: the middle arch lies in the river as tumbled blocks.
   for (let i = 0; i < 46; i++) {
     const s = R(-4.5, 5.5) + (rand() < 0.3 ? R(0, 6) : 0), w = R(-W2 - 3, W2 + 6);
-    const y = bedAt(s, w) + R(-0.3, 0.6);
+    const y = bedAt(s, w) + R(-.22, .09);
     const big = rand() < 0.35;
-    kbox(acc, rand() < 0.7 ? 'block' : 'bigstone', F, s, y, w, big ? R(0.6, 1.0) : R(0.3, 0.55), big ? R(0.35, 0.5) : R(0.2, 0.32), big ? R(0.4, 0.7) : R(0.25, 0.4), 0.05);
+    const chip = R(.032, .078);
+    kbox(acc, 'limestone', F, s, y, w, big ? R(0.6, 1.0) : R(0.3, 0.55), big ? R(0.35, 0.5) : R(0.2, 0.32), big ? R(0.4, 0.7) : R(0.25, 0.4), chip);
   }
   acc.flush(b);
   b.absY = null;
@@ -311,6 +342,7 @@ export function ponsKeepOut(x: number, z: number) {
 }
 
 function road(b: Builder) {
+  const paving = new Acc();
   for (const P of [ROAD_W, ROAD_E]) for (let k = 0; k < P.length - 1; k++) {
     const a = P[k], c = P[k + 1], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
     const ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len, ry = Math.atan2(-uz, ux);
@@ -318,11 +350,13 @@ function road(b: Builder) {
       // Robbed for building: fewer stones the further from the bridge.
       if (rand() > 0.62 - 0.35 * ((k + s / len) / (P.length - 1))) continue;
       const x = a[0] + ux * s - uz * q + R(-0.1, 0.1), z = a[1] + uz * s + ux * q + R(-0.1, 0.1);
-      b.box('slab', R(0.6, 0.95), 0.22, R(0.5, 0.8), x, -0.12, z, ry + R(-0.25, 0.25), false, R(-0.04, 0.04), R(-0.04, 0.04));
+      const l = R(.6,.95), w = R(.5,.8), yaw = ry + R(-.25,.25);
+      basolus(paving, x, -.1, z, l, w, R(-.04,.04), yaw, R(-.04,.04));
     }
     // Kerb stones on one side here and there.
-    for (let s = 0; s < len; s += R(1.5, 3)) if (rand() < 0.5) b.box('block', R(0.7, 1.1), 0.35, 0.3, a[0] + ux * s + uz * 1.9, -0.15, a[1] + uz * s - ux * 1.9, ry, false);
+    for (let s = 0; s < len; s += R(1.5, 3)) if (rand() < 0.5) b.box('limestone', R(0.7, 1.1), 0.35, 0.3, a[0] + ux * s + uz * 1.9, -0.15, a[1] + uz * s - ux * 1.9, ry, false);
   }
+  paving.flush(b);
 }
 
 /** Vegetation clinging to the ruin: weeds and shrubs on the pier tops, deck edges and rubble. */

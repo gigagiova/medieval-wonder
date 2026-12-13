@@ -58,7 +58,7 @@ export function ponsOnuphrii(b: Builder) {
       strip(mass,'slab',pavement(s),pavement(t),true);
       for (const side of [-1,1]) {
         strip(mass,'bigstone',face(s,side,ys),face(t,side,yt),side<0);
-        strip(mass,'block',curb(s,side),curb(t,side),side<0);
+        strip(mass,'limestone',curb(s,side),curb(t,side),side<0);
         if(solid) mass.quad('bigstone',p(s,side*width,floor),p(t,side*width,floor),
           p(t,side*width,yt),p(s,side*width,ys),p((s+t)/2,0,ys));
       }
@@ -86,12 +86,15 @@ export function ponsOnuphrii(b: Builder) {
         const d=(key ? .244 : .15)+seed()*.052;
         const h=(key?1.04:.68)+seed()*.127;
         for(const side of [-1,1]) {
-          const rows=[ring(i,side,.058,.726),ring(i+.093,side,d,h),
-                      ring(i+.906,side,d+.015,h-.036),ring(i+1,side,.058,.726)];
-          for(let j=1;j<rows.length;j++) strip(carving,'block',rows[j-1],rows[j],side<0);
+          // Let the lips weather independently while both stones still
+          // share a single seam and meet the same undisturbed vault.
+          const wear = Math.sin(i*5.3 + side + c);
+          const rows=[ring(i,side,.058,.726),ring(i+.11+.035*wear,side,d,h),
+                      ring(i+.884+.027*wear,side,d+.025*wear,h-.043*wear),ring(i+1,side,.058,.726)];
+          for(let j=1;j<rows.length;j++) strip(carving,'limestone',rows[j-1],rows[j],side<0);
           for(const j of [0,3]) if((j===0 && i===0)||(j===3 && i===n-1)) {
             const q=rows[j],ctr=p(j===0?a-.3:z+.3,side*width,y+.7);
-            for(let k=2;k<q.length;k++) carving.tri('block',q[0],q[k-1],q[k],ctr);
+            for(let k=2;k<q.length;k++) carving.tri('limestone',q[0],q[k-1],q[k],ctr);
           }
         }
       }
@@ -117,13 +120,13 @@ export function ponsOnuphrii(b: Builder) {
         let prev=foot;
         for(const [h,k] of [[top-.55,.97],[top-.465,1.06],[top-.27,1.06],[top-.21,.996],[top-.14,.95],[top+.96,.155]]) {
           const next=section(h,k);
-          const m=h===top-.55?'bigstone':'block';
+          const m=h===top-.55?'bigstone':'limestone';
           strip(mass,m,prev,next,side>0);
           mass.quad(m,prev[8],prev[0],next[0],next[8],p(centre,side*width,h));
           prev=next;
         }
         const inner=p(centre,side*width,top-.55);
-        for(const end of [prev,foot]) for(let k=2;k<end.length;k++) mass.tri('block',end[0],end[k-1],end[k],inner);
+        for(const end of [prev,foot]) for(let k=2;k<end.length;k++) mass.tri('limestone',end[0],end[k-1],end[k],inner);
       }
     }
     // Close the buried abutments and cap both low parapet returns.
@@ -132,9 +135,9 @@ export function ponsOnuphrii(b: Builder) {
       for(const side of [-1,1]) {
         const profile=curb(s,side);
         const centre=p(s,side*2.705,deck(s)+.175);
-        for(let j=1;j<profile.length;j++) mass.tri('block',centre,profile[j-1],profile[j],inside);
-        mass.tri('block',centre,profile[profile.length-1],profile[0],inside);
-        mass.quad('block',profile[0],profile[profile.length-1],p(s,0,deck(s)),p(s,0,deck(s)-.5),inside);
+        for(let j=1;j<profile.length;j++) mass.tri('limestone',centre,profile[j-1],profile[j],inside);
+        mass.tri('limestone',centre,profile[profile.length-1],profile[0],inside);
+        mass.quad('limestone',profile[0],profile[profile.length-1],p(s,0,deck(s)),p(s,0,deck(s)-.5),inside);
       }
       strip(mass,'bigstone',across(s,floor),across(s,deck(s)-.5),s===0);
     }

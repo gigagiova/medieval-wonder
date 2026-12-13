@@ -107,6 +107,45 @@ TRIGGIO = {
     'hearth21960000': '-43.807,-,55.603,0.06607,-.04',
     'hearth43372644': '-64.000,-,12.691,-1.95614,-.04',
 }
+# Named arrivals share the game's spawn and viewing direction.
+LIMESTONE = {
+    'start': '-1103.2000,-,-467.4000,0.22348,0',
+    'shelter': '-1112.9840,-,-458.6880,0.82763,-0.07',
+    'edge': '-1113.6000,-,-475.2000,1.34552,-0.18',
+    'gate': '-1118.3880,-,-476.9160,1.53865,-0.36',
+    'inside': '-1123.9840,-,-475.4880,0.92730,-0.25',
+    'kiln': '-1107.2000,-,-475.4000,-0.64350,-0.24',
+    'house': '-1112.6000,-,-473.2000,3.11834,-0.136',
+    'catena': 'Turris Catenae',
+    'leproso': 'Pons Leprosus',
+    'major': 'Pons Maior (Ponte Fratto)',
+    'calore': 'Pons Sancti Onuphrii',
+    'steps': 'Gradus Muri',
+    'castello': 'Castellum Aquae',
+    'cistern': 'Cisterna',
+    'iseum': 'Iseum',
+    'theatre': 'Theatrum',
+    'petrus': 'Sanctus Petrus',
+    'corso': '69.0,-,-149.56,-2.016,-.025',
+    'taberna': '85.04,-,-145.3,-.82,-.012',
+    'east': '243.12,-,-107.6,-.93,.01',
+    'tower': '360.51,-,-38.58,-2.33,.035',
+    'street': '-138.92,-,12.8,-.776,.04',
+    'road': '-113.47,-,-13.05,2.39,-.032',
+    'vico': '-148.5,-,25.7,.917,.042',
+    'back': '-119.64,-,32.02,-1.89,.065',
+    'summa': 'Porta Summa',
+    'modesto': 'Sanctus Modestus',
+    'episc': 'Episcopium',
+    'arena': 'Amphitheatrum',
+    'foot': '-278,-,-163,-.74,-.24',
+    'curtain': '-280,-,-160.5,-.86,-.035',
+    'boss': '-517,-,-18,-.02,.08',
+    'banks': '-741.24,-,-119.7,1.59,.21',
+    'pier': '-745.8,-,-116.4,1.56,.09',
+    'workshops': '-524.4,-,-245.7,-1.0899,.04',
+}
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', help='Root URL of the local game build')
 parser.add_argument('output', type=Path)
@@ -116,6 +155,7 @@ parser.add_argument('--west', action='store_true', help='Revisit western streets
 parser.add_argument('--trescene', action='store_true', help='Revisit the courts and workshops of Trescene')
 parser.add_argument('--timbers', action='store_true', help='Revisit Trescene doorways, boarding and tile undersides')
 parser.add_argument('--triggio', action='store_true', help='Revisit the street rows from San Modesto to the western approaches')
+parser.add_argument('--limestone', action='store_true', help='Inspect the stone finish, corners and river crossings')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 
@@ -128,9 +168,13 @@ with sync_playwright() as pw:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     first = TRIGGIO["street"] if args.triggio else TIMBERS["north"] if args.timbers else TRESCENE['loom'] if args.trescene and not args.baseline else '-528,-,-24.6,-1.96,.28'
+    if args.limestone:
+        first = '-86.2,-,-43.4,.735,-.11'
     page.goto(args.url.rstrip('/') + '/?shot=' + first + '&debug')
     page.wait_for_function('window.__done && window.__pop')
-    for name, coords in (TRIGGIO if args.triggio else TIMBERS if args.timbers else TRESCENE if args.trescene else WEST if args.west else VIEWS).items():
+    views = (LIMESTONE if args.limestone else TRIGGIO if args.triggio else
+             TIMBERS if args.timbers else TRESCENE if args.trescene else WEST if args.west else VIEWS)
+    for name, coords in views.items():
         if args.baseline and name in ('baths', 'pilae'):
             continue
         # Allow the nearby residents to finish loading after a teleport.
@@ -140,8 +184,12 @@ with sync_playwright() as pw:
         page.evaluate('''async ([coords, frames]) => {
             __fixTime(5);
             const [x, y, z, yaw, pitch] = coords.split(',').map(Number);
-            __teleport({name:'Custom', x, y: isNaN(y) ? __groundY(x,z)+1.6 : y, z, yaw});
-            __setPitch(pitch);
+            const arrival = Number.isNaN(x)
+                ? __teleports().find(t => t.name === coords)
+                : {name:'Custom', x, y: isNaN(y) ? __groundY(x,z)+1.6 : y, z, yaw};
+            if (!arrival) throw Error('Unknown arrival ' + coords);
+            __teleport(arrival);
+            if (Number.isFinite(pitch)) __setPitch(pitch);
             const pos = __player.pos.clone();
             const pump = setInterval(() => __stream.update(pos), 70);
             try {

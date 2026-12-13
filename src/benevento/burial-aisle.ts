@@ -31,7 +31,7 @@ export function burialAisle(b:Builder, pietro:boolean) {
   if(b.mode!=='render'){
     const saved=b.mode;
     b.mode='collide';
-    b.box('stone',1.26,1.08,.75,1.12,0,2.51);
+    b.box('limestone',1.26,1.08,.75,1.12,0,2.51);
     b.mode=saved;
   }
   if(b.mode==='collide') return;
@@ -64,13 +64,13 @@ export function burialAisle(b:Builder, pietro:boolean) {
       dress.quad('brick',point(-.012,-.048),point(length,-.131),point(length,.131),point(-.012,.048),f.p(x,1.98,3.6));
     };
     arm(1,0,.41);arm(-1,0,.41);arm(0,1,.43);arm(0,-1,.64);
-    box(dress,'stone',f,x,.53,2.51,.417,.459,.278,.013);
+    box(dress,'limestone',f,x,.53,2.51,.417,.459,.278,.013);
     box(dress,'marble',f,x,1,2.51,.657,.093,.392,.008);
     box(dress,'wood',f,x+.11,1.123,2.43,.153,.034,.116,.004);
     box(dress,'cloth',f,x+.11,1.165,2.43,.14,.012,.108,.002);
     // Curb light at the mouth of the stair.
     box(dress,'block',f,-.24,.277,-5.11,.213,.311,.207,.008);
-    box(dress,'slab',f,-.24,.605,-5.11,.246,.085,.239,.008);
+    box(dress,'limestone',f,-.24,.605,-5.11,.246,.085,.239,.008);
     dress.flush(b,false,true);
     candle(b,x-.408,1.09,2.47,.322);
     candle(b,x+.462,1.09,2.51,.217,false,false);

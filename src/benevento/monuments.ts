@@ -260,7 +260,7 @@ export function nux(b: Builder) {
   candle(b,.55,.55,1.26,.32);
   candle(b,.39,.55,1.31,.18);
   // A ring of stones, old ash, a stake with a rotting goatskin.
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; b.box('stone', R(0.5, 0.8), R(0.35, 0.6), R(0.4, 0.6), Math.cos(a) * 5.2, -0.15, Math.sin(a) * 5.2, a); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; b.box('limestone', R(0.5, 0.8), R(0.35, 0.6), R(0.4, 0.6), Math.cos(a) * 5.2, -0.15, Math.sin(a) * 5.2, a); }
   b.box('ember', 1.0, 0.04, 1.0, 3.0, -0.02, -1.5, 0.3, false);
   b.box('wood', 0.1, 2.6, 0.1, -2.6, -0.4, 2.2, 0, true, 0.1, 0);
   b.box('cloth', 0.7, 0.9, 0.04, -2.6, 1.2, 2.25, 0.4, false, 0, 0.15);
@@ -279,8 +279,8 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   b.geo('rubble', arcadeGeo(W, H, T, 1, 1.1, 2.35), 0, -0.4, -D / 2 + T / 2, 0);
   gable(b, W + 0.4, D + 0.4, 1.6, 0, H - 0.4, 0, 0, 'rubble', 0.45);
   // Millstones on a timber stage, hopper above, sacks.
-  b.geo('stone', new THREE.CylinderGeometry(0.75, 0.75, 0.25, 20), -1, 0.7, 0.5, 0, true);
-  b.geo('stone', new THREE.CylinderGeometry(0.75, 0.75, 0.22, 20), -1, 0.95, 0.5, 0, false);
+  b.geo('limestone', new THREE.CylinderGeometry(0.75, 0.75, 0.25, 20), -1, 0.7, 0.5, 0, true);
+  b.geo('limestone', new THREE.CylinderGeometry(0.75, 0.75, 0.22, 20), -1, 0.95, 0.5, 0, false);
   b.box('wood', 2.2, 0.55, 2.0, -1, -0.1, 0.5);
   b.geo('wood', new THREE.ConeGeometry(0.5, 0.7, 4, 1, true).rotateX(Math.PI), -1, 1.75, 0.5, 0.78, false);
   // Sacks bulge at the base and gather into an irregular tied mouth.
@@ -297,7 +297,7 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   // Patched stone plinth under the wheel house.
   for (let i=0;i<8;i++) {
     const z=-2.51+i*.71;
-    b.box('stone',.2,R(.29,.55),.68,W/2,-.09,z,R(-.045,.045),false);
+    b.box('limestone',.2,R(.29,.55),.68,W/2,-.09,z,R(-.045,.045),false);
   }
   if(group) {
     placeProp(null,'wicker_basket_02',1.48,0,-3.43,.45,.91);
@@ -343,7 +343,7 @@ export function cisterna(b: Builder) {
   // S. Sophia here on a ring of six Roman columns (the plan is a star; the columns are spolia).
   const ring = (k: number) => [9 + Math.cos((k / 6) * Math.PI * 2) * 3.4, 9 + Math.sin((k / 6) * Math.PI * 2) * 3.4];
   for (let k = 0; k < 6; k++) {
-    const [x, z] = ring(k), m: MatName = k % 2 ? 'marble' : 'stone';
+    const [x, z] = ring(k), m: MatName = k % 2 ? 'marble' : 'limestone';
     if (k === 1 || k === 4) column(b, x, -0.1, z, 3.48, 0.3, 0, m);
     else fallenDrum(b, x + R(-0.5, 0.5), z + R(-0.5, 0.5), 0.3, R(2.6, 3.6), (k / 6) * Math.PI * 2 + Math.PI / 2 + R(-0.3, 0.3));
   }
@@ -406,10 +406,10 @@ export function adCaballum(b: Builder) {
   // blocks. Over life size, as these monuments were (horse ~2.4 m long).
   const m: MatName = 'marble';
   // Pedestal: footing, die, crowning moulding; the die's face once carried the dedication.
-  b.box('bigstone', 3.6, 0.45, 2.0, sx, -0.25, sz, 0);
+  b.box('limestone', 3.6, 0.45, 2.0, sx, -0.25, sz, 0);
   b.box(m, 3.1, 1.55, 1.5, sx, 0.2, sz, 0);
   b.box(m, 3.4, 0.28, 1.75, sx, 1.75, sz, 0);
-  b.box('slab', 1.6, 0.6, 0.06, sx, 0.65, sz + 0.77, 0, false);
+  b.box('limestone', 1.6, 0.6, 0.06, sx, 0.65, sz + 0.77, 0, false);
   const top = 2.03;
   const P = (x: number, y: number, z = 0) => V3(sx + x, top + y, sz + z);
   // Horse, walking to the east (+x), the near foreleg lifted, as the classic equestrian statue.
@@ -443,7 +443,7 @@ export function adCaballum(b: Builder) {
   for (let i = 0; i < 26; i++) {
     const x = sx + R(-5, 5), z = sz + R(-4, 4);
     if (Math.abs(x - sx) < 2.0 && Math.abs(z - sz) < 1.2) continue;
-    b.box('slab', R(0.9, 1.5), 0.14, R(0.6, 1.1), x, -0.1, z, R(-0.15, 0.15), false, R(-0.03, 0.03), R(-0.03, 0.03));
+    b.box('limestone', R(0.9, 1.5), 0.14, R(0.6, 1.1), x, -0.1, z, R(-0.15, 0.15), false, R(-0.03, 0.03), R(-0.03, 0.03));
   }
 
   petrusCaballi(b, CABALLUM.church);

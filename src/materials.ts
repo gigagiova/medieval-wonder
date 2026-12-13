@@ -84,6 +84,8 @@ export const MAT = {
   /** Weathered stalks, bindings and split timber ends. */
   straw: 24, gilt: 25,
   soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
+  /** Single, worked limestone pieces. No mortar joints in the surface scan. */
+  limestone: 34,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
@@ -106,6 +108,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   10: { set: 'basoli', tile: 1.8, alb: 0.95, moss: 0.2 },
   33: { set: 'rubble', tile: 2.48, alb: .96, moss: .52 },
   13: { set: 'rubble', tile: 2.7, alb: 1.0, moss: 0.6 },
+  34: { set: 'marble', tile: 1.34, alb: .87, nrm: .91, moss: .38, rough: 1.14 },
   14: { set: 'marble', tile: 1.8, alb: 0.75, moss: 0.5 },
   // One dressed stone: quoins, voussoirs, sills. Greyed towards local limestone.
   19: { set: 'block', tile: 1.4, alb: 0.95, moss: 0.5, tint: [0.98, 0.98, 1.04] },
@@ -247,7 +250,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
             glint*=.18;
           }
         #endif
-        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30 || MAT == 32 || MAT == 33
+        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30 || MAT == 32 || MAT == 33 || MAT == 34
           // Signed normal change per metre, before the fine material normal.
           // Rubbed ridges catch local amber light. Concavities hold the wash.
           vec3 dx=dFdx(vWPos),dy=dFdy(vWPos);

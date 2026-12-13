@@ -99,8 +99,8 @@ function reservoir(b:Builder,a:Acc) {
     for(const s of [-1,1])b.box('rubble',.98,2.17,.57,x+s*.99,1.58,5.38);
     b.box('rubble',1.62,1.08,.57,x,3.13,5.38);
     if (b.mode==='collide') continue;
-    box(a,'stone',hall,x,1.77,5.42,.93,.102,.429,.008);
-    box(a,'stone',hall,x,3.09,5.42,.91,.144,.398,.014);
+    box(a,'limestone',hall,x,1.77,5.42,.93,.102,.429,.008);
+    box(a,'limestone',hall,x,3.09,5.42,.91,.144,.398,.014);
     for(const i of [-1,0,1]) stroke(a,'iron',[p(x+.257*i,1.7,5.6),p(x+.24*i,2.56,5.64),p(x+.26*i,3.19,5.56)],.031);
   }
   if(b.mode==='collide')return;
@@ -125,11 +125,11 @@ function reservoir(b:Builder,a:Acc) {
   // Lime marks, spouts and bowls in the service aisle.
   for(const x of [-4.52,-.06,4.58]){
     const h=1.27+R(-.08,.16);
-    box(a,'stone',hall,x,h,-4.825,.47,.395,.132,.018);
+    box(a,'limestone',hall,x,h,-4.825,.47,.395,.132,.018);
     spout(a,x,h,-4.7,.52);
     for(const s of [-1,1])box(a,'block',hall,x+s*.94,.363,-4.22,.124,.28,.784,.018);
     box(a,'block',hall,x,.36,-3.59,.95,.26,.143,.019);
-    box(a,'stone',hall,x,.23,-4.19,.842,.145,.507,.01);
+    box(a,'limestone',hall,x,.23,-4.19,.842,.145,.507,.01);
     if(!DETAIL.mid) for(let j=0;j<7;j++)
       box(a,'marble',hall,x-.33+.102*j,h-.46+R(-.07,.06),-4.81,.052,R(.12,.29),.07,.006);
   }
@@ -140,7 +140,7 @@ function reservoir(b:Builder,a:Acc) {
   // the jambs on each side and the remains of a heavy timber door.
   for(const x of [-7.55,-2.75,2.6,7.52]){
     for(const y of [.42,1.1,1.82,2.56,3.29,4,4.67,5.34])
-      box(a,y<1.2?'bigstone':'block',hall,x,y,5.96,R(.39,.472),.394,R(.145,.245),.023);
+      box(a,y<1.2?'limestone':'block',hall,x,y,5.96,R(.39,.472),.394,R(.145,.245),.023);
     box(a,'marble',hall,x,5.77,5.964,.585,.115,.31,.012);
   }
   for(let i=0;i<14;i++){
@@ -300,7 +300,7 @@ function link(b:Builder,a:Acc) {
   // A reused block at the turn. Incised watch marks follow the same face
   // as the backing, including the irregular long cut at the end.
   const tablet=Frame.facade(-3.56,-5.39,1,0,0,1);
-  box(stair,'stone',tablet,0,deck+.454,-.103,.704,.376,.158,.013);
+  box(stair,'limestone',tablet,0,deck+.454,-.103,.704,.376,.158,.013);
   box(stair,'plaster',tablet,0,deck+.456,.028,.593,.232,.067,0,true);
   const letters:Record<string,string>={V:'0727',I:'170268',G:'2006688554',L:'0668',A:'611835', ' ':'',};
   if(!DETAIL.mid) for(const [i,char] of [...'VIGILIA III'].entries()) {
@@ -413,7 +413,7 @@ function supply(b:Builder,a:Acc) {
   if (b.mode!=='collide')for(let j=0;j<13;j++){
     if(j===8||j===10)continue;
     const x=-8.8-1.24*j;
-    box(a,'slab',hall,x,7.047-.009*x,0,.631,.141,1.032,.025);
+    box(a,'limestone',hall,x,7.047-.009*x,0,.631,.141,1.032,.025);
   }
   // A single surviving arch outside the curtain, bedded well below the
   // sloping approach and lifted vertex by vertex.
@@ -437,7 +437,7 @@ function forecourt(b:Builder,a:Acc) {
   // stairs is left clear between the worn spouts and the three low kerbs.
   for(const [x,z,yaw] of [[4.1,10.69,.34],[6.72,11.31,.19],[5.14,13,.23]]){
     const d=Frame.facade(x,z,Math.cos(yaw),-Math.sin(yaw),Math.sin(yaw),Math.cos(yaw));
-    b.box('bigstone',2.04,.74,.96,x,-.53,z,yaw);
+    b.box('limestone',2.04,.74,.96,x,-.53,z,yaw);
     if(b.mode!=='collide')for(let j=0;j<3;j++)
       box(a,'block',d,-.667+j*.664,.215,0,.33,R(.079,.142),.511,.021);
   }

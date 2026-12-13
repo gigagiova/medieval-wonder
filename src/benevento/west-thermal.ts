@@ -121,7 +121,7 @@ export function thermalRuin(b:Builder,p:WestSite) {
       if(proxy || mid) return end(q,start);
       const drift=q[0][0].clone().sub(q[0][1]).normalize();
       const tip=q.map(([u,v],j)=>{
-        const d=(start?-1:1)*hand*(.073-.021*sin(phase+j));
+        const d=(start?-1:1)*hand*(.109-.016*sin(phase+j));
         const point=(a:Vector3,b:Vector3)=>{
           const x=a.clone().lerp(b,.14+.035*cos(j+phase));
           x.x-=d*drift.z;
@@ -219,17 +219,17 @@ export function thermalRuin(b:Builder,p:WestSite) {
         const rings=[rim(-.16,.122),rim(top-.043,.103),rim(top-.032,.133),rim(top,.112)];
         for(let k=1;k<rings.length;k++)for(let m=0;m<4;m++){
           const n=(m+1)%4, a=rings[k-1], b=rings[k];
-          face('brick',a[m],b[m],b[n],a[n]);
+          face('clay',a[m],b[m],b[n],a[n]);
         }
         const t=rings[3];
-        face('brick',t[3],t[2],t[1],t[0]);
+        face('clay',t[3],t[2],t[1],t[0]);
       }
       // Spent tiles and core rubble gathered in the lee of the conch.
       for(let i=0;i<16;i++){
         const angle=.4+2.27*rubble(), r=radius-.48-rubble()**2*.85;
         const u=centre-cos(angle)*r, v=back-sin(angle)*r;
         const scale=.065+rubble()**2*.25;
-        const tile=i%3===0, m=tile?'brick':'rubble';
+        const tile=i%3===0, m=tile?'clay':'limestone';
         const points=Array.from({length:tile?4:6},(_,j)=>{
           const t=j*(tile?PI/2:PI/3)+angle, rho=scale*(.72+rubble()*.43);
           const dx=rho*cos(t), dz=rho*sin(t);

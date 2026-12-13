@@ -69,10 +69,10 @@ export function arenaYard(b: Builder, p: WestSite) {
       const roll=seat ? 0 : Math.min(.14+edge*.46,h*.24);
       // The end of a wall has lost its corners. Roll the two skins
       // into a narrower scar rather than cutting through the full bed.
-      const endWear = near && (q===start || q===end) ? .108 : 0;
+      const endWear = near && (q===start || q===end) ? .127+edge*.26 : 0;
       const side=(dir:number) => {
         const base=at(q,-.39,dir*(half+.044-endWear));
-        const retreat=endWear*(q===start ? 1 : -1)*(.66+dir*edge);
+        const retreat=endWear*(q===start ? 1 : -1)*(.39+dir*edge);
         const top=at(q+retreat,h,dir*(half-roll-endWear*.74));
         if(!near)return [base,top];
         return [base, at(q,.14+edge,dir*(half+.022-endWear)), at(q,h-(seat ? .27 : roll),dir*(half+.29*edge-endWear)),top];
@@ -180,7 +180,7 @@ export function arenaYard(b: Builder, p: WestSite) {
         const r=.066+rand()**2*.21;
         const cx=u+sign*(.27+rand()*.84), cz=v-rand()*1.23;
         const crest=f.p(cx+.13*r,r*(.45+rand()*.44)+.095,cz-.18*r);
-        const m=i%3?'rubble':'marble';
+        const m=i%3?'limestone':'marble';
         const ring=Array.from({length:5},(_,j)=>{
           const t=j*Math.PI*.4+i;
           return f.p(cx+Math.sin(t)*r,-.13,cz+Math.cos(t)*r*(1+.6*rand()));
@@ -204,7 +204,7 @@ function dolium(a:Acc,f:Frame,u:number,v:number,phase:number) {
   const centre=f.p(u,.34,v);
   function profile(i:number) {
     const t=2*Math.PI*i/n, x=Math.sin(t), z=Math.cos(t);
-    const out=1/Math.pow(x**6+z**6,1/6);
+    const out=1/Math.pow(x**4+z**4,1/4);
     const h=.79+.06*Math.sin(t+phase)-.22*bell((x+.85)/.27);
     const point=(r:number,y:number) => f.p(u+x*r*.89*out,y,v+z*r*.445*out);
     if(DETAIL.mid)return [point(1,-.23),point(.95,h)];

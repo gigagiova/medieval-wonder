@@ -134,8 +134,8 @@ export function buildInterior(b: Builder, l: LotData) {
   if (kind === 'ecclesia') {
     if (f.burial) {
       // The continuous sanctuary and its altar belong to the burial mesh.
-      box('stone',.082,.55,.106,f.door,2.47,-.038);
-      box('stone',.364,.089,.11,f.door,2.786,-.04);
+      box('limestone',.082,.55,.106,f.door,2.47,-.038);
+      box('limestone',.364,.089,.11,f.door,2.786,-.04);
     } else buildUrbanChurch(b, f);
     return; // Worship room, without a domestic hearth, bed or workshop fixtures.
   }

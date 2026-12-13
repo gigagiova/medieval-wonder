@@ -52,7 +52,7 @@ function precinct(b:Builder, a:Acc) {
       // tessellator refining a whole wall at the scale of a window arch.
       const [wx,wz]=at(U,V);
       b.geo('rubble',arcadeGeo(len/lights+.05,h-sill+.09,.56,1,.59,rise),wx,sill-.04,wz,rot,false,0,0,true);
-      box(a,'stone',F,U,sill,V,turn?.37:.5,.075,turn?.5:.37,.01);
+      box(a,'limestone',F,U,sill,V,turn?.37:.5,.075,turn?.5:.37,.01);
       box(a,'wood',F,U,sill+rise*.58,V,.027,rise*.7,.028,.004);
       box(a,'wood',F,U,sill+rise*.68,V,turn?.03:.34,.024,turn?.34:.03,.004);
     }
@@ -134,7 +134,7 @@ function cloister(b:Builder,a:Acc) {
     const X=Math.cos(rot), Z=-Math.sin(rot);
     for(let i=0;i<n;i++){
       const px=x+X*i*bay,pz=z+Z*i*bay;
-      column(b,px,0,pz,2.055,i===0?.208:.158+.009*(i%3),0,i===2?'stone':'marble');
+      column(b,px,0,pz,2.055,i===0?.208:.158+.009*(i%3),0,i===2?'limestone':'marble');
     }
     if(b.mode==='collide')continue;
     const U=x+X*len/2, V=z+Z*len/2;
@@ -142,7 +142,7 @@ function cloister(b:Builder,a:Acc) {
     const frame=Frame.facade(x,z,X,Z,-Z,X);
     for(let i=0;i<n;i++){
       brickBay(b,frame,(i+.5)*bay,0,2,bay+.026,1.62,.41,bay-.44,.236,'plaster');
-      box(a,'stone',frame,i*bay,2,0,.292,.086,.284,.012);
+      box(a,'limestone',frame,i*bay,2,0,.292,.086,.284,.012);
     }
     walkRoof(a,U,V,len,rot);
   }
@@ -170,7 +170,7 @@ function fittings(b:Builder,a:Acc) {
   bench(14.54,13.25,3.67,.43,.39,true);
   for(const v of [-2.84,2.84])bench(7.24,v,4.09,.435,.395);
   const [x,z]=at(11.6,0);
-  b.box('stone',.73,.92,1.3,x,-.07,z,yaw);
+  b.box('limestone',.73,.92,1.3,x,-.07,z,yaw);
   b.box('marble',1,.19,1.86,x,.82,z,yaw);
   if(b.mode==='collide')return;
   // Two groups of quaternions flex away from a common binding. The
@@ -258,7 +258,7 @@ function garth(b:Builder,a:Acc) {
       const layer=(y:number)=>[F.p(u-.143,y,v-.143),F.p(u+.143,y,v-.143),F.p(u+.143,y,v+.143),F.p(u-.143,y,v+.143)];
       a.hexa('brick',[...layer(.078),...layer(.106+h)],true,true);
     } else for(let k=0;k<levels;k++)box(a,'brick',F,u,.129+k*.081,v,.143,.043,.143,.007,true);
-    if(covered)box(a,'stone',F,u,.651,v,.296,.097,.287,.012);
+    if(covered)box(a,'limestone',F,u,.651,v,.296,.097,.287,.012);
   }
   gardenBeds(b,[8.1,9,12.82,13.74].flatMap((v,i)=>[
     ...(i<2?[]:[{a:at(-.82,v),b:at(1.94,v+.055)}]),
