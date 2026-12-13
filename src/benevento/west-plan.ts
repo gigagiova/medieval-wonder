@@ -9,6 +9,8 @@ export interface WestSite {
   inhabited?: boolean;
   /** Adjoining courts under one envelope. Local +v is the street side. */
   lots?: number;
+  /** In town, several contiguous households can still use a range. */
+  repairs?: number;
   ivy?: {u:number;v:number;nx:number;nz:number;h:number;width:number}[];
 }
 

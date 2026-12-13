@@ -372,6 +372,17 @@ export function cellarium(b: Builder, a: Acc, home: Shell) {
   // approach to each opening stays clear.
   const rear = -D + 0.72;
   if (use === 'wool') loom(a, f, 0.29 * hand, rear, seed);
+  if (use === 'household') {
+    // A low split-timber table and a family setting under the back light.
+    const end = hand * (W - .65);
+    for (const u of [-.68,.68]) for (const v of [-.21,.21])
+      stroke(a,'wood',[f.p(u*1.13,-.1,rear+v*1.18), f.p(u,.63,rear+v)],.057,.068);
+    for(const v of [-.15,.15])
+      stroke(a,'wood',[f.p(-.91,.63,rear+v),f.p(.03,.62,rear+v),f.p(.91,.637,rear+v)],.166,.153,7);
+    jar(a,f,.45*hand,rear,.35,.113,r,.768);
+    jar(a,f,-.28*hand,rear,.13,.143,r,.755);
+    jar(a,f,end,rear+.3,.51,.224,r,-.035);
+  }
   if (use === 'stores') {
     const dx = (w - 1.66) / 4;
     for (let i = -2; i <= 2; i++) jar(a, f, i * dx, rear, 0.66 + r() * 0.63, Math.min(dx * 0.45, 0.285), r, -0.085);

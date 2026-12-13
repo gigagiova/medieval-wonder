@@ -1,4 +1,4 @@
-import { courtPlan, inset, roofW, roofD } from './benevento/triggio';
+import { courtPlan, courtLines } from './benevento/triggio';
 import { conversationNotes } from './npc/tales';
 import * as THREE from 'three';
 import { getMapData, type Teleport } from './world';
@@ -73,7 +73,7 @@ function plots(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numb
     pomarium: 'rgba(95,135,70,0.24)', casalinum: 'rgba(150,120,85,0.22)', calcaria: 'rgba(170,165,150,0.25)', coemeterium: 'rgba(110,105,100,0.22)', area: 'rgba(170,150,90,0.18)' };
   ctx.save();
   for (const p of d.plots) {
-    if(p.kind==='verge')continue;
+    if(p.kind==='verge'||p.frontage)continue;
     ctx.beginPath();
     p.pts.forEach(([x, z], i) => { const [a, b] = P(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); });
     ctx.closePath();
@@ -269,11 +269,15 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   ctx.save();
   ctx.lineJoin='round';
   ctx.strokeStyle='#4d301bbb';ctx.lineWidth=.64*k;
-  for(const polygon of d.houses){
+  for(const [index,polygon] of d.houses.entries()){
     const points=polygon.map(([x,z])=>P(x,z));
+    if(d.ruined[index]){
+      ctx.save();ctx.setLineDash([2.7*k,1.6*k]);ctx.strokeStyle='#514632b0';
+      wobblyPath(ctx,points,rnd,.44,true);ctx.stroke();ctx.restore();continue;
+    }
     const [u,v]=points[0];
     const tone=Math.sin(u*.031)+Math.sin(v*.039)+rnd()*.84;
-    ctx.fillStyle=tone>1?'#9945218f':tone<0?'#86543460':'#b879337d';
+    ctx.fillStyle=tone>1?'#993c20de':tone<0?'#b2532bd8':'#bf6434de';
     wobblyPath(ctx,points,rnd,1.42,true);ctx.fill();
     // A broken ridge parallel to the longest side. Clip the red wash and
     // pen strokes to the traced house, including irregular corner parcels.
@@ -313,19 +317,23 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     ctx.save();ctx.translate(...P(p.x,p.z));ctx.rotate(-p.ry);ctx.scale(k,k);
     const u=p.w/2-1.21,v=p.d/2-1.21,mark=seeded(p.seed);
     if(p.lots){
-      const plots=courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited);
-      const depth=plots[0].depth/2,end=p.w/2-inset;
-      ctx.fillStyle='#855d3e36';ctx.fillRect(-end,-depth,2*end,2*depth);
-      ctx.strokeStyle='#673c24c4';ctx.lineWidth=.84;ctx.beginPath();
-      ctx.moveTo(-end,-depth);ctx.lineTo(end,-depth);ctx.lineTo(end,depth);
-      for(const q of plots){
-        ctx.moveTo(q.x,-depth);ctx.lineTo(q.x,depth);
-        ctx.lineTo(q.door-q.half,depth);
-        ctx.moveTo(q.door+q.half,depth);ctx.lineTo(q.x+q.width,depth);
-        ctx.moveTo(q.rib,-depth);ctx.lineTo(q.rib,-depth+q.roomDepth);
-        if(q.home){ctx.fillStyle='#a24224c4';ctx.fillRect(q.x,-depth,roofW,roofD);}
+      const plots=courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited,p.repairs);
+      ctx.strokeStyle='#514632af';ctx.lineWidth=.74;ctx.setLineDash([2.6,1.2]);
+      for(const [i,q] of plots.entries()){
+        if(q.tree){
+          ctx.fillStyle='#64652fad';ctx.beginPath();ctx.arc(...q.tree,1.65,0,Math.PI*2);ctx.fill();
+        }
+        ctx.beginPath();
+        for(const [a,b] of courtLines(plots,i)){ctx.moveTo(...a);ctx.lineTo(...b);}
+        ctx.stroke();
+        if(q.home){
+          const w=q.rib-q.x,h=q.roomDepth;
+          ctx.fillStyle='#6235236b';ctx.fillRect(q.x+.5,-q.depth/2+.75,w,h);
+          ctx.fillStyle='#aa4622';ctx.fillRect(q.x,-q.depth/2,w,h);
+          ctx.fillStyle='#f4b46d';ctx.fillRect(q.x,-q.depth/2+h-.63,w,.42);
+        }
       }
-      ctx.stroke();ctx.restore();continue;
+      ctx.restore();continue;
     }
     const trace=p.kind==='trace',hand=mark()<.5?-1:1;
     const roof=p.kind==='house' && (p.inhabited ?? mark()<.46);
@@ -337,12 +345,12 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     };
     // Faint wash in the excavated hollow and short, discontinuous strokes
     // for the masonry. Use the worker’s occupancy decision for each patched bay.
-    ctx.fillStyle=trace?'#9a733628':'#8e63352e';
+    ctx.setLineDash([2.7,1.4]);ctx.fillStyle='#7469470d';
     ctx.beginPath();ctx.moveTo(-u,v*.77);ctx.lineTo(-u,-v*.65);
     ctx.quadraticCurveTo(-u,-v,u*.4,-v);ctx.lineTo(u,v*(mark()-.2));
     ctx.lineTo(u*.38,v*.74);ctx.fill();
     ctx.lineWidth=(trace?.53:.82)+.37*mark();
-    ctx.strokeStyle=trace?'#6b523477':'#65351fba';
+    ctx.strokeStyle=trace?'#6b523477':'#514632a6';
     if(trace){
       line(-u,v*mark(),-u,-v,-u*mark(),-v);
       line(u*.73,-v,u,-v,u,v*(mark()-.2));
@@ -384,33 +392,23 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   }
   const remains=[...d.plots,d.gateRooms];
   for(const plot of remains) for(const room of plot.shells) {
-    const {x,z,w,h,d:depth,ry,roof}=room;
-    if(w<2.95 || h<2.8)continue;
+    if(!room.use)continue;
+    const {x,z,w,d:depth,ry}=room;
     ctx.save();ctx.translate(...P(x,z));ctx.rotate(-ry);ctx.scale(k,k);
-    ctx.fillStyle='#88502c34';
-    ctx.fillRect(-w/2,-depth/2,w,depth);
-    if(room.use){
-      ctx.fillStyle='#9c4e2ac9';ctx.fillRect(-w/2,-depth/2,w,depth);
-      ctx.fillStyle='#fac79099';ctx.fillRect(-w/2,depth/2-.49,w,.38);
-    }else if(roof){
-      ctx.fillStyle='#91381d99';
-      ctx.beginPath();ctx.moveTo(0,-depth/2);
-      ctx.lineTo(Math.sign(roof)*w*.54,-depth/2);
-      ctx.lineTo(Math.sign(roof)*w*.52,depth*(Math.abs(roof)*.5-.5));
-      ctx.lineTo(Math.sign(roof)*w*.21,depth*(Math.abs(roof)*.41-.5));
-      ctx.lineTo(0,depth*(Math.abs(roof)*.75-.5));
-      ctx.closePath();ctx.fill();
-    }
+    ctx.fillStyle='#69331f77';ctx.fillRect(-w/2+.45,-depth/2+.73,w,depth);
+    ctx.fillStyle='#ac4824';ctx.fillRect(-w/2,-depth/2,w,depth);
+    ctx.fillStyle='#fac790db';ctx.fillRect(-w/2,depth/2-.63,w,.42);
     ctx.restore();
   }
   // Short broken strokes for the surviving Roman walls. Leave actual
   // gaps in the ink for the openings, and keep the survey legible below.
   ctx.save();
-  ctx.strokeStyle='#63371fb0';
+  ctx.strokeStyle='#514632af';ctx.setLineDash([2.6*k,1.2*k]);
   ctx.lineWidth=Math.max(.68,k*.79);
   ctx.lineCap='round';
   ctx.beginPath();
   for(const plot of remains) for(const w of plot.ruins) {
+    if(w.rebuilt)continue;
     const end=(u:number)=>P(w.x+Math.cos(w.ry)*u,w.z-Math.sin(w.ry)*u);
     ctx.moveTo(...end(-w.L/2));
     if(w.open) {

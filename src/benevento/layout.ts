@@ -1,3 +1,4 @@
+import {fitFrontages,type Frontage} from './frontages';
 import { fitAppia } from './appia-plan';
 import * as THREE from 'three';
 import { addFarmsteads, type FarmId } from './farmsteads';
@@ -103,7 +104,7 @@ export class Raster {
 }
 
 export interface Street { pts: V2[]; w: number; main: boolean; kind: 'lane' | 'road'; /** One of the plan's lanes. */ plan?: boolean; reference?: number }
-export interface Plot { farm?: FarmId; pts: P2[]; kind: PlotKind; seed: number; cx: number; cz: number;
+export interface Plot { frontage?: Frontage; farm?: FarmId; pts: P2[]; kind: PlotKind; seed: number; cx: number; cz: number;
   /** Unwalled ground the lanes run through (a drawn cell joined to the lanes, a wide part of a lane space): things keep clear of the way. */
   open?: boolean;
   /** Free ground on a 1 m grid: x, z, clearance (see plotfill.ts). */
@@ -200,7 +201,7 @@ const areaOf = (c: V2[]) => { let a = 0; for (let k = 0; k < c.length; k++) { co
  * and squares. Landmark precincts take their own ground. At sub-player widths,
  * adjacent walls are fitted together or set back to clear a mapped lane.
  */
-export function layoutTown(seed = 700, tracedOnly = false): Layout {
+export function layoutTown(seed = 700, tracedOnly = false, withFrontages = true): Layout {
   const rand = rng(seed);
   const R = (a: number, b: number) => a + (b - a) * rand();
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -578,6 +579,7 @@ export function layoutTown(seed = 700, tracedOnly = false): Layout {
   host.explore = {id:'triggioOratory',kind:'ecclesia'};
   addFarmsteads(lay, lotId);
   if (!tracedOnly) fitAppia(lay);
+  if (!tracedOnly && withFrontages) fitFrontages(lay);
   void BOUNDS; void distPolyline;
   return lay;
 }

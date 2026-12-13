@@ -12,12 +12,13 @@ export const sources = `
 <p>The city in the time of Duke Gisulf I, before Arechis II enclosed the western quarter in 774.</p>
 <p>Select a place, a roof or a road. The pin tool marks any point for feedback. Use the index to reach the outlying bridges, farmsteads and burial grounds.</p>
 <details open><summary>What the marks mean</summary>
-<p>Red roofs show buildings. Brown outlines show ruins and yards. Landmark drawings mark locations and grow independently of the scale. Small groves illustrate the countryside.</p>
+<p>Terracotta roofs mark buildings in use. Broken lines follow abandoned walls. A red corner in an open court marks a single room brought back into use. Landmark drawings mark locations and grow independently of the scale. Small groves illustrate the countryside.</p>
 <p>Lengths and areas describe the model. Heights come from modern bare earth, before game terraces. The x and z coordinates give metres east and south of the game origin.</p>
 </details>
 <details><summary>Roman streets and the Lombard town</summary>
+<p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. These are geometric comparisons with the local bearing of the Appia. They do not establish the age of a street.</p>
 <p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
-<p>${source('APPIA', 'Inner quarters')} · ${source('TRIGGIO', 'Triggio')} · ${source('TRESCENE', 'Trescene')} · ${source('HISTORY', 'Historical record')}</p></details>
+<p>${source('APPIA', 'Inner quarters')} · ${source('FABRIC', 'Courtyard blocks')} · ${source('TRIGGIO', 'Triggio')} · ${source('TRESCENE', 'Trescene')} · ${source('HISTORY', 'Historical record')}</p></details>
 <details><summary>Buildings, roads and fieldwork</summary>
 <p>The atlas reads the same building outlines, generated ruins, lane axes, gates and travel points as the game. It shows standing structures, yards and reconstructed uses together. Named interiors may share a site.</p>
 <p>${source('PLAN-TRACE', 'Tracing the plan')} · ${source('OPEN-GROUND', 'Yards and gardens')} · ${source('MASONRY', 'Masonry')} · ${source('REGISTRATION', 'Scale and registration')}</p></details>
@@ -301,6 +302,12 @@ export function describe(f?: Feature) {
       'The oratory shelters a stair into the reconstructed graves. The exact structure and access route remain uncertain.',
       'UNDERGROUND-RESEARCH',
     );
+  if (f.kind === 'reoccupied')
+    return info(
+      'Reconstructed house',
+      'An older street parcel has been rebuilt under one roof. The frontage follows the adjoining lane. The height and occupation are inferred.',
+      'FABRIC',
+    );
   if (f.kind === 'bridge' || f.kind === 'trescene')
     return info(
       'Court quarter',
@@ -343,18 +350,24 @@ export function describe(f?: Feature) {
           ? 'An unroofed room in a surviving range. The shared walls and openings are inferred.'
           : f.kind === 'part roof'
             ? 'Part of one roof slope survives. The open walls suggest an older house abandoned in stages.'
-            : ['wool', 'stores', 'tack'].includes(f.kind!)
-              ? 'A court household reuses this room for ' + f.kind + '.'
-              : 'A ruined building along the western approaches. The position is conjectural.',
-        f.id.startsWith('ruin') ? 'WEST' : 'OPEN-GROUND',
+            : f.kind === 'household'
+              ? 'A family has put a roof back over an older room. A table and everyday vessels stand by the rear window. The household is conjectural.'
+              : ['wool', 'stores', 'tack'].includes(f.kind!)
+                ? 'The occupants have repaired an older room for ' + f.kind + '.'
+                : 'A ruined building along the western approaches. The position is conjectural.',
+        f.id.startsWith('ruin') ? 'WEST' : f.interior ? 'FABRIC' : 'OPEN-GROUND',
       );
     case 'court':
       return info(
         'Conjectural plot',
-        f.detail?.[2]
-          ? 'A family occupies the red-roofed room. The rest of the court remains open.'
-          : 'This ruined court shares the alignment of its row. The gap in the frontage marks the door.',
-        'TRIGGIO',
+        f.kind === 'robbed'
+          ? 'Most masonry has been taken for reuse. Short footings survive among weeds and young trees. The extent of salvage is conjectural.'
+          : f.kind === 'breached'
+            ? 'The street wall is gone. A rear room and the ends of the shared walls still suggest the older plot.'
+            : f.kind === 'home'
+              ? 'A family occupies the red-roofed room. The rest of the court remains open.'
+              : 'This ruined court shares the alignment of its row. The gap in the frontage marks the door.',
+        f.interior ? 'FABRIC' : 'TRIGGIO',
       );
     case 'plot':
       return info(

@@ -234,12 +234,13 @@ aside {
   margin-right: 7px;
   width: 14px;
   height: 11px;
-  background: #ba6944;
+  background: linear-gradient(#c2693e 45%, #efad72 45% 55%, #99391f 55%);
   border: 1px solid #643114;
 }
 #key span:nth-child(2) i {
-  border: 1px dashed #6d4c26;
-  background: #d3b481;
+  border: 1.5px dashed #554530;
+  border-right: 0;
+  background: transparent;
 }
 #key span:nth-child(3) i {
   height: 5px;

@@ -1,3 +1,5 @@
+import {innerCourt} from './frontages';
+import {courtPlan} from './triggio';
 import { passages, pontile, byCourt, windlass } from './trescene';
 import { westSites } from './west';
 import { westBuilding } from './west-build';
@@ -549,7 +551,11 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
     });
   }
   for (const br of lay.bridges) get(br.x, br.z).bridges.push({ ...br, seed: 50000 + seed++ * 104729 });
-  for (const p of lay.plots) get(p.cx, p.cz).plots.push({ farm: p.farm, pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
+  for (const p of lay.plots) {
+    const court=innerCourt(p.frontage,p.seed);
+    if(court) (get(p.cx,p.cz).west ??= []).push(court);
+    else get(p.cx, p.cz).plots.push({ frontage: p.frontage, farm: p.farm, pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
+  }
   for (const w of lay.wells) get(w.x, w.z).wells.push({ x: w.x, z: w.z, seed: 70000 + seed++ * 31 });
   passages.forEach((p,i)=>(get(p.x,p.z).crossings ??= []).push(i));
   for(const p of westSites)(get(p.x,p.z).west ??= []).push(p);
@@ -720,6 +726,18 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
     const w=p.w*.5-1.4,d=p.d*.5-1.4;
     const h=2.76+(p.seed%23)*.055;
     inside=at(0,0,1);
+    if(p.lots) {
+      // A stripped plot must not grow a solid facade at the fog limit.
+      for(const q of courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited,p.repairs)){
+        if(q.robbed)continue;
+        const high=q.home?3.94:h, rear=-q.depth/2;
+        const a=at(q.x,rear,-.4),b=at(q.x+q.width,rear,-.4);
+        const A=at(q.x,rear,high),B=at(q.x+q.width,rear,high*.9);
+        tri(walls,a,b,B);tri(walls,a,A,B);
+        tri(walls,a,A,at(q.x,rear+q.side,-.38));
+      }
+      continue;
+    }
     const peak=at(-w*.6,-d,h),foot=at(-w*.6,-d,-.32);
     for(const sign of [-1,1]){
       const base=at(sign*w,-d,-.34),edge=at(sign*w,-d,h*(sign===1?.51:.91));
@@ -736,6 +754,15 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
     const c=Math.cos(ry), s=Math.sin(ry);
     const at=(u:number,v:number,y:number)=>Y(x+c*w*u+s*d*v,z-s*w*u+c*d*v,y);
     inside=at(0,0,1);
+    if(room.use) {
+      const top=[at(-.5,-.5,h),at(.5,-.5,h),at(.5,.5,h-.31*d),at(-.5,.5,h-.31*d)];
+      tri(roofs,top[0],top[1],top[2]);tri(roofs,top[0],top[2],top[3]);
+      for(const sign of [-1,1]) {
+        const j=sign>0?2:0, a=at(-.5*sign,.5*sign,-.4),b=at(.5*sign,.5*sign,-.4);
+        tri(walls,a,b,top[j]);tri(walls,a,top[j],top[j+1]);
+      }
+      continue;
+    }
     const ridge=at(0,-.5,h+w*.21);
     const foot=at(-.5,-.5,-.4), last=at(.5,-.5,-.4);
     tri(walls,foot,last,ridge);

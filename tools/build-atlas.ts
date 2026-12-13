@@ -1,3 +1,4 @@
+import { romanAxes } from './benevento/roman-axes';
 // Run the same deterministic layout as the game without creating a WebGL context.
 // Only two-dimensional geometry and survey samples go to the inspection page.
 import assert from 'node:assert/strict';
@@ -5,7 +6,7 @@ import { initLayout, getMapData } from '../src/world';
 import { appiaTrace } from '../src/benevento/appia';
 import { outerEdge } from './benevento/western-extent';
 import { SITES } from '../src/benevento/sites';
-import { inset, courtPlan, roofW, roofD } from '../src/benevento/triggio';
+import { inset, courtPlan, courtLines } from '../src/benevento/triggio';
 import { westFrontages } from '../src/benevento/west-plan';
 import { FARMS } from '../src/benevento/farmsteads';
 import { byCourt } from '../src/benevento/trescene';
@@ -39,7 +40,8 @@ function box(p: ReturnType<typeof local>, x: number, y: number, w: number, h: nu
 for (const [i, r] of d.rivers.entries())
   add({ id: 'river-' + i, type: 'river', title: r.name, pts: r.pts, width: r.w });
 for (const [i, p] of d.plots.entries()) {
-  if (p.kind !== 'verge') add({ type: 'plot', id: 'yard-' + i, title: p.kind, kind: p.kind, pts: p.pts });
+  if (p.kind !== 'verge' && !lay.plots[i].frontage)
+    add({ type: 'plot', id: 'yard-' + i, title: p.kind, kind: p.kind, pts: p.pts });
   for (const [k, h] of p.huts.entries())
     add({
       type: 'house',
@@ -92,12 +94,15 @@ for (const [i, pts] of d.houses.entries()) {
           ? 'San Modesto range'
           : 'Monastery range');
   add({
-    type: 'house',
+    type: d.ruined[i] ? 'room' : 'house',
     id: 'house-' + (l?.id ?? 'range-' + range),
-    title,
+    title: d.ruined[i] ? 'Abandoned house' : title,
     pts,
     visit,
-    kind: place?.id ?? (farm ? 'farm' : byCourt(...pts[0]) ? 'trescene' : undefined),
+    kind: d.ruined[i]
+      ? 'roofless'
+      : (place?.id ??
+        (l && l.id >= 20000 ? 'reoccupied' : farm ? 'farm' : byCourt(...pts[0]) ? 'trescene' : undefined)),
     height: l?.h,
     parcel: l?.parcel,
   });
@@ -115,7 +120,10 @@ for (const [i, p] of [...d.plots, d.gateRooms].entries())
     add({
       type: 'room',
       id: 'shell-' + i + '-' + k,
-      title: h.use ? 'Reoccupied room' : 'Roman house remains',
+      interior: !!lay.plots[i]?.frontage,
+      title: h.use
+        ? { household: 'Household table', stores: 'Storeroom', wool: 'Weaving room', tack: 'Harness workshop' }[h.use]
+        : 'Roman house remains',
       kind: h.use ?? (h.roof ? 'part roof' : 'roofless'),
       pts: box(local(h), -h.w / 2, -h.d / 2, h.w, h.d),
       height: h.h,
@@ -133,17 +141,24 @@ for (const r of d.westSites) {
     });
     continue;
   }
-  for (const [k, p] of courtPlan(r.w, r.d, r.lots, r.seed, !!r.inhabited).entries()) {
+  const courts = courtPlan(r.w, r.d, r.lots, r.seed, !!r.inhabited, r.repairs);
+  for (const [k, p] of courts.entries()) {
     const back = inset - r.d / 2;
-    const detail = [
-      [at(p.rib, back), at(p.rib, back + p.roomDepth)],
-      [at(p.door - p.half, -back), at(p.door + p.half, -back)],
-    ];
-    if (p.home) detail.push(box(at, p.x, back, roofW, roofD));
+    const detail = courtLines(courts, k).map(([a, b]) => [at(...a), at(...b)]);
+    if (p.home) detail.push(box(at, p.x, back, p.rib - p.x, p.roomDepth));
     add({
       type: 'court',
+      interior: r.repairs !== undefined,
+      tree: p.tree ? at(...p.tree) : undefined,
       id: 'court-' + r.seed + '-' + k,
-      title: p.home ? 'Repaired courtyard' : 'Abandoned courtyard',
+      title: p.home
+        ? 'Repaired courtyard'
+        : p.robbed
+          ? 'Salvaged foundations'
+          : p.breached
+            ? 'Open courtyard'
+            : 'Abandoned courtyard',
+      kind: p.home ? 'home' : p.robbed ? 'robbed' : p.breached ? 'breached' : 'standing',
       pts: box(at, p.x, back, p.width, p.depth),
       detail,
     });
@@ -185,5 +200,5 @@ for (const f of features) {
       f.visit,
     );
 }
-const result: Plan = { features, terrain, bounds: d.bounds };
+const result: Plan = { features, terrain, axes: romanAxes(features), bounds: d.bounds };
 process.stdout.write(JSON.stringify(result, (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));

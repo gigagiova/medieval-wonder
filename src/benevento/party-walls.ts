@@ -11,7 +11,7 @@ const WIDTH = 0.70, LAP = 0.09;
 // house number (explorable rooms and rear annexes can change those numbers).
 const setbacks: [number, number, number, number][] = [
   // x, z, dx, dz
-  [272.97, -215.64, .65, -.15], [272.63, -215.73, -.21, .41],
+  [272.997, -215.880, .65, -.15], [272.658, -215.972, -.21, .41],
   [-353.2, -298.12, .08, -.61], [-352.9, -297.76, -.04, .31],
   [449.46, -4.44, -.34, -.78], [448.31, -3.96, -.35, -.75], [447.56, -3.74, .21, .45],
   [293.52, 3.06, .11, -.32], [293.11, 3.61, -.08, .23],
@@ -101,7 +101,7 @@ export function fitPartyWalls(lots: TownLot[], streets: Street[]) {
     let eased = false;
     for (const p of l.c) {
       const q = originals.get(p) ?? p;
-      const trim = setbacks.find(([x, z]) => x === q.x && z === q.y);
+      const trim = setbacks.find(([x, z]) => Math.hypot(x-q.x,z-q.y) < .005);
       if (!trim) continue;
       if (!eased) vacated.push({ parcel: l.parcel, pts: l.c.map(v => [v.x, v.y]) });
       eased = true;

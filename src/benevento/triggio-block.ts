@@ -3,7 +3,7 @@ import { Acc, Frame } from '../arch/kit';
 import { DETAIL, rng, type Builder } from '../builder';
 import type { MatName } from '../materials';
 import { repairedBay } from './west-house';
-import { courtPlan, inset, roofD, roofW } from './triggio';
+import { courtPlan, inset } from './triggio';
 import type { WestSite } from './west-plan';
 
 // Underlying survey lines are straight, surviving masonry is not. A single
@@ -17,13 +17,13 @@ export function courtRow(b: Builder, p: WestSite) {
     s = Math.sin(p.ry),
     D = p.d - 2 * inset;
   const f = Frame.facade(p.x - (s * D) / 2, p.z - (c * D) / 2, c, -s, s, c);
-  const lots = courtPlan(p.w, p.d, p.lots!, p.seed, !!p.inhabited);
+  const lots = courtPlan(p.w, p.d, p.lots!, p.seed, !!p.inhabited, p.repairs);
   const end = p.w / 2 - inset,
     turn = (p.seed % 253) * 0.17,
     pi = Math.PI;
   const eave = 2.36 + (p.seed % 8) * 0.052,
     pitch = 0.302;
-  const peak = eave + roofD * pitch + 0.36;
+  const peak = eave + (lots.find((l) => l.home)?.roomDepth ?? 0) * pitch + 0.36;
   p.ivy = [];
   const stone: MatName = p.seed % 3 === 0 ? 'rubble' : 'brick';
 
@@ -74,7 +74,11 @@ export function courtRow(b: Builder, p: WestSite) {
       const w = coll ? 0.3 : 0.306 + 0.028 * Math.sin(3.1 * u);
       const tip = i === 0 && cap0 ? 1 : i === n && cap1 ? -1 : 0;
       const point = (y: number, r: number, back = 0) =>
-        f.p(x + t * (X - x) + dz * (r + lean) + tip * dx * back, y, z + t * (Z - z) - dx * (r + lean) + tip * dz * back);
+        f.p(
+          x + t * (X - x) + dz * (r + lean) + tip * dx * back,
+          y,
+          z + t * (Z - z) - dx * (r + lean) + tip * dz * back,
+        );
       const base = Math.min((top - 0.106) * 0.77, 0.37 + 0.08 * Math.sin(u));
       const row = (y: number, width: number, back = 0) => [point(y, -width, back), point(y, width, back)];
       const rows =
@@ -140,7 +144,8 @@ export function courtRow(b: Builder, p: WestSite) {
           5,
         );
       }
-      for (const y of [1.41, 1.93]) stroke(a, 'wood', [f.p(x + 1.63, y, 0.35), f.p(x + 1.91, y + 0.01, 0.61)], 0.04, 0.036);
+      for (const y of [1.41, 1.93])
+        stroke(a, 'wood', [f.p(x + 1.63, y, 0.35), f.p(x + 1.91, y + 0.01, 0.61)], 0.04, 0.036);
     }
   }
   // Partly standing brick doorway. A curved soffit and the ragged shoulder
@@ -165,8 +170,12 @@ export function courtRow(b: Builder, p: WestSite) {
       prev = row;
     }
   }
-  const front = lots.map(({ key, home }) => (home ? 1.91 : key % 5 === 0 ? 0.71 : 1.48 + (key % 12) * 0.195));
-  const backs = lots.map(({ key, home }) => (home ? peak : 1.46 + (key % 9) * 0.417));
+  const front = lots.map(({ key, home, breached }) =>
+    breached ? 0.46 : home ? 1.91 : key % 5 === 0 ? 0.71 : 1.48 + (key % 12) * 0.195,
+  );
+  const backs = lots.map(({ key, home, robbed }) =>
+    robbed ? 0.72 + 0.08 * (key % 7) : home ? peak : 1.46 + (key % 9) * 0.417,
+  );
   for (const [i, l] of lots.entries()) {
     const { x, width, door, half, key, home } = l,
       X = x + width;
@@ -177,27 +186,45 @@ export function courtRow(b: Builder, p: WestSite) {
     const facing: MatName = arch || key % 3 === 1 ? 'brick' : stone;
     // Front piers meet round a narrow threshold. The tall screen remnant
     // survives over a few entrances. Every court has an open way in.
-    wall(x + 0.13, D, door - half, D, high, jamb, arch ? 0.05 : 0.34, facing, false, true);
-    wall(door + half, D, X - 0.13, D, jamb, high, arch ? 0.09 : 0.41, facing, true, false);
-    if (arch && !coll) passage(door, half, jamb);
-    wall(x + 0.13, 0, X - 0.13, 0, back, back, home ? 0.015 : 0.63, facing, false, false, home);
+    if (!l.breached) {
+      wall(x + 0.13, D, door - half, D, high, jamb, arch ? 0.05 : 0.34, facing, false, true);
+      wall(door + half, D, X - 0.13, D, jamb, high, arch ? 0.09 : 0.41, facing, true, false);
+      if (arch && !coll) passage(door, half, jamb);
+    }
+    wall(
+      x + 0.13,
+      0,
+      x + l.backWidth - 0.13,
+      0,
+      back,
+      l.robbed ? 0.32 : back,
+      home ? 0.015 : 0.63,
+      facing,
+      false,
+      l.robbed,
+      home,
+    );
     const neighbor = lots[i - 1];
-    const rear = Math.max(back, backs[i - 1] ?? 0),
+    const rear = Math.max(back, neighbor?.robbed ? 0 : (backs[i - 1] ?? 0)),
       lip = Math.max(high, front[i - 1] ?? 0);
     if (home) {
+      const roofW = l.rib - x,
+        roofD = l.roomDepth;
       wall(x, 0, x, roofD, rear, eave + 0.18, 0, stone);
       wall(x, roofD, x, D, eave + 0.18, lip, 0.48, stone);
       wall(x + roofW, 0, x + roofW, roofD, peak, eave + 0.12, 0.015, 'brick', false, true);
       if (!coll) {
         const o = f.p(x, 0, 0);
-        repairedBay(b, a, p, Frame.facade(o.x, o.z, c, -s, s, c), rng(p.seed), roofW, roofD, eave, pitch, turn);
+        const room = p.repairs === undefined ? p : { ...p, seed: p.seed + 137 * i };
+        repairedBay(b, a, room, Frame.facade(o.x, o.z, c, -s, s, c), rng(room.seed), roofW, roofD, eave, pitch, turn);
       }
     } else {
-      wall(x, 0, x, D, rear, lip, neighbor?.home ? 0.31 : 0.64, stone);
+      const side = Math.max(l.side, neighbor?.side ?? 0);
+      wall(x, 0, x, side, rear, lip, neighbor?.home ? 0.31 : 0.64, stone, false, side < D);
       // Stripped room against the back of a court. Alternate which side
       // survives so adjoining passages still read as an ordered block.
       const { rib, roomDepth } = l;
-      wall(rib, 0, rib, roomDepth, back * 0.84, 0.53 + (key % 4) * 0.27, 0.37, facing, false, true);
+      if (!l.robbed) wall(rib, 0, rib, roomDepth, back * 0.84, 0.53 + (key % 4) * 0.27, 0.37, facing, false, true);
       if (!mid && !coll) {
         const room = rib + (key % 2 ? -1 : 1) * width * 0.19;
         const r = rng(p.seed + i);
@@ -214,8 +241,9 @@ export function courtRow(b: Builder, p: WestSite) {
         }
       }
     }
-    if (i === lots.length - 1) wall(end, 0, end, D, back, high, 0.45, stone);
-    if (door - half - x > 1.55 && Math.min(high, jamb) > 1.32)
+    if (i === lots.length - 1)
+      wall(end, 0, end, l.side, l.robbed ? 0.58 : back, high, 0.45, stone, l.robbed, l.breached);
+    if (!l.breached && door - half - x > 1.55 && Math.min(high, jamb) > 1.32)
       p.ivy.push({
         u: (x + door - half) * 0.5,
         v: D * 0.5 + 0.3,
@@ -225,7 +253,14 @@ export function courtRow(b: Builder, p: WestSite) {
         width: door - half - x - 0.53,
       });
   }
-  if (!p.ivy.length)
-    p.ivy.push({ u: lots[0].x + 1.45, v: -D / 2 - 0.29, nx: 0, nz: -1, h: Math.min(1.22, backs[0] * 0.41), width: 1.76 });
+  if (!p.ivy.length && !lots[0].robbed)
+    p.ivy.push({
+      u: lots[0].x + 1.45,
+      v: -D / 2 - 0.29,
+      nx: 0,
+      nz: -1,
+      h: Math.min(1.22, backs[0] * 0.41),
+      width: 1.76,
+    });
   a.flush(b, coll);
 }

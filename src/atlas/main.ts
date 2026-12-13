@@ -239,7 +239,7 @@ function start(data: Plan) {
               '></label>',
           )
           .join('') +
-          '<small>Blue traces mark surviving wall fragments. The green dashed circuit dates to 774. Only the brown circuit is built in the game.</small>',
+          '<small>Roman street pattern shows the Appia and parallel stretches in red, transverse streets in teal. These are inferred directions. Blue traces mark surviving wall fragments. The green dashed circuit dates to 774. Only the brown circuit is built in the game.</small>',
       );
       body.onchange = (e) => toggle((e.target as HTMLInputElement).value as Layer);
     } else if (name === 'sources') open(name, 'Reading the atlas', 'Evidence and limits', sources);
@@ -446,7 +446,12 @@ function start(data: Plan) {
     $('#roman').setAttribute('aria-pressed', String(active.has('modern')));
     if (p.length === 2) inspect([p[0], p[1]], f, !view.length);
     else if (f) goto(f);
-    else if (location.hash === '#roman' || location.hash === '#streets') roman(true);
+    else if (location.hash === '#axes') {
+      active.add('axes');
+      active.delete('modern');
+      active.delete('roman');
+      draw();
+    } else if (location.hash === '#roman' || location.hash === '#streets') roman(true);
     else draw();
   }
   resize();

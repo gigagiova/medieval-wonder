@@ -28,9 +28,12 @@ export interface Feature {
   parcel?: number;
   visit?: string;
   detail?: Point[][];
+  interior?: boolean;
+  tree?: Point;
 }
 export interface Plan {
   features: Feature[];
+  axes: { spine: Point[]; parallel: Point[][]; transverse: Point[][] };
   terrain: { x0: number; z0: number; step: number; nx: number; nz: number; unitsPerMetre: number; dm: string };
   bounds: { x0: number; z0: number; x1: number; z1: number };
 }

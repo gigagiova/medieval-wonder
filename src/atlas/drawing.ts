@@ -5,13 +5,14 @@ export type View = { x: number; z: number; k: number };
 export const layers = {
   labels: 'Place names',
   site: 'Landmarks',
-  house: 'Buildings',
+  house: 'Buildings in use',
   court: 'Ruins and courtyards',
   plot: 'Gardens and yards',
   road: 'Roads and lanes',
   wall: 'Walls, gates and towers',
   river: 'Rivers',
   relief: 'Terrain relief',
+  axes: 'Roman street pattern',
   modern: 'Modern street traces',
   roman: 'Palomba’s Appia',
   gap: 'Abandoned frontages',
@@ -19,12 +20,16 @@ export const layers = {
   later: 'Extension of 774',
 };
 export type Layer = keyof typeof layers;
+const occupied = (f: Feature) =>
+  f.type === 'house' || (f.type === 'room' && ['household', 'wool', 'stores', 'tack'].includes(f.kind ?? ''));
 export const layer = (f: Feature): Layer =>
-  (
-    ({ lane: 'road', track: 'road', room: 'court', gate: 'wall', tower: 'wall', well: 'plot' }) as Partial<
-      Record<Feature['type'], Layer>
-    >
-  )[f.type] ?? (f.type as Layer);
+  occupied(f)
+    ? 'house'
+    : ((
+        { lane: 'road', track: 'road', room: 'court', gate: 'wall', tower: 'wall', well: 'plot' } as Partial<
+          Record<Feature['type'], Layer>
+        >
+      )[f.type] ?? (f.type as Layer));
 export const polygon = (f: Feature) => ['house', 'court', 'room', 'plot'].includes(f.type);
 export const point = (f: Feature): Point =>
   [0, 1].map((k) => f.pts.reduce((a, p) => a + p[k], 0) / f.pts.length) as Point;
@@ -284,6 +289,17 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       return [Math.min(...v), Math.max(...v)];
     }),
   }));
+  const spine = line(data.axes.spine);
+  const linework = (parts: Point[][]) => {
+    const marks = new Path2D();
+    for (const [a, b] of parts) {
+      marks.moveTo(...a);
+      marks.lineTo(...b);
+    }
+    return marks;
+  };
+  const longitudinal = linework(data.axes.parallel),
+    crossing = linework(data.axes.transverse);
   const names = items
     .filter(
       (o) =>
@@ -297,7 +313,12 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       sx = (u: number) => (u - x) * k + W / 2,
       sy = (b: number) => (b - z) * k + H / 2;
     visible = items.filter(
-      ({ box: [l, r, t, b], f }) => on.has(layer(f)) && sx(r) > -70 && sx(l) < W + 70 && sy(b) > -70 && sy(t) < H + 70,
+      ({ box: [l, r, t, b], f }) =>
+        (on.has(layer(f)) || (f.type === 'court' && f.kind === 'home' && on.has('house'))) &&
+        sx(r) > -70 &&
+        sx(l) < W + 70 &&
+        sy(b) > -70 &&
+        sy(t) < H + 70,
     );
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#ebd7ae';
@@ -353,14 +374,43 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       box: [l, r, t, b],
     } of visible) {
       if (f.type === 'house' || f.type === 'room' || f.type === 'court') {
-        const built = f.type === 'house' || ['wool', 'stores', 'tack'].includes(f.kind ?? '');
+        const ruin = (mark: Path2D, faint = false) => {
+          c.setLineDash([Math.max(2.45, 2.2 / k), Math.max(1.08, 1.25 / k)]);
+          stroke(mark, faint ? '#62553c8a' : '#534735bf', Math.max(0.58, 0.8 / k));
+          c.setLineDash([]);
+        };
+        if (f.type === 'court' && detail) {
+          // The parcel is selectable even where its frontage has gone.
+
+          for (const [i, mark] of detail.entries()) {
+            if (f.kind === 'home' && i === detail.length - 1) {
+              if (!on.has('house')) continue;
+              c.save();
+              c.translate(0.62, 1.05);
+              fill(mark, '#5c301c68');
+              c.restore();
+              fill(mark, compare ? '#bd7953' : '#b04b29');
+              stroke(mark, '#642d1c', Math.max(0.43, 0.61 / k));
+              const [a, b] = f.detail![i];
+              stroke(line([a, b]), '#f2ad67', 0.55);
+            } else if (on.has('court')) ruin(mark, f.kind === 'robbed');
+          }
+          if (f.tree && on.has('court')) {
+            c.beginPath();
+            c.arc(...f.tree, 1.82, 0, Math.PI * 2);
+            c.fillStyle = '#72743f9c';
+            c.fill();
+          }
+          continue;
+        }
+        const built = occupied(f);
         const colour = Math.abs(Math.round(l * 11)) % 5;
         if (built) {
           c.save();
           c.translate(0.75, 1.35);
           fill(path, '#68422170');
           c.restore();
-          fill(path, compare ? '#dfbf8c' : ['#b27049', '#c68554', '#a95334', '#c2734b', '#d39561'][colour]);
+          fill(path, compare ? '#c58a62' : ['#b65533', '#c36a3b', '#a44425', '#be592e', '#c37346'][colour]);
           c.save();
           c.clip(path);
           c.translate((r + l) / 2, (t + b) / 2);
@@ -383,12 +433,17 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
             c.stroke();
           }
           c.restore();
-        } else fill(path, compare ? '#cca97c66' : '#bc885d6e');
-        stroke(path, built ? '#60351f' : '#80502f', Math.max(0.44, 0.61 / k));
-        if (detail) {
-          stroke(detail[0], '#845133', Math.max(0.48, 0.49 / k));
-          stroke(detail[1], '#efdcaf', 0.95);
-          if (detail[2]) fill(detail[2], '#aa4e2b');
+          stroke(path, '#60351f', Math.max(0.44, 0.61 / k));
+        } else {
+          // An open return and broken wall ends leave the yard unpainted.
+          const pts = f.pts;
+          ruin(line(pts));
+          if (pts.length === 4) {
+            const [a, , , b] = pts;
+            const along = (t: number): Point => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+            ruin(line([a, along(0.29)]));
+            ruin(line([b, along(0.78)]));
+          }
         }
       } else if (f.type === 'well' && k > 1.7) {
         c.beginPath();
@@ -440,6 +495,15 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       fill(stage, '#b98559');
       stroke(stage, '#603f26', 0.9);
       c.restore();
+    }
+    if (on.has('axes')) {
+      const weight = Math.max(1.7, 1.75 / k);
+      stroke(longitudinal, '#fff1c7', weight + 1.3 / k);
+      stroke(crossing, '#fff1c7', weight + 1.3 / k);
+      stroke(longitudinal, '#923714', weight);
+      stroke(crossing, '#0b5961', weight);
+      stroke(spine, '#ffe4a0', weight * 2.5);
+      stroke(spine, '#86260e', weight * 1.85);
     }
     if (compare) {
       for (const { f, path } of visible) {

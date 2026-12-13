@@ -1319,3 +1319,12 @@ their widths and the surviving boundaries of particular houses in AD 700
 are hypotheses. This supersedes the former main route through the traced
 lanes. The game keeps the earlier curtain and the measured ground. It
 omits the path crossing the Sabato south of Torre della Catena.
+
+## Roman street directions and the inhabited town
+
+[Courtyard blocks](FABRIC.md) documents the street comparison and working dimensions.
+Giampaola and Simon (1994) attest decumani and crossing cardines. Palomba (2023)
+identifies the urban Appia with the principal decumanus. Continuity of several
+street directions into AD 700 is inferred from the evidence assembled by Rotili
+(1992, 2004). The parcel divisions, survival of particular walls and greater
+concentration of repaired roofs inside the circuit are hypotheses.

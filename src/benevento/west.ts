@@ -77,9 +77,9 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       const plot=plots && (plots.find(q=>u<q.x+q.width)??plots[plots.length-1]);
       const tread=u-(plot?.door??0);
       const steps=Math.max(0,1-Math.abs(tread+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
-      const wear=Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
+      const wear=(plot?.robbed?.18:plot?.breached?.48:1)*Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
       data[o+2]=Math.min(data[o+2],Math.round(193-150*wear));
-      if(p.kind!=='trace')data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
+      if(p.kind!=='trace' && !plot?.breached)data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
     }
   }
   for(const path of westPaths)for(let i=1;i<path.length;i++){

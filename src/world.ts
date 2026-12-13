@@ -1,3 +1,5 @@
+import {innerCourt} from './benevento/frontages';
+import { courtPlan } from './benevento/triggio';
 import { passages } from './benevento/trescene';
 import { cutGround } from './benevento/ground-cut';
 import { churchFooting } from './benevento/burial-aisle';
@@ -414,7 +416,7 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind, reference: s.reference })),
-    westSites, westPaths, passages,
+    westSites:[...westSites,...lay.plots.flatMap(p=>innerCourt(p.frontage,p.seed)??[])], westPaths, passages,
     gateRooms: (() => {
       const {ruins,shells}=traianaRooms();
       const site=S.arcusTraiani;
@@ -426,9 +428,10 @@ export function getMapData() {
     })(),
     plots: lay.plots.map(p=>{
       const {ruins,shells,trees,huts,spoil}=planPlot(p);
-      return {pts:p.pts,kind:p.kind,ruins,shells,trees,huts,spoil};
+      return {pts:p.pts,kind:p.kind,frontage:!!p.frontage,ruins,shells,trees,huts,spoil};
     }),
     /** The traced building footprints, as built (the parchment inks them one by one). */
+    ruined: lay.lots.map(l=>!l.explore && lotForm(l.c.map(p=>[p.x,p.y]),!!l.front,1000+l.id*7919).form==='ruin'),
     houses: lay.lots.map((l) => l.c.map((p) => [p.x, p.y] as P2)).concat(
       [[[-5.5,-6.5],[5.5,-6.5],[5.5,5.75],[-5.5,5.75]].map(([x,z])=>sw(S.hortusSophiae,x,z))],
       monasteryPlan().map(plot=>plot.map(([x,z])=>sw(S.sanctusPetrus,x,z))),
@@ -531,7 +534,19 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
     bounds: BOUNDS,
     cover: (x, z) => Math.abs(x - 50) < 760 && Math.abs(z + 80) < 480,
     // Fruit and nut trees in the town's gardens, orchards and yards (plotfill.ts).
-    extra: lay.plots.flatMap((p) => PLANNED.has(p.kind) ? planPlot(p).trees : []),
+    extra: [
+      ...lay.plots.flatMap((p) => PLANNED.has(p.kind) ? planPlot(p).trees : []),
+      ...westSites.flatMap(p=>{
+        if(!p.lots)return [];
+        const c=Math.cos(p.ry),s=Math.sin(p.ry);
+        return courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited)
+          .filter(q=>q.tree)
+          .map(q=>{
+            const [u,v]=q.tree!;
+            return {x:p.x+c*u+s*v,z:p.z-s*u+c*v,s:.74+(q.key%6)*.044};
+          });
+      }),
+    ],
   });
   buildPonteFratto(scene, b);
   await progress('Old stones in new walls', 0.79);
@@ -832,7 +847,13 @@ function townTexture(L: Layout): THREE.DataTexture {
   // it clear of repaired rooms on former garden ground, including the
   // strip below the overhanging tiles outside each entrance.
   for (const plot of L.plots) {
-    if (!ranges.some(([seed]) => plot.seed === seed)) continue;
+    if (!plot.frontage && !ranges.some(([seed]) => plot.seed === seed)) continue;
+    const block=innerCourt(plot.frontage,plot.seed);
+    if(block){
+      for(const q of courtPlan(block.w,block.d,block.lots!,block.seed,!!block.repairs,block.repairs)){
+        if(q.home) clear({x:block.x,z:block.z,rot:block.ry},(q.x+q.rib)/2,(q.roomDepth-q.depth)/2+.28,q.rib-q.x+.9,q.roomDepth+1.52);
+      }
+    }
     for (const room of planPlot(plot).shells) {
       if (room.use) clear({x: room.x, z: room.z, rot: room.ry}, 0, .28, room.w + 1, room.d + 1.64);
     }

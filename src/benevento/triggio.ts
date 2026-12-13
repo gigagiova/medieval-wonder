@@ -72,16 +72,41 @@ export const courtGaps: P2[][] = [
 // Same plot boundaries, threshold and roof decisions for the mesh and ink plan.
 export const inset = 1.21;
 export const roofW = 4.54, roofD = 4.28;
-export function courtPlan(w: number, d: number, n: number, seed: number, inhabited: boolean) {
+export function courtPlan(w: number, d: number, n: number, seed: number, inhabited: boolean, repairs?: number) {
   const width = (w - 2 * inset) / n, depth = d - 2 * inset;
   const occupied = inhabited ? seed % n : -1;
   return Array.from({length:n}, (_, i) => {
     const key = (seed + 37 * i) % 997, x = inset - w / 2 + width * i;
-    const home = i === occupied;
+    const home = repairs===undefined ? i===occupied : repairs<0 ? i>=n+repairs : i<repairs;
     const door = x + width * (home ? .46 : .39 + .055 * (key % 5));
     const half = home ? 1.43 : .94 + .205 * (key % 4);
-    const rib = x + (home ? roofW : width * (key % 2 ? .38 : .62));
-    const roomDepth = home ? roofD : depth * .47;
-    return {x, width, depth, door, half, key, home, rib, roomDepth};
+    const bay = repairs===undefined ? roofW : Math.min(width-1.63,Math.max(roofW,width*(.71+.02*(key%4))));
+    const covered = repairs===undefined ? roofD : Math.min(depth-2.6,depth*.63);
+    const rib = x + (home ? bay : width * (key % 2 ? .38 : .62));
+    // Salvage tends to spread across neighbouring properties. Keep the
+    // occupied roof and its supports intact, even in a badly robbed row.
+    const wave = (Math.imul(seed, 0x45d9f3b) >>> 0) / 4294967296;
+    const damage = (.64*wave + .36*(.5+.5*Math.cos(seed*.017+i*1.52))) * (repairs===undefined?1.12:.66);
+    const robbed = !home && damage>.696;
+    const breached = !home && damage>.526;
+    const roomDepth = home ? covered : depth * (robbed ? .18 : .36+.026*(key%10));
+    const backWidth = width * (robbed ? .33+.04*(key%6) : 1);
+    const side = depth * (robbed ? .22+.04*(key%5) : breached ? .57+.035*(key%8) : 1);
+    const tree:P2|undefined = robbed && depth>7 && width>6 ? [x+width*.72,-depth*.24] : undefined;
+    return {x, width, depth, door, half, key, home, rib, roomDepth, robbed, breached, side, backWidth, tree};
   });
+}
+
+// The two maps share the surviving wall lines. The full cadastral envelope
+// remains available for selecting even a nearly dismantled court.
+export function courtLines(lots: ReturnType<typeof courtPlan>, i:number): [P2,P2][] {
+  const p=lots[i], b=-p.depth/2, end=p.x+p.width;
+  const lines:[P2,P2][]=[
+    [[p.x,b],[p.x+p.backWidth,b]],
+    [[p.x,b],[p.x,b+Math.max(p.side,lots[i-1]?.side??0)]],
+  ];
+  if(i===lots.length-1)lines.push([[end,b],[end,b+p.side]]);
+  if(!p.robbed)lines.push([[p.rib,b],[p.rib,b+p.roomDepth]]);
+  if(!p.breached)lines.push([[p.x,-b],[p.door-p.half,-b]],[[p.door+p.half,-b],[end,-b]]);
+  return lines;
 }

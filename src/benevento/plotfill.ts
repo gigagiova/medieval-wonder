@@ -1,3 +1,5 @@
+import {courtPlan, courtLines} from './triggio';
+import {innerCourt,type Frontage} from './frontages';
 import { farmPlan, type FarmId } from './farmsteads';
 import { rng } from '../builder';
 import {houseRow, type Remnant, type Shell} from './remains';
@@ -20,6 +22,7 @@ export type PlotKind =
   | 'pomarium' | 'casalinum' | 'calcaria' | 'coemeterium' | 'area';
 
 export interface PlotInput {
+  frontage?: Frontage;
   farm?: FarmId;
   pts: P2[]; kind: PlotKind; seed: number;
   /** Unwalled: a drawn cell or wide part of the lane spaces that the lanes run through; things keep clear of the way. */
@@ -82,6 +85,20 @@ export function planPlot(p: PlotInput): PlotPlan {
 
 function makePlan(p: PlotInput): PlotPlan {
   const out = empty();
+  if (innerCourt(p.frontage)) return out;
+  if (p.frontage) {
+    const [x,z,ry,bay,d,n,repairs,district]=p.frontage;
+    const rand=rng(p.seed);
+    houseRow(out,x,z,ry,bay,d,n,rand);
+    if(repairs) {
+      repairRange(out,p.seed,repairs<0?n+repairs:0,Math.abs(repairs),'stores');
+      for(const h of out.shells) if(h.use) {
+        const choice=rand();
+        h.use=choice<.27?'wool':choice<(district==='corso'||district==='forum'?.72:.43)?'stores':'household';
+      }
+    }
+    return out;
+  }
   if (p.farm) return farmPlan(p.farm, out);
   if (p.kind==='verge' && p.free) {
     const [x,z,r]=p.free;
@@ -504,6 +521,17 @@ export function plotSolids(p: PlotInput): P2[][] {
     const c = Math.cos(ry), s = Math.sin(ry);
     return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([u, v]) => [x + c * u + s * v, z - s * u + c * v] as P2);
   };
+  const block=innerCourt(p.frontage,p.seed);
+  if(block) {
+    const {w,d,x,z,ry,seed,repairs}=block;
+    const c=Math.cos(ry),s=Math.sin(ry);
+    const plots=courtPlan(w,d,block.lots!,seed,!!repairs,repairs);
+    for(const i of plots.keys()) for(const [[a,b],[u,v]] of courtLines(plots,i)){
+      const m=(a+u)/2,t=(b+v)/2;
+      out.push(rect(x+c*m+s*t,z-s*m+c*t,Math.hypot(u-a,v-b),.71,ry-Math.atan2(v-b,u-a)));
+    }
+    return out;
+  }
   const disc = (x: number, z: number, r: number): P2[] => Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * 0.628) * r, z + Math.sin(i * 0.628) * r] as P2);
   for (const h of plan.huts) out.push(rect(h.x, h.z, h.w, h.d, h.ry));
   for (const r of plan.ruins) {
@@ -530,24 +558,27 @@ export const ranges: [number,number,number,NonNullable<Shell['use']>][] = [
 function reclaimRanges(plan:PlotPlan,seed:number){
   for(const [id,start,count,use] of ranges){
     if(id!==seed)continue;
-    const homes=plan.shells.slice(start,start+count);
-    if(homes.length!==count)continue;
-    const front=2.73+(seed%8)*.047;
-    for(const home of homes){
-      const {x,z,ry,w,d}=home,c=Math.cos(ry),s=Math.sin(ry);
-      const onLeft=(room:Shell)=>(room.x-x)*c-(room.z-z)*s;
-      home.outerLeft=!homes.some(room=>onLeft(room)<-.01);
-      home.outerRight=!homes.some(room=>onLeft(room)>.01);
-      home.use=use; home.roof=1; home.h=front+.31*d;
-      for(const wall of plan.ruins){
-        const u=(wall.x-x)*c-(wall.z-z)*s,v=(wall.x-x)*s+(wall.z-z)*c;
-        if(wall.profile==='return' && Math.abs(v)<.001 && Math.abs(Math.abs(u)-w/2)<.001){
-          wall.rebuilt=true;wall.h=home.h;wall.end=front;
-        }
-        if(Math.abs(u)>.001 || Math.abs(Math.abs(v)-d/2)>.001)continue;
-        if(wall.profile==='gable'){wall.rebuilt=true;wall.h=home.h;wall.window=true;}
-        if(wall.profile==='front'){wall.rebuilt=true;wall.h=front;wall.lintel=true;}
+    repairRange(plan,seed,start,count,use);
+  }
+}
+function repairRange(plan:PlotPlan,seed:number,start:number,count:number,use:NonNullable<Shell['use']>) {
+  const homes=plan.shells.slice(start,start+count);
+  if(homes.length!==count)return;
+  const front=2.73+(seed%8)*.047;
+  for(const home of homes){
+    const {x,z,ry,w,d}=home,c=Math.cos(ry),s=Math.sin(ry);
+    const onLeft=(room:Shell)=>(room.x-x)*c-(room.z-z)*s;
+    home.outerLeft=!homes.some(room=>onLeft(room)<-.01);
+    home.outerRight=!homes.some(room=>onLeft(room)>.01);
+    home.use=use; home.roof=1; home.h=front+.31*d;
+    for(const wall of plan.ruins){
+      const u=(wall.x-x)*c-(wall.z-z)*s,v=(wall.x-x)*s+(wall.z-z)*c;
+      if(wall.profile==='return' && Math.abs(v)<.001 && Math.abs(Math.abs(u)-w/2)<.001){
+        wall.rebuilt=true;wall.h=home.h;wall.end=front;
       }
+      if(Math.abs(u)>.001 || Math.abs(Math.abs(v)-d/2)>.001)continue;
+      if(wall.profile==='gable'){wall.rebuilt=true;wall.h=home.h;wall.window=true;}
+      if(wall.profile==='front'){wall.rebuilt=true;wall.h=front;wall.lintel=true;}
     }
   }
 }

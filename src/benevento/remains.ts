@@ -23,7 +23,7 @@ export interface Shell {
   h: number;
   outerLeft?: boolean;
   outerRight?: boolean;
-  use?: 'wool'|'stores'|'tack';
+  use?: 'wool'|'stores'|'tack'|'household';
   roof: number; // signed fraction of one pitch that survives
 }
 
