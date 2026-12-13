@@ -500,6 +500,8 @@ const STATIONS: Station[] = [
   { id: 'curtisNobles', at: 'l:Curtis Ducis', off: [-30, 18], kind: 'group', who: ['gasindus', 'gasindus', 'langobarda'] },
   { id: 'horreum', at: 'x:horreumCurtis', kind: 'work', who: ['gastaldius', 'servus', 'servus'], prop: 'sacks' },
   { id: 'audoin', at: 'x:domusAudoini', off: [6, 4], kind: 'group', who: ['senexLangobardus', 'puer'], names: { 0: 'Aio' } },
+  { id:'tresceneWell', at:'p:586.86,-124.67', face:'p:590,-123.6', kind:'post', who:['langobarda'] },
+  { id:'tresceneLoom', at:'p:565.51,-102.77', face:'p:563,-101.9', kind:'post', who:['textrix'] },
   { id: 'vicus', at: 'p:400,-30', kind: 'group', who: ['langobarda', 'langobarda', 'puella'] },
   { id: 'hortus', at: 'l:Hortus Curtis', off: [8, -6], kind: 'post', who: ['servus'], street: false },
   // The bishop's church and the forum.

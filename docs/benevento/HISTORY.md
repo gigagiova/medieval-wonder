@@ -92,6 +92,10 @@ World coordinates in metres (x, z).
 - **Curtis Ducis** (506, −140) — Piano di Corte, the plan's shaded circle 5. Nothing of the Lombard
   residence survives. Shown with the old gastald's-palace module (a walled court, hall with hearth,
   frescoes, stables), as the dukes' residence before Arechis' Sacrum Palatium.
+- **[Trescene](TRESCENE.md)** around the ducal court uses the traditional northeastern district
+  name as a locator. The two vaulted street crossings and the distribution of weaving, stores and
+  tack rooms on reused Roman footings are conjectural. Local sources attest the building types
+  across a much longer period than the game's date.
 - **Episcopium**: cathedral of **S. Maria** (−14, −98), consecrated 600: a modest basilica with atrium
   (the 8th-c. atrium is attested by tomb slabs), built with the old abbey-church module, the bishop's
   books in the library module beside it (its "secret cabinet" of Hermetic texts stays as fiction).

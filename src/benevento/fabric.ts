@@ -1,3 +1,4 @@
+import { passages, pontile, byCourt, windlass } from './trescene';
 import { westSites } from './west';
 import { westBuilding } from './west-build';
 import type { WestSite } from './west-plan';
@@ -13,7 +14,7 @@ import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
 import { dressGate, gateSkin, gateSize } from '../arch/city-gate';
 import { curtainRepairs } from '../arch/patina';
-import { reseedKit } from '../arch/kit';
+import { reseedKit, withStream } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
 import { reseedShapes, arcadeGeo, wellHead } from '../shapes';
 import { fastTerrain, GROUND_STEP } from '../displace';
@@ -98,6 +99,7 @@ export type PlotData = PlotInput;
 export interface Hole { pts: P2[] }
 export interface WellSpec { x: number; z: number; seed: number }
 export interface ChunkItems {
+  crossings?: number[];
   west?: WestSite[];
   key: number; i: number; j: number;
   lots: LotData[]; bridges: (BridgeSpec & { seed: number })[]; plots: PlotData[]; wells: WellSpec[];
@@ -346,8 +348,6 @@ export function ground(b: Builder, it: ChunkItems) {
     for (let a = 0, q = P.length - 1; a < P.length; q = a++) if ((P[a][1] > z) !== (P[q][1] > z) && x < ((P[q][0] - P[a][0]) * (z - P[a][1])) / (P[q][1] - P[a][1]) + P[a][0]) c = !c;
     return c;
   });
-  const wells = it.wells.map((w) => ({ x: w.x, z: w.z, r: (0.55 + 0.95) / 2 }));
-  const inWell = (x: number, z: number) => wells.some((w) => Math.hypot(x - w.x, z - w.z) < w.r);
   const MR = CHUNK / 0.5;
   // A quad is hidden only if it is well inside a house: every mask cell its
   // corners (and a quarter metre round them) fall in is under the house. (The
@@ -364,7 +364,7 @@ export function ground(b: Builder, it: ChunkItems) {
   const idx: number[] = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const cx = x0 + (i + 0.5) * st, cz = z0 + (j + 0.5) * st;
-    if (inWell(cx, cz) || masked(cx, cz)) continue;
+    if (masked(cx, cz)) continue;
     const a = j * (n + 1) + i, c = a + 1, d = a + n + 1, e = d + 1;
     idx.push(a, d, c, c, d, e);
   }
@@ -391,7 +391,7 @@ export function ground(b: Builder, it: ChunkItems) {
         if(u<0 || v<0 || u>=n || v>=n) break;
         if(quadAt(u,v)) {distance=r;stride=dj*(n+1)+di;break;}
         const x=x0+(u+.5)*st, z=z0+(v+.5)*st;
-        if(inHole(x,z) || inWell(x,z)) break;
+        if(inHole(x,z)) break;
       }
     }
     if(stride) for(let r=1;r<distance;r++) {
@@ -409,15 +409,6 @@ export function ground(b: Builder, it: ChunkItems) {
     if (!quadAt(qi, qj) || !outFirst) continue;
     const a = vert(i0, j0, 0), b = vert(i1, j1, 0), c = vert(i1, j1, -0.8), d = vert(i0, j0, -0.8);
     skirt.push(a, b, c, a, c, d);
-  }
-  // Snap the edge of each well's hole onto a circle hidden in its masonry.
-  for (let k = 0; k < pos.length; k += 3) for (const w of wells) {
-    const dx = pos[k] - w.x, dz = pos[k + 2] - w.z, d = Math.hypot(dx, dz);
-    if (d < w.r && d > 1e-4) {
-      // Keep snapped corners within a third of a cell so displacement cannot fold a triangle.
-      const radius = Math.min(w.r, d + .31 * st);
-      pos[k] = w.x + dx * radius / d; pos[k + 2] = w.z + dz * radius / d;
-    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -480,6 +471,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
     buildHouse(b, toLot(l));
   }
   if (!coll) for (const br of it.bridges) { reseedTown(br.seed); reseedKit(br.seed + 1); reseedShapes(br.seed + 2); buildBridge(b, br); }
+  for (const i of it.crossings ?? []) withStream(passages[i].seed,()=>pontile(b,passages[i]));
   for (const p of it.plots) plot(b, p);
   for (const p of it.west ?? []) westBuilding(b,p);
   for (const w of it.walls) curtain(b, w);
@@ -488,6 +480,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
   for (const w of it.wells) {
     reseedShapes(w.seed);
     wellHead(b, 'rubble', w.x, 0, w.z, 0.95, 0.85, 'stone');
+    if(!coll && byCourt(w.x,w.z)) windlass(b,w.x,w.z,w.seed);
   }
   if (!coll) ground(b, it);
 }
@@ -558,13 +551,19 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
   for (const br of lay.bridges) get(br.x, br.z).bridges.push({ ...br, seed: 50000 + seed++ * 104729 });
   for (const p of lay.plots) get(p.cx, p.cz).plots.push({ farm: p.farm, pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
   for (const w of lay.wells) get(w.x, w.z).wells.push({ x: w.x, z: w.z, seed: 70000 + seed++ * 31 });
+  passages.forEach((p,i)=>(get(p.x,p.z).crossings ??= []).push(i));
   for(const p of westSites)(get(p.x,p.z).west ??= []).push(p);
   const wp = wallPlan();
   for (const p of wp.pieces) get((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2).walls.push(p);
   for (const t of wp.towers) get(t.x, t.z).towers.push(t);
   for (const g of wp.gates) get(g.x, g.z).gates.push(g);
   // Holes reach every chunk they overlap.
-  for (const h of holes) {
+  // Cut the displaced surface through the thickness of the curb. Removing
+  // entire cells exposed the sky, particularly at the two-metre LOD and
+  // at chunk seams. Distribute the cut to both neighbours across a seam.
+  const shafts:Hole[]=lay.wells.map(w=>({pts:Array.from({length:12},(_,i)=>
+    [w.x+.744*Math.cos(i*Math.PI/6),w.z+.744*Math.sin(i*Math.PI/6)] as P2)}));
+  for (const h of [...holes,...shafts]) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of h.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     for (let i = Math.floor(x0 / CHUNK); i <= Math.floor(x1 / CHUNK); i++) for (let j = Math.floor(z0 / CHUNK); j <= Math.floor(z1 / CHUNK); j++) map.get(chunkKey(i, j))?.holes.push(h);

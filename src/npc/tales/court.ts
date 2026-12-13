@@ -4,6 +4,31 @@ import type { Tales } from './types';
 // and material culture notes in PEOPLE.md. The runner and her family are
 // invented. Each witness remembers only their own part of the siege story.
 export const court: Tales = {
+  // The grant and family are fictional. The obligation to leave the
+  // street public beneath a pontile is from Rotili (see TRESCENE.md).
+  'tresceneWell.0': [
+    {ask:'Who owns the room over the lane?',
+     la:'Frater meus. Dux illi super viam aedificare concessit. Nunc et viam sibi vindicat.',
+     en:'My brother. The duke let him build over the lane. Now he thinks the lane is his as well.',
+     next:[{ask:'What has he done?',la:'Heri funem nostrum incidit. Vera textrix vidit. Apud duas telas ad occidentem quaere eam.',
+       en:'Yesterday he cut our line. Vera saw him. Go west to the two weaving rooms and ask her.',gives:'trescene-line'}]},
+    {ask:'Why is the stone so smooth?',la:'Hic mater mea urnam ponebat. Hic et ego. Manum tuam impone.',
+     en:'My mother set her jug down here. So do I. Put your hand there.'},
+    {ask:'Vera says the mule could barely breathe.',needs:'trescene-mule',
+     la:'O me stultam. Dic ei ut funem altius tendat. Immo ego ipsa veniam.',
+     en:'Oh, the poor beast. Tell her to hang it higher. Here, give me my jug. I’ll go myself.'},
+  ],
+  'tresceneLoom.0': [
+    {ask:'What are those little clay bells?',la:'Pondera sunt. Fila tendunt. Si unum cecidit, statim audio.',
+     en:'Weights. They keep the threads taut. I can hear when one falls.'},
+    {ask:'Does the court buy your cloth?',la:'Emunt. Cum autem pretium peto, cras me redire iubent.',
+     en:'They do. And every time I go for my money they tell me to come back tomorrow.'},
+    {ask:'Why did Gisa’s brother cut the line?',needs:'trescene-line',
+     la:'Funis collo mulae haerebat. Ferrum petivi, sed ille iam funem inciderat.',
+     en:'A mule had caught its neck in it. I went for a blade. He’d cut her loose by the time I got back.',
+     next:[{ask:'Who put the line across the lane?',la:'Ego. Pannum siccabam. Vix spirabat mula. Dic hoc Gisae, quaeso.',
+       en:'I did. I had cloth drying under the arch. The mule could barely breathe. Will you tell Gisa for me?',gives:'trescene-mule'}]},
+  ],
   'aquaePorter.0': [
     { ask:'What did this place hold?',la:'Aquam. Romani eam per arcus ducebant, deinde per fistulas dividebant.',
       en:'Water. The Romans brought it over the arches and divided it among pipes.' },

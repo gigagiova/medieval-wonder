@@ -43,6 +43,10 @@ interface Thread {
 // Each journal line points to an existing mark on the parchment. Earlier
 // questions can be revisited in any order without rewinding a story.
 export const threads: Thread[] = [
+  { title: 'The cut line', stages: [
+    ['trescene-line','Textrina','Ask Vera in the southern weaving room about the cut line'],
+    ['trescene-mule','Trescene','Tell Gisa by the well what happened under the arch'],
+  ], ending: 'Gisa knows why her brother cut the line. The lane must stay open.' },
   { title: 'The colour of madder', stages: [
     ['red-cloth','Sanctus Petrus','Find Rodelinda along the far cloister walk'],
     ['red-linen','Sanctus Petrus','Ask Lea by the well about the linen'],

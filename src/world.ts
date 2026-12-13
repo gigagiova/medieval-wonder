@@ -1,3 +1,4 @@
+import { passages } from './benevento/trescene';
 import { cutGround } from './benevento/ground-cut';
 import { churchFooting } from './benevento/burial-aisle';
 import { FARMS } from './benevento/farmsteads';
@@ -34,7 +35,7 @@ import { layoutTown, density, FREE, STREET, RESERVED, HOUSE, PLOT, type Layout }
 import { REGISTERED_WALL_TOWERS } from './benevento/tower-sites';
 import { makeChunks, buildChunk, wallPlan, CHUNK, lotForm, type Hole, type ChunkItems } from './benevento/fabric';
 import { FabricStream } from './benevento/stream';
-import { planPlot, plotSolids, PLANNED } from './benevento/plotfill';
+import { planPlot, plotSolids, PLANNED, ranges } from './benevento/plotfill';
 import * as M from './benevento/monuments';
 import { theatreView } from './benevento/theatrum';
 import { ponsOnuphrii } from './benevento/onuphrii';
@@ -134,6 +135,8 @@ export function getTeleports(): Teleport[] {
     if (tower.name && tower.visit) out.push(tp(tower.name, ...tower.visit, tower.x, tower.z));
   }
   at('Arcus Sacramenti', S.arcusSacramenti, 0, -9.5, 0, 0);
+  out.push(tp('Trescene',598.99,-127.8,passages[1].x,passages[1].z));
+  out.push(tp('Textrina',561.06,-101.77,565.5,-102.2));
   at('Curtis Ducis', S.curtis, 39.6, -4.5, 39.6, -16);
   at('Episcopium', S.episcopium, -15.5, -31, -17, -45);
   at('Sancta Maria', S.episcopium, -17.6, -45, -17, -62);
@@ -409,7 +412,7 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind })),
-    westSites, westPaths,
+    westSites, westPaths, passages,
     gateRooms: (() => {
       const {ruins,shells}=traianaRooms();
       const site=S.arcusTraiani;
@@ -815,13 +818,22 @@ function townTexture(L: Layout): THREE.DataTexture {
   }
   // Open ground on the traced plan also includes dedicated landmark
   // footprints. Suppress turf under their floors, including outside the walls.
-  const clear = (site: SiteDef, u:number, v:number, w:number, h:number) => {
+  const clear = (site: Parameters<typeof siteToWorld>[0], u:number, v:number, w:number, h:number) => {
     for(let x=u-w/2;x<=u+w/2;x+=.5) for(let z=v-h/2;z<=v+h/2;z+=.5) {
-      const [px,pz]=sw(site,x,z);
+      const [px,pz]=siteToWorld(site,x,z);
       const i=Math.floor(px-T.x0), j=Math.floor(pz-T.z0);
       if(i>=0 && j>=0 && i<T.w && j<T.h) data[(j*T.w+i)*4+2]=0;
     }
   };
+  // The living grass layer is independent of the parcel's tufts. Keep
+  // it clear of repaired rooms on former garden ground, including the
+  // strip below the overhanging tiles outside each entrance.
+  for (const plot of L.plots) {
+    if (!ranges.some(([seed]) => plot.seed === seed)) continue;
+    for (const room of planPlot(plot).shells) {
+      if (room.use) clear({x: room.x, z: room.z, rot: room.ry}, 0, .28, room.w + 1, room.d + 1.64);
+    }
+  }
   for(const church of [SITES.episcopium,SITES.sanctusPetrus]) clear(church,-15,-47,32,42);
   clear(SITES.hortusSophiae,0,0,12,14);
   clear(SITES.sanctusPetrus,-36,-49,31,34);

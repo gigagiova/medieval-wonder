@@ -8,6 +8,16 @@ type Story = Required<Pick<Look, 'name' | 'title' | 'lines' | 'manner' | 'hair' 
   mantle?: number;
 };
 export const stories: Record<string, Story> = {
+  'tresceneWell.0': {
+    name:'Gisa', title:'vidua', manner:'dry',
+    body:1, hair:0x41231c, grey:.51, beard:0, dye:0x635541, mantle:0x804332,
+    lines:[{la:'Aquae causa venisti? Tene funem. Manus mihi frigent.',en:'Have you come for water? Take the rope a moment. My hands are cold.'}],
+  },
+  'tresceneLoom.0': {
+    name:'Vera', title:'textrix', manner:'bright',
+    body:0, hair:0x281c15, grey:.06, beard:0, dye:0x884532, mantle:0x5c4737,
+    lines:[{la:'Unum filum rupisti? Da mihi. Nondum opus perdidimus.',en:'Broke a thread? Let me have it. We can still save the piece.'}],
+  },
   // Imagined members of the house at old San Modesto.
   'modestoPorter.0': {
     name: 'Frater Audo', title: 'ostiarius', manner: 'warm',

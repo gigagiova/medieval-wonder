@@ -1,3 +1,4 @@
+import { cellarium } from './trescene';
 import { field, fastTerrain, GROUND_STEP } from '../displace';
 import { slump } from '../arch/fall';
 import { gardenBeds } from '../arch/garden';
@@ -39,7 +40,10 @@ export function buildPlan(b: Builder, plan: PlotPlan, seed = 1) {
     fragment(b,shells,w);
   }
   arches.flush(b,true);
-  if(!coll) for(const home of plan.shells)collapse(shells,home);
+  if(!coll) for(const home of plan.shells){
+    if(home.use) cellarium(b,shells,home);
+    else collapse(shells,home);
+  }
   shells.flush(b);
   if (plan.kiln) kiln(b, plan.kiln.x, plan.kiln.z, plan.kiln.ry, R);
   for (const p of plan.pens) wattle(b, p, 1.15, R);

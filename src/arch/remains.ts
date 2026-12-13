@@ -45,6 +45,7 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
   const curve = (u: number) => {
     const t = u / L + 0.5;
     const breakage = bell((t - centre) / wave);
+    if (w.rebuilt) return profile==='return' ? h+(w.end!-h)*t : h;
     if (profile === 'gable') return h + 0.42 * (width - Math.hypot(u, 0.18)) - 0.155 * breakage;
     if (profile === 'return') return h + (w.end! - h) * t - slump * breakage * h * 0.47;
     if (profile === 'front') return w.lintel ? h - 0.21 * breakage : h * (1 - 0.64 * breakage);

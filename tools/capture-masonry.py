@@ -37,12 +37,23 @@ WEST = {
     'niche': '-382,-,-162,-1.25,.035',
     'court': '-488.79,-,-404.79,-1.555,.055',
 }
+TRESCENE = {
+    'loom': '561.06,-,-101.77,-1.5599,.105',
+    'loomin': '564.15,-,-102.11,-1.4499,-.16',
+    'stablein': '599.95,-,-86.99,-0.3627,-.16',
+    'potter': '589.75,-,-118,.18,-.018',
+    'east': '598.99,-,-127.8,-.093,.185',
+    'keeperin': '490.87,-,-200.79,0.5196,-.16',
+    'fountain': '529.16,-,-165.27,-.19,.025',
+    'pass': '407.78,-,-102.02,-2.103,.25',
+}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', help='Root URL of the local game build')
 parser.add_argument('output', type=Path)
 parser.add_argument('--chromium', default='/usr/bin/chromium')
-parser.add_argument('--baseline', action='store_true', help='Skip the new underground rooms')
+parser.add_argument('--baseline', action='store_true', help='Use the earlier build’s view sequence and settling time')
 parser.add_argument('--west', action='store_true', help='Revisit western streets from the same eye positions on both builds')
+parser.add_argument('--trescene', action='store_true', help='Revisit the courts and workshops of Trescene')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 
@@ -54,12 +65,15 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    page.goto(args.url.rstrip('/') + '/?shot=-528,-,-24.6,-1.96,.28&debug')
+    first = TRESCENE['loom'] if args.trescene and not args.baseline else '-528,-,-24.6,-1.96,.28'
+    page.goto(args.url.rstrip('/') + '/?shot=' + first + '&debug')
     page.wait_for_function('window.__done && window.__pop')
-    for name, coords in (WEST if args.west else VIEWS).items():
+    for name, coords in (TRESCENE if args.trescene else WEST if args.west else VIEWS).items():
         if args.baseline and name in ('baths', 'pilae'):
             continue
-        page.evaluate('''async coords => {
+        # Allow the nearby residents to finish loading after a teleport.
+        settle = 22 if args.trescene and not args.baseline and name in ('loom','loomin','potter') else 4
+        page.evaluate('''async ([coords, frames]) => {
             __fixTime(5);
             const [x, y, z, yaw, pitch] = coords.split(',').map(Number);
             __teleport({name:'Custom', x, y: isNaN(y) ? __groundY(x,z)+1.6 : y, z, yaw});
@@ -70,8 +84,8 @@ with sync_playwright() as pw:
                 __stream.update(pos);
                 await __stream.ready(pos.x, pos.z, 36);
             } finally { clearInterval(pump); }
-            __resume(4);
-        }''', coords)
+            __resume(frames);
+        }''', [coords, settle])
         page.wait_for_function('window.__done')
         page.evaluate('__resume(0,true)')
         page.wait_for_function('window.__done')

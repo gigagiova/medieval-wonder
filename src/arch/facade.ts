@@ -1,3 +1,4 @@
+import { supports, byCourt } from '../benevento/trescene';
 import * as THREE from 'three';
 import type { Builder } from '../builder';
 import type { MatName } from '../materials';
@@ -7,7 +8,7 @@ import { torch, bracketLantern } from '../lights';
 import { rng, DETAIL } from '../builder';
 import { shelter } from './workshop';
 import { thresholds } from './patina';
-import { dressWall, washing, jar, type StairPlan } from './dress';
+import { planFront, dressWall, washing, jar, type StairPlan } from './dress';
 
 // A street front, built the way these walls were: a thick wall of rubble or
 // reused brick, pierced by a few small openings with deep reveals; arches of
@@ -121,19 +122,36 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     const o: Opening = { u0: su, u1: su + sw, v0: 0, v1: R(1.5, 1.75), arch: true };
     if (free(o.u0, o.u1) && !(st && o.u1 > st.s0 - 0.3 && o.u0 < st.s1 + 0.3) && o.v1 + sw / 2 < s.h1 - 0.25) { ops.push(o); shop = o; }
   }
+  const underPassage = supports.has(s.seed ?? -1);
+  // Open some of the long blank court fronts onto the street. Use the
+  // same furniture plan as collision, allowing room at either jamb.
+  if (!shop && !st && !underPassage && s.seed !== undefined && s.street >= 3.6 &&
+      L > 7 && s.h1 > 2.81 && byCourt((A.x+B.x)/2, (A.y+B.y)/2)) {
+    const { items } = planFront(s, s.street, s.h, s.seed);
+    const width = 2.06;
+    for (let d = .84; d < L - width - .68; d += .45) {
+      const u = du < L/2 ? L - d - width : d;
+      const t = A === s.a ? u : L - u - width;
+      if (!free(u, u + width) || items.some(i => t < i.u + i.len + .32 && t + width > i.u - .32)) continue;
+      shop = { u0: u, u1: u + width, v0: 0, v1: 1.51, arch: true };
+      ops.push(shop);
+      break;
+    }
+  }
   if (chance(0.45) && free(slit.u0, slit.u1) && !(st && slit.u1 > st.s0 - 0.2 && slit.u0 < st.s1 + 0.2)) ops.push(slit);
   const lowTop = Math.min(s.h, s.h1 + (s.upper === s.lower ? 0 : 0));
   // Upper floors jut over the lane on joists (timber) or on corbelled beams (masonry): the sky narrows to a strip.
   let jetty = s.upper !== s.lower && chance((s.upper === 'wood' || s.upper === 'plaster') ? 0.8 : 0.45) ? R(0.3, s.street > 2.6 ? 0.8 : 0.5) : 0;
-  if (st) jetty = 0;
+  if (st || underPassage) jetty = 0;
   const oneMass = s.upper === s.lower && jetty === 0;
 
   // ---- upper floors: small windows at irregular places
   const up: Opening[] = [];
   const floors: number[] = [];
   for (let y = s.h1 + R(0.75, 1.15); y < s.h - 1.0; y += R(2.4, 3.0)) floors.push(y);
-  const balcony = floors.length > 0 && jetty === 0 && chance(0.28) && L > 2.6 && !st && s.street > 1.9;
+  const balcony = !underPassage && floors.length > 0 && jetty === 0 && chance(0.28) && L > 2.6 && !st && s.street > 1.9;
   for (const fy of floors) {
+    if(underPassage && fy < 7)continue;
     const n = Math.max(1, Math.round(L / R(1.8, 2.8)));
     for (let i = 0; i < n; i++) {
       if (chance(0.15)) continue;
@@ -260,8 +278,8 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     acc.hexa('wood', [q(o.u0 - 0.05, yH - 0.04, 0.03), q(o.u1 + 0.05, yH - 0.04, 0.03), q(o.u1 + 0.05, yH - drop - 0.04, reach), q(o.u0 - 0.05, yH - drop - 0.04, reach),
       q(o.u0 - 0.05, yH, 0.03), q(o.u1 + 0.05, yH, 0.03), q(o.u1 + 0.05, yH - drop, reach), q(o.u0 - 0.05, yH - drop, reach)], true);
     for (const u of [o.u0 + 0.08, o.u1 - 0.08]) {
-      const p0 = q(u - 0.025, 0.93, reach - 0.12), p1 = q(u + 0.025, 0.93, reach - 0.12);
-      const top = v3(0, yH - drop - 0.97, 0);
+      const p0 = q(u - 0.025, 0.93, .146), p1 = q(u + 0.025, 0.93, .146);
+      const top = v3(0, yH - drop - .91, 0).addScaledVector(f.z, reach - .24);
       acc.hexa('wood', [p0, p1, p1.clone().add(v3(0, 0, 0)).addScaledVector(f.z, 0.05), p0.clone().addScaledVector(f.z, 0.05), p0.clone().add(top), p1.clone().add(top), p1.clone().add(top).addScaledVector(f.z, 0.05), p0.clone().add(top).addScaledVector(f.z, 0.05)], true);
     }
     // Wares on the counter: jars and bowls (decoration, full detail only).
@@ -330,7 +348,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   }
 
   // ---- pentice over the street door
-  if (ops.includes(door) && !balcony && chance(0.4) && s.street > 1.5) {
+  if (!underPassage && ops.includes(door) && !balcony && chance(0.4) && s.street > 1.5) {
     const c = (door.u0 + door.u1) / 2, run = Math.min(0.85, s.street * 0.4);
     const pc = f.p(c, 0, run / 2);
     const yTop = doorTop + R(0.5, 0.7);
@@ -395,7 +413,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   // Pegged outriggers over street doors. Leave clear air for balconies,
   // raised landings and jetties. Only the shelter itself needs brackets.
   if(s.seed!==undefined) withStream(s.seed*13+1,()=>{
-    if(!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
+    if(!underPassage&&!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
       const u=du+dw/2;
       const w=Math.min(2*u-.12,2*(L-u)-.12, R(2.32,3.47));
       if(w>1.64) shelter(acc,f,u,Math.max(2.94,doorTop+.61),w,R(.92,1.44),s.seed!);

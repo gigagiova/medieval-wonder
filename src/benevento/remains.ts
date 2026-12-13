@@ -12,6 +12,7 @@ export interface Remnant {
   end?: number;
   window?: boolean;
   lintel?: boolean;
+  rebuilt?: boolean;
 }
 export interface Shell {
   x: number;
@@ -20,6 +21,9 @@ export interface Shell {
   w: number;
   d: number;
   h: number;
+  outerLeft?: boolean;
+  outerRight?: boolean;
+  use?: 'wool'|'stores'|'tack';
   roof: number; // signed fraction of one pitch that survives
 }
 

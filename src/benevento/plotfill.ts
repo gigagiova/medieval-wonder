@@ -74,6 +74,7 @@ export function planPlot(p: PlotInput): PlotPlan {
   const hit = cache.get(key);
   if (hit) return hit;
   const plan = makePlan(p);
+  reclaimRanges(plan,p.seed);
   if (cache.size > 4000) cache.clear();
   cache.set(key, plan);
   return plan;
@@ -515,4 +516,38 @@ export function plotSolids(p: PlotInput): P2[][] {
   for (const q of yardStacks(plan)) out.push(rect(q.x,q.z,q.w,q.d,q.ry));
   if (plan.kiln) out.push(disc(plan.kiln.x, plan.kiln.z, 1.9));
   return out;
+}
+
+
+// The eastern yards supply the court. Restore complete runs of adjacent
+// rooms on the old footings. Never split or double their shared walls.
+// The numbers index contiguous bays of the registered plot's seeded plan.
+export const ranges: [number,number,number,NonNullable<Shell['use']>][] = [
+  [538456819,3,3,'tack'], [499892867,6,3,'tack'], [499892867,9,3,'stores'],
+  [2887670,3,3,'stores'], [19097863,2,1,'wool'], [19240405,0,2,'stores'],
+  [19311676,0,3,'wool'], [19485894,0,2,'wool'], [1000930692,0,1,'stores'],
+];
+function reclaimRanges(plan:PlotPlan,seed:number){
+  for(const [id,start,count,use] of ranges){
+    if(id!==seed)continue;
+    const homes=plan.shells.slice(start,start+count);
+    if(homes.length!==count)continue;
+    const front=2.73+(seed%8)*.047;
+    for(const home of homes){
+      const {x,z,ry,w,d}=home,c=Math.cos(ry),s=Math.sin(ry);
+      const onLeft=(room:Shell)=>(room.x-x)*c-(room.z-z)*s;
+      home.outerLeft=!homes.some(room=>onLeft(room)<-.01);
+      home.outerRight=!homes.some(room=>onLeft(room)>.01);
+      home.use=use; home.roof=1; home.h=front+.31*d;
+      for(const wall of plan.ruins){
+        const u=(wall.x-x)*c-(wall.z-z)*s,v=(wall.x-x)*s+(wall.z-z)*c;
+        if(wall.profile==='return' && Math.abs(v)<.001 && Math.abs(Math.abs(u)-w/2)<.001){
+          wall.rebuilt=true;wall.h=home.h;wall.end=front;
+        }
+        if(Math.abs(u)>.001 || Math.abs(Math.abs(v)-d/2)>.001)continue;
+        if(wall.profile==='gable'){wall.rebuilt=true;wall.h=home.h;wall.window=true;}
+        if(wall.profile==='front'){wall.rebuilt=true;wall.h=front;wall.lintel=true;}
+      }
+    }
+  }
 }

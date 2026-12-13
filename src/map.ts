@@ -345,6 +345,13 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     ctx.restore();
   }
   ctx.restore();
+  for(const p of d.passages){
+    ctx.save();ctx.translate(...P(p.x,p.z));ctx.rotate(Math.atan2(p.ez,p.ex));
+    ctx.scale(k,k);
+    ctx.fillStyle='#9a4f31';ctx.fillRect(-p.span/2,-p.depth/2,p.span,p.depth);
+    ctx.strokeStyle='#f1c089';ctx.lineWidth=.48;ctx.beginPath();
+    ctx.moveTo(-p.span/2,0);ctx.lineTo(p.span/2,0);ctx.stroke();ctx.restore();
+  }
   const remains=[...d.plots,d.gateRooms];
   for(const plot of remains) for(const room of plot.shells) {
     const {x,z,w,h,d:depth,ry,roof}=room;
@@ -352,7 +359,10 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     ctx.save();ctx.translate(...P(x,z));ctx.rotate(-ry);ctx.scale(k,k);
     ctx.fillStyle='#88502c34';
     ctx.fillRect(-w/2,-depth/2,w,depth);
-    if(roof){
+    if(room.use){
+      ctx.fillStyle='#9c4e2ac9';ctx.fillRect(-w/2,-depth/2,w,depth);
+      ctx.fillStyle='#fac79099';ctx.fillRect(-w/2,depth/2-.49,w,.38);
+    }else if(roof){
       ctx.fillStyle='#91381d99';
       ctx.beginPath();ctx.moveTo(0,-depth/2);
       ctx.lineTo(Math.sign(roof)*w*.54,-depth/2);
@@ -717,6 +727,8 @@ const places: Record<string,string> = {
   'Casa Ursi':'The orchard of Ursus off the Via Latina',
   'Casa Leonis':'Leo’s farm below Porta Rufina',
   'Nux Sacra':'The legendary walnut · Examine the stump',
+  'Textrina':'Weaving rooms · Vera works at the southern loom',
+  'Trescene':'Lombard quarter · Passage above the public lane',
   'Ad Caballum':'The old horse and a double-domed church',
   'Hortus Curtis':'Fortified court and orchard',
   'Sancta Sophia':'Orchard on the site of the future church',
