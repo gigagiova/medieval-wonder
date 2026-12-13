@@ -373,6 +373,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   if (g.belt === 'leather' && g.buckle) extras.push(g.buckle === 'bronze' ? 'buckleBronze' : 'buckleIron');
   const look: Look = {
     ansprand: o.ansprand,
+    parted: id === 'gasindus' || id === 'arimannus' || id === 'senexLangobardus',
     name: g.prefix ? `${g.prefix} ${name}` : name, title: g.title, lines: o.lines ?? PEOPLE_LINES[id],
     skin: { tan: span(r, [g.skin[0], g.skin[1]]), olive: span(r, [g.skin[2], g.skin[3]]) },
     colors: g.dress(r),

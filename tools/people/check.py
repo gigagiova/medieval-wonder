@@ -331,6 +331,17 @@ audit = """
                     ? [0,1,3,4] : [0,1,3,4,5,6];
                 if(!expected.every(x=>regions.has(x))) throw Error('Missing facial surface');
                 if(distance<3) {
+                    // Upper teeth stay in skull space. The lower arch
+                    // moves as a unit with the jaw, never with a smile.
+                    for (const row of [-1,-2]) {
+                        if (!regions.has(row)) throw Error('Missing teeth on '+p.name);
+                        for(let i=0;i<count;i++) if(brush.getZ(i)===row) {
+                            const drop=targets[0].getY(i);
+                            if ((row===-1 ? drop!==0 : drop>-.02) ||
+                                targets.slice(1).some(a=>a.getX(i)||a.getY(i)||a.getZ(i)))
+                                throw Error('Teeth detached from jaw on '+p.name);
+                        }
+                    }
                     const normals=g.morphAttributes.normal;
                     if(!normals || normals.length!==targets.length || !normals.every(a=>
                         a.count===count && a.array.every(Number.isFinite) && a.array.some(v=>Math.abs(v)>.001)))

@@ -262,6 +262,7 @@ function tailor(id: OutfitId, body: BodyId): Outfit {
  */
 export interface Look {
   portrait?: string;
+  parted?: boolean;
   ansprand?: boolean;
   manner?: 'dry' | 'bright' | 'warm' | 'measured';
   name?: string; title?: string; lines?: Line[];

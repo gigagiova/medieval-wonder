@@ -47,6 +47,7 @@ export function castPart(scene: Scene, part: Part) {
     {
       name: part,
       portrait: part,
+      parted: part === 'duke' || part === 'aldo' || part === 'sesuald' || part === 'guard',
       ...identity,
       ...look,
       colors: { tunic: identity?.dye ?? dye, over: identity?.mantle ?? over, head: 0x503731 },

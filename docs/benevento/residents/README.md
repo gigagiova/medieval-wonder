@@ -4,11 +4,15 @@ The default characters use a shared anatomical rig with clothing cut in bind spa
 
 ## Portraits and reactions
 
-The spinner, Rodelinda, the lamp bearer and the mother each perform the same exercise. Read each row from left to right. The first frame is at rest. The remaining frames are 0.4, 1.07, 1.5 and 2.37 seconds into a reply. The camera follows the head joint, with the clothes hidden to isolate the facial motion. The lighting, casting, poses and clock match across both runs.
+The spinner, Rodelinda, the lamp bearer and the mother each perform the same exercise. Read each row from left to right. The first frame is at rest. The remaining frames are 0.4, 1.07, 1.5 and 2.37 seconds into a reply. The camera follows the head joint, with the clothes hidden to isolate the facial motion. The lighting, casting, poses and clock match across the three runs.
 
 ### Earlier performance · cbd51a1
 
 ![Earlier four reactions](portraits-women-before.webp)
+
+### Intermediate performance · 60fd4ad
+
+![Before fitting teeth and reducing the upper face motion](portraits-women-interim.webp)
 
 ### Revised performance
 
@@ -22,9 +26,14 @@ The first row shows Ansprand, the spinner, the lamp bearer and Rodelinda. The se
 
 ![Earlier cast, at rest](portraits-earlier.webp)
 ![Updated cast, at rest](portraits-listening.webp)
+![Before grooming and teeth, in speech at three quarters](portraits-speaking-interim.webp)
 ![Updated cast, in speech at three quarters](portraits-speaking.webp)
 
-Ansprand retains his original sculpt. The remaining 24 story parts and 20 other fixed roles have individual designs in [portraits.ts](../../../src/people/portraits.ts). Seven recurring characters use the same design at their station and on stage. Street residents draw a repeatable combination without consuming the random numbers used for clothing and movement. Silhouette changes use both detail levels of the existing seven base heads. The extra work is in the shader, with no extra texture or draw per head.
+Ansprand retains his original facial sculpt. The remaining 24 story parts and 20 other fixed roles have individual designs in [portraits.ts](../../../src/people/portraits.ts). Seven recurring characters use the same design at their station and on stage. Street residents draw a repeatable combination without consuming the random numbers used for clothing and movement. Silhouette changes use both detail levels of the existing seven base heads. See [the historical limits of the hair study](../HISTORY.md#hair-and-speech-in-the-portrait-studies).
+
+![Front, three-quarter, profile and rear views of the hair](portraits-hair.webp)
+
+The upper and lower arches share the portrait draw. The visible enamel is a curved strip of incisors and canines. The lower teeth follow the jaw displacement at the inner lip. Both arches stay rigid during mouth rounding and smiles. [The fitting code](../../../src/people/dentition.ts) uses the MPFB vertex order from the portrait exporter. Recheck the two mouth landmarks if that order changes. Each near head adds 150 vertices and 192 triangles. The distant mesh stays unchanged. The seven-person test submits 297,887 triangles in 64 calls up close and 65,042 at a distance.
 
 ## Shoulders, faces and grips
 
