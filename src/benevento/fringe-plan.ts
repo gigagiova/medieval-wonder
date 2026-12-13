@@ -1,3 +1,4 @@
+import { courtPlan, courtLines } from './triggio';
 import { attrition } from './fringe-wear';
 import { rng } from '../builder';
 import type { P2 } from './geo';
@@ -78,9 +79,62 @@ export function footingLayout(p: WestSite, rand: () => number, coll = false, mid
   const salvage = rng(p.seed ^ 0xa3e8);
   const loss = wear * (0.24 + 0.76 * salvage());
   const high = rand() < 0.5 ? -1 : 1,
-    rise = (0.71 + rand() * 0.94) * (1 - 0.62 * loss),
+    rise = p.kind === 'villa'
+      ? (2.66 + rand() * 0.84) * (1 - 0.45 * loss)
+      : (0.71 + rand() * 0.94) * (1 - 0.62 * loss),
     split = rand() * 0.68 + 0.16;
   const m = rand() < 0.57 ? 'rubble' : 'brick';
+  if (p.kind === 'villa') {
+    // Working court, open on the road side. Preserve the doorway in
+    // the back range and stagger the surviving ends of the two wings.
+    const runs: number[][][] = [];
+    for (const sign of [-1, 1]) {
+      const h = sign === high ? rise : rise * 0.62;
+      const x = sign * w,
+        wing = x - sign * (3.8 + salvage() * 0.72);
+      const front = d - 0.4 - salvage() * 3;
+      const theta = (sign * Math.PI) / 2;
+      const shell = [
+        [sign * 1.2, -d, 0, -0.17],
+        [sign * 3.7, -d + 0.09, 0, h * 0.63],
+        [sign * 6.4, -d + 0.05, 0, h * 0.45],
+        [sign * (w - turn), -d, 0, h],
+      ];
+      const n = coll ? 1 : mid ? 3 : 5;
+      for (let j = 1; j <= n; j++) {
+        const a = (theta * j) / n;
+        shell.push([
+          sign * (w - turn) + turn * Math.sin(a),
+          -d + turn * (1 - Math.cos(a)),
+          a,
+          h * (1 - (0.11 * j) / n),
+        ]);
+      }
+      shell.push([x, -1, theta, h * 0.32], [x - sign * 0.1, front, theta, -0.16]);
+      if (sign < 0) shell.reverse();
+      const rear = [
+        [sign * 1.7, 4.1 - d, 0, -0.13],
+        [sign * 4.7, 4.2 - d, 0, h * 0.69],
+        [x - sign * 0.76, 4.1 - d, 0, -0.08],
+      ];
+      const rib = [
+        [wing + sign * 0.8, 1.2, 0, -0.16],
+        [x - sign * 1.65, 1.35, 0, h * 0.57],
+        [x - sign * 0.78, 1.4, 0, -0.17],
+      ];
+      runs.push(
+        shell,
+        sign < 0 ? rear.reverse() : rear,
+        [
+          [wing, 5 - d, Math.PI / 2, -0.16],
+          [wing + 0.08, 0.7, Math.PI / 2, h * 0.82],
+          [wing, front, Math.PI / 2, -0.1],
+        ],
+        sign < 0 ? rib.reverse() : rib,
+      );
+    }
+    return { w, d, turn, high, rise, m, runs } as const;
+  }
   const paths: number[][] = [];
   const knot = (u: number, v: number, ang: number, h: number) => paths.push([u, v, ang, h]);
   for (const sign of [-1, 1]) {
@@ -172,7 +226,11 @@ export function footingLayout(p: WestSite, rand: () => number, coll = false, mid
 }
 
 export function fringeInk(p: WestSite): P2[][] {
-  if (p.kind === 'trace' || p.kind === 'range') {
+  if (p.lots) {
+    const row = courtPlan(p.w, p.d, p.lots, p.seed, false);
+    return row.flatMap((_, i) => courtLines(row, i));
+  }
+  if (p.kind === 'trace' || p.kind === 'range' || p.kind === 'villa') {
     const { runs } = footingLayout(p, rng(p.seed));
     const lines: P2[][] = [];
     for (const paths of runs)

@@ -241,7 +241,7 @@ function start(data: Plan) {
               '></label>',
           )
           .join('') +
-          '<small>Roman street pattern shows the Appia and parallel stretches in red, transverse streets in teal. These are inferred directions. Blue traces mark surviving wall fragments. The green dashed circuit dates to 774. Only the brown circuit is built in the game.</small>',
+          '<small>Roman street pattern shows long streets in red and cross streets in teal. The reconstructed alignments follow the Appia in town and the gate route at Cellarulo. Blue traces mark surviving wall fragments. The green dashed circuit dates to 774. Only the brown circuit is built in the game.</small>',
       );
       body.onchange = (e) => toggle((e.target as HTMLInputElement).value as Layer);
     } else if (name === 'sources') open(name, 'Reading the atlas', 'Evidence and limits', sources);

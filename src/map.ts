@@ -1,7 +1,8 @@
+import { cellaruloBeds } from './benevento/cellarulo-streets';
 import { attrition } from './benevento/fringe-wear';
 import { fringeInk } from './benevento/fringe-plan';
 import { distPolyline } from './benevento/geo';
-import { fitSheet, sheet, inkRemains, remainsPath } from './cartography';
+import { fitSheet, sheet, inkStreetBed, inkRemains, remainsPath } from './cartography';
 import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
 import { conversationNotes, knowsOxShelter } from './npc/tales';
@@ -317,6 +318,15 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   // from the red, inhabited roofs of the traced plan.
   ctx.save();
   ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.save();
+  ctx.translate(...P(0,0));ctx.scale(k,k);
+  ctx.globalAlpha *= .68;
+  for(const line of cellaruloBeds){
+    const bed=new Path2D();
+    for(const [x,z] of line)bed.lineTo(x,z);
+    inkStreetBed(ctx,bed,k);
+  }
+  ctx.restore();
   ctx.strokeStyle='#64402257';ctx.lineWidth=.73*k;
   ctx.setLineDash([2.4*k,2*k]);
   for(const path of d.westPaths){

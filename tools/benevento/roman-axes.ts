@@ -38,6 +38,11 @@ export function romanAxes(features: Feature[]): Plan['axes'] {
       const a = f.pts[i - 1],
         b = f.pts[i],
         m = interpolate(a, b, 0.5);
+      // Cellarulo follows its own bearings on either side of the gate.
+      if (f.kind === 'old-axis' || f.kind === 'old-cross' || f.kind === 'gate-route') {
+        (f.kind === 'old-cross' ? axes.transverse : axes.parallel).push([a,b]);
+        continue;
+      }
       if (dist(a, b) < (f.kind === 'branch' ? 5 : 16)) continue;
       if ((m[0] > 370 && m[1] < 0.31 * (m[0] - 508) - 33) || m[0] < -470) continue;
       const d = Math.abs(Math.cos(angle(a, b) - bearing(m)));

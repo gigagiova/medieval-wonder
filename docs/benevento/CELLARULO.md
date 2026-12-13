@@ -6,6 +6,11 @@ The track leaves the Appia west of the amphitheatre, crosses the terrace
 between the Sabato and Calore and joins the east approach to Ponte Fratto.
 The four objects in the journal tell a story about what people left behind.
 
+[The street reconstruction](WEST.md#between-santi-quaranta-and-cellarulo)
+explains how the reported longitudinal streets, a comparison with the
+hill town and a Campanian farm informed the abandoned quarter. Its
+individual blocks belong to a hypothetical Roman phase.
+
 ## Where was Maleventum?
 
 Cellarulo is a serious candidate for part of the older settlement. A town
@@ -52,7 +57,7 @@ whether these stones were reused. It does not draw a Samnite wall circuit.
 The courtyard, lone patched shelter, abandoned workshop, breached kiln,
 vents, ash, fires and footpath show one possible later history of the
 land. The fires evoke passing travellers. The workshop has been cold for
-centuries. The slope, rivers, Roman street plan and AD 700 enclosure are
+centuries. The slope, rivers, uphill street plan and AD 700 enclosure are
 unchanged. The 881 m track joins the already modelled bridge path. Its
 bends and the dimensions and state of the rooms are conjectural.
 

@@ -1,3 +1,4 @@
+import { jar } from '../arch/workshop';
 import {footingLayout} from './fringe-plan';
 import { Vector3 } from 'three';
 import { DETAIL, rng, type Builder } from '../builder';
@@ -43,7 +44,7 @@ function footing(b:Builder,p:WestSite){
   };
   // The bends and all changes of height are explicit knots. A long
   // workshop only needs extra collision samples on its longest spans.
-  const stride = coll ? (p.kind==='range' ? 5 : 2) : mid ? 1.1 : .34;
+  const stride = p.kind==='villa' ? (coll ? 12 : mid ? 1.55 : .34) : coll ? (p.kind==='range' ? 5 : 2) : mid ? 1.1 : .34;
   for(const paths of runs){
     previous=undefined;
     section(...paths[0] as [number,number,number,number]);
@@ -60,6 +61,10 @@ function footing(b:Builder,p:WestSite){
   if(coll)return;
   p.ivy=[{u:high*(w-turn-.45),v:-d-.36,nx:0,nz:-1,h:rise*.7,width:1.05}];
   if(mid)return;
+  if(p.kind==='villa'){
+    // The necks of sunken dolia still protrude above the silt.
+    for(let i=0;i<4;i++)jar(a,f,high*(4.8+.11*rand()),-2.6+i*1.29,1.09,.48,rand,-.83-rand()*.17);
+  }
   // Chips of roof tile and limestone, lodged in the silt of the breach.
   for(let i=0;i<21;i++){
     const u=(rand()-.5)*w*1.6,v=-d+.62+rand()**2*d*1.12;
@@ -74,7 +79,7 @@ function footing(b:Builder,p:WestSite){
   a.flush(b);
 }
 
-const build={insula:courtRow,house:theatreHouse,gallery:galleryCourt,arena:arenaYard,thermal:thermalRuin,range:footing,trace:footing};
+const build={villa:footing,insula:courtRow,house:theatreHouse,gallery:galleryCourt,arena:arenaYard,thermal:thermalRuin,range:footing,trace:footing};
 export function westBuilding(b:Builder,site:WestSite){
   const p={...site}; // ivy anchors are temporary to this detail pass
   build[p.kind](b,p);

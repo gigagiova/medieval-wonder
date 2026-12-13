@@ -1347,10 +1347,10 @@ Their placement and appearance are conjectural. A reported local limestone
 find inspired the blocks. Their attribution to Samnite builders remains
 open. Pliny, *Natural History* III.105, attests the old name.
 
-**The western terrace in AD 700 is a hypothesis.** The Roman kilns and
-workrooms near Ponte Fratto described by Giampaola and Simon (1994,
-[references](CELLARULO.md)) inform the [scattered yards](WEST.md#between-santi-quaranta-and-cellarulo)
-between the urban rows and the rivers. Their spacing, continued visibility
-and the outward decline in surviving masonry are artistic interpretations.
-The model leaves intervening stretches of open ground and makes no claim
-for an unbroken Roman suburb or an additional wall at its edge.
+**The western terrace in AD 700 is a hypothesis.** The reported
+longitudinal approach to the gate sets the direction of the
+[abandoned streets and courtyard blocks](WEST.md#between-santi-quaranta-and-cellarulo).
+The Roman pottery industry informs the workshop ranges. The larger
+courtyard farms draw on a Campanian comparison at Boscoreale. Individual
+streets, plot boundaries and the degree of salvage are conjectural.
+The proposed Roman layout cannot establish the plan of Samnite Maleventum.

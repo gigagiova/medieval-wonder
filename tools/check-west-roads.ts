@@ -1,5 +1,6 @@
 // Regression checks for the western lanes on the ground and on parchment.
 // Test the road graph first, then include the grassy gaps between rows.
+import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import assert from 'node:assert/strict';
 import { RIVERS, distPolyline, type P2 } from '../src/benevento/geo';
 import { ROADS } from '../src/benevento/sites';
@@ -85,5 +86,24 @@ for (const path of [...roads, ...westPaths]) for (let i = 1; i < path.length; i+
     const u=x+dx*j/n, v=z+dz*j/n;
     if(u>-545 && u<-390 && v>15 && v<265)
       assert(distPolyline(u,v,sabato.pts)>sabato.w/2, 'road enters the Sabato south of Torre della Catena');
+  }
+}
+
+// Trace the reconstructed beds back to the approach. A disconnected
+// group of blocks can otherwise pass the face area test above.
+const connected = new Set(westPaths.flat().map(p => p.join()));
+for (let count = 0; count < cellaruloBeds.length; count++) {
+  const old = connected.size;
+  for (const line of cellaruloBeds)
+    if (line.some(p => connected.has(p.join()))) for (const p of line) connected.add(p.join());
+  if (old === connected.size) break;
+}
+for (const line of cellaruloBeds) {
+  assert(connected.has(line[0].join()), 'Isolated street ' + line[0]);
+  for (let i = 1; i < line.length; i++) {
+    const [x,z] = line[i-1], dx = line[i][0]-x, dz = line[i][1]-z;
+    const n = Math.ceil(Math.hypot(dx,dz));
+    for (let j = 0; j <= n; j++) for (const r of RIVERS)
+      assert(distPolyline(x+dx*j/n,z+dz*j/n,r.pts) > r.w/2 + 6, 'Street reaches river margin ' + line[i]);
   }
 }

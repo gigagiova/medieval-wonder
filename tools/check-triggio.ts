@@ -1,3 +1,4 @@
+import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import { atCellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
 // Walk all the proposed lanes with the game's player and terrain, including
 // the lower connection to the established street near the theatre.
@@ -38,6 +39,7 @@ const chunks = new Map(
   [...all].filter(
     ([, it]) =>
       (Math.abs((it.i + 0.5) * CHUNK + 300) < 470 && Math.abs((it.j + 0.5) * CHUNK + 155) < 350) ||
+      cellaruloBeds.some(path=>distPolyline((it.i+.5)*CHUNK,(it.j+.5)*CHUNK,path)<CHUNK*1.1) ||
       distPolyline((it.i + 0.5) * CHUNK, (it.j + 0.5) * CHUNK, pottersWay) < CHUNK * 1.6,
   ),
 );

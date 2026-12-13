@@ -84,3 +84,18 @@ export function inkRemains(
   c.setLineDash([]);
   c.globalAlpha = opacity;
 }
+
+// Faded verge, silt and interruptions in the metalling. Draw in world metres.
+export function inkStreetBed(c: CanvasRenderingContext2D, path: Path2D, k: number) {
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.lineWidth = Math.max(4.3, 2.45 / k);
+  c.strokeStyle = '#89643d61';
+  c.stroke(path);
+  c.lineWidth = Math.max(3.05, 1.36 / k);
+  c.strokeStyle = '#f8e6bcdf';
+  c.setLineDash([13, 4.5, 6, 3.7, 21, 6]);
+  c.stroke(path);
+  c.restore();
+}

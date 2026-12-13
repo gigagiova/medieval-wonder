@@ -1,3 +1,4 @@
+import {cellaruloBeds, longBeds} from '../src/benevento/cellarulo-streets';
 import {fringeInk} from '../src/benevento/fringe-plan';
 import { cellarulo, atCellarulo, ruins, ruinInk, pottersWay, shelterInk } from '../src/benevento/cellarulo-plan';
 import { romanAxes } from './benevento/roman-axes';
@@ -77,7 +78,13 @@ for (const [i, s] of lay.streets.entries()) {
 }
 for (const [i, pts] of westFrontages.entries()) {
   if(pts===pottersWay){
-    add({type:'track',id:'pottersWay',title:'Track to Cellarulo',pts:[...pts,...bankPath.slice(1)]});
+    add({type:'track',id:'pottersWay',kind:'gate-route',title:'Track to Cellarulo',pts:[...pts,...bankPath.slice(1)]});
+    continue;
+  }
+  if (cellaruloBeds.includes(pts)) {
+    const long = longBeds.includes(pts);
+    add({type:'track',id:'cell-bed-'+cellaruloBeds.indexOf(pts),kind:long?'old-axis':'old-cross',
+      title: long?'Abandoned terrace street':'Abandoned cross street',pts,width:3.4});
     continue;
   }
   const active = d.westPaths.includes(pts);
@@ -141,7 +148,7 @@ for (const r of d.westSites) {
     add({
       type: 'room',
       id: 'ruin-' + r.seed,
-      title: r.fringe ? (r.kind==='house' ? 'Roofless courtyard house' : r.kind==='range' ? 'Workshop foundations' : 'Robbed room foundations') : 'Western ruin',
+      title: r.fringe ? (r.kind==='villa' ? 'Villa rustica · working court' : r.kind==='house' ? 'Roofless courtyard house' : r.kind==='range' ? 'Workshop foundations' : 'Robbed room foundations') : 'Western ruin',
       detail: r.fringe ? fringeInk(r).map(run=>run.map(([u,v])=>at(u,v))) : undefined,
       kind: r.kind,
       pts: box(at, -r.w / 2, -r.d / 2, r.w, r.d),

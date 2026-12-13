@@ -1,3 +1,4 @@
+import { cellaruloBeds } from './cellarulo-streets';
 import {pottersWay} from './cellarulo-plan';
 import { porticusFork } from './sites';
 import { courtGaps, triggioPaths } from './triggio';
@@ -5,7 +6,7 @@ import { courtGaps, triggioPaths } from './triggio';
 /** Oriented envelope for a lost building. Local +v faces the lane. */
 export interface WestSite {
   x:number; z:number; ry:number; w:number; d:number; seed:number;
-  kind:'arena'|'thermal'|'gallery'|'house'|'trace'|'range'|'insula';
+  kind:'arena'|'thermal'|'gallery'|'house'|'trace'|'range'|'villa'|'insula';
   /** A family has repaired one bay of a lower Triggio courtyard. */
   inhabited?: boolean;
   fringe?: boolean;
@@ -33,7 +34,7 @@ const outerGaps: [number,number][][] = [
   [[-601,-286],[-594,-308],[-590,-326],[-582,-356],[-574,-377]],
 ];
 
-// Only the tracks still in use leave a continuous tread or a map line.
+// The abandoned Cellarulo beds have separate, interrupted ink and wear.
 export const westernRows = [...outerTracks, ...outerGaps];
 export const westPaths = [...outerTracks, ...triggioPaths, pottersWay];
-export const westFrontages = [...westernRows, ...triggioPaths, ...courtGaps, pottersWay];
+export const westFrontages = [...westernRows, ...triggioPaths, ...courtGaps, pottersWay, ...cellaruloBeds];

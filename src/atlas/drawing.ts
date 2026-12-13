@@ -1,5 +1,5 @@
 import { attrition } from '../benevento/fringe-wear';
-import { inkRemains, remainsPath } from '../cartography';
+import { inkStreetBed, inkRemains, remainsPath } from '../cartography';
 import type { Feature, Plan, Point } from './plan';
 
 type C = CanvasRenderingContext2D;
@@ -393,6 +393,10 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
     for (const { f, path } of visible)
       if (['road', 'track', 'lane', 'gap'].includes(f.type)) {
         const w = f.width ?? 2;
+        if (f.kind === 'old-axis' || f.kind === 'old-cross') {
+          inkStreetBed(c, path, k);
+          continue;
+        }
         if (f.type === 'gap') {
           c.setLineDash([3, 3]);
           stroke(path, '#416445', 1.4);

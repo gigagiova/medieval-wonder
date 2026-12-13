@@ -1,3 +1,4 @@
+import {cellaruloBeds} from './cellarulo-streets';
 import fringe from './fringe.json';
 import {cellarulo,atCellarulo,ruins} from './cellarulo-plan';
 import lowerCourts from './triggio-sites.json';
@@ -15,8 +16,8 @@ for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[])
   westSites.push({kind,x,z,ry,w,d,seed,inhabited,lots});
 
 // Abandoned and unroofed. Append so the existing row order stays stable.
-for(const [kind,x,z,ry,w,d,seed] of fringe as ['trace'|'range'|'house',number,number,number,number,number,number][])
-  westSites.push({kind,x,z,ry,w,d,seed,inhabited:false,fringe:true});
+for(const [kind,x,z,ry,w,d,seed,lots] of fringe as [WestSite['kind'],number,number,number,number,number,number,number][])
+  westSites.push({kind,x,z,ry,w,d,seed,inhabited:false,fringe:true,lots:lots||undefined});
 
 // Index the ruins and the paths through them in 16 m cells. No per-tree
 // scans of the district, no extra texture to look up for the renderer.
@@ -39,10 +40,10 @@ const workshops=ruins.map(({bounds:[a,b,c,d]}):WestSite=>{
 for(const p of [...westSites,...workshops])insert(index,p);
 for(const path of westFrontages)for(let i=1;i<path.length;i++){
   const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
-  // Keep trunks out of the middle of an abandoned passage, but let
-  // ground cover and shrubs return right across it.
-  const used=westPaths.includes(path);
-  insert(used?tracks:gaps,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:used?(mainLanes.has(path)?4.5:3.25):1.35,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
+  // Keep a narrower passage through the silted street beds.
+  // Shrubs can reclaim the other lost frontages.
+  const used=westPaths.includes(path), bed=cellaruloBeds.includes(path);
+  insert(used||bed?tracks:gaps,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:bed?2.2:used?(mainLanes.has(path)?4.5:3.25):1.35,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
 }
 function inside(map:typeof index,x:number,z:number,pad:number){
   const list=map.get(cell(x,z));
@@ -89,25 +90,27 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       const steps=Math.max(0,1-Math.abs(tread+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
       const wear=(plot?.robbed?.18:plot?.breached?.48:1)*Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
       data[o+2]=Math.min(data[o+2],Math.round(193-150*wear));
-      if(p.kind!=='trace' && p.kind!=='range' && !plot?.breached)data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
+      if(p.kind!=='trace' && p.kind!=='range' && p.kind!=='villa' && !plot?.breached)data[o+1]=Math.max(data[o+1],Math.round((plot && !plot.home ? 65 : 166)*steps));
     }
   }
-  for(const path of westPaths)for(let i=1;i<path.length;i++){
+  for(const path of [...westPaths,...cellaruloBeds])for(let i=1;i<path.length;i++){
     const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z,L=Math.hypot(dx,dz);
     // The through routes get a broader wheel-worn bed. Keep the
     // light, discontinuous tread in gardens and between the buildings.
-    const main=mainLanes.has(path), span=main?2:1;
+    const main=mainLanes.has(path), bed=cellaruloBeds.includes(path), span=main||bed?2:1;
     for(let t=0;t<L;t+=.4){
-      const drift=.32*Math.sin(t*.53+x)*Math.sin(Math.PI*t/L);
+      const drift=(bed?.15:.32)*Math.sin(t*.53+x)*Math.sin(Math.PI*t/L);
       const px=x+(t*dx-drift*dz)/L,pz=z+(t*dz+drift*dx)/L;
       for(let j=Math.floor(pz)-span;j<=Math.floor(pz)+span;j++)for(let k=Math.floor(px)-span;k<=Math.floor(px)+span;k++){
         const o=((j-T.z0)*T.w+k-T.x0)*4, dist=Math.hypot(k+.5-px,j+.5-pz);
-        const wear=main ? Math.max(0,Math.min(1,2.03-dist))*(.91+.085*Math.sin(.25*t+x))
+        // Islands of the former road surface under the grass.
+        const wear=bed ? Math.max(0,Math.min(1,2.27-dist))*Math.max(.08,.56+.29*Math.sin(t*.18+x)+.16*Math.cos(t*.56+z))
+          : main ? Math.max(0,Math.min(1,2.03-dist))*(.91+.085*Math.sin(.25*t+x))
           : Math.max(0,Math.min(1,1.32-dist))*(.76+.22*Math.sin(.34*t+x));
         if(wear===0)continue;
         // The green channel exposes cobbles. Keep a mud tread between
         // patches of surviving pavement, especially on minor paths.
-        const paving=(main?142:72)+38*Math.sin(.21*px+.15*pz)+23*Math.cos(.53*px-.42*pz);
+        const paving=(bed?131:main?142:72)+38*Math.sin(.21*px+.15*pz)+23*Math.cos(.53*px-.42*pz);
         data[o+1]=Math.max(data[o+1],Math.round(paving*wear));
         data[o+2]=Math.min(data[o+2],Math.round(193*(1-wear)));
       }

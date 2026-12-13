@@ -6,6 +6,7 @@ import { ROADS } from '../src/benevento/sites';
 import { westSites } from '../src/benevento/west';
 import { rng } from '../src/builder';
 import { cellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
+import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import { footingLayout, fringeInk } from '../src/benevento/fringe-plan';
 
 let views = 0;
@@ -58,7 +59,29 @@ const sectors = [0, 0, 0, 0],
   inner: number[] = [],
   outer: number[] = [];
 assert.equal(new Set(fringe.map((p) => p.seed)).size, fringe.length);
+// The complete facade must face a single segment. Merely measuring
+// distance to the nearest path would admit perpendicular or back-to-road lots.
+const streets = [pottersWay, ...cellaruloBeds].flatMap((line) =>
+  line.slice(1).map(([x, z], i) => {
+    const [a, b] = line[i],
+      length = Math.hypot(x - a, z - b);
+    return { a, b, length, dx: (x - a) / length, dz: (z - b) / length };
+  }),
+);
+assert(fringe.some((p) => p.kind === 'villa'));
+assert(fringe.some((p) => p.lots && p.lots >= 2));
 for (const p of fringe) {
+  const s = Math.sin(p.ry),
+    c = Math.cos(p.ry);
+  assert(
+    streets.some(({ a, b, length, dx, dz }) => {
+      if (Math.abs(s * dx + c * dz) > 0.0001) return false;
+      const offset = (a - p.x) * s + (b - p.z) * c - p.d / 2;
+      const along = (p.x - a) * dx + (p.z - b) * dz;
+      return along >= p.w / 2 && along <= length - p.w / 2 && offset > 2.1 && offset < 10;
+    }),
+    'Misaligned parcel ' + p.seed,
+  );
   assert(!p.inhabited);
   const lines = fringeInk(p);
   assert(lines.length && lines.flat(2).every(Number.isFinite));
@@ -67,7 +90,7 @@ for (const p of fringe) {
   assert(yard > radius + 38 && distPolyline(p.x, p.z, pottersWay) > radius + 3);
   if (distPolyline(p.x, p.z, pottersWay) > 45)
     sectors[Number(p.x < -1000) * 2 + Number(p.z < cellarulo.z)]++;
-  if (p.kind === 'trace' || p.kind === 'range') {
+  if (p.kind === 'trace' || p.kind === 'range' || p.kind === 'villa') {
     const { runs, rise } = footingLayout(p, rng(p.seed));
     if (p.kind === 'range') assert(runs.length >= 2);
     const dist = Math.hypot(p.x + 555, p.z + 303);

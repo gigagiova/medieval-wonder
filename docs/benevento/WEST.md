@@ -12,49 +12,66 @@ sites. Use that document for the current generator, counts and tests.
 
 ## Between Santi Quaranta and Cellarulo
 
-Take the potters’ track west at the Appian fork. Short groups of roofless
-courts face the track, with gaps where the woodland has closed over it.
-Away from the road, masonry often survives only at the corners of a room.
-The atlas marks the surviving runs in broken ink. Selecting them explains
-which remains are conjectural.
-
 [Inspect the terrace](https://gigagiova.github.io/medieval-wonder/map/#view=-907,-487,1.19)
 or [walk from the old gate](https://gigagiova.github.io/medieval-wonder/?at=Cellarulo).
+Follow the potters’ track back towards the Appia. Look sideways for the
+ends of partition walls and for lines of worn paving in the grass. Select
+a broken street in the atlas to see why it runs in that direction.
 
-The [Cellarulo evidence](CELLARULO.md) supports occupation and industrial
-activity on this terrace over several periods. Giampaola and Simon describe
-kilns and workshops near Ponte Fratto. There is no surveyed plan here of
-what stood above ground in AD 700. The model keeps the 139 earlier yard
-locations and adds 146. All 285 locations are conjectural. This count
-excludes the old gate and its workshops, the labelled finds, and the
-street rows of the western town.
+### What sets the direction?
 
-| Remains | Sites | What survives in the reconstruction |
+* **The terrace.** [ArcheoMedia’s account of the excavations](https://www.archeomedia.net/benevento-salviamo-e-valorizziamo-il-parco-archeologico-di-cellarulo-la-storia-violata/)
+  describes a longitudinal street system that differed from the hill town,
+  a gate and a route towards Pons Maior. It supplies neither surveyed
+  bearings nor a street count. The model uses the existing approach as a
+  guide, changing direction near the gate. The earlier extent of Samnite
+  Maleventum remains an [open question](CELLARULO.md).
+* **The proportions.** [Giampaola and Simon, 1994](https://www.treccani.it/enciclopedia/benevento_(Enciclopedia-dell%27-Arte-Antica)/)
+  discuss a 1 to 3 module in the rectangular blocks of Benevento. The
+  pattern is clearest in the centre and east. At Cellarulo they document
+  Roman craft production. Here the longer reconstructed blocks generally
+  run about 100–125 m between junctions, with streets roughly 45–55 m
+  apart. These deliberately variable dimensions are design choices.
+  Shorter blocks, missing lanes and a turn around the approach allow the
+  pattern to change towards the river.
+* **The farms.** [Villa Regina at Boscoreale](https://pompeiisites.org/en/boscoreale/)
+  preserves a working courtyard with rooms on three sides and eighteen
+  dolia. That Campanian comparison informs four larger properties on the
+  outskirts. Each has a rear range, two wings and a few exposed jar rims.
+  The functions, dimensions and positions of the farms are conjectural.
+
+### How a street survives
+
+The reconstruction starts with 14 longitudinal runs and eight cross
+streets. Together with the gate approach they enclose 37 additional
+blocks. The road traces come first. A plot must fit entirely along one
+street segment, with its open side facing that street. Adjacent rooms
+can share a party wall. The model then loses whole stretches of frontage,
+breaks individual walls and buries the lower courses towards the river.
+There is no new defensive perimeter. The extent of simultaneous
+occupation, reuse and abandonment in AD 700 is unknown.
+
+| Reconstructed remains | Sites | What to look for |
 |---|---:|---|
-| Roofless house | 52 | A high rear bay and open court |
-| Workshop | 63 | Worn perimeter with one or two partitions, sometimes a returning front wall |
-| Room footings | 170 | One or both low corners among tile and stone fragments |
+| Attached courtyard rows | 80 | 203 plots sharing walls in groups of two or three |
+| Roofless houses | 54 | Rear bays and open courts |
+| Workshop ranges | 83 | Low partitions and returns |
+| Room footings | 133 | One or both corners visible through the turf |
+| Working farms | 4 | Three ranges around a yard open towards the lane |
 
-Some neighbours face a shared yard and others turn across its end. The
-longer ranges cluster near the old approaches. Towards the outer terrace
-the ground claims more of each low wall. A separate seed for salvage
-keeps the breaks in the same places at both drawing distances and for
-collision. The two maps follow the surviving runs, leaving robbed sections
-blank, with a wash of earth under broken ink. Taller surviving sections
-remain legible among the woods. The local bearings, rate of loss and use
-of each plot are illustrative. No new streets or permanent residents are
-implied.
+All 354 sites are inferred. The gate, kiln, journal finds and older
+western town are separate. The street surfaces use the existing terrain
+texture channels. The new routes add no road meshes. Both maps use the
+same corners and street bearings as the game.
 
-`tools/bake-fringe.ts` fits groups offline, checks the ground at nine
-points per parcel on the [regional DTM](TERRAIN.md), and excludes the
-river margins, routes, adjacent buildings and protected yards. Rebuild
-with `node --import tsx tools/bake-fringe.ts > /tmp/fringe.json` and compare
-with `src/benevento/fringe.json`. Run `tools/check-cartography.ts` and
-`tools/check-west.ts` with the same Node loader to check placement and
-clearance. The first check samples 225 plots more than 45 metres from
-the potters’ track. Mean high corners on low foundations are 1.11 m
-within 245 m of the reference point (−555, −303) and 0.75 m beyond 565 m.
-These are design measurements, not archaeological heights.
+Rebuild with `node --import tsx tools/bake-fringe.ts > /tmp/fringe.json`
+and compare against `src/benevento/fringe.json`. The tool samples the
+[regional terrain](TERRAIN.md) at nine points per plot and checks
+adjacent parcels, monuments and river margins. With the same Node
+loader, run `tools/check-west-roads.ts` for the junction graph and
+`tools/check-cartography.ts` for frontage alignment and loss of masonry.
+`tools/check-west.ts` measures clearance and `tools/check-triggio.ts`
+walks the lanes with the player controller.
 
 ## First western build
 
