@@ -59,10 +59,10 @@
     {
       "id": "arcusSacramenti",
       "way": 228486757,
-      "x": -76,
-      "z": -61,
-      "offset": 1.08,
-      "elevation": 130.68
+      "x": -74.85,
+      "z": -59.54,
+      "offset": 0.79,
+      "elevation": 131.52
     },
     {
       "id": "turrisCatenae",
@@ -114,10 +114,10 @@
     }
   ],
   "baselines": 84,
-  "scale": 0.9985,
+  "scale": 0.99849,
   "absoluteDistanceError": {
-    "mean": 3.58,
-    "p90": 8.45,
+    "mean": 3.6,
+    "p90": 9.92,
     "max": 12.69
   },
   "longest": [
@@ -179,13 +179,13 @@
   "after": {
     "eastWest": 1113.52,
     "northSouth": 608.63,
-    "length": 3065.57,
-    "hectares": 32.44,
+    "length": 3066.6,
+    "hectares": 32.46,
     "gap": {
-      "mean": 2.09,
-      "p90": 4.33,
+      "mean": 1.99,
+      "p90": 4.3,
       "max": 13.73
     }
   },
-  "minDet": 0.55
+  "minDet": 0.53
 }

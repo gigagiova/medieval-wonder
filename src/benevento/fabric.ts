@@ -176,9 +176,18 @@ export function wallPlan() {
   const walk=walkCuts(nearestS,towers,at,gaps);
   // The curtain in pieces of up to ten metres, split at the traced vertices so it follows
   // every turn of the drawn outer line.
+  // Preserve the spacing of joints and stair platforms around the rest
+  // of the circuit. Split the two runs from their unchanged ends, so
+  // registration at the arch only absorbs length on that local stretch.
   const STEP = 10;
-  for (let s = 0; s < perim; s += STEP) {
-    const end = Math.min(s + STEP, perim);
+  const tie = gaps.find(g=>g.id==='sacramenti')!;
+  const startTurn = STEP*Math.floor((tie.s-45)/STEP);
+  const endTurn = STEP*Math.ceil((tie.s+45)/STEP);
+  const previousLength = 3065.573858401148; // registration 202429b
+  const station=(distance:number)=>distance+(perim-previousLength)*
+    Math.max(0,Math.min(1,(distance-startTurn)/(endTurn-startTurn)));
+  for (let run = 0; run < previousLength; run += STEP) {
+    const s=station(run), end=station(Math.min(run + STEP, previousLength));
     const h = R(8.6, 11.2);
     const seed = Math.floor(rand() * 1e9);
     let ranges: [number, number][] = [[s, end]];
@@ -204,26 +213,8 @@ export function wallPlan() {
 
 function curtain(b: Builder, w: WallPiece) {
   reseedShapes(w.seed); reseedKit(w.seed + 1);
-  const rand = rng(w.seed + 2);
-  const [ax, az] = w.a, [bx, bz] = w.b;
-  const L = Math.hypot(bx - ax, bz - az);
-  const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-  const ry = Math.atan2(bx - ax, bz - az) - Math.PI / 2;
-  const T = 2.5;
-  // Opus incertum of river stone and Roman rubble, refaced above; big spoil
-  // blocks from the amphitheatre and the old tombs in the footing.
   wallWalk(b,w);
-  if (b.mode === 'collide') return;
-  const ox = w.out[0], oz = w.out[1];
-  rand(); // Former footing height, replayed by wallDressing in spolia.ts.
-  // Spolia set into the outer face: a marble block, an inscribed slab, a column drum.
-  if (rand() < 0.45) {
-    const t = rand() - 0.5, y = 1 + rand() * 4;
-    b.box('marble', 0.8 + rand() * 0.9, 0.5 + rand() * 0.4, 0.5, mx + (bx - ax) * t * 0.8 + ox * (T / 2 + 0.05), y, mz + (bz - az) * t * 0.8 + oz * (T / 2 + 0.05), ry, false);
-  }
-  curtainRepairs(b,w.a,w.b,w.h,w.seed);
-  // Brick patching and a darker, newer course along the top.
-  if (rand() < 0.4) b.box('brick', L * (0.3 + rand() * 0.4), 1.2, 0.4, mx + ox * (T / 2 + 0.02), w.h * 0.55, mz + oz * (T / 2 + 0.02), ry, false);
+  if (b.mode !== 'collide') curtainRepairs(b,w.a,w.b,w.seed);
 }
 
 function tower(b: Builder, t: TowerSpec) {

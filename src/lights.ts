@@ -1,20 +1,16 @@
 import * as THREE from 'three';
-import { bothSides, type Builder } from './builder';
+import type { Builder } from './builder';
+import { suspendedOil } from './arch/oil-lamp';
 import { field, fastTerrain, toWorldXZ } from './displace';
 
 // Period light sources (Lombard Italy, 6th-8th c.): pitch torches, iron
-// braziers, Roman-type horn lanterns, clay lucernae, bronze polykandela with
+// braziers, hanging bronze lamps, clay lucernae, bronze polykandela with
 // glass oil cups, beeswax candles. No street lighting existed.
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-/** Iron ring sconce with a pitch torch, pointing outward along ry. */
+/** A brighter oil sconce at the larger gate and watch posts. */
 export function torch(b: Builder, x: number, y: number, z: number, ry: number, under = false) {
-  const ox = Math.sin(ry), oz = Math.cos(ry);
-  b.box('iron', 0.05, 0.05, 0.3, x + ox * 0.12, y - 0.35, z + oz * 0.12, ry, false);
-  b.geo('iron', new THREE.TorusGeometry(0.07, 0.015, 5, 10), x + ox * 0.25, y - 0.32, z + oz * 0.25, ry, false, Math.PI / 2);
-  b.geo('wood', new THREE.CylinderGeometry(0.03, 0.025, 0.6, 6), x + ox * 0.27, y - 0.2, z + oz * 0.27, ry, false, 0.25);
-  b.geo('iron', new THREE.CylinderGeometry(0.06, 0.045, 0.16, 8), x + ox * 0.33, y + 0.06, z + oz * 0.33, ry, false, 0.25);
-  b.lamp('torch', v(x + ox * 0.35, y + 0.13, z + oz * 0.35), under);
+  suspendedOil(b,x,y,z,ry,true,under,true);
 }
 
 /** A rigid iron fire bowl: its charcoal and rim must share one placement. */
@@ -64,29 +60,14 @@ export function brazier(b: Builder, x: number, z: number, y = 0) {
   } finally { b.absY = previousHeight; }
 }
 
-/**
- * Roman-type lantern: a bronze cylinder with panes of scraped horn and a domed,
- * pierced lid, hung by a chain. Dim and amber.
- */
-export function hornLantern(b: Builder, x: number, y: number, z: number, under = false) {
-  b.geo('bronze', new THREE.CylinderGeometry(0.1, 0.11, 0.03, 12), x, y - 0.15, z, 0, false);
-  b.geo('horn', bothSides(new THREE.CylinderGeometry(0.095, 0.095, 0.26, 12, 1, true)), x, y, z, 0, false);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    b.box('bronze', 0.015, 0.3, 0.015, x + Math.sin(a) * 0.1, y - 0.15, z + Math.cos(a) * 0.1, 0, false);
-  }
-  b.geo('bronze', bothSides(new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)), x, y + 0.13, z, 0, false);
-  b.geo('bronze', new THREE.TorusGeometry(0.04, 0.008, 4, 10), x, y + 0.27, z, 0, false);
-  b.box('iron', 0.012, 0.5, 0.012, x, y + 0.29, z, 0, false);
-  b.lamp('lantern', v(x, y, z), under);
+/** Ceiling-hung bronze lucerna. */
+export function hangingLamp(b:Builder, x:number, y:number, z:number, under=false) {
+  suspendedOil(b,x,y,z,0,false,under);
 }
 
-/** Wall bracket with a hanging horn lantern, out from the wall along ry. */
-export function bracketLantern(b: Builder, x: number, y: number, z: number, ry: number) {
-  const ox = Math.sin(ry), oz = Math.cos(ry);
-  b.box('iron', 0.04, 0.04, 0.6, x + ox * 0.3, y + 0.8, z + oz * 0.3, ry, false);
-  b.box('iron', 0.03, 0.4, 0.03, x + ox * 0.08, y + 0.42, z + oz * 0.08, ry, false, 0.6);
-  hornLantern(b, x + ox * 0.55, y, z + oz * 0.55);
+/** Hook set into the wall with the nozzle pointing out into the room. */
+export function bracketLantern(b:Builder, x:number, y:number, z:number, ry:number) {
+  suspendedOil(b,x,y,z,ry,true);
 }
 
 /** Clay oil lamp (lucerna): a flattened body with a nozzle and a little flame. */

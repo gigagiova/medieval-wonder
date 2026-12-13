@@ -5,7 +5,7 @@ import { mat, shared, type MatName } from './materials';
 import { noiseGLSL, atmosGLSL } from './shaders';
 import { field } from './displace';
 import { arcadeGeo, gable } from './shapes';
-import { candle, lucerna, hornLantern, bracketLantern } from './lights';
+import { candle, lucerna, hangingLamp, bracketLantern } from './lights';
 import { TEXTS, type Text, openCodex, isReading, spreadTexture, fontsReady } from './codex';
 import { placeProp, commitProps } from './props';
 
@@ -387,7 +387,7 @@ export function buildLibrary(b: Builder, scene: THREE.Scene, sharedAisle = false
   // --- lights: candles at the desks are placed with the desks; lamps on presses, a lantern
   lucerna(b, IX0 + 0.4, 2.42, -59.2, Math.PI / 2);
   lucerna(b, IX1 - 0.35, 2.35, -60.6, -Math.PI / 2);
-  hornLantern(b, -7.8, 2.95, -50.4);
+  hangingLamp(b, -7.8, 2.95, -50.4);
   b.box('iron', 0.012, H - 0.4 - 3.22, 0.012, -7.8, 3.22, -50.4, 0, false);
   bracketLantern(b, X0 - 0.02, 2.2, -48.7, -Math.PI / 2);
 

@@ -102,7 +102,6 @@ function precinct(b:Builder,a:Acc) {
   for(const dir of [-1,1]){
     const f=Frame.facade(0,5.25,1,0,0,dir);
     voussoirs(a,'brick',f,0,2,1.32,1.64,.296,.567,0,PI,.17);
-    voussoirs(a,'stone',f,0,2,1.644,1.79,.298,.51,0,PI,.316);
   }
   // The keeper bolts the paired gate leaves across this opening at night.
   // Fold them right back, clear of the stair and the path around it.

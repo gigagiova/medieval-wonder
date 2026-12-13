@@ -197,6 +197,8 @@ export const clergy: Tales = {
       en: 'The potter’s daughter. She comes before dawn. Today she left her wax tablet with Maurus.', gives: 'wax-tablet' },
     { ask: 'May I come in with muddy shoes?', la: 'Vide vestigia mea. Ego quoque modo ex horto veni.',
       en: 'Look at my footprints. I’ve just come in from the garden myself.' },
+    { ask: 'Where do those stairs lead?', la: 'Inter duas lucernas descende. Ibi balnea fuisse dicunt. Nunc Ursinus in porticu oleum servat.',
+      en: 'Go down between the two lamps. They say the baths were down there. Ursinus keeps the oil under the colonnade now.' },
     { ask: 'She wants to sing with her father.', needs: 'wax-song', la: 'Ergo cras ambos admittam. Pater adhuc foris exspectat dum puella legit.',
       en: 'Then tomorrow I’ll let them both in. Until now her father has waited outside while she reads.' },
   ],

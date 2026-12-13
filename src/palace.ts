@@ -5,7 +5,7 @@ import { shared } from './materials';
 import { noiseGLSL, atmosGLSL } from './shaders';
 import { displace } from './displace';
 import { arcadeGeo, ruin, column, gable, leanTo, pyramidRoof, wellHead } from './shapes';
-import { torch, brazier, hornLantern, bracketLantern, lucerna, candle } from './lights';
+import { torch, brazier, hangingLamp, bracketLantern, lucerna, candle } from './lights';
 import { ducalCourt } from './arch/court';
 import { Acc, Frame, box as ashlar, withStream, masonry, voussoirs } from './arch/kit';
 import { shelter, jar, stroke } from './arch/workshop';
@@ -445,7 +445,7 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   // Torches either side of the gate, outside; a horn lantern inside the passage.
   torch(b, GX - 2.4, 2.9, -10.15, 0);
   torch(b, GX + 2.35, 2.9, -10.05, 0);
-  hornLantern(b, GX + 0.2, 3.4, -13.3);
+  hangingLamp(b, GX + 0.2, 3.4, -13.3);
   // Front windows, upper floor, irregular.
   for (const [x, lit] of [[30.6, false], [34.9, true], [44.1, false], [45.6, true]] as const) win(b, x, 4.4 + R(-0.2, 0.25), -10.55, 0.02, T, lit);
   // Stables: stall partitions, a manger, straw, a cart wheel against the wall.
@@ -627,7 +627,7 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   lucerna(b, 34.6, 1.9, -35.0, 0);
   lucerna(b, 41.4, 1.9, -35.0, 0);
   lucerna(b, 33.65, 1.9, -33.2, Math.PI / 2);
-  hornLantern(b, 40.1, 2.7, -30.1);
+  hangingLamp(b, 40.1, 2.7, -30.1);
   // High windows in the back wall (outside world), small and deep.
   for (const [x, lit] of [[35.6, false], [38.9, true], [43.2, false]] as const) win(b, x, 4.6, -35.55, 0.017, T, lit);
   // Frescoes on the inner faces: the reused Roman room.
@@ -727,8 +727,8 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   prop(b, 'wine_barrel_01', 45.9, 0, -19.8, 2.0, 0.85, true);
   prop(b, 'street_rat', 44.8, 0, -19.4, 2.4, 1.1);
   for (let i = 0; i < 8; i++) prop(b, i % 3 ? 'weed_plant_02' : 'nettle_plant', R(35.6, 46), 0, R(-28.8, -19), R(0, 6), R(2.5, 3.5));
-  hornLantern(b, 35.3, 2.7, -21.6);
-  hornLantern(b, 40.4, 2.7, -17.6);
+  hangingLamp(b, 35.3, 2.7, -21.6);
+  hangingLamp(b, 40.4, 2.7, -17.6);
   // Floors under cover.
   b.box('slab', 4.4, 0.06, 13.0, 30.8, -0.24, -22.8, 0, false);
   b.box('slab', 9.0, 0.06, 5.6, 33.0, -0.24, -13.4, 0, false);

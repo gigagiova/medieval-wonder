@@ -16,9 +16,8 @@ function chip(a:Acc,f:Frame,m:MatName,u:number,z:number,size:number,r:()=>number
   }
 }
 
-// A buried footing of salvaged blocks and seams of tile on both sides.
-// Keep the face above the repairs bare, even at the nearest detail level.
-export function curtainRepairs(b:Builder,from:number[],to:number[],height:number,seed:number) {
+// Soil and fallen fragments only. The bonded repairs follow the swept skin.
+export function curtainRepairs(b:Builder,from:number[],to:number[],seed:number) {
   if(DETAIL.mid)return;
   const r=rng(seed+501), acc=new Acc();
   const dx=to[0]-from[0],dz=to[1]-from[1],L=Math.hypot(dx,dz);
@@ -33,7 +32,7 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],height:number
         const swell=.5+.31*Math.sin(1.7*u+seed)+.18*Math.sin(4.2*u+side);
         const width=.45+.27*swell;
         const h=.12+.19*swell;
-        return [f.p(u,h,-.13),f.p(u,h*.88,.15), f.p(u,h*.47,width*.69), f.p(u,-.21,width)];
+        return [f.p(u,h,-.26),f.p(u,h*.88,.15), f.p(u,h*.47,width*.69), f.p(u,-.21,width)];
       };
       let prev=apron(-.06);
       const count=Math.ceil(L/.54);
@@ -44,29 +43,8 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],height:number
           acc.quad('soil',prev[k-1],prev[k],next[k],next[k-1],inside);
         prev=next;
       }
-      let y=-.27;
-      for(let j=0;j<3;j++){
-        const h=.34+.28*r();
-        for(let u=r()*.18;u<L-.21;){
-          const len=Math.min(L-u,.48+r()*.96);
-          const material=r()<.12?'marble':r()<.65?'block':'rubble';
-          if(j===0||r()>.19*j)box(acc,material,f,u+len*.5,y+h*.5,-.04,len*.49,h*.48,.12+r()*.095,.024,true);
-          if(j===0)for(let i=0;i<2;i++)chip(acc,f,r()>.36?'rubble':'brick',u+r()*len,.42+r()**2*.31,.046+.119*r(),r);
-          u+=len;
-        }
-        y+=h;
-      }
-      for(let v=2+r()*.8;v<height-2.1;v+=1.8+r()){
-        for(let u=r()*.4;u<L-.3;){
-          const length=Math.min(L-u,.6+r()*1.45);
-          if(r()>.26){
-            const layer=v+.06*Math.sin(.8*u);
-            box(acc,'brick',f,u+.5*length,layer,-.03,length*.495,.072,.105,.02,true);
-            if(r()>.4)box(acc,'brick',f,u+.5*length,layer+.154,-.045,length*.49,.05,.092,.015,true);
-          }
-          u+=length;
-        }
-      }
+      for(let u=.3;u<L;u+=.45+r()*.59)
+        chip(acc,f,r()>.3?'rubble':'brick',u,.42+r()*.12,.05+r()*.095,r);
     }
     acc.flush(b);
   });

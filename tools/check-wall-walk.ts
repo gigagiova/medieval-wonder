@@ -9,6 +9,20 @@ import { fastTerrain, setSite } from '../src/displace';
 import { arcusTraiani, arcusSacramenti } from '../src/benevento/monuments';
 
 const plan=wallPlan();
+// Front and rear sweeps use the same bounded offsets across every
+// chunk boundary, even if the two chunks select different detail.
+let rounded=0;
+for(let i=0;i<plan.pieces.length;i++){
+  const w=plan.pieces[i],next=plan.pieces[(i+1)%plan.pieces.length];
+  const line=w.walk!.curve;
+  if(line){
+    rounded++;
+    assert(line.every(([x,z])=>Math.hypot(x,z)<=.29));
+  }
+  const end=line?.at(-1)??[0,0],start=next.walk!.curve?.[0]??[0,0];
+  assert(Math.hypot(end[0]-start[0],end[1]-start[1])<.00001,'turn seam at '+w.b);
+}
+console.log(rounded,'sections with rounded turns');
 const b=new Builder();
 b.mode='collide';
 buildChunk(b,{i:0,j:0,key:0,walls:plan.pieces,gates:plan.gates,towers:plan.towers,holes:[],plots:[],wells:[],lots:[],bridges:[]});

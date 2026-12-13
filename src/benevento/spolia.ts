@@ -200,9 +200,8 @@ const HOUSE_KINDS: SpoliaId[] = ['head_priestess', 'bust_man', 'head_priestess',
 const RUIN_KINDS: SpoliaId[] = ['torso_apollo', 'torso_woman', 'torso_dionysus', 'capital', 'foot_colossal', 'bust_aurelius', 'altar_grave', 'lion_corbridge', 'relief_funerary', 'tondo', 'sarcophagus'];
 
 /**
- * The blocks curtain() in fabric.ts sets in a wall piece's outer face (a marble
- * block, a band of brick patching), replayed from the same seed, as rectangles
- * (u along a → b, v up from the ground) for the spolia to keep clear of.
+ * Keep the original spacing of the inscribed spolia. These are the
+ * reservations for the old projecting repairs, now part of the wall skin.
  */
 function wallDressing(w: { a: P2; b: P2; h: number; seed: number }, L: number) {
   const r = rng(w.seed + 2), out: { u0: number; u1: number; v0: number; v1: number }[] = [];

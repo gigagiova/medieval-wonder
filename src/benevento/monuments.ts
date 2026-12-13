@@ -1,3 +1,4 @@
+import { catenaFacing } from './catena';
 import { buildCistern } from './cistern';
 export { CISTERN, cisternDatum } from './cistern';
 import { obelisks, sanctum, serpentStone } from './iseum-order';
@@ -9,7 +10,8 @@ import { marketStall, millWheel } from './craft';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
-import { arcadeGeo, archRings, ruin, column, fallenDrum, pyramidRoof, quoinBox, gable, ringGeo, wellHead } from '../shapes';
+import { brickBay } from '../arch/brick-bay';
+import { arcadeGeo, ruin, column, fallenDrum, pyramidRoof, gable, ringGeo, wellHead } from '../shapes';
 import { Acc, Frame } from '../arch/kit';
 import { dedication } from '../arch/carve';
 import { tiledGable } from '../arch/roof';
@@ -58,24 +60,57 @@ export { arcusTraiani } from './arcus-traiani';
 /** Passage along local z. Brick core, its marble long since prised away. */
 export function arcusSacramenti(b: Builder) {
   seed(77);
-  const W = 10.3, D = 4.8, OW = 4.4, SP = 4.4;
-  // A horizontal vault spans the surveyed fall. Extend its piers into
-  // the low side without changing any street or approach elevation.
+  const W = 10.15, D = 4.44, OW = 4.4, SP = 4.4;
+  // The threshold and the walk above it have one architectural datum.
   const previous = b.absY;
   const datum = fastTerrain(SITE.x,SITE.z);
   b.absY = datum;
-  b.geo('brick', arcadeGeo(W, 11.2, D, 1, OW, SP + 3), 0, -3.3, 0, 0);
-  archRings(b, 'brick', 0, -0.3, 0, 0, D, OW, SP, 0.9, 0.075);
+  // Keep the original collision volume. The rendered brick courses
+  // turn into the soffit, with no second arch hanging below the vault.
+  const mode=b.mode;
+  if(mode!=='render'){
+    b.mode='collide';
+    b.geo('brick', arcadeGeo(W, 11.2, D, 1, OW, SP + 3), 0, -3.3, 0, 0);
+    b.mode=mode;
+  }
+  brickBay(b,Frame.facade(0,0,1,0,0,1),0,0,-3.3,W,11.2,D,OW,SP+3,'brick');
   ruin(b, 'brick', W, 2.4, D, 0, 7.8, 0, 0, 0.75);
-  b.box('marble', 1.6, 2.1, 0.18, -(OW / 2 + 1.3), 0.4, D / 2 + 0.1, 0, false);
+  b.box('marble', 1.6, 2.1, .34, -(OW / 2 + 1.3), 0.4, D / 2 - .035, 0, false);
   torch(b, -(OW / 2 + 0.3), 3.0, -D / 2 - 0.3, Math.PI);
   markReadable('sacramentum', -(OW / 2 + 1.3), 1.4, D / 2 + 0.25, datum);
   b.absY = previous;
-  // The late-antique pentagonal tower beside it, of big reused blocks.
-  const g = new THREE.CylinderGeometry(3.2, 3.4, 11.5, 5, 4);
-  // Keep the tower at the mapped ruins (OSM way 423814415), above the fork.
-  b.geo('bigstone', g, 10.3, 5.45, 5.95, 0.3);
-  ruin(b, 'rubble', 4.6, 1.8, 4.2, 10.3, 11.1, 5.95, 0.3, 0.85);
+  // Follow the actual surviving polygon (way 423814415). The sloping
+  // ground meets the buried foot. The worn courses share a level datum.
+  const ring=[[-71.15,-52.37],[-73.17,-49.49],[-72.74,-47.04],[-70.33,-46.76],[-69.12,-50.47]];
+  const tower=new Acc(), cx=-71.30, cz=-49.23;
+  const pt=(x:number,z:number,h:number)=>{
+    const dx=x-SITE.x, dz=z-SITE.z;
+    return new THREE.Vector3(dx*SITE.c-dz*SITE.s,h,dx*SITE.s+dz*SITE.c);
+  };
+  b.absY=fastTerrain(cx,cz);
+  const core=pt(cx,cz,2);
+  const sections=[-3,.1,.76,1.37,1.49,2.15,3.14,3.27,4.36,5.4,6.2,6.48];
+  let prev:THREE.Vector3[]=[];
+  for(const y of sections){
+    const rim=ring.flatMap(([x,z],i)=>{
+      const [u,v]=ring[(i+1)%ring.length];
+      return [.045,.32,.68,.953].map(t=>{
+        const X=x+(u-x)*t, Z=z+(v-z)*t;
+        const k=1-.019*y+.026*Math.sin(X*3+y*2+Z);
+        const wear=.05*Math.sin(X*2+Z+y)+(y>6 ? (.27*Math.sin(X+Z)+.1*Math.sin(3*Z)) : 0);
+        return pt(cx+(X-cx)*k,cz+(Z-cz)*k,y+wear);
+      });
+    });
+    if(prev.length)for(let i=0;i<rim.length;i++){
+      const j=(i+1)%rim.length;
+      const m=y===1.49||y===3.27?'brick':i%4===3?'block':'curtain';
+      tower.quad(m,prev[i],prev[j],rim[j],rim[i],core);
+    }
+    prev=rim;
+  }
+  for(let i=0;i<prev.length;i++)tower.tri('rubble',prev[i],prev[(i+1)%prev.length],pt(cx,cz,6.29),core);
+  tower.flush(b,true,true);
+  b.absY=previous;
 }
 
 // ---------------------------------------------------------------- the theatre, lived in
@@ -130,18 +165,23 @@ export function turrisCatenae(b: Builder) {
   seed(640);
   const W = 11.6, D = 8.0, H = 15, T = 1.6, H1 = 4.6;
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: MatName = 'rubble') => b.box(m, w, h, d, x, y, z, 0);
-  // Ground storey with a door; solid above.
-  box(T, H1, (D - 1.2) / 2, -W / 2 + T / 2, -0.4, -(D + 1.2) / 4);
-  box(T, H1, (D - 1.2) / 2, -W / 2 + T / 2, -0.4, (D + 1.2) / 4);
-  box(T, H1 - 2.3, 1.2, -W / 2 + T / 2, 2.3 - 0.4, 0);
-  box(T, H1, D, W / 2 - T / 2, -0.4, 0);
-  box(W - 2 * T, H1, T, 0, -0.4, -D / 2 + T / 2);
-  box(W - 2 * T, H1, T, 0, -0.4, D / 2 - T / 2);
-  box(W, H - H1, D, 0, H1 - 0.4, 0);
-  quoinBox(b, 'bigstone', W, H - 0.4, D, 0, -0.4, 0, 0);
-  // Courses of Roman brick through the cobble and mortar.
-  for (const y of [3.0, 6.5, 10]) b.box('brick', W + 0.05, 0.35, D + 0.05, 0, y, 0, 0, false);
-  for (const [x, z] of [[0, -D / 2], [0, D / 2], [W / 2, 0]]) for (const y of [6.2, 9.8, 12.8]) b.box('iron', x ? 0.3 : 0.25, 1.0, x ? 0.4 : 0.3, x || R(-3, 3), y, z, 0, false);
+  // Retain the exact collision proxies for the room and doorway.
+  const mode=b.mode;
+  if(mode!=='render'){
+    b.mode='collide';
+    box(T, H1, (D - 1.2) / 2, -W / 2 + T / 2, -0.4, -(D + 1.2) / 4);
+    box(T, H1, (D - 1.2) / 2, -W / 2 + T / 2, -0.4, (D + 1.2) / 4);
+    box(T, H1 - 2.3, 1.2, -W / 2 + T / 2, 2.3 - 0.4, 0);
+    box(T, H1, D, W / 2 - T / 2, -0.4, 0);
+    box(W - 2 * T, H1, T, 0, -0.4, -D / 2 + T / 2);
+    box(W - 2 * T, H1, T, 0, -0.4, D / 2 - T / 2);
+    box(W, H - H1, D, 0, H1 - 0.4, 0);
+    b.mode=mode;
+  }
+  if(mode!=='collide')catenaFacing(b,W,D,T,H1-.4,H-.4);
+  // Retain the seeded sequence for the worn parapet after retiring the
+  // unsupported metal strips on the outside of the battered tower.
+  for (let i=0;i<6;i++) R(-3,3);
   ruin(b, 'rubble', W, 1.6, 0.8, 0, H - 0.4, -D / 2 + 0.4, 0, 0.6);
   ruin(b, 'rubble', W, 1.4, 0.8, 0, H - 0.4, D / 2 - 0.4, 0, 0.6);
   pyramidRoof(b, D + 0.5, 2.0, 0, H - 0.6, 0);

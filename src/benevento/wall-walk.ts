@@ -2,6 +2,7 @@
 // Heights are measured in world coordinates. Following the terrain separately
 // at each corner of a parapet left steps at every change of bearing.
 import * as T from 'three';
+import { stoneFace } from '../arch/stone-face';
 import { Acc, Frame, box, withStream } from '../arch/kit';
 import { DETAIL, type Builder } from '../builder';
 import { fastTerrain, worldTerrain } from '../displace';
@@ -18,6 +19,7 @@ interface Flight {
 }
 export interface Walk {
   start:WalkSection; end:WalkSection;
+  curve?:P2[];
   elbow?: {x:number;z:number;r:number;path:P2[]};
   outer:boolean; inner:boolean; flight?:Flight;
   over?: {a:P2;b:P2;from:WalkSection;depth:number};
@@ -35,7 +37,7 @@ const V = (x:number,y:number,z:number)=>new T.Vector3(x,y,z);
 // correction to one wall should never move the stairs on another.
 export const stairMarks = [
   [-241.2301, -150.4085, -253.9470, -153.0223],
-  [-69.5592, -56.9117, -60.1157, -47.9775],
+  [-67.2, -53.54, -56.88, -45.35],
   [183.6027, 65.7674, 170.7609, 67.7891],
   [450.0934, 149.0526, 435.3430, 143.2420],
   [559.5347, 211.6797, 545.6309, 203.7808],
@@ -107,8 +109,7 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     const {s,id}=g;
     const gate=gates.find(q=>q.id===id);
     const h=id==='aurea'?15.84:id==='sacramenti'?10.5:gate?.main?9.92:8;
-    // The two ends of Sacramenti stand on markedly different ground.
-    // Its crown and deck both use the centre of the Roman arch as datum.
+    // The Sacramenti crown and deck both use the centre of the Roman arch as datum.
     const arch=SITES.arcusSacramenti;
     let level=(id==='sacramenti'?fastTerrain(arch.x,arch.z):base(s))+h;
     if(gate) {
@@ -153,6 +154,28 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     const outer=!elbow&&!rooms.some(k=>diff(c,k.s)<k.r+.24);
     const inner=outer && diff(c,link)>2 && flights.every(([,s])=>diff(c,s)>1.6);
     w.walk={start,end,outer,inner};
+    // Roll the wall around a bend over several metres. Sample on both
+    // sides of each station, across chunk boundaries and short survey
+    // segments. The measured trace, collision and landings stay fixed.
+    const n=Math.max(2,Math.ceil((b-a)/.36));
+    const curve:P2[]=[];
+    let peak=0;
+    for(let j=0;j<=n;j++){
+      const s=lerp(a,b,j/n), [x,z]=at(s).p;
+      let dx=0,dz=0;
+      for(const d of [-1.84,-1.38,-.92,-.46,.46,.92,1.38,1.84]){
+        const [X,Z]=at(s+d).p;
+        dx+=(X-x)/8; dz+=(Z-z)/8;
+      }
+      const length=Math.hypot(dx,dz);
+      // Fade the curve out before a doorway or a landing.
+      const clear=Math.min(...gaps.map(g=>diff(s,g.s)-g.half),
+        ...flights.map(([,t])=>diff(s,t)-1.6),diff(s,link)-2);
+      const scale=T.MathUtils.smoothstep(clear,0,1.55)*.29/Math.hypot(.29,length);
+      curve.push([dx*scale,dz*scale]);
+      peak=Math.max(peak,length*scale);
+    }
+    if(peak>1e-6)w.walk.curve=curve;
     if(elbow && a<elbow.s-.00001 && b>=elbow.s-.00001) {
       const {x,z,r,s}=elbow;
       w.walk.elbow={x,z,r,path:Array.from({length:41},(_,k)=>at(s-10+k*.5).p)};
@@ -251,8 +274,17 @@ function flight(b:Builder,f:Flight) {
 function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
   const {start,end,inner,outer}=w;
   const length=Math.hypot(c[0]-a[0],c[1]-a[1]);
+  let skin=false;
+  const curve=depth?undefined:w.curve;
   const at=(t:number,v:number,dy:number)=>{
-    const x=lerp(a[0],c[0],t),z=lerp(a[1],c[1],t);
+    let x=lerp(a[0],c[0],t),z=lerp(a[1],c[1],t);
+    if(skin && curve){
+      const u=t*(curve.length-1), i=Math.min(curve.length-2,Math.floor(u));
+      // Ease back to the registered walkway under the player's feet.
+      const weight=T.MathUtils.smoothstep(Math.abs(v),.41,1.17);
+      x+=weight*lerp(curve[i][0],curve[i+1][0],u-i);
+      z+=weight*lerp(curve[i][1],curve[i+1][1],u-i);
+    }
     const nx=lerp(start.normal[0],end.normal[0],t), nz=lerp(start.normal[1],end.normal[1],t);
     const top=lerp(start.level,end.level,t);
     return V(x+nx*v,top+dy,z+nz*v);
@@ -270,9 +302,12 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     const old=b.mode;b.mode='collide';body.flush(b,true,true);b.mode=old;
     if(b.mode==='collide')return;
   }
+  skin=true;
   const mesh=new Acc();
-  const count=Math.max(1,Math.ceil(length/(DETAIL.mid?1.56:.74)));
-  const rows=depth?2:6;
+  const bend=curve?.some(([x,z])=>Math.hypot(x,z)>.064);
+  const count=Math.max(1,Math.round(length/(DETAIL.mid?1.39:bend?.76:.96)));
+  const profiles:T.Vector3[][]=[];
+  const rows=depth?2:8;
   let last:T.Vector3[]=[];
   for(let i=0;i<=count;i++) {
     const t=i/count;
@@ -281,9 +316,20 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     const lip=inner?.54+.051*Math.sin(1.45*s):-.01;
     const p:T.Vector3[]=[];
     const base=min(t);
+    // Shape the footing on the wall skin itself, following the changing
+    // ground level. Keep the overhead span and the walk clear.
+    const course=(j:number,end:number)=>{
+      if(depth || end-base<4)return lerp(base,end,j/rows);
+      const bed=(k:number)=>base+[0,1.62,2.36,3.05,3.71][k]+(k?.032*Math.sin(s*1.32+k)+.017*Math.cos(s*2.4+.68*k)+.051*Math.sin(s*.83):0);
+      return j<=4?bed(j):lerp(bed(4),end,(j-4)/(rows-4));
+    };
+    const foot=(y:number)=>depth?0:(.112+.027*Math.sin(s*2+y))*Math.max(0,Math.min(1,(base+3.31-y)*.74));
+    // Interlock the bed joints without moving the ends of a wall run.
+    const stagger=(j:number)=>depth || !i || i===count || j<1 || j>4 ? t :
+      t+(.068*Math.sin(s*2.11)+.016*Math.cos(j*2.87+s*.74))/count;
     for(let j=0;j<=rows;j++){
-      const y=lerp(base,rise-.12,j/rows);
-      p.push(at(t,1.253+.033*Math.sin(2*s+.71*y)+.037*Math.sin(3.5*y),y));
+      const y=course(j,rise-.12);
+      p.push(at(stagger(j),1.253+foot(y)+.033*Math.sin(2*s+.71*y)+.037*Math.sin(3.5*y),y));
     }
     p.push(at(t,1.157,rise),at(t,.91,rise-.02),at(t,.81,rise-.123));
     if(outer)p.push(at(t,.784,.021));
@@ -291,13 +337,19 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     p.push(at(t,-.13,-.012+.012*Math.cos(s*3)),at(t,-.962,.014));
     if(inner)p.push(at(t,-.99,lip-.077),at(t,-1.048,lip),at(t,-1.19,lip-.015));
     for(let j=0;j<=rows;j++) {
-      const y=lerp(lip-.092,base,j/rows);
-      p.push(at(t,-1.25+.039*Math.sin(s*.92+y)+.02*Math.cos(4.1*y),y));
+      const y=course(rows-j,lip-.092);
+      p.push(at(stagger(rows-j),-1.25-foot(y)+.039*Math.sin(s*.92+y)+.02*Math.cos(4.1*y),y));
     }
+    profiles.push(p);
     if(i)for(let j=1;j<p.length;j++) {
-      const mat=j===pavement+1||j===pavement+2?'slab':j>=rows&&j<pavement?'block':'rubble';
+      const mat=j===pavement+1||j===pavement+2?'slab':j>=rows&&j<pavement?'block':'curtain';
       // Winding from outer foot up and over towards the town.
-      mesh.quad(mat,last[j-1],p[j-1],p[j],last[j]);
+      const courseIndex=j<=rows?j:p.length-j;
+      if(!depth && courseIndex>=2 && courseIndex<=4 && length/count>.29){
+        if(courseIndex===3 && count>1)continue;
+        const out=at(t,j<=rows?1:-1,0).sub(at(t,0,0)).normalize();
+        stoneFace(mesh,last[j-1],p[j-1],p[j],last[j],out,s+j*17,.79);
+      }else mesh.quad(mat,last[j-1],p[j-1],p[j],last[j]);
     }
     if(i && depth)mesh.quad('rubble',last.at(-1)!,p.at(-1)!,p[0],last[0]);
     // Return just the exposed parapet ends. The wing abuts the adjoining
@@ -308,6 +360,22 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
       if(inner)for(let j=pavement+2;j<pavement+5;j++)mesh.tri('rubble',p[j],p[j+1],at(t,-1.25,0),inside);
     }
     last=p;
+  }
+  // Break the joints on the middle lift without shearing any of the
+  // blocks into trapezoids. Split the mortar edge at the neighbours'
+  // joints, so even on tight turns it follows their exact silhouette.
+  if(!depth && count>1 && length/count>.29)for(const j of [3,last.length-3]){
+    const joint=(i:number,k:number)=>{
+      if(i===0)return profiles[0][k];
+      if(i===count+1)return profiles[count][k];
+      return profiles[i-1][k].clone().lerp(profiles[i][k],.5+.055*Math.sin(3.52*i+start.s));
+    };
+    for(let i=0;i<=count;i++){
+      const t=i/count, sign=j===3?1:-1;
+      const out=at(t,sign,0).sub(at(t,0,0)).normalize();
+      const split=i>0&&i<count?[profiles[i][j-1],undefined,profiles[i][j]]:undefined;
+      stoneFace(mesh,joint(i,j-1),joint(i+1,j-1),joint(i+1,j),joint(i,j),out,start.s+i*3.6,.95,split);
+    }
   }
   mesh.flush(b,false,true);
 }
@@ -323,7 +391,7 @@ export function wallWalk(b:Builder,wall:WallPiece) {
     const {x,z,r,path}=walk.elbow;
     const y=walk.end.level+.052, h=y-fastTerrain(x,z)+1.34;
     const knee=new T.CylinderGeometry(r,r+.13,h,22).translate(x,y-.5*h,z);
-    b.add(knee,'rubble',undefined,true,true,true);
+    b.add(knee,'curtain',undefined,true,true,true);
     const coping=new Acc();
     const point=(i:number,k:number,v:number)=>V(x+k*Math.cos(i*Math.PI/11),y+v,z+k*Math.sin(i*Math.PI/11));
     for(let i=0;i<22;i++) {
@@ -359,13 +427,11 @@ export function watchRoom(b:Builder,t:TowerSpec,w:number,d:number) {
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i),y=p.getY(i);
     const a=.035*Math.sin(x*1.6+z*1.25+y*.78);
-    p.setXYZ(i,x+a,y,z+.036*Math.cos(2.27*y+z+x));
+    const toe=.037*Math.min(1,Math.max(0,(ground+1.62-y)*.61));
+    p.setXYZ(i,x+a+(x-cx)*toe,y,z+.036*Math.cos(2.27*y+z+x)+(z-cz)*toe);
   }
   if(b.mode!=='render') b.collide((round?new T.CylinderGeometry(r*1.016,r*1.069,height,24):new T.BoxGeometry(w,height,d)).rotateY(yaw).translate(cx,base+height*.5-.033,cz));
-  if(b.mode!=='collide'){
-    b.add(plinth,'rubble',undefined,false,true,true);
-    if(round)b.add(new T.CylinderGeometry(r*1.086,r*1.1,1.56,28).translate(cx,ground+.34,cz),'bigstone',undefined,false,true,true);
-  }
+  if(b.mode!=='collide') b.add(plinth,'curtain',undefined,false,true,true);
   const galleryHeight=Math.max(3.1,t.h+ground-level-1.24);
   const course=new Acc(), trim=new Acc();
   const rim=(n:number,depth:number,y:number)=>{

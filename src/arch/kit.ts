@@ -46,7 +46,6 @@ const key = (x: number, y: number, z: number) =>
 export class Acc {
   private parts = new Map<MatName, number[]>();
   tris = 0;
-
   private arr(m: MatName) {
     let a = this.parts.get(m);
     if (!a) this.parts.set(m, (a = []));
@@ -147,6 +146,10 @@ export class Acc {
       // One origin per cache. Resetting it for each material made unrelated
       // vertices share offsets and tore open seams between plaster and stone.
       if (!cache.size) keyOrigin(a);
+      const uv = new Float32Array(a.length / 3 * 2);
+      if (m === 'reticulate') for (let i=0,j=0;i<a.length;i+=3) {
+        uv[j++]=a[i]; uv[j++]=a[i+1];
+      }
       if(!rigid) for (let i = 0; i < a.length; i += 3) {
         const k = key(a[i], a[i + 1], a[i + 2]);
         let o = cache.get(k);
@@ -158,7 +161,7 @@ export class Acc {
       g.computeVertexNormals();
       const sm = toCreasedNormals(g, (50 * Math.PI) / 180);
       g.setAttribute('normal', sm.attributes.normal);
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((a.length / 3) * 2), 2));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       b.add(g, m, undefined, solid, true, true);
     }
     this.parts.clear();
@@ -232,6 +235,12 @@ export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number
   a0 = 0, a1 = Math.PI, blk = 0.2) {
   const span = (a1 - a0) * (r0 + r1) / 2;
   const n = Math.max(5, Math.round(span / blk) | 1);
+  // Brick wall openings are complete at the reveal. Do not overlay
+  // a fan of wedge stones. Keep downstream seeded layout unchanged.
+  if(m==='brick'){
+    for(let i=0;i<2+3*n;i++)rand();
+    return;
+  }
   const sag=R(.025,.067),lean=R(-.034,.034), strip:Course[]=[];
   const section=(i:number,ri:number,ro:number,d:number)=>{
     const t=a0+(a1-a0)*i/n;

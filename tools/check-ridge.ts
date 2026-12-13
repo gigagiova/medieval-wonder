@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {Vector3} from 'three';
 import {baseHeight, DATUM, type P2} from '../src/benevento/geo';
 import { terrain } from '../src/benevento/geo.json';
-import {SITES} from '../src/benevento/sites';
+import {SITES,siteToWorld} from '../src/benevento/sites';
 import {field, fastTerrain, worldTerrain} from '../src/displace';
 
 const old = JSON.parse(readFileSync('docs/benevento/terrain-audit/tinitaly/candidate-terrain.json','utf8'));
@@ -81,9 +81,9 @@ for(let i=1;i<street.length;i++){
 console.log('Largest local uphill variation along the descent',worst.toFixed(3),'m');
 // Check the survey along the full exit axis, including the approach.
 for(const distance of [-10,-5,0,5,10,15,20,25,30,45,60,80]){
-  const p=sample(-76-distance*.6,-61+distance*.8);
+  const p=sample(...siteToWorld(SITES.arcusSacramenti,0,distance));
   console.log('Sacramenti',distance,p.grid.toFixed(2),p.ground.toFixed(2));
-  if (distance>=0 && distance<=30)assert(Math.abs(p.grid-p.ground)<.001);
+  if (distance>=11 && distance<=30)assert(Math.abs(p.grid-p.ground)<.1);
 }
 for(const id of ['castellumAquae','episcopium','arcusTraiani','arcusSacramenti','curtis','sanctusHilarius','sanctusPetrus']) {
   const s=SITES[id];

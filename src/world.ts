@@ -19,7 +19,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Builder, rng, type Cell } from './builder';
 import type { MatName } from './materials';
 import { arcadeGeo, arcade, ruin, column, fallenDrum, gable, leanTo, pyramidRoof, ringGeo, archRings, quoinBox } from './shapes';
-import { torch, brazier, hornLantern, lucerna, polykandelon, candle } from './lights';
+import { torch, brazier, hangingLamp, lucerna, polykandelon, candle } from './lights';
 import { buildForest, treeSpots } from './forest';
 import { buildBaths, BATHS_SPOT } from './baths';
 import { buildPalace, PALACE_SPOT } from './palace';
@@ -275,16 +275,14 @@ export function church(b: Builder, library = false) {
   b.box('rubble', .7, 5.6, -51.18 - az0w, ax1, -.3, (az0w - 51.18) / 2, .004);
   b.box('rubble', .7, 5.6, az1w + 48.82, ax1, -.3, (az1w - 48.82) / 2, -.006);
   b.geo('brick', arcadeGeo(2.6, 5.6, 0.85, 1, 1.5, 2.1), ax1, -0.3, -50, Math.PI / 2);
-  archRings(b, 'brick', ax1, -0.3, -50, Math.PI / 2, 0.85, 1.5, 2.1, 0.32, 0.075);
   leanTo(b, L - 2, 3.8, 6.5, 5.2, (x1 + ax1) / 2, cz - 1, Math.PI / 2);
   gable(b, L + 0.4, x1 - x0 + 1.2, 1.9, cx, H - 0.3, cz, Math.PI / 2, 'brick', 0.6);
   // Façade (south): portal off-centre, a small window, an older doorway bricked up.
   b.geo('rubble', arcadeGeo(x1 - x0 + 0.9, H, 0.9, 1, 2.0, 2.5), cx + 0.6, -0.3, z1, 0);
   b.geo('marble', arcadeGeo(3.1, 3.9, 0.3, 1, 2.0, 2.5), cx + 0.6, -0.3, z1 + 0.5, 0);
   archRings(b, 'marble', cx + 0.6, -0.3, z1 + 0.5, 0, 0.32, 2.0, 2.5, 0.3, 0.26);
-  // Façade corners in reused squared blocks; a relieving arch over the portal.
+  // Façade corners in reused squared blocks.
   quoinBox(b, 'block', x1 - x0 + 0.95, H - 0.2, 0.95, cx, -0.3, z1, 0);
-  archRings(b, 'brick', cx + 0.6, 1.4, z1, 0, 0.92, 3.6, 2.4, 0.3, 0.075);
   b.box('iron', 0.6, 0.9, 1.0, cx - 0.5, 7.2, z1, 0, false);
   // Return the aisle to the nave at the end of the lean-to.
   b.geo('brick', arcadeGeo(ax1-x1+.2, 5.35, .62, 1, 1.96, 2.52), (x1+ax1)/2, -.3, z1-3);
@@ -345,7 +343,7 @@ export function church(b: Builder, library = false) {
   b.geo('marble', new THREE.CircleGeometry(0.9, 24).rotateX(-Math.PI / 2), -16.5, 0.12, -35.5, 0, false);
   brazier(b, -14.2, -32.5);
   b.box('wood', 3.04, .16, .14, -10.61, 3.09, -38.5, -.025, false);
-  hornLantern(b, -11.2, 2.4, -38.5);
+  hangingLamp(b, -11.2, 2.4, -38.5);
 }
 
 /** The temple of the forum (old frame: centre 21, 6), its columns scavenged, houses grown against it. */
@@ -590,7 +588,11 @@ export function groundCollider(b: Builder, items: Map<number, ChunkItems>, hl: H
     const near = Math.abs(x0 + 16 - 60) < 900 && Math.abs(z0 + 16 + 90) < 560;
     const cut = it.holes.length > 0;
     const triangles = cut ? [] : pos;
-    const st = it.holes.length ? 0.5 : near ? 4 : 8;
+    // A 4 m triangle spans almost the entire gateway. Sample its paved
+    // threshold and approaches at the resolution of the height cache.
+    const gate = SITES.arcusSacramenti;
+    const byGate = Math.max(Math.abs(x0+16-gate.x), Math.abs(z0+16-gate.z)) < 30;
+    const st = it.holes.length ? 0.5 : byGate ? 1 : near ? 4 : 8;
     const n = Math.round(CHUNK / st);
     const H: number[] = [];
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H.push(Y(x0 + i * st, z0 + j * st));

@@ -30,7 +30,9 @@ export function houseRow(
   x: number, z: number, ry: number, bay: number, d: number, count: number, random: () => number,
 ) {
   const c = Math.cos(ry), s = Math.sin(ry);
-  const brick = random() < 0.44;
+  // Assign one facing to a whole surviving house range. The proportion
+  // is a reconstruction choice, not a count of excavated houses.
+  const brick = random() < 0.67;
   const wall = (u: number, v: number, L: number, h: number, turn: number, form: Partial<Remnant>) => {
     plan.ruins.push({ x: x+c*u+s*v, z: z-s*u+c*v, ry: ry+turn, L, h, brick, open: 0, ...form });
   };

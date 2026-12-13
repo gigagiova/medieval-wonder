@@ -1204,3 +1204,15 @@ passage over the ancient arches are interpretive. The model assumes a
 serviceable circuit for AD 700. The surviving tower footprints alone
 cannot establish this degree of continuity. See [TOWERS.md](TOWERS.md)
 for the inventory and tests.
+
+## Masonry, doorways and the lower Triggio rooms
+
+[Construction evidence and interpretation](MASONRY.md) records the brick and
+limestone of the theatre, the quasi-reticulate panels of Santi Quaranta, the
+large stones of the circuit and the reused lifting bosses of Torre della Catena.
+The arch and surviving western wall use [mapped controls](REGISTRATION.md).
+The level threshold and upper lookouts are architectural inferences.
+
+The [lower storey at San Modesto](MODESTUS.md) draws on local recollection
+of a colonnade, Roman baths and two levels. The six bays, connecting stair,
+dry basin, brick supports under the heated floor and use in 700 are hypotheses.

@@ -5,7 +5,7 @@ import { Acc, Frame, withStream } from '../arch/kit';
 import { fragment, collapse } from '../arch/remains';
 import { jar, stroke } from '../arch/workshop';
 import { fastTerrain, toWorldXZ } from '../displace';
-import { hornLantern } from '../lights';
+import { hangingLamp } from '../lights';
 import { markReadable } from './readables';
 
 // CIL VIII 17938 = ILS 8626f. Keep the distinctive spelling OCC and the
@@ -174,7 +174,7 @@ export function forumFind(b: Builder) {
       mensa(a, r);
       const anchor = f.p(-0.73, 2.24, 0.09);
       stroke(a, 'wood', [f.p(-0.76, 2.28, -1.04), f.p(-0.76, 2.28, -0.51), anchor], 0.061, 0.045, 5);
-      hornLantern(b, anchor.x, 1.465, anchor.z);
+      hangingLamp(b, anchor.x, 1.465, anchor.z);
       for (const u of [-1.23, 1.36]) jar(a, f, u, -0.15, 0.49 + r() * 0.17, 0.194, r);
     });
     a.flush(b, false, true);

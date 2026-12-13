@@ -63,7 +63,7 @@ export const DETAIL = { mid: false };
 /** Masonry never has knife edges: these materials get rounded, weathered arrises. */
 /** Materials whose pieces are thin cards, seen from both sides. */
 const THIN: Partial<Record<MatName, true>> = { leaf: true };
-const WORN: Partial<Record<MatName, number>> = { stone: 1, block: 1, bigstone: 1.3, rubble: 1.2, brick: 0.8, marble: 0.9, slab: 0.7, plaster: 1.1, rock: 1.4, ground: 1.4, clay: 0.6 };
+const WORN: Partial<Record<MatName, number>> = { stone: 1, block: 1, bigstone: 1.3, rubble: 1.2, curtain: 1.2, brick: 0.8, marble: 0.9, slab: 0.7, plaster: 1.1, rock: 1.4, ground: 1.4, clay: 0.6 };
 import { mat, MAT, SMALL, type MatName } from './materials';
 import { sortByCluster, newClusters, addClustered, type Clusters } from './clusters';
 import type { PoolEntry } from './benevento/pool';
@@ -353,8 +353,8 @@ export class Builder {
         b.delete(m);
       }
       for (const [m, geos] of b) {
-        // Only the incised granite signs have an image-space height field.
-        if (m !== 'granite') for (const g of geos) g.deleteAttribute('uv');
+        // Preserve local coordinates for the gallery and inscribed granite.
+        if (m !== 'granite' && m !== 'reticulate') for (const g of geos) g.deleteAttribute('uv');
         const merged = mergeGeometries(geos, false)!;
         geos.length = 0;
         merged.computeBoundingSphere();

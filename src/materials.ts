@@ -42,6 +42,9 @@ export function textureSet(slot: string): TexSet {
   return s;
 }
 const grass = { a: load('textures/sward_a.webp', true), n: load('textures/sward_n.webp', false) };
+const lateres = load('textures/lateres.png', false);
+const tufelli = load('textures/tufelli.png', false);
+const socle = load('textures/socle.png', false);
 const noiseTex = load('textures/noise.png', false);
 noiseTex.anisotropy = 1;
 
@@ -80,7 +83,7 @@ export const MAT = {
   leaf: 23,
   /** Weathered stalks, bindings and split timber ends. */
   straw: 24, gilt: 25,
-  soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31,
+  soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
@@ -101,7 +104,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   5: { set: 'tuff', tile: 1.8, alb: 0.95, moss: 0.0, tint: [1.06, 1.0, 0.86] },
   9: { set: 'bigstone', tile: 3.0, alb: 0.85, moss: 0.8 },
   10: { set: 'basoli', tile: 1.8, alb: 0.95, moss: 0.2 },
-  12: { set: 'brick', tile: 2.5, alb: 0.95, moss: 0.5 },
+  33: { set: 'rubble', tile: 2.48, alb: .96, moss: .52 },
   13: { set: 'rubble', tile: 2.7, alb: 1.0, moss: 0.6 },
   14: { set: 'marble', tile: 1.8, alb: 0.75, moss: 0.5 },
   // One dressed stone: quoins, voussoirs, sills. Greyed towards local limestone.
@@ -127,6 +130,10 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   const cfg = CFG[id];
   const defines: Record<string, string | number> = { MAT: id };
   const uniforms: Record<string, { value: unknown }> = {};
+  if (id === MAT.brick || id === MAT.reticulate || id === MAT.curtain)
+    uniforms.uLateres = {value: lateres};
+  if (id === MAT.reticulate) uniforms.uTufelli = {value: tufelli};
+  if (id === MAT.curtain) uniforms.uSocle = {value: socle};
   if (cfg) {
     const t = textureSet(cfg.set);
     Object.assign(defines, { TILE: f(cfg.tile), ALB_K: f(cfg.alb ?? 0.75), ROUGH_K: f(cfg.rough ?? 1), NRM_K: f(cfg.nrm ?? 1.5), MOSS: f(cfg.moss ?? 0.5) });
@@ -150,11 +157,12 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, uniforms, {uPaper:{value:stock}});
     const misc = id === MAT.misc;
+    const courses = id === MAT.reticulate;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (id === MAT.granite ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (id === MAT.granite ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
       .replace(
         '#include <project_vertex>',
-        `#include <project_vertex>${id === MAT.granite ? '\nvSignsUv = uv;' : ''}${misc ? '\nvMat = matId;' : ''}
+        `#include <project_vertex>${courses ? '\nvCourse = uv;' : ''}${id === MAT.granite ? '\nvSignsUv = uv;' : ''}${misc ? '\nvMat = matId;' : ''}
         #ifdef USE_INSTANCING
           vWPos = (modelMatrix * instanceMatrix * vec4(transformed,1.0)).xyz;
           vWNrm = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);
@@ -239,7 +247,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
             glint*=.18;
           }
         #endif
-        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30
+        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30 || MAT == 32 || MAT == 33
           // Signed normal change per metre, before the fine material normal.
           // Rubbed ridges catch local amber light. Concavities hold the wash.
           vec3 dx=dFdx(vWPos),dy=dFdy(vWPos);

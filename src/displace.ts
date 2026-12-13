@@ -157,7 +157,7 @@ function fieldW(x: number, y: number, z: number, m: MatName, out: THREE.Vector3)
 }
 
 export const TESS: Partial<Record<MatName, number>> = {
-  stone: 0.7, bigstone: 0.9, brick: 1.0, rubble: 0.9, marble: 0.6, plaster: 0.8, roof: 0.9, wood: 0.9, rock: 0.6, slab: 0.8, ground: 0.8,
+  stone: 0.7, bigstone: 0.9, brick: 1.0, rubble: 0.9, curtain: 0.9, marble: 0.6, plaster: 0.8, roof: 0.9, wood: 0.9, rock: 0.6, slab: 0.8, ground: 0.8,
 };
 
 

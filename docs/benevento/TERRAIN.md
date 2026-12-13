@@ -60,7 +60,9 @@ Five-metre samples cannot resolve every narrow staircase or retaining wall.
 The survey records **modern terrain**. Street levels, riverbeds, modern
 excavations and accumulated fill remain sources of uncertainty for AD 700.
 
-![The descent through Sacramenti and the road north of Porta Summa](terrain-audit/ridge/section.svg)
+The archived section uses the previous gate centre before the footprint survey.
+
+![Earlier alignment through Sacramenti and the road north of Porta Summa](terrain-audit/ridge/section.svg)
 
 ## How the player meets the terrain
 
@@ -69,15 +71,24 @@ height cache and the controller's collision samples. Terrain vertices
 receive no procedural horizontal or vertical displacement. The rendered
 triangles and the coarser collision triangles approximate that surface
 between their own vertices. The 100 m rendering datum is added back in
-the chart. The ground through Sacramenti drops from 132.30 m at 15 m
-inside to 130.68 m at the arch and 127.03 m at 30 m outside. The masonry
-is carried on deeper piers, keeping the crown horizontal.
+the chart.
+
+The 5 m grid has a larger pitch than the 4.44 m depth of the Arco del
+Sacramento. Interpolating through the adjacent retaining walls put a steep
+crossfall through the opening. The [mapped arch](REGISTRATION.md) now
+uses the same foundation system as other built floors. Its level pavement
+is anchored to the footprint centre at 131.52 m, with half extents 5.2 m
+across the gate and 3.8 m along the passage, including the aprons. This
+architectural interpretation follows the owner's site observation. The
+blend rejoins the unmodified survey by 10 m on the axis. The street is
+at 133.07 m 10 m inside, 128.28 m 10 m outside and 127.12 m 30 m outside.
+The height grid, its datum and all 205,039 stored values are unchanged.
 
 Some building foundations and doorways still need level floor surfaces.
 These are surveyed separately by `tools/check-ridge.ts` and leave the
-stored heights intact. At 440 of 205,039 grid nodes the runtime surface
+stored heights intact. At 459 of 205,039 grid nodes the runtime surface
 differs from the grid by more than 1 cm. The largest difference there
-is 2.37 m. Floor slabs, stair openings, bridges and the
+is 3.17 m. Floor slabs, stair openings, bridges and the
 seasonal river surfaces are architectural or environmental reconstructions.
 The former 70 m terrace at Santi Quaranta and the western riverbed cut
 have been removed. See [registration](REGISTRATION.md) for the wall

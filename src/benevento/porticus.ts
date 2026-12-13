@@ -110,7 +110,7 @@ function half(
   function endFace(s: Cut, dir: number) {
     const toward = s.inside.clone().addScaledVector(f.x, 100 * dir);
     const { p, q } = s;
-    for (let i = 1; i <= 6; i++) a.quad(i % 2 === 0 ? 'brick' : 'rubble', p[i - 1], q[i - 1], q[i], p[i], toward);
+    for (let i = 1; i <= 6; i++) a.quad('brick', p[i - 1], q[i - 1], q[i], p[i], toward);
     // Stitch the concave arch at the end without crossing its intrados.
     // A fan from the springing cuts across the crown of the opening.
     let k = 6;
@@ -139,7 +139,11 @@ function half(
           const l = prev[key],
             v = s[key];
           for (let j = 1; j < v.length; j++) {
-            const m = (j <= 6 && j % 2 === 0) || spring < 3 ? 'brick' : 'rubble';
+            // Keep the barrel in concrete and tuff above the brick impost.
+            // The outer face continues up beyond the springing, unlike
+            // the interior where the vault takes over.
+            const facing = j <= 6 || (key === 'q' && j <= 8);
+            const m = spring < 3 ? 'brick' : facing ? 'reticulate' : 'rubble';
             const behind =
               key === 'p' && j > 6
                 ? v[j]

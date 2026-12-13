@@ -49,7 +49,7 @@ export function gateSkin(g: GateSpec, far: boolean, quad: Quad) {
     if (last.length) for (let i=0; i<row.length; i++) {
       const k = (i+1)%row.length;
       const rim = !far && (i<3 || i>=row.length-4);
-      quad(rim ? dressed : 'rubble',last[i],row[i],row[k],last[k]);
+      quad(rim ? dressed : 'curtain',last[i],row[i],row[k],last[k]);
     }
     last = row;
   }

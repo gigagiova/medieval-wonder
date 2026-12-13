@@ -44,6 +44,32 @@ fit=solve(s)
 xx,zz=np.meshgrid(np.arange(-550,711,10),np.arange(-420,271,10))
 grid=np.stack([xx,zz],axis=-1);v=grid.reshape(-1,2)
 ds=np.round((np.vstack([fit(batch) for batch in np.array_split(v,20)])-v)*100).reshape(grid.shape)
+# The old control at triangle 4 fixes a paper marker. Its protection
+# radius used to suppress even the surviving curtain against the arch.
+# Register that short line explicitly and transfer the same offsets to
+# every feature on the sheet. See REGISTRATION.md for the tie points.
+def portal(ds):
+ raw=np.array(w)
+ # Closest three traced vertices on the west and the covered gateway.
+ start,end=np.array(ways[423710852])
+ pts=np.array([[-95.88,-79.91],[-90.85,-74.38],[-87.36,-72.41],[-74.24,-61.34]])
+ assert all(np.any(np.all(raw==p,axis=1)) for p in pts)
+ targets=np.array([start,start+.6*(end-start),end,[-74.85,-59.54]])
+ # Fit at the actual bilinear samples, not the nearest grid nodes.
+ def basis(p):
+  d=np.minimum(1,np.linalg.norm(p[:,None,:]-pts,axis=2)/36)
+  return (1-d)**4*(1+4*d)
+ def sample(f):
+  u=(pts-[-550,-420])/10
+  ij=np.floor(u).astype(int)
+  i,j=ij.T
+  x,z=(u-ij).T
+  return sum(f[(j+b)*127+i+a]*((x if a else 1-x)*(z if b else 1-z))[:,None]
+             for a in range(2) for b in range(2))
+ m=basis(v)
+ residual=targets-pts-sample(ds.reshape(-1,2))/100
+ return np.round(100*m@np.linalg.solve(sample(m)+.04*np.eye(4),residual)).reshape(ds.shape)
+ds+=portal(ds)
 # Meet the identity transform continuously at the edge of the sheet.
 ds[[0,-1],:]=0
 ds[:,[0,-1]]=0
@@ -52,11 +78,21 @@ print('max displacement/stretch, min det',np.linalg.norm(ds,axis=2).max()/100,np
 def stat(s,w):
  a=np.linalg.norm(s-project(s,w),axis=1)
  return np.round([a.mean(),np.percentile(a,90),a.max()],2)
-print('baseline',stat(s,w),'new',stat(s,fit(w)),'held-out',stat(s[1::2],solve(s[::2])(w)))
+def registered(pts):
+ # Same quantised bilinear map as planPoint in the client.
+ a=np.array(pts)
+ uv=(a-[-550,-420])/10
+ ij=np.floor(uv).astype(int)
+ i,j=ij.T
+ x,z=(uv-ij).T
+ return a+sum(ds[j+b,i+c]*((x if c else 1-x)*(z if b else 1-z))[:,None]
+              for b in range(2) for c in range(2))/100
+out_wall=registered(w)
+print('baseline',stat(s,w),'registered',stat(s,out_wall),'broad fit held-out',stat(s[1::2],solve(s[::2])(w)))
 for k in accepted:
  t=line(ways[k],3)
- print(k,stat(t,w),stat(t,fit(w)))
-print('length',np.linalg.norm(fit(w)-np.roll(fit(w),-1,axis=0),axis=1).sum())
+ print(k,stat(t,w),stat(t,out_wall))
+print('length',np.linalg.norm(out_wall-np.roll(out_wall,-1,axis=0),axis=1).sum())
 patch={i:[int(x),int(z)] for i,(x,z) in enumerate(ds.reshape(-1,2)) if x or z}
 with open('src/benevento/plan-offsets.json','w') as out:
  json.dump(patch,out,separators=(',',':'))

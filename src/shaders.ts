@@ -1,3 +1,4 @@
+import { masonryGLSL } from './arch/masonry';
 // Shared GLSL: noise helpers (still used by fire, forest, monks, palace...),
 // the atmosphere (height fog + analytic lamp in-scattering) every material
 // runs through, and the surface library: photo-scanned PBR sets sampled with
@@ -244,7 +245,7 @@ Smp biplanar(vec3 p, vec3 n){
   // avoids a swimming silhouette at a grazing angle and across bevels.
   NT primary = ntSetup(u1 / TILE);
   float blend = smoothstep(.30,.70,primary.f);
-  #if MAT == 0 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 19
+  #if MAT == 0 || MAT == 9 || MAT == 33 || MAT == 13 || MAT == 19
     vec3 eye = cameraPosition-p;
     float nearWall = (1.-smoothstep(3.,8.,length(eye)))*smoothstep(.66,.98,w.x);
     if(nearWall>.01) {
@@ -282,7 +283,7 @@ void weather(inout Surf s, vec3 p, vec3 n, float mossAmt){
   // Tone and roughness drift at several scales: no two metres of wall alike.
   float stain = smoothstep(.28,.73,nz.r*.67+nz2.b*.33);
   s.alb *= mix(vec3(.56,.50,.55),vec3(1.25,1.04,.78),stain);
-  #if MAT == 3 || MAT == 0 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 9
+  #if MAT == 3 || MAT == 0 || MAT == 12 || MAT == 32 || MAT == 33 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 9
     // Scoured grain. Advect broad strokes over the surface, using the same
     // swirls for colour, wear and normals across every joint in a course.
     vec3 phase = p + (nz2.gbr-.5)*.14;
@@ -429,9 +430,13 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
 uniform sampler2D uSigns;
 varying vec2 vSignsUv;
 #endif
+${masonryGLSL}
 Surf surface(vec3 p, vec3 n){
   Surf s; s.emi = vec3(0.); s.rough = 0.9; s.ao = 1.0; s.nrm = n; s.alb = vec3(0.2); s.h = 0.5; s.wet = 0.0;
-#if defined(TILE) && MAT != 1 && MAT != 4
+#if MAT == 12 || MAT == 32
+  facing(s,p,n);
+  weather(s,p,n,.39);
+#elif defined(TILE) && MAT != 1 && MAT != 4
   Smp t = biplanar(p, n);
   s.alb = t.a * ALB_K;
   s.ao = t.m.r;
@@ -490,6 +495,9 @@ Surf surface(vec3 p, vec3 n){
   #endif
   #ifdef TINT
   s.alb = tintTex(s.alb, TINT, 1.0);
+  #endif
+  #if MAT == 33
+    facing(s,p,n);
   #endif
   #if MAT == 26
     float loam = smoothstep(.12,.78,t.m.b);

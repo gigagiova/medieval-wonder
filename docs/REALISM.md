@@ -402,3 +402,18 @@ The pedestrian controller borrows ground snapping and autostep from the
 Ground contact corrects height, with a separate horizontal wall response.
 Walker routes use [A* search](https://www.redblobgames.com/pathfinding/a-star/introduction.html)
 on a street cost field and check obstacles with short capsule probes.
+
+## Masonry facing
+
+The projection in `src/arch/masonry.ts` follows Ryan Geiss,
+[GPU Gems 3, chapter 1, section 1.5](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-1-generating-complex-procedural-terrains-using-gpu).
+Weight projections by the geometric normal, sample only significant axes
+and combine slopes in world space. The arched gallery carries its own
+coordinates so its alternating brickwork can stay in register. See
+[the masonry study](benevento/MASONRY.md) for model scale and sources.
+
+On brick within six metres, use the packed height channel for a single
+view-dependent [parallax offset](https://learnopengl.com/Advanced-Lighting/Parallax-Mapping).
+Limit the offset at grazing incidence and fade it out between two and six
+metres. The larger stone faces, door jambs and curved soffits have actual
+depth in the mesh. Their silhouettes remain visible from the side.

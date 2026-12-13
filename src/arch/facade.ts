@@ -376,7 +376,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     const bw = R(1.6, Math.min(2.6, L - 1)), u0 = R(0.4, L - 0.4 - bw);
     const blk: Opening = { u0, u1: u0 + bw, v0: 0, v1: R(1.3, 1.7), arch: true };
     if (free(blk.u0, blk.u1)) {
-      voussoirs(acc, s.lower === 'brick' ? 'block' : 'brick', f, u0 + bw / 2, blk.v1, bw / 2, bw / 2 + 0.32, -0.06, 0.04, 0, Math.PI, 0.09);
+      voussoirs(acc, 'brick', f, u0 + bw / 2, blk.v1, bw / 2, bw / 2 + 0.32, -0.06, 0.04, 0, Math.PI, 0.09);
       box(acc, s.lower === 'brick' ? 'rubble' : 'brick', f, u0 + bw / 2, blk.v1 / 2, 0.006, bw / 2 - 0.02, blk.v1 / 2, 0.01);
       for (let k = 0; k < 7; k++) {
         const a = (k + 0.5) / 7 * Math.PI, rr = bw / 2 - 0.05;

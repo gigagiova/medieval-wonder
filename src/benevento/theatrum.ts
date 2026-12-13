@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
-import { arcadeGeo, archRings, ruin, column, fallenDrum, gable } from '../shapes';
+import { arcadeGeo, ruin, column, fallenDrum, gable } from '../shapes';
 import { Acc, Frame, box as beam, reseedKit } from '../arch/kit';
 import { torch, brazier } from '../lights';
 import { placeProp, type PropId } from '../props';
@@ -333,7 +333,6 @@ export function theatrum(b: Builder) {
         bank = next;
       }
     }
-    archRings(b, 'block', x, -0.3, z, ry, 1.4, 3.4, 4.6, 0.6, 0.7);
     if (infill) {
       // Earlier doors crossed a walkable opening. A plank leaf now folds
       // against the jamb. The household occupies the recess of the old arch.
@@ -487,11 +486,14 @@ function archBay(b: Builder, acc: Acc, f: Frame, m: MatName, width: number, dept
       for (let j = 1; j < pts.length; j++) {
         if (i === 0 || i === rings.length - 1) {
           const inside = pts[j].clone().lerp(outside[j], .5).addScaledVector(f.z, i ? -d : d);
-          acc.quad(m, pts[j-1], pts[j], outside[j], outside[j-1], inside);
+          // Retain limestone thresholds and continue the brick to the reveals. Bond
+          // the spandrels, upper order and pier facings in lateres.
+          const face = radial && (base>0 || j>1) ? 'brick' : m;
+          acc.quad(face, pts[j-1], pts[j], outside[j], outside[j-1], inside);
         }
         if (i) {
           const prev = rings[i-1];
-          acc.quad(m, prev.pts[j-1], prev.pts[j], pts[j], pts[j-1], outside[j]);
+          acc.quad(radial?'brick':m, prev.pts[j-1], prev.pts[j], pts[j], pts[j-1], outside[j]);
           acc.quad(m, prev.outside[j-1], prev.outside[j], outside[j], outside[j-1], ctr);
         }
       }

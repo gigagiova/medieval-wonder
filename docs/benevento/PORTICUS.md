@@ -39,8 +39,8 @@ vault leads out toward Cellarulo.
   part and 0.66 m radius heads. The central three are semicircles of the same radius
   separated by 3.75 m piers. The surviving eastern opening is 1.47 m wide with
   1 m straight sides, with a higher springing. He describes brick bands alternating
-  with quasi-reticulate facing around a concrete core. The model uses the existing
-  worn rubble material as an approximation of the facing. The eastern springing is
+  with quasi-reticulate facing around a concrete core. The [facing](MASONRY.md) follows
+  the brick belts and toothings around the diamond-set tuff. The eastern springing is
   lowered 18 cm to fit under the common barrel on level terrain. Meomartini suggests
   the floor originally rose toward town.
 * **Measured and inferred.** On [p. 319](https://it.wikisource.org/wiki/Pagina:Meomartini_-_I_monumenti_e_le_opere_d%27arte_della_citt%C3%A0_di_Benevento.djvu/349)

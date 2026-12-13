@@ -6,7 +6,7 @@ import { bough, cornice, shaft } from '../arch/carve';
 import {collapse,fragment} from '../arch/remains';
 import {traianaRooms} from './remains';
 import { fuel, shelter, stroke, trestle } from '../arch/workshop';
-import { torch, hornLantern, bracketLantern } from '../lights';
+import { torch, hangingLamp, bracketLantern } from '../lights';
 
 // A hypothetical place for setting down a load on the Via Traiana.
 // Local +z runs into town and the axis x=0 remains clear through the gate.
@@ -145,7 +145,7 @@ function porters(b:Builder,x:number,z:number,ry:number,seed:number) {
   b.collide(new T.BoxGeometry(2.8,.9,.93).rotateY(ry).translate(...f.p(-.33,.44,1.59).toArray()));
   fuel(a,local(1.54,1.2),0,0,.85,1.32,.94,r);
   const lamp=f.p(1.51,2.13,2.08);
-  hornLantern(b,lamp.x,lamp.y,lamp.z);
+  hangingLamp(b,lamp.x,lamp.y,lamp.z);
   stroke(a,'wood',[f.p(-2.3,3.18,.3),f.p(-1.8,2.31,.4),f.p(2.33,3.1,.3)],.018);
   for(const j of [-1,1]) {
     for(let i=0;i<4;i++) {

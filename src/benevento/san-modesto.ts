@@ -4,12 +4,14 @@ import { Acc, Frame, box, R, withStream, coppo } from '../arch/kit';
 import { tiledGable } from '../arch/roof';
 import { gardenBeds } from '../arch/garden';
 import { jar, stroke } from '../arch/workshop';
-import { arcadeGeo, archRings, column } from '../shapes';
+import { brickBay } from '../arch/brick-bay';
+import { arcadeGeo, column } from '../shapes';
 import { bracketLantern, lucerna, polykandelon, candle } from '../lights';
 import { interiorAnchors, interiorFrame } from './interiors';
 import type { LotData } from './fabric';
 import { baseHeight, type P2 } from './geo';
 import { modestoFrame, SITES } from './sites';
+import { modestoBaths } from './modesto-baths';
 import { markReadable } from './readables';
 
 // Old Triggio site. The church, walks and ranges share a single terrace.
@@ -33,13 +35,7 @@ export function modestoDatum() {
 
 const crosswise = yaw-Math.PI/2;
 function precinct(b:Builder, a:Acc) {
-  const slab = new Acc();
-  box(slab,'slab',F,6,-.62,9,11,.62,13,0,true);
-  // The far range stands over the hillside. Carry its old bath masonry
-  // below the lowest corner without raising the surrounding lane.
-  box(slab,'rubble',F,6,-5,9,11.04,4.53,13.04,0,true);
-  slab.flush(b,true,true);
-
+  modestoBaths(b);
   // Window strips sit on continuous sills. Through openings give the
   // writing benches southern light and break up the high church walls.
   function wall(u:number,v:number,len:number,h:number,turn=false,lights=0) {
@@ -65,9 +61,15 @@ function precinct(b:Builder, a:Acc) {
     const [x,z]=at(u,v), rot=turn?crosswise:yaw;
     const bay=3.4, gap=(len+bay)/4;
     for(const sign of [-1,1])wall(u+(turn?0:sign*gap),v+(turn?sign*gap:0),(len-bay)/2+.12,h,turn);
-    b.geo('rubble',arcadeGeo(bay,3.55,.56,1,w,1.97),x,-.12,z,rot,true,0,0,true);
+    const mode=b.mode;
+    if(mode!=='render'){
+      b.mode='collide';
+      b.geo('rubble',arcadeGeo(bay,3.55,.56,1,w,1.97),x,-.12,z,rot,true,0,0,true);
+      b.mode=mode;
+    }
+    const f=Frame.facade(x,z,Math.cos(rot),-Math.sin(rot),Math.sin(rot),Math.cos(rot));
+    brickBay(b,f,0,0,-.12,bay,3.55,.56,w,1.97,'rubble');
     b.box('rubble',bay+.2,h-3.25,.56,x,3.32,z,rot,false);
-    if(b.mode!=='collide')archRings(b,'brick',x,-.12,z,rot,.56,w,1.97,.24,.245);
   }
   const H=MODESTO_LOT.h, door=interiorFrame(MODESTO_LOT).door-3.8;
   gate(-4.71,door,7.64,H,true,1.95);
@@ -139,9 +141,8 @@ function cloister(b:Builder,a:Acc) {
 
     const frame=Frame.facade(x,z,X,Z,-Z,X);
     for(let i=0;i<n;i++){
-      b.geo('plaster',arcadeGeo(bay+.026,1.62,.41,1,bay-.44,.236),x+X*(i+.5)*bay,2,z+Z*(i+.5)*bay,rot,false,0,0,true);
+      brickBay(b,frame,(i+.5)*bay,0,2,bay+.026,1.62,.41,bay-.44,.236,'plaster');
       box(a,'stone',frame,i*bay,2,0,.292,.086,.284,.012);
-      if(!DETAIL.mid)archRings(b,'brick',x+X*(i+.5)*bay,2,z+Z*(i+.5)*bay,rot,.41,bay-.44,.236,.136,.38);
     }
     walkRoof(a,U,V,len,rot);
   }
@@ -260,7 +261,7 @@ function garth(b:Builder,a:Acc) {
     if(covered)box(a,'stone',F,u,.651,v,.296,.097,.287,.012);
   }
   gardenBeds(b,[8.1,9,12.82,13.74].flatMap((v,i)=>[
-    {a:at(-.82,v),b:at(1.94,v+.055)},
+    ...(i<2?[]:[{a:at(-.82,v),b:at(1.94,v+.055)}]),
     ...(i>1?[]:[{a:at(6.03,v),b:at(8.96,v-.097)}])
   ]),852);
 }

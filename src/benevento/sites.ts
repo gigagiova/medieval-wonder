@@ -63,7 +63,7 @@ export const SITES: Record<string, SiteDef> = {
   amphitheatrum: { id: 'amphitheatrum', name: 'Amphitheatrum', x: -593, z: -214, rot: 0.5, flat: [56, 80] },
   arcusTraiani: { id: 'arcusTraiani', name: 'Porta Aurea', x: AUREA_CENTER[0], z: AUREA_CENTER[1], rot: -Math.atan2(24, 18), flat: [9, 22] },
   // OSM 228486757 long side runs 4 east, 3 south. Outbound is local +z.
-  arcusSacramenti: { id: 'arcusSacramenti', name: 'Arcus Sacramenti', x: -76, z: -61, rot: -Math.atan2(3,4) },
+  arcusSacramenti: { id: 'arcusSacramenti', name: 'Arcus Sacramenti', x: -74.85, z: -59.54, rot: -Math.atan2(3.27,4.45) },
   pontesLeprosus: { id: 'pontesLeprosus', name: 'Pons Leprosus', x: -764, z: -99, rot: 0 },
   pontesOnuphrii: { id: 'pontesOnuphrii', name: 'Pons Sancti Onuphrii', x: -86, z: -372, rot: 0 },
   turrisCatenae: { id: 'turrisCatenae', name: 'Turris Catenae', x: -517, z: -27, rot: 0, flat: [14, 26] },
@@ -95,6 +95,11 @@ for (const [site, radius, edge] of [
   [SITES.thermae,23,28], [SITES.sanctusHilarius,8,11], [SITES.caballus,10,13],
   [SITES.hortusSophiae,8,11], [SITES.castellumAquae,12,16],
 ] as const) plateau(site.x,site.z,radius,edge);
+// The built threshold sits at the DTM height of the footprint centre.
+// The 5 m grid smears the adjacent retaining walls through the opening.
+// Include the paving just outside the 4.44 m deep arch in the level bed.
+const arch = SITES.arcusSacramenti;
+plateau(arch.x,arch.z,1,8,0,{ex:5.2,ez:3.8,rot:-arch.rot});
 // The Porticus follows the hillside too. Its western end is nearly
 // four metres below the middle of the surviving gallery.
 // Keep both west door thresholds level with the cloister. The downhill
@@ -160,7 +165,7 @@ const GATE_SPEC: { id: string; name: string; near: P2; main: boolean; kind: Gate
   { id: 'aurea', name: 'Porta Aurea', near: AUREA_CENTER, main: true, kind: 'arch' },
   { id: 'summa', name: 'Porta Summa', near: [647.7, 116.7], main: true, kind: 'gate' }, // the opening drawn in the east line by the Rocca
   { id: 'rufina', name: 'Porta Rufina', near: [168, 96], main: false, kind: 'gate' },
-  { id: 'sacramenti', name: 'Arcus Sacramenti', near: [-76, -61], main: false, kind: 'arch' },
+  { id: 'sacramenti', name: 'Arcus Sacramenti', near: [SITES.arcusSacramenti.x, SITES.arcusSacramenti.z], main: false, kind: 'arch' },
   { id: 'laurentii', name: 'Porta Sancti Laurentii', near: [-392, -332], main: true, kind: 'gate' },
   { id: 'gloriosa', name: 'Porta Gloriosa', near: [-82, -312], main: false, kind: 'gate' },
   { id: 'rectoris', name: 'Porta Rectoris', near: [196, -292], main: false, kind: 'gate' },
@@ -182,7 +187,7 @@ export const GATES: Gate[] = GATE_SPEC.map((g) => ({ id: g.id, name: g.name, mai
 
 // ---------------------------------------------------------------- roads outside the walls
 export interface Road { name: string; pts: P2[]; w: number }
-const triggioFork: P2 = [-84.8,-48.9];
+const triggioFork: P2 = [-82.87,-47.36];
 const g = (id: string) => GATES.find((x) => x.id === id)!.at;
 export const ROADS: Road[] = [
   // The Appia: Ponte Leproso, north past the amphitheatre and the Santi Quaranta, to Porta S. Lorenzo.

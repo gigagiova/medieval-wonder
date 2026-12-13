@@ -7,7 +7,7 @@ import { field } from '../displace';
 import { placeProp } from '../props';
 import { Acc, Frame, box, planks, voussoirs, withStream } from '../arch/kit';
 import { arcadeGeo, gable, ringGeo } from '../shapes';
-import { bracketLantern, candle, hornLantern, lucerna } from '../lights';
+import { bracketLantern, candle, hangingLamp, lucerna } from '../lights';
 
 const X=-37, Z=-49.5, pi=Math.PI;
 const v=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);
@@ -187,7 +187,7 @@ function range(b:Builder,a:Acc,x:number,z:number,ry:number,w:number,d:number,doo
     bracketLantern(b,hook.x,2.04,hook.z,ry);
     box(a,'wood',f,u,3.28,-d*.5,.107,.127,d*.5,.014);
     const lamp=at(u,-d*.54);
-    hornLantern(b,lamp.x,2.48,lamp.z);
+    hangingLamp(b,lamp.x,2.48,lamp.z);
     const board=(u:number,n:number,length:number,depth:number,h:number)=>{
       const p=at(u,n);
       b.box('wood',length,.115,depth,p.x,h-.115,p.z,ry);
