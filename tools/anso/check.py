@@ -81,6 +81,10 @@ def check(path):
         # Check the swept hair on each side independently. A lock above
         # the ear must not substitute for a root in front or behind it.
         x, y, z = (uniq[material == 3] * 1000 - [0, 1627, 0]).T
+        if path.stem == "monk":
+            # Overlapping guide curls must leave the shaved crown clear.
+            crown = y > 80
+            assert np.hypot(x[crown], z[crown]).min() > 40, (path, "lock across tonsure")
         back, rim = (-12, -2) if path.stem.startswith("w_") else (-23, -9)
         for side in (-1, 1):
             temple = (side * x > 64) & (-26 < y) & (y < -12) & (32 < z) & (z < 44)

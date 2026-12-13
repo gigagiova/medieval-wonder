@@ -8,6 +8,8 @@ The [earlier](hairline-earlier.webp) and [revised](hairline-revised.webp) views 
 
 The bake uses distance to skin to soften hair roots. A triangle in a fold behind the ear could mark an exposed lock as buried and give it a patch of skin colour. The updated bake checks whether an outward ray actually meets skin. This also corrected a patch on the older women's texture. The game uses the existing texture channel with no additional shader work. The exported asset tests check both ear contours and sample the contact mask on the outer locks of all six fitted heads.
 
+[Frater Ursinus, the cellarer at San Modesto](tonsure.webp), wears the circular tonsure shared by the monks. In the earlier render a sweep of hair from the back crossed the shaved crown. The revised hair follows the shape of the scalp around the entire opening. Its size and the length of the remaining hair are artistic choices.
+
 ## Head position and throat shape
 
 The [earlier](posture-earlier.webp) and [revised](posture-revised.webp) profiles show the spinner, the lamp bearer, Natan and Ansprand in the same lighting. The earlier image uses the neck fit from 4e30a5e with a preliminary shading pass on the women's hair. Both sets hold the head and spine in their resting orientations to isolate the silhouette.

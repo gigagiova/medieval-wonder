@@ -601,6 +601,10 @@ def curls():
             wave = 1 + 0.018 * sin(10 * a - 3 * back_phi) + 0.012 * sin(17 * a + 2 * back_phi)
             bulge = sin(back_phi) * wave * (1 - 0.29 * t**13)
             back = Vector((89 * sin(theta) * bulge, 114 * cos(back_phi), 114 * cos(theta) * bulge))
+            if actor == "monk":
+                # Follow the actual skull all around the tonsure before
+                # the longer hair starts to stand away from the nape.
+                rear *= float(smooth(t / 0.34))
             pts.append(list((d * (radius + depth)).lerp(back, rear)))
             if j:
                 k = (j - 1) * cols + i
@@ -639,7 +643,9 @@ def tendrils():
 
     # Follow the dome in overlapping sections, all the way to the nape.
     for i in range(-3, 4):
-        if actor == "monk" and abs(i) < 2:
+        # The two inner sweeps would cross the shaved crown even
+        # though their roots start inside the scalp.
+        if actor == "monk" and abs(i) < 3:
             continue
         x = 26 * i
         h = abs(i) ** 2
