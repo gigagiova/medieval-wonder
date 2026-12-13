@@ -2,6 +2,12 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Men's hairlines
+
+The [earlier](hairline-earlier.webp) and [revised](hairline-revised.webp) views show Natan, Gisulf, Paulus and Ansprand at the same angles and lighting. The earlier heads are from a40c91f. The temple now comes farther forward, the hair curves over the upper rim of the ear and the locks descend close behind it. Natan's fringe sits closer to his forehead. The young, middle-aged, elder and monastic cuts share the ear fitting. Ansprand retains his own cut.
+
+The bake uses distance to skin to soften hair roots. A triangle in a fold behind the ear could mark an exposed lock as buried and give it a patch of skin colour. The updated bake checks whether an outward ray actually meets skin. This also corrected a patch on the older women's texture. The game uses the existing texture channel with no additional shader work. The exported asset tests check both ear contours and sample the contact mask on the outer locks of all six fitted heads.
+
 ## Head position and throat shape
 
 The [earlier](posture-earlier.webp) and [revised](posture-revised.webp) profiles show the spinner, the lamp bearer, Natan and Ansprand in the same lighting. The earlier image uses the neck fit from 4e30a5e with a preliminary shading pass on the women's hair. Both sets hold the head and spine in their resting orientations to isolate the silhouette.

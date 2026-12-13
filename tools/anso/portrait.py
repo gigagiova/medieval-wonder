@@ -450,14 +450,14 @@ def ambient(mesh):
         t = (i + 0.5) / count
         angle = i * 2.39996323
         rays.append(Vector((t**0.5 * cos(angle), t**0.5 * sin(angle), (1 - t) ** 0.5)))
-    if female:
+    if not guard:
         shading, blend = scalp_normals(mesh)
     occlusion = np.zeros(len(points))
     for i, vertex in enumerate(mesh.vertices):
         if masks[i][2] == 1:
             continue
         x, y, z = vertex.normal
-        normal = Vector(shading[i]) if female and masks[i][2] == 3 else Vector((x, z, -y))
+        normal = Vector(shading[i]) if not guard and masks[i][2] == 3 else Vector((x, z, -y))
         if normal.length < 0.01:
             continue
         orient = normal.to_track_quat("Z", "Y")
@@ -491,7 +491,7 @@ def ambient(mesh):
             # Fold strand tone into the same attribute as cavity shadow.
             tone = region[0] if region[2] > 2 else 1
             # A ray from a pinched corner can hit the same thin triangle.
-            local = 0.72 * (1 - blend[i]) if female else 0.72
+            local = 0.72 * (1 - blend[i]) if not guard else 0.72
             visibility = 1 - (occlusion[i] * local + mean[i] * (1 - local))
             region[0] = max(0, 1 - visibility * tone**0.85)
 
@@ -505,7 +505,7 @@ def curls():
     # temporal recess, temple point, sideburn, ear arch and nape.
     front = {
         "ansprand": [56, 66, 68, 63, 49, 31, 24],
-        "m_young": [61, 66, 68, 63, 49, 28, 21],
+        "m_young": [54, 57, 57, 48, 33, 16, 6],
         "m_mid": [62, 63, 64, 56, 45, 33, 23],
         "m_elder": [71, 76, 84, 78, 64, 43, 28],
         "monk": [64, 69, 73, 67, 51, 36, 26],
@@ -519,6 +519,13 @@ def curls():
         edge = PchipInterpolator(
             [0, 12, 26, 35, 42, 48, 52, 56, 60, 63, 68, 73, 80, 84, 88, 94, 105, 125, 145, 164, 180],
             [*front, 15, -2, -22, -23, -10, -6, -6, -11, -30, -46, -55, -61, -65, -72, -69],
+        )
+    elif not guard:
+        # The men's ears extend further back, with the top of the
+        # helix above the eye line. Sweep over that rim from the temple.
+        edge = PchipInterpolator(
+            [0, 12, 26, 35, 42, 48, 53, 57, 63, 67, 72, 78, 85, 91, 96, 101, 109, 125, 145, 164, 180],
+            [*front, -10, -25, -21, -7, 3, 6, 2, -18, -44, -57, -64, -68, -72, -69],
         )
     else:
         edge = PchipInterpolator(
@@ -539,7 +546,7 @@ def curls():
                 + 1.56 * sin(13 * a + 0.6)
                 + 0.97 * sin(28 * a + 0.52)
             )
-            if female and 60 < b < 100:
+            if not guard and 60 < b < 100:
                 # Keep the small waves below the upper rim on both sides.
                 y_edge = float(edge(b)) + (y_edge - float(edge(b))) * (1 - 0.7 * sin(pi * (b - 60) / 40))
             ray = Vector((sin(a), 0, cos(a)))
@@ -555,6 +562,8 @@ def curls():
                 # Fit the cranium inside the pinna. A ray cast from the
                 # outside would otherwise put a lock across the ear.
                 radius = min(radius, (65 - 0.08 * max(0, -y_edge - 10)) / abs(d.x))
+            elif not guard and 61 < b < 103 and d.y < 0.35:
+                radius = min(radius, (69 - 0.06 * max(0, -y_edge - 10)) / abs(d.x))
             elif 74 < b < 106 and d.y < 0.35:
                 # Tuck the root behind the helix without following the outer
                 # ear on the ray back out. Leave the lobe and concha clear.
@@ -570,6 +579,10 @@ def curls():
             )
             if female:
                 depth += 2.4
+            elif not guard:
+                # Leave room for the sweep behind the outer rim. In the
+                # short cut the nape is raised again in the vertex shader.
+                depth += 5.5 * exp(-(((b - 104) / 10) ** 2)) * sin(phi)
             # Parting groove follows a slightly off-centre line to the crown.
             if female and d.z > 0:
                 part = (0.13 if actor == "w_young" else -0.03) + 0.075 * sin(phi * 3)
@@ -715,8 +728,8 @@ def tendrils():
                         15,
                         0.72 + 0.04 * i,
                     )
-                curl([[65, 41, 43], [94, 18, 49], [77, -8, 46], [75, -21, 32]], 9, 0.69)
-                curl([[70, 49, -32], [108, 7, -39], [93, -49, -50], [75, -68, -36]], 17, 0.77)
+                curl([[65, 41, 49], [92, 19, 60], [82, -8, 46], [75, -28, 34]], 9, 0.69)
+                curl([[70, 49, -24], [106, 7, -25], [91, -49, -23], [70, -68, -32]], 16, 0.77)
                 if profile == "m_elder":
                     curl([[16, 77, 35], [52, 111, 90], [91, 57, 68], [84, 43, 25]], 14, 0.8)
         if profile == "w_young":
@@ -734,7 +747,7 @@ def tendrils():
                     [0, 0, 1],
                     0.92 - i * 0.07,
                 )
-            tuft([[34, 81, 43], [72, 124, 81], [86, 61, 79], [65, 47, 90]], 16, [0, 0, 1], 0.83)
+            tuft([[34, 81, 43], [72, 124, 81], [86, 61, 79], [71, 43, 76]], 16, [0, 0, 1], 0.83)
         if profile == "m_mid":
             # A high, offset part. The foremost wave turns back into
             # the mass above the temple rather than ending in a row of points.
@@ -866,7 +879,7 @@ def write(name, obj):
         tri = np.array([list(f.vertices) for f in m.loop_triangles])
         pos = axes(p.co for p in m.vertices)
         base = axes(p.normal for p in m.vertices)
-        if female and keys:
+        if not guard and keys:
             scalp = field("Brush")[:, 2] == 3
             base[scalp] = scalp_normals(m)[0][scalp]
         uv = field("Eye")[:, :2]

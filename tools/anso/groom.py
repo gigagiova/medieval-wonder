@@ -184,7 +184,13 @@ class Groom:
             distances = []
             for vertex in verts:
                 point, normal, _, distance = skin.find_nearest(vertex)
-                distances.append(distance if normal.dot(vertex - point) >= 0 else -distance)
+                inside = normal.dot(vertex - point) < 0
+                if tag == 3 and inside and not guard:
+                    # At a fold behind the ear the nearest triangle can face
+                    # inward. An unobstructed ray away from the skull proves
+                    # the lock is outside, so it must not pick up skin colour.
+                    inside = skin.ray_cast(vertex, vertex)[0] is not None
+                distances.append(-distance if inside else distance)
             self.distance.append(np.array(distances))
             morph = {}
             for name in changes:

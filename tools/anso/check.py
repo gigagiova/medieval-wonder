@@ -3,6 +3,7 @@
 from pathlib import Path
 import json, base64
 import numpy as np
+from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
@@ -76,14 +77,22 @@ def check(path):
         and counts[4] == 2
         and counts[5] == counts[6] == int(path.stem.startswith(("m_", "ansprand")))
     )
-    if path.stem.startswith("w_"):
+    if path.stem != "ansprand":
         # Check the swept hair on each side independently. A lock above
         # the ear must not substitute for a root in front or behind it.
         x, y, z = (uniq[material == 3] * 1000 - [0, 1627, 0]).T
+        back, rim = (-12, -2) if path.stem.startswith("w_") else (-23, -9)
         for side in (-1, 1):
             temple = (side * x > 64) & (-26 < y) & (y < -12) & (32 < z) & (z < 44)
-            behind = (side * x > 63) & (-43 < y) & (y < -20) & (-12 < z) & (z < -2)
+            behind = (side * x > 63) & (-43 < y) & (y < -20) & (back < z) & (z < rim)
             assert temple.any() and behind.any(), (path, side, "hairline displaced from ear")
+        # On the outer locks behind the pinna the contact channel should
+        # be clear. A false root here produces a skin-coloured patch.
+        x, y, z = (attr(attrs["POSITION"]) * 1000 - [0, 1627, 0]).T
+        locks = (tag == 3) & (abs(x) > 87) & (-40 < y) & (y < 6) & (-40 < z) & (z < -9)
+        with Image.open(path.with_suffix(".webp")) as texture:
+            u, v = (attr(attrs["TEXCOORD_0"])[locks] * texture.size).astype(int).T
+            assert len(u) and np.min(np.asarray(texture)[v, u, 2]) > 200, (path, "false hair root")
     if path.stem.startswith("m_"):
         # Compare physical regions, independent of UV duplication. The
         # origin is midway between the eyes, units here are millimetres.
