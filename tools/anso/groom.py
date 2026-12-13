@@ -60,6 +60,11 @@ def volume(pieces, stride, radius, budget):
     # Move the contour a fraction of one voxel before accepting that mesh.
     for level in (0.415, 0.394, 0.431, 0.379, 0.448, 0.36, 0.344):
         verts, faces = contour(grid, level, budget)
+        # The export moves the head to eye height and rounds to float32
+        # metres. Two distinct points on a tight curl can coincide there.
+        exported = ((verts + [0, 1627, 0]) * 0.001).astype("f")
+        if len(np.unique(exported, axis=0)) != len(verts):
+            continue
         edges = np.vstack((faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]))
         _, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
         if (count == 2).all():

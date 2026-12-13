@@ -2,6 +2,12 @@
 
 The default characters use a shared anatomical rig with clothing cut in bind space, a face mounted on a head joint and a hand on each wrist. See [rendering notes](../../REALISM.md#residents-at-conversation-distance) and [source credits](../../../public/models/people/CREDITS.md).
 
+## Hair around the ears
+
+The [earlier close-ups](temple-earlier.webp) at aa5e527 and [revised close-ups](temple-revised.webp) show the spinner and lamp bearer in both profiles and at an oblique angle. On both female heads the ear sits forward of the centre of the skull. The previous hairline assumed the opening for the ear was centred much farther back. A lock crossed the ear and a large patch of scalp showed behind it.
+
+The new hairline follows the temple, turns over the upper rim and descends directly behind the ear. The swept lock and the roots form a single surface. The generator checks for coincident points at the precision used in the game before accepting a hair mesh. The exported model test checks the roots on both sides. The same seven-person close-up now draws 297,891 triangles in 64 calls, four more triangles in total. The facial sculpt, expressions and costume are unchanged from the study below.
+
 ## Facial proportions and speech
 
 Each row shows one character at rest, facing forward, at three quarters and in profile. The camera, lighting, pose and costume match the earlier build at 6990325.

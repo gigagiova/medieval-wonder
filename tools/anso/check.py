@@ -76,6 +76,14 @@ def check(path):
         and counts[4] == 2
         and counts[5] == counts[6] == int(path.stem.startswith(("m_", "ansprand")))
     )
+    if path.stem.startswith("w_"):
+        # Check the swept hair on each side independently. A lock above
+        # the ear must not substitute for a root in front or behind it.
+        x, y, z = (uniq[material == 3] * 1000 - [0, 1627, 0]).T
+        for side in (-1, 1):
+            temple = (side * x > 64) & (-26 < y) & (y < -12) & (32 < z) & (z < 44)
+            behind = (side * x > 63) & (-43 < y) & (y < -20) & (-12 < z) & (z < -2)
+            assert temple.any() and behind.any(), (path, side, "hairline displaced from ear")
     if path.stem.startswith("m_"):
         # Compare physical regions, independent of UV duplication. The
         # origin is midway between the eyes, units here are millimetres.

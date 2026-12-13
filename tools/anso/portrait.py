@@ -486,13 +486,22 @@ def curls():
         "m_mid": [62, 63, 64, 56, 45, 33, 23],
         "m_elder": [71, 76, 84, 78, 64, 43, 28],
         "monk": [64, 69, 73, 67, 51, 36, 26],
-        "w_mid": [55, 58, 61, 56, 43, 27, 17],
-        "w_young": [54, 56, 58, 53, 40, 24, 15],
+        "w_mid": [55, 58, 61, 56, 43, 27],
+        "w_young": [54, 56, 58, 53, 40, 24],
     }[actor]
-    edge = PchipInterpolator(
-        [0, 12, 26, 35, 42, 48, 54, 59, 64, 71, 76, 82, 91, 100, 106, 113, 125, 145, 164, 180],
-        [*front, 12, -15, -20, -9, -3, -1, -4, -8, -24, -49, -62, -72, -69],
-    )
+    if female:
+        # The helix sits forward of the origin (z = 3 to 30 mm). Keep the
+        # temporal point ahead of it, brush the upper rim, then descend
+        # behind the ear to the mastoid before gathering into the coil.
+        edge = PchipInterpolator(
+            [0, 12, 26, 35, 42, 48, 52, 56, 60, 63, 68, 73, 80, 84, 88, 94, 105, 125, 145, 164, 180],
+            [*front, 15, -2, -22, -23, -10, -6, -6, -11, -30, -46, -55, -61, -65, -72, -69],
+        )
+    else:
+        edge = PchipInterpolator(
+            [0, 12, 26, 35, 42, 48, 54, 59, 64, 71, 76, 82, 91, 100, 106, 113, 125, 145, 164, 180],
+            [*front, 12, -15, -20, -9, -3, -1, -4, -8, -24, -49, -62, -72, -69],
+        )
     rows, cols = 31, 112
     pts, faces = [], []
     start = 0.55 if actor == "monk" else 0.003
@@ -507,6 +516,9 @@ def curls():
                 + 1.56 * sin(13 * a + 0.6)
                 + 0.97 * sin(28 * a + 0.52)
             )
+            if female and 60 < b < 100:
+                # Keep the small waves below the upper rim on both sides.
+                y_edge = float(edge(b)) + (y_edge - float(edge(b))) * (1 - 0.7 * sin(pi * (b - 60) / 40))
             ray = Vector((sin(a), 0, cos(a)))
             root = skull.ray_cast(Vector((0, y_edge, 0)) + ray * 180, -ray)[0]
             # Aim the last loop through the scalp at the measured height.
@@ -516,10 +528,14 @@ def curls():
             d = Vector((sin(theta) * sin(phi), cos(phi), cos(theta) * sin(phi)))
             hit = skull.ray_cast(d * 210, -d)[0]
             radius = hit.length if hit else 81
-            if 74 < b < 106 and d.y < 0.35:
+            if female and 58 < b < 100 and d.y < 0.35:
+                # Fit the cranium inside the pinna. A ray cast from the
+                # outside would otherwise put a lock across the ear.
+                radius = min(radius, (65 - 0.08 * max(0, -y_edge - 10)) / abs(d.x))
+            elif 74 < b < 106 and d.y < 0.35:
                 # Tuck the root behind the helix without following the outer
                 # ear on the ray back out. Leave the lobe and concha clear.
-                radius = min(radius, 74 if not female else 69)
+                radius = min(radius, 74)
             wave = (
                 sin(9 * theta - 3 * phi)
                 + 0.51 * sin(17 * theta + 5 * phi)
@@ -650,7 +666,7 @@ def tendrils():
                         0.83 - 0.06 * i,
                         [0, 1, 0],
                     )
-                curl([[70, 32, 55], [100, 17, 53], [74, -7, 47], [73, -26, 34]], 6, 0.85)
+                curl([[70, 32, 55], [92, 15, 50], [80, -9, 44], [73, -24, 40]], 7, 0.85)
                 for i in range(3):
                     z = -107 - 10 * i
                     curl(
