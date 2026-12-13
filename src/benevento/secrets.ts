@@ -1,6 +1,4 @@
 import { t as tr, local as gloss } from '../story/copy';
-import { examineOffering } from '../npc/tales';
-import { OX_SITE } from './sites';
 import { cellaruloFinds } from './cellarulo-plan';
 import { bronze } from './malies';
 import * as THREE from 'three';
@@ -74,7 +72,6 @@ export function reread(id:string) {
 function show(l: Lore) {
   if (!card) return;
   open = true;
-  if (l.id === 'oxVow') examineOffering();
   if (!found.has(l.id)) { found.add(l.id); save(); }
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const t = VIPER_TRAIL.indexOf(l.id);
@@ -110,8 +107,6 @@ export function updateSecrets(camera: THREE.Camera) {
   for (const p of PLACED) {
     const l = LORE[p.id];
     if (!l) continue;
-    // The north wall is closer to the carving than the reading distance.
-    if (p.id === 'oxVow' && (Math.abs(camera.position.z-OX_SITE.z)>2.14 || Math.abs(camera.position.x-OX_SITE.x)>2.76)) continue;
     tmp.subVectors(p.pos, camera.position);
     const d = tmp.length(), r = l.range ?? 2.2;
     if (d > r) continue;

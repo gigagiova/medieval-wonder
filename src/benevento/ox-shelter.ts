@@ -5,7 +5,6 @@ import { tiledGable } from '../arch/roof';
 import { standingOil } from '../arch/oil-lamp';
 import { type Builder } from '../builder';
 import { fastTerrain, toWorldXZ } from '../displace';
-import { markReadable } from './readables';
 import { overgrow } from './west-growth';
 import { OX_SITE, OX_LOCAL } from './sites';
 import bull from './votum-bull.json';
@@ -47,7 +46,6 @@ function ox(b: Builder) {
     true,
     new T.BoxGeometry(1.92, 1.31, 0.56).rotateY(-0.12).translate(x, 0.62, z),
   );
-  markReadable('oxVow', x + 0.15, 0.74, z + 0.37, b.absY);
 }
 
 // A field shed repaired with split boards and woven hazel. The opening

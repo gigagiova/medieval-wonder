@@ -28,10 +28,6 @@ function remember(...clues: (string | undefined)[]) {
   }
 }
 
-// Finding the offering on your own also opens Leo's final question.
-export const examineOffering = () => remember('ox-seen');
-export const knowsOxShelter = () => heard.has('ox-hut') || heard.has('ox-seen');
-
 export function questions(person: object, reply?: Question) {
   if (reply) remember(reply.gives, reply.needs && 'answered:' + reply.needs);
   const available = (q: Question) => !q.needs || heard.has(q.needs);
@@ -87,10 +83,6 @@ export const threads: Thread[] = [
     ['forum.tablet', 'Synagoga', 'Ask about the writing tablet'],
     ['forum.savedStrip', 'Porta Aurea', 'Bring the news to Menas'],
   ], ending: 'Menas leaves the cloth in the girl’s hands.' },
-  { title: 'Two bowls of barley', stages: [
-    ['ox-hut', 'Tugurium', 'Find the shed southwest of Leo’s farm. Look at the bowls inside'],
-    ['ox-seen', 'Casa Leonis', 'Tell Leo which bowl was empty'],
-  ], ending: 'Leo’s boy came for the barley, just as his father did before him.' },
   { title: 'The widow’s pear tree', stages: [
     ['pear-cutting', 'Casa Felicis', 'Find Felix near the Roman galleries'],
     ['pear-name', 'Casa Ursi', 'Ask Ursus about Cat’s Paw'],

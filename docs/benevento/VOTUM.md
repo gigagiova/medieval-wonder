@@ -2,7 +2,7 @@
 
 [Walk there](https://gigagiova.github.io/medieval-wonder/?at=Nux%20Sacra) · [Inspect the site in the atlas](https://gigagiova.github.io/medieval-wonder/map/#id=nux)
 
-There are two independent stories. On the bank of the Sabato, ask Ermena who brings oil to the walnut. Carry a name between her and Faustinus in Santa Maria del Voto. In the woods further east, a farmer keeps a private vow. Start at [Casa Leonis](https://gigagiova.github.io/medieval-wonder/?at=Casa%20Leonis) and ask about the barley. You can also find [the shed](https://gigagiova.github.io/medieval-wonder/map/#id=tugurium) by walking.
+On the bank of the Sabato, ask Ermena who brings oil to the walnut. Carry a name between her and Faustinus in Santa Maria del Voto.
 
 ## What Barbatus could have left behind
 
@@ -22,8 +22,6 @@ A [modern summary with bibliographic references](https://it.wikipedia.org/wiki/S
 
 The proposal that the statue was carried outside town for clandestine worship is attributed to Elio Galasso, *Iside, Madonna e strega di Benevento* (1997), p. 592, in the summary above. The account of the road is attributed to Salvatore De Lucia, *Passeggiate beneventane*, third edition (1983), pp. 315–321. [Maccabei on OpenStreetMap](https://www.openstreetmap.org/node/4412161545) is well south of the playable area. This supplies a direction only. No coordinate for the discovery, seventh-century path, sanctuary or surviving congregation follows from it. There is no secure identification with Baal in the sources consulted.
 
-**Two bowls of barley** imagines a family preserving a private rite for a sick draught animal. Leo sends his son for grain just as his father sent him. The name he whispers is deliberately withheld. The roof, bowls, lamp and this practice are inventions. The story can be completed without visiting the river or the chapel.
-
 I studied [the flank](https://commons.wikimedia.org/wiki/File:Reperti_del_Tempio_di_Iside_di_Benevento_31.jpg) and [the front](https://commons.wikimedia.org/wiki/File:Reperti_del_Tempio_di_Iside_di_Benevento_30.jpg) for the blunt head, the surviving stone between the legs and the integral base. The carving in the game has no modern plinth, restored horns or conjectural sun disc. Its dimensions and the amount of damage by 700 are estimates. The reclining bull at the Iseum is a separate interpretation.
 
 ## The Janare and the river
@@ -34,10 +32,10 @@ The family custom in **An answer from the chapel** is fiction. A mother gave the
 
 ## Reconstruction and checks
 
-The site keeps the existing conjectural walnut point (−330, 478) on the slope south of the city. A local building pad supports the church. The survey grid, river, gates and road network are unchanged. The shelter stands at (25, 454), about 356 metres east of the walnut, on an existing shelf southwest of Leo’s farm. The public reconstruction atlas shows both locations. The game’s parchment reveals the shed after Leo’s clue or a first examination of the bowls.
+The site keeps the existing conjectural walnut point (−330, 478) on the slope south of the city. A local building pad supports the church. The survey grid, river, gates and road network are unchanged. The shelter stands at (25, 454), about 356 metres east of the walnut, on an existing shelf southwest of Leo’s farm. The public reconstruction atlas shows both locations.
 
 The hut has a steep, folded coat of cereal straw, a timber lining and a woven repair. This is a plausible light covering for modest timber dwellings. We use it on some low cottages, sunken huts and the five outlying farms as an artistic choice. The individual roofs, distribution and pitch are speculative. The chapel keeps its clay tiles.
 
 The bull is a single original implicit sculpture, surfaced offline using [marching cubes](https://doi.org/10.1145/37401.37422) and reduced with [quadric error simplification](https://doi.org/10.1145/258734.258849). Run `python tools/bake-votum.py` with NumPy, SciPy, scikit-image and fast-simplification to rebuild its packed mesh. The baker checks two faces per edge, nonzero triangle area and Euler characteristic after quantisation. No photographs or external meshes are needed at runtime. The mural and book share one painted texture, generated once and shaded over the lime surface.
 
-Run `node --import tsx tools/check-votum.ts` for the chapel and shelter, including roof coverage, approach sightlines, both passages around the altar, the two landings and three discoveries. Run `tools/check-roofs.ts` for the ridge silhouettes. `tools/check-tales.ts` checks the conversation data. The original golden viper trail still begins at the stump.
+Run `node --import tsx tools/check-votum.ts` for the chapel and shelter, including roof coverage, approach sightlines, both passages around the altar, the two landings and two discoveries. Run `tools/check-roofs.ts` for the ridge silhouettes. `tools/check-tales.ts` checks the conversation data. The original golden viper trail still begins at the stump.

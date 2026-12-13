@@ -7,7 +7,7 @@ import { mat } from '../src/materials';
 import { Builder } from '../src/builder';
 import { fastTerrain, setSite } from '../src/displace';
 import { oxShelter } from '../src/benevento/ox-shelter';
-import { OX_SITE, SITES } from '../src/benevento/sites';
+import { OX_LOCAL, OX_SITE, SITES } from '../src/benevento/sites';
 import { nux } from '../src/benevento/votum';
 import { PLACED } from '../src/benevento/readables';
 import { LORE, VIPER_TRAIL } from '../src/benevento/lore';
@@ -76,10 +76,9 @@ hut.collideShape(new T.PlaneGeometry(22, 22, 44, 44).rotateX(-Math.PI / 2), 'gro
 setSite(null);
 const ground = fastTerrain(OX_SITE.x, OX_SITE.z);
 const pt = (x: number, y: number, z: number) => new T.Vector3(OX_SITE.x + x, ground + y, OX_SITE.z + z);
-const finds = PLACED.filter((p) => p.id === 'oxVow');
-assert.equal(finds.length, 1);
-assert(LORE.oxVow && finds[0].pos.distanceTo(pt(0, 0, 0)) < 1.5);
-assert(Math.hypot(finds[0].pos.x - site.x, finds[0].pos.z - site.z) > 350);
+assert(!PLACED.some(p => p.id === 'oxVow') && !LORE.oxVow, 'No inspection prompt for the rite');
+const bull = pt(OX_LOCAL.x, 0.74, OX_LOCAL.z);
+assert(Math.hypot(bull.x - site.x, bull.z - site.z) > 350);
 assert.equal(hut.parts.get('granite')?.length, 1);
 assert.equal(hut.flames.length, 2);
 const shed = new MeshBVH(mergeGeometries([...hut.parts.values()].flat()));
@@ -96,7 +95,7 @@ for (const [x, z] of [
   [-5, 0],
 ]) {
   const eye = pt(x, 1.65, z);
-  const toward = finds[0].pos.clone().sub(eye);
+  const toward = bull.clone().sub(eye);
   const hit = shed.raycastFirst(new T.Ray(eye, toward.clone().normalize()), T.FrontSide);
   assert(hit && hit.distance < toward.length() - 1, 'Bull visible through screen at ' + [x, z]);
 }
@@ -190,6 +189,6 @@ for (const [x, z] of [
   }
   walker.keys.clear();
   assert(Math.hypot(walker.pos.x - goal.x, walker.pos.z - goal.z) < 0.16, 'Blocked at ' + [x, z]);
-  if (x === 0) assert(walker.pos.distanceTo(finds[0].pos) < LORE.oxVow.range!);
+  if (x === 0) assert(walker.pos.distanceTo(bull) < 2.65, 'The bull must remain approachable');
 }
 console.log('Shelter roof, concealment, walk and return clear');

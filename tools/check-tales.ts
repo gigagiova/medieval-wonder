@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { PEOPLE_LINES, type GroupId } from '../src/npc/lines-people';
-import { examineOffering, knowsOxShelter, castSpeaker, questions, tales, threads, conversationNotes } from '../src/npc/tales';
+import { castSpeaker, questions, tales, threads, conversationNotes } from '../src/npc/tales';
 import type { Question } from '../src/npc/tales/types';
 import { getTeleports, setLayoutForTools } from '../src/world';
 import { layoutTown } from '../src/benevento/layout';
@@ -38,21 +38,7 @@ for (const {title, stages} of threads) {
   const note = () => conversationNotes().find(n => n.title === title);
   for (const [key, place] of stages) {
     assert(places.has(place), place);
-    if (key==='ox-hut') {
-      assert(!knowsOxShelter());
-      choose(all.find(t => t.gives === key)!);
-      assert(knowsOxShelter());
-      assert.equal(note()?.place, place);
-      const back = all.find(t => t.needs === 'ox-seen')!;
-      assert(!questions(speakers.get(back)!).includes(back));
-      continue;
-    }
-    if (key==='ox-seen') {
-      examineOffering();
-      assert.equal(note()?.place,place);
-      choose(all.find(t => t.needs === key)!);
-      continue;
-    }
+    assert.notEqual(place, 'Tugurium', 'The woodland encounter has no journal directions');
     const q = all.find(t => t.gives === key)!;
     assert(q, key);
     if (parent.has(q)) choose(parent.get(q)!);

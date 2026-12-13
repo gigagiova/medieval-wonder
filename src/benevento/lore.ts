@@ -251,12 +251,6 @@ const L: Lore[] = [
     source: 'Vita Barbati, MGH SS rer. Lang., pp. 557 and 560. The remnant and renewed offering are imagined.',
   },
   {
-    id:'oxVow', title:'The two bowls', kind:'relic', status:'legend', range:2.65,
-    latin:'Bos lapideus.',
-    english:'“A stone ox.” Red crystals show through the dirt. The belly and the slab between the legs are one stone. The hollow where the ear broke off is polished smooth. Two clay bowls sit at its feet. The right one is heaped with barley. In the left, a few husks cling to a damp finger mark. Leo at Casa Leonis grows barley.',
-    source:'Modelled after the standing bull outside Porta San Lorenzo, known as the Bue Apis. Identification, placement and offerings are uncertain.',
-  },
-  {
     id:'votum', title:'The open psalter', kind:'codex', status:'style', range:2.35,
     latin:'De profundis clamavi ad te, Domine. Domine, exaudi vocem meam.',
     english:'“Out of the depths I cried to you, Lord. Lord, hear my voice.” The page is dark at the lower corner. Beside the first verse, in a different hand, someone has drawn a little fish.',

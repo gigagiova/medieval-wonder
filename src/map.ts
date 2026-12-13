@@ -6,7 +6,7 @@ import { distPolyline } from './benevento/geo';
 import { fitSheet, sheet, inkRemains, remainsPath } from './cartography';
 import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
-import { conversationNotes, knowsOxShelter } from './npc/tales';
+import { conversationNotes } from './npc/tales';
 import * as THREE from 'three';
 import { getMapData, type Teleport } from './world';
 import { VIPER_TRAIL, LORE } from './benevento/lore';
@@ -789,7 +789,6 @@ const places: Record<string,string> = {
   'Casa Martini':'A sheepfold beyond Porta Summa',
   'Casa Leonis':'Leo’s farm below Porta Rufina',
   'Nux Sacra':'Santa Maria del Voto · The walnut by the Sabato',
-  'Tugurium':'A shed in the woods beyond Leo’s farm',
   'Textrina':'Weaving rooms · Vera works at the southern loom',
   'Triggio':'The lower lanes · Houses among the ruins',
   'Vicus Thermarum':'The lane to the old baths',
@@ -884,7 +883,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       c.beginPath();c.arc(a,b,r,0,Math.PI*2);c.fill();c.stroke();
     };
     for (const t of selected ? [selected,...d.teleports] : d.teleports) {
-      if (t.name==='Tugurium' && !knowsOxShelter()) continue;
+      if (t.name==='Tugurium') continue;
       const [a,b]=screen(t), hot=t===selected;
       if (a<0||a>w||b<0||b>h||(!hot && a<compassSize && b<compassSize)||markers.some(m=>Math.hypot(a-m.x,b-m.y)<13)) continue;
       markers.push({x:a,y:b,t});
@@ -1051,7 +1050,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     const origin=selected??{x,z};
     let best=Infinity, choice:Teleport|undefined;
     for(const t of d.teleports){
-      if (t.name==='Tugurium' && !knowsOxShelter()) continue;
+      if (t.name==='Tugurium') continue;
       const a=t.x-origin.x,b=t.z-origin.z;
       const along=a*dx+b*dz;
       if(along<=0)continue;

@@ -129,7 +129,7 @@ const sites: Record<string, [string, string, string?]> = {
   ],
   tugurium: [
     'Imagined shelter',
-    'A timber shed southwest of Leo’s farm hides a stone bull. Leo’s family, the barley and the whispered name are fiction. One account places the find on the road to Maccabei. The precise spot is unknown.',
+    'A timber shed southwest of Leo’s farm hides a stone bull. One account places the find on the road to Maccabei. The precise spot is unknown.',
     'VOTUM',
   ],
   redOx: [
