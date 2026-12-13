@@ -8,7 +8,7 @@ const border = /* glsl */ `
   varying vec3 vFold;
   uniform vec3 uThread;
   uniform vec3 uGround;
-  uniform vec2 uCut;
+  uniform vec3 uCut;
   varying vec4 vTailor;
   float rule(float d,float w,float aa) {
     return 1.-smoothstep(w-aa,w+aa,abs(d));
@@ -37,6 +37,16 @@ const ornament = /* glsl */ `
   float sector=atan(vTailor.x,vTailor.y)*.159154943;
   float repeats=zone<1.5?(vFab.y>1.32?21.:60.):zone<2.5?15.:zone<3.5?46.:28.;
   vec2 uv=vec2(sector*repeats,vTailor.z);
+  // Small self-coloured lozenges in figured wool, fading out before
+  // they alias. Stay in the cutting pattern as the wearer turns.
+  vec2 loom=vec2(sector*24.,vFab.y*19.);
+  vec2 weaveAA=fwidth(loom);
+  if(uCut.z>.5 && uCut.y>2.5 && abs(zone-1.)<.1 && vTailor.z>0.) {
+    vec2 cell=abs(fract(loom)-.5);
+    float weft=max(weaveAA.x,weaveAA.y);
+    float motif=rule(cell.x+cell.y-.32,.043,max(.02,weft*.6))+.6*rule(length(cell),.085,max(.02,weft*.4));
+    diffuseColor.rgb*=1.+(motif-.24)*(1.-smoothstep(.13,.44,weft))*.29;
+  }
   float band=uCut.y>2.5?.81:uCut.y>1.5?.59:.31;
   if(abs(zone-3.)<.1)band=uCut.y>1.5?.84:.46;
   if(abs(zone-1.)<.1 && vFab.y>1.32)band=.56;
@@ -48,7 +58,19 @@ const ornament = /* glsl */ `
   float visible=1.-smoothstep(.18,.64,max(blur.x,blur.y));
   vec3 cloth=diffuseColor.rgb;
   vec3 thread=mix(cloth,uThread,.74);
-  if(zone>.5 && uv.y<1.5){
+  if(abs(zone-7.)<.1){
+    // Hand-closed heel and a narrow line of saddle stitching. Measure
+    // from the last so the stitches stay fixed as the foot flexes.
+    float row=vTailor.z;
+    float side=abs(sector)*32.;
+    float grain=max(.02,fwidth(row));
+    float seam=rule(side-15.95,.14,max(.03,fwidth(side)));
+    float bite=rule(row-5.8,.135,grain*.52);
+    float dash=smoothstep(-.4,.1,sin(6.283185*sector*84.));
+    float toeWear=smoothstep(.157,.21,vFab.z)*smoothstep(4.,8.,row);
+    diffuseColor.rgb*=1.+.21*toeWear-.39*seam*smoothstep(4.,6.,row);
+    diffuseColor.rgb+=uThread*.105*bite*dash*(1.-smoothstep(.25,1.3,grain));
+  } else if(zone>.5 && zone<6.5 && uv.y<1.5){
     float seam=abs(uv.y-.5);
     float edge=rule(seam-.357,.038,aa);
     float dash=smoothstep(-.7,-.15,sin(uv.x*25.13274));
@@ -69,11 +91,11 @@ const ornament = /* glsl */ `
       diffuseColor.rgb=mix(cloth,yarn,rule(seam,.5,aa)*(uCut.y>1.5?.98:.72));
     }
   }
-  if(abs(zone-1.)<.1 && vFab.y>1.35 && vTailor.z<.16){
+  if(uCut.z<.5 && abs(zone-1.)<.1 && vFab.y>1.35 && vTailor.z<.16){
     float roll=rule(vTailor.z-.061,.062,aa*.3);
     diffuseColor.rgb=mix(cloth*.58,cloth*.8+uThread*.15,roll);
   }
-  if(abs(zone-1.)<.1 && vFab.z>.05) {
+  if(uCut.z<.5 && abs(zone-1.)<.1 && vFab.z>.05) {
     float y=smoothstep(1.30,1.315,vFab.y)*smoothstep(.13,.26,vTailor.z);
     float opening=mix(.0009,.005,smoothstep(1.32,1.46,vFab.y));
     float slit=rule(vFab.x,opening,px);
@@ -96,7 +118,7 @@ const ornament = /* glsl */ `
 
 export function woven(
   m: T.MeshStandardMaterial,
-  cloth: { seed: number; trim: number; finish: string; over: number },
+  cloth: { female: boolean; seed: number; trim: number; finish: string; over: number },
 ) {
   const draw = m.onBeforeCompile,
     key = m.customProgramCacheKey();
@@ -104,7 +126,7 @@ export function woven(
     draw.call(m, shader, renderer);
     shader.uniforms.uFolds = { value: folds };
     shader.uniforms.uCut = {
-      value: new T.Vector2(cloth.seed, ['plain', 'work', 'braid', 'court'].indexOf(cloth.finish)),
+      value: new T.Vector3(cloth.seed, ['plain', 'work', 'braid', 'court'].indexOf(cloth.finish), Number(cloth.female)),
     };
     shader.uniforms.uThread = { value: new T.Color(cloth.trim).multiplyScalar(0.82) };
     shader.uniforms.uGround = { value: new T.Color(cloth.over).multiplyScalar(0.53) };

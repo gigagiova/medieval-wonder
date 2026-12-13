@@ -221,7 +221,7 @@ audit = """
                                     // Check against the actual front of the boot in foot
                                     // coordinates. The solver surface includes padding.
                                     marker.copy(x[i]).applyMatrix4(feet[j]);
-                                    if(marker.z>.09 && marker.z<.179 && Math.abs(marker.x)<.036) {
+                                    if(marker.z>.09 && marker.z<.204 && Math.abs(marker.x)<.054) {
                                         const upper=marker.z<.11?.091:marker.z<.153?.081:.069;
                                         minToeClearance=Math.min(minToeClearance,marker.y+.082-upper);
                                         toeSamples++;

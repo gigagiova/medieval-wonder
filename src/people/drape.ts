@@ -10,7 +10,7 @@ export interface Panel {
   samples: number[];
   shoulder: boolean;
   guide?: (row: number, column: number) => [number, number, number];
-  apron?: { start: number; first: number; width: number };
+  overlay?: { start: number; first: number; width: number; center: number };
 }
 
 // The fitted sleeves and the mantle's collision capsules share a scale.
@@ -69,7 +69,7 @@ class Shoe {
   update(bones: T.Matrix4[], fraction: number) {
     const m = bones[this.joint];
     this.ankle.lerp(diff.setFromMatrixPosition(m), fraction);
-    this.toe.lerp(diff.set(0, -0.032, 0.146).applyMatrix4(m), fraction);
+    this.toe.lerp(diff.set(0, -0.032, 0.178).applyMatrix4(m), fraction);
     this.forward.subVectors(this.toe, this.ankle);
     this.inv = 1 / Math.max(1e-8, this.forward.x ** 2 + this.forward.z ** 2);
   }
@@ -168,7 +168,7 @@ class Sheet {
     private panel: Panel,
     private geometry: T.BufferGeometry,
   ) {
-    const { columns, samples, heights, start, shoulder, apron } = panel;
+    const { columns, samples, heights, start, shoulder, overlay } = panel;
     const w = (this.width = columns / 2),
       n = (this.count = w * samples.length);
     this.x = vectors(n);
@@ -220,7 +220,7 @@ class Sheet {
     this.links = new Float32Array(edges);
     this.effective = new Float32Array(edges.length / 5);
     // Interpolate displacements rather than positions to preserve tailoring.
-    // The apron uses exactly the corresponding weights on the skirt below.
+    // An apron or a hanging girdle end uses exactly the corresponding weights on the skirt below.
     for (let r = 0; r <= samples[samples.length - 1]; r++) {
       let k = 0;
       while (k + 2 < samples.length && samples[k + 1] < r) k++;
@@ -232,9 +232,9 @@ class Sheet {
           j = k * w + (((c >> 1) + 1) % w);
         const u = (c % 2) * 0.5;
         this.mapping.push(start + r * columns + c, i, j, u, t);
-        if (apron && r >= apron.first) {
-          const offset = (c + (apron.width >> 1)) % columns;
-          if (offset < apron.width) this.mapping.push(apron.start + (r - apron.first) * apron.width + offset, i, j, u, t);
+        if (overlay && r >= overlay.first) {
+          const offset = (c + columns + (overlay.width >> 1) - overlay.center) % columns;
+          if (offset < overlay.width) this.mapping.push(overlay.start + (r - overlay.first) * overlay.width + offset, i, j, u, t);
         }
       }
     }
@@ -398,7 +398,7 @@ export class Drape {
       ...panels.map((p) =>
         Math.max(
           p.start + p.columns * p.heights.length,
-          p.apron ? p.apron.start + (p.heights.length - p.apron.first) * p.apron.width : 0,
+          p.overlay ? p.overlay.start + (p.heights.length - p.overlay.first) * p.overlay.width : 0,
         ),
       ),
     );

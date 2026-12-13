@@ -425,3 +425,11 @@ view-dependent [parallax offset](https://learnopengl.com/Advanced-Lighting/Paral
 Limit the offset at grazing incidence and fade it out between two and six
 metres. The larger stone faces, door jambs and curved soffits have actual
 depth in the mesh. Their silhouettes remain visible from the side.
+
+## Underdresses, girdles and shoe contact
+
+The cloth follows the same baked folds, skinned guide and position constraints described above. Turned hems and sleeves are consecutive sections of a single surface. The visible shift ends where the outer fabric turns over it. The free end of the girdle uses the same interpolation as the apron, shifted to the correct three skirt columns. Beads use equal distance samples along a [Catmull–Rom curve](https://threejs.org/docs/#CatmullRomCurve3) fitted to the neckline. Small ties and beads drop out at distance without a second material pass.
+
+The footwear is lofted through sections of a left or right last, with a raised inner arch and a broader ball than heel. The basis for the proportions is the distinction between heel width, forefoot width and instep height in [Jurca, Žabkar and Džeroski, 2019](https://doi.org/10.1038/s41598-019-55432-z). These are modern comparisons. See [historical limits](benevento/HISTORY.md#womens-garments-and-leather-shoes-in-the-resident-cast) for the period evidence. The heel and forefoot share the foot transform while the quarters blend towards the shin. The kneeling constraint uses the height needed to clear the front of the rolling sole. As in the footplant method discussed above, the joint lengths stay fixed. Ground height still comes from the ankle sample, so abrupt changes in terrain under a single foot can cause local clipping.
+
+Run `npx tsx tools/check-shoes.ts` to check winding, closed soles at both detail distances, medial toe placement, width and flat-ground contact. `python tools/people/check.py --url http://localhost:5173` also checks cloth clearances during a stride. The default street and story renderer shares these clothes. Explicit old comparison kits keep their original geometry.

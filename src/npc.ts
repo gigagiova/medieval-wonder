@@ -270,6 +270,7 @@ export interface Look {
   skin?: { tan: number; olive: number; light?: number };
   apron?: number;
   brooch?: 'right' | 'throat';
+  gown?: 'plain' | 'work' | 'braid' | 'court';
   hair?: number; grey?: number; beard?: number;
   /** Clothes: tunic, overgarment, headcloth, belt colours and the fabric kinds of the first three. */
   colors?: { tunic: number; over: number; head: number; belt?: number; beltKind?: FabricKind; kinds?: [FabricKind, FabricKind, FabricKind] };

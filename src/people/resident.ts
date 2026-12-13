@@ -147,13 +147,14 @@ export class Resident {
     const outer = c?.over ?? (monk ? 0x282027 : pick(rnd, [0x58412d, 0x79322e, 0x263746]));
     const sash = c?.belt ?? (monk ? 0xb3996e : 0x402719);
     const finish =
-      monk || persona.belt === 'cord' || persona.headScale
+      persona.gown ??
+      (monk || persona.belt === 'cord' || persona.headScale
         ? 'plain'
         : persona.apron || role === 'peasant'
           ? 'work'
           : gear.arms || (c?.kinds?.[0] === 'twill' && persona.belt === 'leather')
             ? 'court'
-            : 'braid';
+            : 'braid');
     const thread =
       finish === 'court'
         ? seed < 0.48

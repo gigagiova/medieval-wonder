@@ -456,12 +456,24 @@ export class Movement {
         -Math.atan2(z, y) - Math.acos(clamp((len * len + 0.422 ** 2 - 0.414 ** 2) / (2 * len * 0.422), -1, 1));
       const knee = PI - Math.acos(clamp((0.422 ** 2 + 0.414 ** 2 - len * len) / (2 * 0.422 * 0.414), -1, 1));
       const bend = mix(hip, -0.48, kneel);
-      const fold = mix(knee, 2.23, kneel);
+      const footPitch = mix(f.roll, 1.47, kneel);
+      let fold = mix(knee, 2.23, kneel);
+      // During a genuflection the ankle rises as the toes turn under.
+      // Constrain the shin angle using the two forward bearing points of
+      // the curved sole. Keep the knee and the ankle joint length intact.
+      if (kneel > 0.0001) {
+        const support = this.heights[i] + Math.max(
+          0.082 * cos(footPitch) + 0.165 * sin(footPitch),
+          0.073 * cos(footPitch) + 0.206 * sin(footPitch),
+        );
+        const drop = (b.Hips.position.y + d.y - support) / cos(lean) - 0.422 * cos(bend);
+        fold = Math.max(fold, Math.acos(clamp(drop / 0.414, -1, 1)) - bend);
+      }
       up.rotation.set(bend, 0, lean, 'ZXY');
       shin.rotation.x = fold;
       this.footInv.copy(up.quaternion).multiply(shin.quaternion).invert();
       up.quaternion.premultiply(this.hipsInv);
-      shoe.rotation.set(mix(f.roll, 1.47, kneel), s * 0.074 + f.angle * (1 - kneel), 0);
+      shoe.rotation.set(footPitch, s * 0.074 + f.angle * (1 - kneel), 0);
       shoe.quaternion.premultiply(this.footInv);
       // A conservative skin envelope for the motion limits and distant LOD.
       // Leave room for both legs inside one garment. The free edge is

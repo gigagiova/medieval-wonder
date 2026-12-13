@@ -2,6 +2,7 @@ import mantle from './mantle.json';
 import * as T from 'three';
 import { Drape, type Panel, sleeveFit } from './drape';
 import { sample, type Sample } from './pattern';
+import { makeShoe } from './shoe';
 import { woven } from './pigment';
 import { fabric, type FabricKind } from '../npc/fabric';
 import { Rig, sideName, sides, clamp } from './rig';
@@ -22,12 +23,15 @@ const coarseBody = new Map(
 
 // Continuous strips that share vertices along the circumference, with
 // independent normals at woven borders. Coordinates in the standing bind pose.
-class Cloth {
+export class Cloth {
   panels: Panel[] = [];
   // Separate UV islands share the same seam positions and skin influences.
   private stitches = new Map<string, number[]>();
   private stitch(i: number) {
-    const key = this.p.slice(i * 3, i * 3 + 3).map(Math.fround).join(',');
+    const key = this.p
+      .slice(i * 3, i * 3 + 3)
+      .map(Math.fround)
+      .join(',');
     if (!this.stitches.has(key)) this.stitches.set(key, []);
     this.stitches.get(key)!.push(i);
   }
@@ -59,7 +63,8 @@ class Cloth {
     const start = this.p.length / 3;
     let lastRow = 0;
     const stride = n >= 24 ? 4 : n >= 12 ? 2 : 1;
-    const simplify = panel === 1 || panel === 2 || panel === 3;
+    // 7 is shaped leather, 8 is close-only trim (laces and beads).
+    const simplify = panel === 1 || panel === 2 || panel === 3 || panel === 7;
     for (let k = 0; k < rows; k++) {
       const atSeam = k === split || k + 1 === split || (panel === 2 && k === rows - 1);
       const keep = atSeam || !simplify || k < 7 || k >= rows - 3 || k % 2 === 0;
@@ -85,7 +90,7 @@ class Cloth {
         this.ix.push(l, r, l + n, r, r + n, l + n);
         // Keep the turned edges and drop alternate interior rows at
         // distance. Both levels use the same baked atlas and silhouette.
-        if (!keep || (panel !== 1 && i % stride !== 0)) continue;
+        if (panel === 8 || !keep || (panel !== 1 && i % stride !== 0)) continue;
         const next = panel === 1 ? coarseBody.get(i) : i + stride < n ? i + stride : closed ? 0 : n - 1;
         if (next !== undefined) {
           const near = start + lastRow * n,
@@ -94,6 +99,21 @@ class Cloth {
         }
       }
       if (keep) lastRow = k;
+    }
+  }
+  // Join the medial and lateral edges in pairs, including the underside
+  // exposed while kneeling. Use the same sampled outline at both distances.
+  closeSole(start: number, n: number) {
+    for (const [step, indices] of [
+      [1, this.ix],
+      [4, this.distant],
+    ] as const) {
+      for (let j = 0; j < n / 2; j += step) {
+        const a = start + j,
+          b = start + n - j;
+        if (j > 0) indices.push(a, b, b - step);
+        if (j + step < n / 2) indices.push(a, b - step, a + step);
+      }
     }
   }
   finish(kind: FabricKind) {
@@ -158,13 +178,20 @@ export function tailor(rig: Rig, o: Pattern) {
   const { seed, long, monk } = o;
   const { female, youth } = rig;
   const gown = female && !youth;
+  // A wool overdress and a finer, narrow-sleeved shift. Only the
+  // exposed parts of the underdress are cut, on the same warp as the wool.
+  const fine = gown && o.finish === 'court';
+  const work = gown && o.finish === 'work';
+  const linen = dye(fine ? 0xe3ceaa : work ? 0xb49c7b : o.finish === 'plain' ? 0x9b8874 : 0xc6b597);
+  // Less contrast for unbleached linen and for long, dark outer sleeves.
+  if (female && !fine) linen.lerp(dye(seed > 0.5 ? 0x68534a : 0x8c8165), work ? 0.47 : 0.24);
+  const woolHem = (work ? 0.292 : fine ? 0.203 : 0.236) + 0.054 * seed;
+  const woolSleeve = (work ? 1.027 : fine || o.finish === 'plain' ? 0.91 : 0.955) + seed * 0.047;
   let fastening: T.Vector3 | undefined;
   const tunic = dye(o.tunic),
     over = dye(o.over),
     belt = dye(o.belt);
   const wraps = dye(0x70604c),
-    boot = dye(0x442c20),
-    sole = dye(0x271e19),
     hose = dye(seed > 0.5 ? 0x5a5347 : 0x463f36);
 
   const hem = long ? 0.128 : 0.523 + seed * 0.044;
@@ -178,7 +205,10 @@ export function tailor(rig: Rig, o: Pattern) {
   // The seam starts at the spine in the cloth bake. Retain the original
   // orientation for shading and for both levels of the moving garment.
   const column = (a: number) => (Math.round(columns * (a / TAU + 0.5)) + columns) % columns;
-  const hemAt = (a: number) => points[warp * columns + column(a)][1] * 0.0001;
+  // Carry extra cloth diagonally across the front and down the back.
+  // Keep the established shoulder support and the entire neck roll fixed.
+  const wrapDrop = (a: number) => (female ? (0.091 + 0.104 * sin(a + phase)) * cos(a) ** 2 : 0);
+  const hemAt = (a: number) => points[warp * columns + column(a)][1] * 0.0001 - wrapDrop(a);
   const slope = (seed - 0.5) * 0.045;
   const clothShadow = (a: number, y: number) => {
     if (!draped) return 1;
@@ -198,9 +228,20 @@ export function tailor(rig: Rig, o: Pattern) {
     [hem + 0.037, 0],
     ...(long
       ? [
-          [0.19, 0],
-          [0.24, 0],
-          [0.305, 0],
+          ...(female
+            ? [
+                [woolHem - 0.031, 0],
+                [woolHem - 0.004, -0.003],
+                [woolHem, 0.009],
+                [woolHem + 0.004, 0.013],
+                [woolHem + 0.012, 0.013],
+                [woolHem + 0.031, 0.011],
+              ]
+            : [
+                [0.19, 0],
+                [0.24, 0],
+                [0.305, 0],
+              ]),
           [0.38, 0],
           [0.46, 0],
           [0.54, 0],
@@ -277,7 +318,7 @@ export function tailor(rig: Rig, o: Pattern) {
     if (i >= rows.length) {
       const [y, rx, rz] = torso[i - rows.length];
       const bake = sample('body', a, (y - 1.033) / 0.397, phase);
-      const opening = 0.015 * ease((ca - 0.41) / 0.59);
+      const opening = female ? 0.031 * ease(ca) : 0.015 * ease((ca - 0.41) / 0.59);
       const edge = rows.length + torso.length - 1 - i;
       const binding = edge <= 7;
       const fit = binding ? 1 : ease((y - 1.402) / 0.054);
@@ -331,8 +372,9 @@ export function tailor(rig: Rig, o: Pattern) {
     const t = ease((1.01 - y) / 0.17);
     const bake = sample('skirt', a, 1 - v, phase * 2.8);
     const depth = guide ? 0.35 : 1.47;
-    const rx = waistX + (gown ? 0.041 : 0.026) * t + v * (long ? 0.063 : 0.04) + edge;
-    const rz = waistZ + (gown ? 0.026 : 0.02) * t + v * (long ? 0.089 : 0.066) + edge;
+    const flare = female ? (fine ? 0.059 : 0.039) * v ** 1.6 : 0;
+    const rx = waistX + (gown ? 0.041 : 0.026) * t + v * (long ? 0.063 : 0.04) + edge + flare;
+    const rz = waistZ + (gown ? 0.026 : 0.02) * t + v * (long ? 0.089 : 0.066) + edge + flare * 0.68;
     const l = ease(0.5 + sa * (long ? 0.79 : 1.42)),
       q = ease((0.958 - y) / 0.464),
       h = clamp((0.49 - y) / 0.365, 0, 1);
@@ -349,6 +391,7 @@ export function tailor(rig: Rig, o: Pattern) {
       rz * ca - 0.008 * v + bake.z * depth,
       weights,
       (i < 2 ? 0.34 : i < 3 ? 0.63 : 1) *
+        (female && y <= woolHem ? 0.32 + 0.68 * ease((woolHem - y) / 0.047) : 1) *
         (1 - 0.16 * v - 0.32 * ease((y - 0.933) / 0.067)) *
         (o.apron !== undefined && y > 0.56 ? 1 - 0.38 * ease((ca - 0.56) / 0.16) : 1),
       bake,
@@ -358,18 +401,71 @@ export function tailor(rig: Rig, o: Pattern) {
     52,
     rows.length + torso.length,
     cut,
-    () => tunic,
+    (i) => (female && (i < rows.length ? rows[i][0] < woolHem : rows.length + torso.length - i <= 10) ? linen : tunic),
     true,
     1,
     (i) => {
-      if (i < rows.length) return (rows[i][0] - hem) / 0.053;
+      if (i < rows.length) {
+        const y = rows[i][0];
+        return female ? (y < woolHem ? -1 : (y - woolHem - 0.005) / (fine ? 0.084 : 0.052)) : (y - hem) / 0.053;
+      }
       const edge = rows.length + torso.length - 1 - i;
       // Measure braid across the folded surface, independent of height.
+      if (female && edge < 13) return [-1, -1, -1, -1, -1, -0.88, -0.74, -0.59, -0.41, -0.18, 0, 0.34, 0.61][edge];
       if (edge < 10) return [-0.3, -0.22, -0.15, -0.08, 0, 0.042, 0.09, 0.15, 0.24, 0.42][edge];
       return 0.67 + (1.444 - torso[i - rows.length][0]) / 0.05;
     },
     split + 1,
   );
+
+  if (female && o.brooch && !draped) {
+    const [x, y, z] = cut(rows.length + torso.findIndex(([h]) => h >= 1.375), 0);
+    fastening = new T.Vector3(x, y, z + 0.004);
+  }
+
+  if (fine && !draped) {
+    // A short string of small beads, following the actual collar and
+    // disappearing under its edge. Vary the radius along one continuous
+    // thread so even the tiny fittings cost no extra scene objects.
+    const glass = [dye(0x31595b), dye(0xbb904e), dye(0x803028), dye(0xbf9e58)];
+    const beads = 30;
+    const curve = new T.CatmullRomCurve3(
+      Array.from({ length: beads * 3 + 1 }, (_, i) => {
+        const t = (i / (beads * 3)) * 2 - 1;
+        const a = 1.39 * t;
+        const target = 1.334 + 0.118 * t ** 2;
+        const j = torso.findIndex(([y]) => y >= target);
+        const [x, y, z] = cut(rows.length + j, a);
+        const prev = cut(rows.length + j - 1, a);
+        const f = (target - torso[j - 1][0]) / (torso[j][0] - torso[j - 1][0]);
+        return new T.Vector3(x, y, z)
+          .lerp(new T.Vector3(prev[0], prev[1], prev[2]), 1 - f)
+          .addScaledVector(new T.Vector3(sin(a), 0, cos(a)), 0.005 - 0.013 * ease((abs(t) - 0.9) * 10));
+      }),
+    );
+    const path = curve.getSpacedPoints(beads * 3);
+    g.ring(
+      6,
+      path.length,
+      (i, a) => {
+        const tangent = path[Math.min(i + 1, path.length - 1)]
+          .clone()
+          .sub(path[Math.max(0, i - 1)])
+          .normalize();
+        const up = new T.Vector3(0, 1, 0).cross(tangent).normalize();
+        const out = tangent.clone().cross(up);
+        const r = i % 3 === 0 ? 0.0014 : 0.0045 + 0.0013 * (Math.floor(i / 3) % 2);
+        const p = path[i]
+          .clone()
+          .addScaledVector(up, r * cos(a))
+          .addScaledVector(out, r * sin(a));
+        return [p.x, p.y, p.z, { Spine2: 1 }, i % 3 === 0 ? 0.42 : 1.24];
+      },
+      (i) => glass[Math.floor(i / 3) % glass.length],
+      true,
+      8,
+    );
+  }
 
   const skirt: Panel = {
     start: 0,
@@ -385,7 +481,7 @@ export function tailor(rig: Rig, o: Pattern) {
   if (o.apron !== undefined) {
     const first = rows.findIndex(([y]) => y > 0.586),
       apron = dye(o.apron);
-    skirt.apron = { start: g.next, first, width: 15 };
+    skirt.overlay = { start: g.next, first, width: 15, center: 0 };
     g.ring(
       15,
       rows.length - first,
@@ -407,6 +503,37 @@ export function tailor(rig: Rig, o: Pattern) {
       false,
       6,
       (i) => (rows[first + i][0] - rows[first][0]) / 0.037,
+    );
+  }
+
+  if (gown && o.beltStyle === 'sash' && o.apron === undefined) {
+    // The narrow free end of the woven band lies on the dress and
+    // inherits the same drape displacements as the underlying columns.
+    const center = seed > 0.47 ? -4 : 3;
+    const first = rows.findIndex(([y]) => y > (fine ? 0.54 : work ? 0.79 : 0.68) + seed * 0.05);
+    skirt.overlay = { start: g.next, first, width: 3, center };
+    g.ring(
+      3,
+      rows.length - first,
+      (i, a) => {
+        const col = a / PI - 1;
+        const angle = ((center + col) * TAU) / 52;
+        const [x, y, z, weights, , bake] = cut(first + i, angle);
+        const pull = ease((y - 0.945) / 0.06);
+        const gap = 0.007 + 0.006 * pull + 0.002 * cos(i + a);
+        return [
+          x + gap * sin(angle) - col * 0.006 * (1 - pull),
+          y + (i ? 0 : col * 0.006) + 0.013 * pull,
+          z + gap * cos(angle),
+          weights,
+          col ? 0.75 : 1.06,
+          bake,
+        ];
+      },
+      () => belt,
+      false,
+      6,
+      (i) => (rows[first + i][0] - rows[first][0]) / 0.068,
     );
   }
 
@@ -432,7 +559,7 @@ export function tailor(rig: Rig, o: Pattern) {
       const d = R(a) + r + (cord ? 0.0025 * cordTwist : sash ? 0.003 * sin(i * 3 + a * 2) : 0);
       return [
         sin(a) * d,
-        1.023 + y * (cord ? 0.62 : sash ? 1.32 : 1) - 0.007 * cos(a - 0.6),
+        1.023 + y * (cord ? 0.62 : sash ? (female ? 0.74 : 1.32) : 1) - 0.007 * cos(a - 0.6),
         cos(a) * d,
         hips,
         cord ? 0.89 + 0.23 * cordTwist : i === 2 || i === 5 ? 1.35 : 0.86,
@@ -491,8 +618,19 @@ export function tailor(rig: Rig, o: Pattern) {
       [0.864, cuff + 0.002],
       [0.874, cuff + 0.001],
       [0.886, cuff + 0.002],
-      [0.936, 0.055],
-      [1.012, 0.06],
+      ...(female
+        ? [
+            [woolSleeve - 0.022, 0.05],
+            [woolSleeve - 0.003, 0.052],
+            [woolSleeve, 0.067],
+            [woolSleeve + 0.004, 0.073],
+            [woolSleeve + 0.013, 0.073],
+            [woolSleeve + 0.034, 0.069],
+          ]
+        : [
+            [0.936, 0.055],
+            [1.012, 0.06],
+          ]),
       [1.103, 0.064],
       [1.194, 0.064],
       [axilla, 0.072],
@@ -518,7 +656,8 @@ export function tailor(rig: Rig, o: Pattern) {
         const folded = 1 - ease((y - 0.864) / 0.069);
         const wave = 3 * a + phase + 0.65 * s;
         const pleat = 0.0028 * cos(wave) + 0.0014 * sin(5 * a - phase);
-        const radius = r + folded * pleat * ease((r - 0.018) / 0.018);
+        const bell = female ? ease(1 - abs(y - woolSleeve) / 0.072) : 0;
+        const radius = r + (folded + 1.6 * bell) * pleat * ease((r - 0.018) / 0.018);
         const turn = 0.006 * cos(a + phase) + 0.0025 * sin(wave);
         // Follow the bending wrist only at the recessed inner end.
         // The loose lip stays on the forearm when the palm turns.
@@ -528,23 +667,28 @@ export function tailor(rig: Rig, o: Pattern) {
           y + T.MathUtils.lerp(T.MathUtils.lerp(bake.y, turn * (1 - wrist), folded), height - axilla, t),
           T.MathUtils.lerp((cos(a) * radius + bake.z * (1 - folded)) * sleeveScale, z, t),
           { [elbow]: 1 - top - wrist, [arm]: top - w, Spine2: w, [side + 'Hand']: wrist },
-          (lining[i] ?? 1) * T.MathUtils.lerp((1 + 0.18 * s * sin(a)) * shadow, tone, t),
+          (lining[i] ?? 1) *
+            (y <= woolSleeve ? 1 - 0.68 * bell : 1) *
+            T.MathUtils.lerp((1 + 0.18 * s * sin(a)) * shadow, tone, t),
           i < lining.length ? undefined : bake,
         ];
       },
-      () => tunic,
+      (i) => (female && sleeve[i][0] < woolSleeve ? linen : tunic),
       true,
       2,
-      (i) => (i < 6 ? -1 : (sleeve[i][0] - 0.838) / 0.047),
+      (i) => {
+        const y = sleeve[i][0];
+        if (female) return y < woolSleeve ? -1 : (y - woolSleeve - 0.004) / 0.052;
+        return i < 6 ? -1 : (y - 0.838) / 0.047;
+      },
     );
     const x = rig.hipOffset * s,
       thigh = side + 'UpLeg',
-      calf = side + 'Leg',
-      foot = side + 'Foot';
+      calf = side + 'Leg';
     const leggings = [
-      [0.081, 0.043],
-      [0.105, 0.046],
-      [0.125, 0.042],
+      [0.085, 0.032],
+      [0.105, 0.038],
+      [0.125, 0.041],
       [0.198, 0.047],
       [0.242, 0.052],
       [0.29, 0.066],
@@ -572,51 +716,31 @@ export function tailor(rig: Rig, o: Pattern) {
           0.83 + 0.12 * sin(a * 5 + y * 32),
         ];
       },
-      (i) => (i < 3 ? boot : hose),
+      () => hose,
     );
     if (!long) {
-      // Wound bands in an actual helix, shaped on the calf.
+      // The stepped overlap winds around a closed stocking. Ease the
+      // first and last turn into the hose so the vertical seam cannot gape.
       g.ring(
-        15,
-        25,
+        18,
+        33,
         (i, a) => {
-          const y = 0.129 + i * 0.011 + (a / TAU) * 0.034;
-          const r = 0.049 + 0.025 * ease((y - 0.19) / 0.107) - 0.009 * ease((y - 0.343) / 0.07) + 0.003 * (i % 3);
-          return [x + r * sin(a), y, r * cos(a) * 1.08, { [calf]: 1 }, i % 3 === 0 ? 0.62 : 1.03];
+          const y = 0.137 + i * 0.0088 + 0.0028 * sin(2 * a + phase);
+          const wind = i / 5 - (s * a) / TAU;
+          const lap = wind - Math.floor(wind);
+          const edge = ease(i / 2) * ease((32 - i) / 2);
+          const r =
+            0.048 +
+            0.026 * ease((y - 0.19) / 0.12) -
+            0.009 * ease((y - 0.343) / 0.07) +
+            0.003 * lap -
+            0.008 * (1 - edge);
+          return [x + r * sin(a), y, r * cos(a) * 1.08, { [calf]: 1 }, 0.73 + 0.31 * ease(lap * 2)];
         },
         () => wraps,
-        false,
       );
     }
-    const shoe = [
-      [0.002, 0.001, 0, 0.06],
-      [0.003, 0.055, 0.13, 0.056],
-      [0.017, 0.058, 0.134, 0.057],
-      [0.024, 0.057, 0.131, 0.057],
-      [0.05, 0.057, 0.13, 0.055],
-      [0.069, 0.053, 0.112, 0.045],
-      [0.091, 0.051, 0.087, 0.023],
-      [0.118, 0.05, 0.061, 0.002],
-      [0.145, 0.054, 0.056, 0],
-      [0.15, 0.055, 0.055, 0],
-      [0.154, 0.046, 0.052, 0],
-    ];
-    g.ring(
-      20,
-      shoe.length,
-      (i, a) => {
-        const [y, w, r, z] = shoe[i],
-          toe = Math.max(0, cos(a));
-        return [
-          x + w * sin(a) * (1 + 0.135 * cos(a)),
-          y + 0.016 * toe ** 5,
-          z + r * cos(a),
-          blend(foot, calf, 0.69 * ease((y - 0.07) / 0.084)),
-          0.87 + 0.12 * cos(a),
-        ];
-      },
-      (i) => (i < 3 ? sole : boot),
-    );
+    makeShoe(g, s, x, seed, !monk && (o.beltStyle === 'leather' || seed < 0.48));
   }
 
   if (draped) {
@@ -642,11 +766,16 @@ export function tailor(rig: Rig, o: Pattern) {
       const join = 1 - Math.min(1, row / 8);
       const rimY = 1.48 - 0.012 * cos(a) - 0.003 * ease((cos(a) - 0.56) / 0.44) + 0.0018 * sin(3 * a + phase);
       const radius = female ? 0.068 : 0.075;
+      const extra = wrapDrop(a) * ease((row - 10) / (warp - 10));
       const shadow = i === 0 ? 0.62 : 1 - 0.17 * join;
       return [
         T.MathUtils.lerp(u + Math.sign(u) * (fit + easeOverSleeve * 0.006), radius * sin(a), join),
-        T.MathUtils.lerp(v + easeOverSleeve * 0.005, rimY, join) + 0.026 * join * (1 - join),
-        T.MathUtils.lerp(w * (1 + 0.07 * easeOverSleeve) + front, (radius - 0.007) * cos(a), join),
+        T.MathUtils.lerp(v + easeOverSleeve * 0.005, rimY, join) + 0.026 * join * (1 - join) - extra,
+        T.MathUtils.lerp(
+          w * (1 + 0.07 * easeOverSleeve) + front + extra * cos(a) * 0.095,
+          (radius - 0.007) * cos(a),
+          join,
+        ),
         {
           Spine2: 1 - shoulder * (1 - join),
           [side + 'Mantle']: (shoulder - follow) * (1 - join),
@@ -656,7 +785,7 @@ export function tailor(rig: Rig, o: Pattern) {
       ];
     };
     if (o.brooch) {
-      const [x, y, z] = drape(Math.round(warp * 0.37), o.brooch === 'throat' ? 0 : -0.57);
+      const [x, y, z] = drape(Math.round(warp * (female ? 0.54 : 0.37)), o.brooch === 'throat' ? 0 : -0.57);
       fastening = new T.Vector3(x, y, z + 0.005);
     }
     g.panels.push({
@@ -691,7 +820,7 @@ export function tailor(rig: Rig, o: Pattern) {
     );
   }
   const { mesh, updateDetail, drape } = g.finish(o.kind);
-  woven(mesh.material, { seed, over: o.over, trim: o.trim, finish: o.finish });
+  woven(mesh.material, { female, seed, over: o.over, trim: o.trim, finish: o.finish });
   return {
     mesh,
     updateDetail,
