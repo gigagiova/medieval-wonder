@@ -3,9 +3,11 @@ import { triggioPaths } from './triggio';
 /** Oriented envelope for a lost building. Local +v faces the lane. */
 export interface WestSite {
   x:number; z:number; ry:number; w:number; d:number; seed:number;
-  kind:'arena'|'thermal'|'gallery'|'house'|'trace';
+  kind:'arena'|'thermal'|'gallery'|'house'|'trace'|'insula';
   /** A family has repaired one bay of a lower Triggio courtyard. */
   inhabited?: boolean;
+  /** Adjoining courts under one envelope. Local +v is the street side. */
+  lots?: number;
   ivy?: {u:number;v:number;nx:number;nz:number;h:number;width:number}[];
 }
 

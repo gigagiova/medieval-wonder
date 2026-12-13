@@ -1252,8 +1252,13 @@ Sacramento fork, the theatre and the ground below the San Modesto site.
 Today's streets provide possible lines of continuity. Individual lanes
 and plots cannot be dated to 700 from their modern shape.
 
-**Scenario.** One bay has been repaired in 16 of 32 additional courtyard
-houses. The remaining houses and 34 low foundations are open to the sky.
-This tests a dispersed community living among ruins. No count of inhabitants
-or occupied properties in 700 was found. Livia and Felix are fictional.
+**Roman fabric.** Giampaola and Simon report an orthogonal street system
+and a rectangular 1∶3 module in Benevento. The pattern is clearest in
+the east-central sector. Applying the principle of long, regularly divided
+frontages to lower Triggio is an inference.
+
+**Scenario.** The 180 courtyard plots share 111 partitions. Sixteen plots
+retain one repaired room apiece. The other rooms lie open to the sky.
+These counts describe the reconstruction. No count of inhabitants or
+occupied properties in 700 was found. Livia and Felix are fictional.
 See [Triggio](TRIGGIO.md) for the evidence, street sources and checks.

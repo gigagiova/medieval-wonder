@@ -104,6 +104,12 @@ row([[-613,-441],[-579,-431],[-544,-419],[-516,-409]],1,1.9,.1,C);
 barriers.length=0;
 for(const path of [...westernRows, ...westPaths])protect(path,1.76);
 for(let i=sites.length-1;i>=0;i--)if(barriers.some(k=>gap(sites[i],k)<0))sites.splice(i,1);
+// Retire isolated ruins in the lower quarter before laying out the
+// continuous blocks. Keep the upstream packing sequence unchanged.
+for(let i=sites.length-1;i>=0;i--){
+  const p=sites[i];
+  if(p.x>-255 && p.z>-34)sites.splice(i,1);
+}
 console.log(Object.fromEntries(['arena','house','thermal','gallery','trace'].map(k=>[k,sites.filter(p=>p.kind===k).length])),sites.length);
 const packed=sites.map(({kind,x,z,ry,w,d,seed})=>[kind,+x.toFixed(2),+z.toFixed(2),+ry.toFixed(4),+w.toFixed(2),+d.toFixed(2),seed]);
 writeFileSync('src/benevento/west-sites.json','[\n'+packed.map(p=>JSON.stringify(p)).join(',\n')+'\n]\n');

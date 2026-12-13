@@ -1,5 +1,5 @@
 import lowerCourts from './triggio-sites.json';
-import { descent, lowerLane } from './triggio';
+import { descent, lowerLane, courtPlan } from './triggio';
 import rows from './west-sites.json';
 import { westPaths, type WestSite } from './west-plan';
 
@@ -8,9 +8,9 @@ import { westPaths, type WestSite } from './west-plan';
 export const westSites:WestSite[] = (rows as [WestSite['kind'],number,number,number,number,number,number][])
   .map(([kind,x,z,ry,w,d,seed])=>({kind,x,z,ry,w,d,seed}));
 
-type CourtRow = [WestSite['kind'],number,number,number,number,number,number,boolean];
-for(const [kind,x,z,ry,w,d,seed,inhabited] of lowerCourts as CourtRow[])
-  westSites.push({kind,x,z,ry,w,d,seed,inhabited});
+type CourtRow = [WestSite['kind'],number,number,number,number,number,number,boolean,number];
+for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[])
+  westSites.push({kind,x,z,ry,w,d,seed,inhabited,lots});
 
 // Index the ruins and the paths through them in 16 m cells. No per-tree
 // scans of the district, no extra texture to look up for the renderer.
@@ -62,6 +62,7 @@ export function westVerge(x:number,z:number){
 export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
   for(const p of westSites){
     const c=Math.cos(p.ry),s=Math.sin(p.ry);
+    const plots=p.lots?courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited):undefined;
     const r=Math.ceil(Math.hypot(p.w,p.d)*.5)+1;
     for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
       const x=Math.floor(p.x)+i,z=Math.floor(p.z)+j;
@@ -70,7 +71,8 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       if(edge<0)continue;
       const o=((z-T.z0)*T.w+x-T.x0)*4;
       const bare=1-Math.min(1,Math.abs(edge-1.25)/1.5);
-      const steps=Math.max(0,1-Math.abs(u+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
+      const tread=plots ? u-(plots.find(q=>u<q.x+q.width)??plots[plots.length-1]).door : u;
+      const steps=Math.max(0,1-Math.abs(tread+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
       const wear=Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
       data[o+2]=Math.min(data[o+2],Math.round(193-150*wear));
       if(p.kind!=='trace')data[o+1]=Math.max(data[o+1],Math.round(166*steps));

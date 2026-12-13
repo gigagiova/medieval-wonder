@@ -62,28 +62,31 @@ TIMBERS = {
     'pass': '407.78,-,-102.02,-2.103,.25',
 }
 TRIGGIO = {
-    'fork': '-86.2,-,-43.4,.735,-.11',
-    'descent': '-110.91,-,-15.64,.785,-.055',
-    'return': '-138.92,-,12.8,-2.36,.13',
-    'cross': '-161.5,-,45.1,.48,.026',
+    'street': '-138.92,-,12.8,-.776,.04',
+    'forkdown': '-86.2,-,-43.4,2.435,-.115',
+    'road': '-113.47,-,-13.05,2.39,-.032',
     'vico': '-148.5,-,25.7,.917,.042',
     'market': '-167.04,-,66.81,-1.581,.045',
     'lower': '-106.35,-,65.34,1.59,.015',
     'rise': '-82.5,-,65.56,-.116,.123',
     'bend': '-128.97,-,102.24,.822,.072',
     'back': '-119.64,-,32.02,-1.89,.065',
-    'fire14669896': '-112.9203718310781,-,-19.761042463542196,0.8248,-0.09',
-    'fire19016976': '-128.5529239295432,-,-4.316819490210289,0.7646,-0.09',
-    'fire57055124': '-251.51994214600916,-,50.48296228791203,2.6997,-0.09',
-    'fire65447708': '-215.1435639278023,-,64.60516775782743,2.7184,-0.09',
-    'fire23660288': '-99.5175413874548,-,69.53527168145295,3.0912,-0.09',
-    'street': '-138.92,-,12.8,-.776,.04',
-    'forkdown': '-86.2,-,-43.4,2.435,-.115',
-    'road': '-113.47,-,-13.05,2.39,-.032',
     'neighbour': '-140.52,-,11.45,-1.86,-.07',
     'potter': '-170.04,-,66.81,-1.27,-.06',
     'rise2': '-206.68,-,63.12,1.19,.015',
-    'shelter': '-124.77,-,-3.43,1.23,-.075',
+    'descent': '-110.91,-,-15.64,.785,-.055',
+    'cross': '-161.5,-,45.1,.48,.026',
+    'east': '-49.5,-,66,1.49,.04',
+    'garden': '-93,-,65.5,-1.55,.02',
+    'north': '-164,-,50,.53,.06',
+    'south': '-119.64,-,32.02,-1.86,-.03',
+    'hearth90318800': '-125.933,-,1.470,-2.28995,-.04',
+    'hearth165264086': '-234.979,-,51.230,-0.39307,-.04',
+    'hearth44414610': '-71.283,-,64.806,-0.01441,-.04',
+    'hearth60290350': '-89.758,-,66.585,3.12718,-.04',
+    'hearth62143922': '-82.093,-,58.712,1.36254,-.04',
+    'hearth21960000': '-43.807,-,55.603,0.06607,-.04',
+    'hearth43372644': '-64.000,-,12.691,-1.95614,-.04',
 }
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', help='Root URL of the local game build')
@@ -93,7 +96,7 @@ parser.add_argument('--baseline', action='store_true', help='Use the earlier bui
 parser.add_argument('--west', action='store_true', help='Revisit western streets from the same eye positions on both builds')
 parser.add_argument('--trescene', action='store_true', help='Revisit the courts and workshops of Trescene')
 parser.add_argument('--timbers', action='store_true', help='Revisit Trescene doorways, boarding and tile undersides')
-parser.add_argument('--triggio', action='store_true', help='Revisit the lower town and five courtyards')
+parser.add_argument('--triggio', action='store_true', help='Revisit the lower town and seven courtyards')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 
@@ -105,7 +108,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-    first = TRIGGIO["fork"] if args.triggio else TIMBERS["north"] if args.timbers else TRESCENE['loom'] if args.trescene and not args.baseline else '-528,-,-24.6,-1.96,.28'
+    first = TRIGGIO["street"] if args.triggio else TIMBERS["north"] if args.timbers else TRESCENE['loom'] if args.trescene and not args.baseline else '-528,-,-24.6,-1.96,.28'
     page.goto(args.url.rstrip('/') + '/?shot=' + first + '&debug')
     page.wait_for_function('window.__done && window.__pop')
     for name, coords in (TRIGGIO if args.triggio else TIMBERS if args.timbers else TRESCENE if args.trescene else WEST if args.west else VIEWS).items():

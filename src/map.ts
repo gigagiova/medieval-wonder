@@ -1,3 +1,4 @@
+import { courtPlan, inset, roofW, roofD } from './benevento/triggio';
 import { conversationNotes } from './npc/tales';
 import * as THREE from 'three';
 import { getMapData, type Teleport } from './world';
@@ -296,6 +297,21 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   for(const p of d.westSites){
     ctx.save();ctx.translate(...P(p.x,p.z));ctx.rotate(-p.ry);ctx.scale(k,k);
     const u=p.w/2-1.21,v=p.d/2-1.21,mark=seeded(p.seed);
+    if(p.lots){
+      const plots=courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited);
+      const depth=plots[0].depth/2,end=p.w/2-inset;
+      ctx.fillStyle='#855d3e36';ctx.fillRect(-end,-depth,2*end,2*depth);
+      ctx.strokeStyle='#673c24c4';ctx.lineWidth=.84;ctx.beginPath();
+      ctx.moveTo(-end,-depth);ctx.lineTo(end,-depth);ctx.lineTo(end,depth);
+      for(const q of plots){
+        ctx.moveTo(q.x,-depth);ctx.lineTo(q.x,depth);
+        ctx.lineTo(q.door-q.half,depth);
+        ctx.moveTo(q.door+q.half,depth);ctx.lineTo(q.x+q.width,depth);
+        ctx.moveTo(q.rib,-depth);ctx.lineTo(q.rib,-depth+q.roomDepth);
+        if(q.home){ctx.fillStyle='#a24224c4';ctx.fillRect(q.x,-depth,roofW,roofD);}
+      }
+      ctx.stroke();ctx.restore();continue;
+    }
     const trace=p.kind==='trace',hand=mark()<.5?-1:1;
     const roof=p.kind==='house' && (p.inhabited ?? mark()<.46);
     ctx.scale(hand,1);

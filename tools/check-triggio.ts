@@ -1,6 +1,6 @@
 // Walk all the proposed lanes with the game's player and terrain, including
 // the lower connection to the established street near the theatre.
-import { triggioPaths } from '../src/benevento/triggio';
+import { triggioPaths, courtPlan, inset } from '../src/benevento/triggio';
 import { westSites } from '../src/benevento/west';
 import { worldTerrain } from '../src/displace';
 import { ROADS } from '../src/benevento/sites';
@@ -40,9 +40,48 @@ buildSanModesto(b);
 setSite(null);
 const mesh = new THREE.Mesh(mergeGeometries(b.colliders, false)!);
 
-const courtyards = westSites.filter((p) => p.kind === 'house' && p.inhabited !== undefined);
-assert.equal(courtyards.length, 32);
-assert.equal(courtyards.filter((p) => p.inhabited).length, 16);
+const rows = westSites.filter((p) => p.kind === 'insula');
+const plots = rows.flatMap((p) => courtPlan(p.w, p.d, p.lots!, p.seed, !!p.inhabited));
+assert.equal(plots.length, 180);
+assert.equal(plots.filter((q) => q.home).length, 16);
+assert(plots.length - rows.length >= 100, 'too few shared partitions');
+// Compare both sides of the seven streets shared with ad3cc30. Shoot a
+// five-metre perpendicular at half-metre intervals. Count plot area,
+// including open yards, excluding the clearance margins of the bake.
+const envelopes = rows.map((p) => {
+  const half = new THREE.Vector3(p.w / 2 - inset, 1, p.d / 2 - inset);
+  const inverse = new THREE.Matrix4().makeRotationY(p.ry).setPosition(p.x, 0, p.z).invert();
+  return { inverse, box: new THREE.Box3(half.clone().negate(), half) };
+});
+let span = 0,
+  near = 0;
+const ray = new THREE.Ray(),
+  local = new THREE.Ray(),
+  hit = new THREE.Vector3();
+for (const path of triggioPaths.slice(0, 7))
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i - 1],
+      dx = path[i][0] - x,
+      dz = path[i][1] - z;
+    const length = Math.hypot(dx, dz),
+      n = Math.ceil(2 * length);
+    for (let j = 0; j < n; j++)
+      for (const side of [-1, 1]) {
+        const t = (j + 0.5) / n;
+        ray.origin.set(x + dx * t, 0, z + dz * t);
+        ray.direction.set((-side * dz) / length, 0, (side * dx) / length);
+        span += length / n;
+        if (
+          envelopes.some(({ inverse, box }) => {
+            local.copy(ray).applyMatrix4(inverse);
+            return local.intersectBox(box, hit) && hit.distanceToSquared(local.origin) <= 25;
+          })
+        )
+          near += length / n;
+      }
+  }
+console.log(near.toFixed(1), 'of', span.toFixed(1), 'metres with nearby plots');
+assert(near / span > 0.55, 'street frontages too sparse');
 const reached = ROADS.map((r) => r.pts);
 const remaining = new Set(triggioPaths);
 while (remaining.size) {
@@ -86,3 +125,28 @@ for (const lane of triggioPaths) {
   console.log(lane[0], distance.toFixed(1), 'm walked');
 }
 console.log(total.toFixed(1), 'metres in total');
+
+// Approach from outside and cross each threshold, including both sides of
+// the shared walls. Check the centreline with the normal player radius.
+let entries = 0;
+for (const p of rows) {
+  const c = Math.cos(p.ry),
+    s = Math.sin(p.ry);
+  for (const q of courtPlan(p.w, p.d, p.lots!, p.seed, !!p.inhabited)) {
+    const u = q.door,
+      v = q.depth / 2 + 1.55;
+    const x = p.x + u * c + v * s,
+      z = p.z - u * s + v * c;
+    player.pos.set(x, worldTerrain(x, z) + 1.8, z);
+    for (let i = 0; i < 20; i++) player.update(1 / 60);
+    player.yaw = p.ry;
+    player.keys.add('KeyW');
+    for (let i = 0; i < 55; i++) player.update(1 / 60);
+    player.keys.clear();
+    const dx = player.pos.x - x,
+      dz = player.pos.z - z;
+    assert(-dx * s - dz * c > 2.75 && Math.abs(dx * c - dz * s) < 0.34, 'blocked court ' + [p.seed, q.key, x, z, dx, dz]);
+    entries++;
+  }
+}
+console.log(entries, 'doors traversed');

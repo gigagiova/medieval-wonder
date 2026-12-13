@@ -4,6 +4,7 @@ import { Acc, Frame } from '../arch/kit';
 import { arenaYard } from './west-arena';
 import { thermalRuin } from './west-thermal';
 import { galleryCourt } from './west-gallery';
+import { courtRow } from './triggio-block';
 import { theatreHouse } from './west-house';
 import { overgrow } from './west-growth';
 import type {WestSite} from './west-plan';
@@ -83,7 +84,7 @@ function footing(b:Builder,p:WestSite){
   a.flush(b);
 }
 
-const build={house:theatreHouse,gallery:galleryCourt,arena:arenaYard,thermal:thermalRuin,trace:footing};
+const build={insula:courtRow,house:theatreHouse,gallery:galleryCourt,arena:arenaYard,thermal:thermalRuin,trace:footing};
 export function westBuilding(b:Builder,site:WestSite){
   const p={...site}; // ivy anchors are temporary to this detail pass
   build[p.kind](b,p);
