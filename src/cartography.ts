@@ -84,17 +84,3 @@ export function inkRemains(
   c.setLineDash([]);
   c.globalAlpha = opacity;
 }
-
-// A single broken pen stroke leaves real parchment between marks.
-// Keep the gaps open even at town scale, where a round cap can fill them.
-export function inkStreetBed(c: CanvasRenderingContext2D, path: Path2D, k: number, direction?: string) {
-  c.save();
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  const unit = Math.max(0.8, 0.85 / k);
-  c.lineWidth = direction ? Math.max(1.05, 1.25 / k) : Math.max(0.72, 1 / k);
-  c.strokeStyle = direction ?? '#57553398';
-  c.setLineDash([6 * unit, 5 * unit, 2 * unit, 4 * unit]);
-  c.stroke(path);
-  c.restore();
-}

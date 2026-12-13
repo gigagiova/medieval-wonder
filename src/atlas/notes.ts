@@ -16,7 +16,7 @@ export const sources = `
 <p>Lengths and areas describe the model. Heights come from modern bare earth, before game terraces. The x and z coordinates give metres east and south of the game origin.</p>
 </details>
 <details><summary>Cellarulo · From Maleventum to the potters</summary>
-<p><a href="#id=cellarulo">Explore the terrace between the rivers</a>. Archaeologists found workshops here and traces of earlier settlement up on the hill. The extent of Samnite Maleventum is uncertain. The old gate and a report of lengthwise streets suggest a separate alignment here. The broken lines trace a possible Roman subdivision. Select a lane, house or working court to see how it was inferred.</p>
+<p><a href="#id=cellarulo">Explore the terrace between the rivers</a>. Archaeologists found workshops here and traces of earlier settlement up on the hill. The extent of Samnite Maleventum is uncertain. The old gate and a report of lengthwise streets suggest a separate alignment here. The rows of ruins suggest where streets may once have run. Select a house or working court to see how it was inferred.</p>
 <p>${source('CELLARULO','Finds and interpretation')}</p></details>
 <details><summary>Votum and the river</summary>
 <p><a href="#id=nux">The walnut</a> · <a href="#id=votum">Santa Maria del Voto</a></p>
@@ -25,7 +25,7 @@ export const sources = `
 <p><a href="#id=tugurium">The woodland shed</a> · <a href="#id=redOx">The granite bull</a></p>
 <p>${source('VOTUM','Accounts of the bull’s discovery')}</p></details>
 <details><summary>Roman streets and the Lombard town</summary>
-<p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. Within the town the comparison follows the Appia. At Cellarulo the same colours show the long and cross streets of a conjectural riverside district, turning with the route to Ponte Fratto. The colours indicate direction. Broken lines mark abandoned roads.</p>
+<p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. Within the town the comparison follows the Appia. At Cellarulo the red line follows the surviving route towards Ponte Fratto.</p>
 <p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
 <p>${source('APPIA', 'Inner quarters')} · ${source('FABRIC', 'Courtyard blocks')} · ${source('TRIGGIO', 'Triggio')} · ${source('TRESCENE', 'Trescene')} · ${source('HISTORY', 'Historical record')}</p></details>
 <details><summary>Buildings, roads and fieldwork</summary>
@@ -431,10 +431,6 @@ export function describe(f?: Feature) {
       );
     case 'track':
     case 'gap':
-      if (f.kind === 'old-axis' || f.kind === 'old-cross') return info('Hypothetical street bed',
-        f.kind === 'old-axis'
-          ? 'A reported longitudinal layout and the approach to the gate suggest the direction of these streets. Their bearings and survival under grass are inferred. No Samnite grid is assumed.'
-          : 'Cross streets divide the long frontages into blocks. Their intervals take inspiration from elongated insulae elsewhere in Benevento. The junctions are conjectural.', 'CELLARULO');
       return info(
         'Inferred alignment',
         f.type === 'track'

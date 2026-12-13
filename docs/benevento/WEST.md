@@ -15,8 +15,9 @@ sites. Use that document for the current generator, counts and tests.
 [Inspect the terrace](https://gigagiova.github.io/medieval-wonder/map/#view=-907,-487,1.19)
 or [walk from the old gate](https://gigagiova.github.io/medieval-wonder/?at=Cellarulo).
 Follow the potters’ track back towards the Appia. Look sideways for the
-ends of partition walls and for lines of worn paving in the grass. Select
-a broken street in the atlas to see why it runs in that direction.
+ends of partition walls and for lines of worn paving in the grass. The maps
+show the surviving track. Gaps between the rows of ruins suggest the
+older street pattern.
 
 ### What sets the direction?
 

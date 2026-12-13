@@ -253,12 +253,6 @@ aside {
   background: #523626;
   border: none;
 }
-#key .abandoned i {
-  width: 21px;
-  height: 2px;
-  border: 0;
-  background: repeating-linear-gradient(to right, #726b4b 0 6px, transparent 6px 10px, #726b4b 10px 12px, transparent 12px 15px);
-}
 #key button {
   border-left: 1px solid var(--hair);
   padding: 12px 16px;
@@ -471,9 +465,6 @@ textarea {
   #key {
     bottom: 35px;
   }
-  #scale {
-    bottom: 90px;
-  }
 }
 @media (max-width: 760px) {
   header {
@@ -606,23 +597,8 @@ textarea {
     bottom: 65px;
   }
 }
-@media (max-width: 580px) and (max-height: 520px) {
-  #tools {
-    bottom: 65px;
-  }
-}
-@media (max-width: 470px) {
-  #key span:nth-child(4) {
-    display: none;
-  }
-  #key {
-    gap: 7px;
-    padding-left: 7px;
-    font-size: 12px;
-  }
-}
 @media (max-width: 370px) {
-  #key span:first-child {
+  #key span:nth-child(4) {
     display: none;
   }
   nav > * {

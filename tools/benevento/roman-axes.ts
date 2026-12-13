@@ -34,7 +34,7 @@ export function romanAxes(features: Feature[]): Plan['axes'] {
   const axes: Plan['axes'] = { spine: line, parallel: [], transverse: [] };
   for (const f of features) {
     if (f.type !== 'lane' && f.type !== 'track') continue;
-    // Abandoned streets retain their own broken line in the overlay.
+    // Only travelled routes belong on the overlay.
     if (isStreetBed(f)) continue;
     for (let i = 1; i < f.pts.length; i++) {
       const a = f.pts[i - 1],

@@ -1,8 +1,7 @@
-import { cellaruloBeds } from './benevento/cellarulo-streets';
 import { attrition } from './benevento/fringe-wear';
 import { fringeInk } from './benevento/fringe-plan';
 import { distPolyline } from './benevento/geo';
-import { fitSheet, sheet, inkStreetBed, inkRemains, remainsPath } from './cartography';
+import { fitSheet, sheet, inkRemains, remainsPath } from './cartography';
 import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
 import { conversationNotes, knowsOxShelter } from './npc/tales';
@@ -320,13 +319,7 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   ctx.lineCap='round';ctx.lineJoin='round';
   ctx.save();
   ctx.translate(...P(0,0));ctx.scale(k,k);
-  for (const line of cellaruloBeds) {
-    const bed = new Path2D();
-    for (const [x, z] of line) bed.lineTo(x, z);
-    inkStreetBed(ctx, bed, k);
-  }
-  // The surviving footpaths have a continuous ochre wash. Carry
-  // them over the broken ink where they meet a former street.
+  // Draw only the footpaths still in use.
   const tracks = new Path2D();
   for (const [first, ...rest] of d.westPaths) {
     tracks.moveTo(...first);

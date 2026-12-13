@@ -1,4 +1,4 @@
-import {cellaruloBeds, longBeds} from '../src/benevento/cellarulo-streets';
+import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import {fringeInk} from '../src/benevento/fringe-plan';
 import { cellarulo, atCellarulo, ruins, ruinInk, pottersWay, shelterInk } from '../src/benevento/cellarulo-plan';
 import { romanAxes } from './benevento/roman-axes';
@@ -81,12 +81,9 @@ for (const [i, pts] of westFrontages.entries()) {
     add({type:'track',id:'pottersWay',kind:'gate-route',title:'Track to Cellarulo',pts:[...pts,...bankPath.slice(1)]});
     continue;
   }
-  if (cellaruloBeds.includes(pts)) {
-    const long = longBeds.includes(pts);
-    add({type:'track',id:'cell-bed-'+cellaruloBeds.indexOf(pts),kind:long?'old-axis':'old-cross',
-      title: long?'Abandoned terrace street':'Abandoned cross street',pts,width:3.4});
-    continue;
-  }
+  // The old beds guide the parcels on the ground. Omit them from the
+  // atlas so blank spaces between ruins have no invisible road targets.
+  if (cellaruloBeds.includes(pts)) continue;
   const active = d.westPaths.includes(pts);
   add({ type: active ? 'track' : 'gap', id: 'west-' + i, title: active ? 'Western lane' : 'Abandoned frontage', pts });
 }

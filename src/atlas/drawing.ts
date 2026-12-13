@@ -1,5 +1,5 @@
 import { attrition } from '../benevento/fringe-wear';
-import { inkStreetBed, inkRemains, remainsPath } from '../cartography';
+import { inkRemains, remainsPath } from '../cartography';
 import { isStreetBed, type Feature, type Plan, type Point } from './plan';
 
 type C = CanvasRenderingContext2D;
@@ -315,7 +315,7 @@ function miniature(c: C, f: Feature, x: number, y: number, size: number, kZoomed
 }
 
 export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
-  const items = data.features.map((f) => ({
+  const items = data.features.filter(f => !isStreetBed(f)).map((f) => ({
     f,
     path: line(f.pts, polygon(f)),
     centre: point(f),
@@ -353,7 +353,7 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
       sy = (b: number) => (b - z) * k + H / 2;
     visible = items.filter(
       ({ box: [l, r, t, b], f }) =>
-        (on.has(layer(f)) || (on.has('axes') && isStreetBed(f)) || (f.type === 'court' && f.kind === 'home' && on.has('house'))) &&
+        (on.has(layer(f)) || (f.type === 'court' && f.kind === 'home' && on.has('house'))) &&
         sx(r) > -70 &&
         sx(l) < W + 70 &&
         sy(b) > -70 &&
@@ -390,14 +390,8 @@ export function makeSheet(c: C, data: Plan, on: Set<Layer>) {
         fill(path, ['orto', 'pratum', 'hortulus', 'pomarium', 'vinea'].includes(f.kind!) ? '#8c944473' : '#aa805935');
         stroke(path, '#77602d80', 0.4);
       }
-    // Old traces go underneath working roads, including at junctions.
-    for (const { f, path } of visible) {
-      if (!isStreetBed(f)) continue;
-      const direction = f.kind === 'old-axis' ? '#923714bf' : '#0b5961bf';
-      inkStreetBed(c, path, k, on.has('axes') ? direction : undefined);
-    }
     for (const { f, path } of visible)
-      if (['road', 'track', 'lane', 'gap'].includes(f.type) && !isStreetBed(f)) {
+      if (['road', 'track', 'lane', 'gap'].includes(f.type)) {
         const w = f.width ?? 2;
         if (f.type === 'gap') {
           c.setLineDash([3, 3]);
