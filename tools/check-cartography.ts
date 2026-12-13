@@ -8,6 +8,18 @@ import { rng } from '../src/builder';
 import { cellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
 import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import { footingLayout, fringeInk } from '../src/benevento/fringe-plan';
+import { romanAxes } from './benevento/roman-axes';
+
+// The solid direction overlay must never repaint an abandoned street.
+// Keep the working route visible when it shares a junction with both.
+const directions = romanAxes([
+  { type: 'lane', id: 'platea', title: 'Appia', pts: [[0, 0], [100, 0]] },
+  { type: 'track', id: 'pottersWay', title: 'Gate route', kind: 'gate-route', pts: pottersWay },
+  { type: 'track', id: 'long', title: 'Old street', kind: 'old-axis', pts: [pottersWay[2], [-765, -306]] },
+  { type: 'track', id: 'cross', title: 'Old crossing', kind: 'old-cross', pts: [pottersWay[2], [-733, -220]] },
+]);
+assert.deepEqual(directions.parallel.filter(([a]) => a[0] < -470), pottersWay.slice(1).map((b,i) => [pottersWay[i], b]));
+assert.equal(directions.transverse.length, 0);
 
 let views = 0;
 for (const [w, h] of [

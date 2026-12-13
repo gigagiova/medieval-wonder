@@ -37,3 +37,7 @@ export interface Plan {
   terrain: { x0: number; z0: number; step: number; nx: number; nz: number; unitsPerMetre: number; dm: string };
   bounds: { x0: number; z0: number; x1: number; z1: number };
 }
+
+export function isStreetBed(f: Feature) {
+  return f.kind === 'old-axis' || f.kind === 'old-cross';
+}

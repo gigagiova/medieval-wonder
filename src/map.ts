@@ -320,21 +320,25 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   ctx.lineCap='round';ctx.lineJoin='round';
   ctx.save();
   ctx.translate(...P(0,0));ctx.scale(k,k);
-  ctx.globalAlpha *= .68;
-  for(const line of cellaruloBeds){
-    const bed=new Path2D();
-    for(const [x,z] of line)bed.lineTo(x,z);
-    inkStreetBed(ctx,bed,k);
+  for (const line of cellaruloBeds) {
+    const bed = new Path2D();
+    for (const [x, z] of line) bed.lineTo(x, z);
+    inkStreetBed(ctx, bed, k);
   }
+  // The surviving footpaths have a continuous ochre wash. Carry
+  // them over the broken ink where they meet a former street.
+  const tracks = new Path2D();
+  for (const [first, ...rest] of d.westPaths) {
+    tracks.moveTo(...first);
+    for (const point of rest) tracks.lineTo(...point);
+  }
+  ctx.strokeStyle = '#67462999';
+  ctx.lineWidth = 3.3;
+  ctx.stroke(tracks);
+  ctx.strokeStyle = '#f1d49e';
+  ctx.lineWidth = 1.95;
+  ctx.stroke(tracks);
   ctx.restore();
-  ctx.strokeStyle='#64402257';ctx.lineWidth=.73*k;
-  ctx.setLineDash([2.4*k,2*k]);
-  for(const path of d.westPaths){
-    ctx.beginPath();
-    for(const [x,z] of path)ctx.lineTo(...P(x,z));
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
   ctx.strokeStyle='#514632cc';ctx.lineWidth=1.05*k;
   for(const r of ruins)for(const [a,b] of ruinInk(r)){
     ctx.beginPath();ctx.moveTo(...P(...a));ctx.lineTo(...P(...b));ctx.stroke();

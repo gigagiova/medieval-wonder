@@ -25,7 +25,7 @@ export const sources = `
 <p><a href="#id=tugurium">The woodland shed</a> · <a href="#id=redOx">The granite bull</a></p>
 <p>${source('VOTUM','Accounts of the bull’s discovery')}</p></details>
 <details><summary>Roman streets and the Lombard town</summary>
-<p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. Within the town the comparison follows the Appia. At Cellarulo the same colours show the long and cross streets of a conjectural riverside district, turning with the route to Ponte Fratto. The colours indicate direction alone.</p>
+<p><a href="#axes">Roman street pattern</a> shows the main decumanus and parallel streets in red. Teal marks stretches along the direction of the cardines. Within the town the comparison follows the Appia. At Cellarulo the same colours show the long and cross streets of a conjectural riverside district, turning with the route to Ponte Fratto. The colours indicate direction. Broken lines mark abandoned roads.</p>
 <p>${study} follows the Appia across the earlier town and places the later extension west of it. Giampaola and Simon describe two decumani, cross streets and excavated pavement. Individual blocks remain uncertain.</p>
 <p>${source('APPIA', 'Inner quarters')} · ${source('FABRIC', 'Courtyard blocks')} · ${source('TRIGGIO', 'Triggio')} · ${source('TRESCENE', 'Trescene')} · ${source('HISTORY', 'Historical record')}</p></details>
 <details><summary>Buildings, roads and fieldwork</summary>

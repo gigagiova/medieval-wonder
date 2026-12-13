@@ -1,4 +1,4 @@
-import type { Plan, Feature, Point } from '../../src/atlas/plan';
+import { isStreetBed, type Plan, type Feature, type Point } from '../../src/atlas/plan';
 
 // Classify existing streets only. No route is added to connect fragments.
 // Across the lower terraces use the local bearing of the ridge above.
@@ -34,13 +34,15 @@ export function romanAxes(features: Feature[]): Plan['axes'] {
   const axes: Plan['axes'] = { spine: line, parallel: [], transverse: [] };
   for (const f of features) {
     if (f.type !== 'lane' && f.type !== 'track') continue;
+    // Abandoned streets retain their own broken line in the overlay.
+    if (isStreetBed(f)) continue;
     for (let i = 1; i < f.pts.length; i++) {
       const a = f.pts[i - 1],
         b = f.pts[i],
         m = interpolate(a, b, 0.5);
       // Cellarulo follows its own bearings on either side of the gate.
-      if (f.kind === 'old-axis' || f.kind === 'old-cross' || f.kind === 'gate-route') {
-        (f.kind === 'old-cross' ? axes.transverse : axes.parallel).push([a,b]);
+      if (f.kind === 'gate-route') {
+        axes.parallel.push([a, b]);
         continue;
       }
       if (dist(a, b) < (f.kind === 'branch' ? 5 : 16)) continue;

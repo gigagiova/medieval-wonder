@@ -85,17 +85,16 @@ export function inkRemains(
   c.globalAlpha = opacity;
 }
 
-// Faded verge, silt and interruptions in the metalling. Draw in world metres.
-export function inkStreetBed(c: CanvasRenderingContext2D, path: Path2D, k: number) {
+// A single broken pen stroke leaves real parchment between marks.
+// Keep the gaps open even at town scale, where a round cap can fill them.
+export function inkStreetBed(c: CanvasRenderingContext2D, path: Path2D, k: number, direction?: string) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  c.lineWidth = Math.max(4.3, 2.45 / k);
-  c.strokeStyle = '#89643d61';
-  c.stroke(path);
-  c.lineWidth = Math.max(3.05, 1.36 / k);
-  c.strokeStyle = '#f8e6bcdf';
-  c.setLineDash([13, 4.5, 6, 3.7, 21, 6]);
+  const unit = Math.max(0.8, 0.85 / k);
+  c.lineWidth = direction ? Math.max(1.05, 1.25 / k) : Math.max(0.72, 1 / k);
+  c.strokeStyle = direction ?? '#57553398';
+  c.setLineDash([6 * unit, 5 * unit, 2 * unit, 4 * unit]);
   c.stroke(path);
   c.restore();
 }
