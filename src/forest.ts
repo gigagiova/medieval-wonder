@@ -24,6 +24,10 @@ export const treeSpots: THREE.Vector2[] = [];
 export interface ForestOpts {
   inside: (x: number, z: number) => boolean;
   keepOut: (x: number, z: number) => boolean;
+  // Late reservations leave the RNG stream of the rest of the valley intact.
+  reserve?: (x:number,z:number,pad:number)=>boolean;
+  verge?: (x:number,z:number)=>number;
+  saplings?: {x:number;z:number}[];
   /** Small plants may grow closer to a verge than the canopy can. */
   groundKeepOut?: (x: number, z: number) => boolean;
   /** How wooded the land is here (0 open fields .. 1 thick wood). */
@@ -78,7 +82,8 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
 
   addUnderstory(pack);
   const trees = new TreeField(pack);
-  thickets(trees, { ...opts, keepOut: opts.groundKeepOut ?? opts.keepOut }, groundAt);
+  thickets(trees, { ...opts, keepOut: opts.groundKeepOut ?? opts.keepOut,
+    density:opts.verge ? (x,z)=>Math.max(opts.density(x,z),opts.verge!(x,z)) : opts.density }, groundAt);
   const ivy = new Map<number,number>();
   const kinds: Record<string, number[]> = {};
   for (const [name, sp] of Object.entries(SPECIES)) {
@@ -110,8 +115,11 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   };
 
   // Scanned ground cover (Poly Haven), when loaded.
-  const scan = (id: PropId, x: number, z: number, s: number, ry: number, sink: number) =>
-    propsLoaded(id) && placeProp(null, id, x, sink * s, z, ry, s, { tilt: [R(-0.08, 0.08), R(-0.08, 0.08)] }) !== null;
+  const scan = (id: PropId, x: number, z: number, s: number, ry: number, sink: number) => {
+    if(!propsLoaded(id))return false;
+    const tilt:[number,number]=[R(-.08,.08),R(-.08,.08)];
+    return !opts.reserve?.(x,z,.12) && placeProp(null,id,x,sink*s,z,ry,s,{tilt})!==null;
+  };
 
   // Collision: a four-sided prism round the foot of each sizeable trunk.
   const colPos: number[] = [];
@@ -157,9 +165,15 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     const season = sp.leafy && (name === 'poplar' || u<.71) ? 2 : 1;
     const yaw=R(0, Math.PI*2);
     const vine = ivy.get(k);
-    if(vine!==undefined && gr()<.65) trees.add(vine,x,y,z,s,yaw,GR(.91,1.23),0,GR(.23,.78));
-    trees.add(k, x, y, z, s, yaw, R(0.78, 1.08), season, R(0.2, 0.8));
+    const blocked=opts.reserve?.(x,z,.65);
+    if(vine!==undefined && gr()<.65){
+      const breadth=GR(.91,1.23), shade=GR(.23,.78);
+      if(!blocked)trees.add(vine,x,y,z,s,yaw,breadth,0,shade);
+    }
+    const breadth=R(.78,1.08),shade=R(.2,.8);
     mark(x, z, room);
+    if(blocked)return true;
+    trees.add(k, x, y, z, s, yaw, breadth, season, shade);
     prism(x, z, def.trunk * s * sp.breadth * 1.05);
     if (name === 'large' || name === 'big' || name === 'poplar') treeSpots.push(new THREE.Vector2(x, z));
     return true;
@@ -244,6 +258,10 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     prism(t.x, t.z, def.trunk * sc * .84 * 1.05);
   }
 
+  for(const {x,z} of opts.saplings ?? []){
+    if(opts.keepOut(x,z)||opts.reserve?.(x,z,.68)||opts.inside(x,z))continue;
+    if(!plant('medium',x,z,true))plant('small',x,z,true);
+  }
   commitProps(scene);
   if (colPos.length) {
     const cg = new THREE.BufferGeometry();

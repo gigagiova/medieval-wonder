@@ -22,11 +22,27 @@ VIEWS = {
     'foot': '-278,-,-163,-.74,-.24',
     'boss': '-517,-,-18,-.02,.08',
 }
+WEST = {
+    'appia': '-590,-,-326,-1.92,0',
+    'kiln': '-521,-,-236,-.61,.025',
+    'street': '-400,-,-48,-1.8,.025',
+    'porticus': '-489,-,-398,-.95,.04',
+    'shops': '-524.4,-,-245.7,-1.0899,.04',
+    'furnace': '-397,-,-97,-.1,.025',
+    'cavea': '-235,-,-78,1.02,.02',
+    'olive': '-241.5,-,38,2.83,-.045',
+    'hearth': '-244,-,45,2.65,-.17',
+    'farm': '-632,-,-292,-2.05,.045',
+    'tower': '-486,-,-32,1.94,.08',
+    'niche': '-382,-,-162,-1.25,.035',
+    'court': '-488.79,-,-404.79,-1.555,.055',
+}
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', help='Root URL of the local game build')
 parser.add_argument('output', type=Path)
 parser.add_argument('--chromium', default='/usr/bin/chromium')
 parser.add_argument('--baseline', action='store_true', help='Skip the new underground rooms')
+parser.add_argument('--west', action='store_true', help='Revisit western streets from the same eye positions on both builds')
 args = parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 
@@ -40,7 +56,7 @@ with sync_playwright() as pw:
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     page.goto(args.url.rstrip('/') + '/?shot=-528,-,-24.6,-1.96,.28&debug')
     page.wait_for_function('window.__done && window.__pop')
-    for name, coords in VIEWS.items():
+    for name, coords in (WEST if args.west else VIEWS).items():
         if args.baseline and name in ('baths', 'pilae'):
             continue
         page.evaluate('''async coords => {

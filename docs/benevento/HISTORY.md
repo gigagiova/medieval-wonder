@@ -1216,3 +1216,18 @@ The level threshold and upper lookouts are architectural inferences.
 The [lower storey at San Modesto](MODESTUS.md) draws on local recollection
 of a colonnade, Roman baths and two levels. The six bays, connecting stair,
 dry basin, brick supports under the heated floor and use in 700 are hypotheses.
+
+### Streets outside the western wall
+
+**Attested context.** The theatre accommodated residents, the amphitheatre
+was quarried and the Appia still connected the bridge and the gate.
+The reversion of much of the western town to rural use left a very
+different landscape from the occupied ridge. See [the western districts](WEST.md)
+for Bertelli and Rotili and the comparisons with Procopius and Gregory.
+
+**Conjecture.** The game infers clusters of shops, courts and partially
+occupied houses around the known monuments, with a few remnants of
+heating installations near the baths. These conjectural footprints and
+the footpaths between them are a visual interpretation of abandonment
+and reuse. They carry no implication of an excavated street or an
+attested number of buildings. The survey and the early circuit are unchanged.

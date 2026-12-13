@@ -1,3 +1,6 @@
+import { westSites } from './west';
+import { westBuilding } from './west-build';
+import type { WestSite } from './west-plan';
 import { registerWalk, walkCuts, wallWalk, watchRoom, type Walk, type Gallery } from './wall-walk';
 import { cutGround } from './ground-cut';
 import { removeCollapsedFaces } from './face-cleanup';
@@ -95,6 +98,7 @@ export type PlotData = PlotInput;
 export interface Hole { pts: P2[] }
 export interface WellSpec { x: number; z: number; seed: number }
 export interface ChunkItems {
+  west?: WestSite[];
   key: number; i: number; j: number;
   lots: LotData[]; bridges: (BridgeSpec & { seed: number })[]; plots: PlotData[]; wells: WellSpec[];
   walls: WallPiece[]; towers: TowerSpec[]; gates: GateSpec[];
@@ -477,6 +481,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
   }
   if (!coll) for (const br of it.bridges) { reseedTown(br.seed); reseedKit(br.seed + 1); reseedShapes(br.seed + 2); buildBridge(b, br); }
   for (const p of it.plots) plot(b, p);
+  for (const p of it.west ?? []) westBuilding(b,p);
   for (const w of it.walls) curtain(b, w);
   for (const t of it.towers) tower(b, t);
   for (const g of it.gates) gateway(b, g);
@@ -553,6 +558,7 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
   for (const br of lay.bridges) get(br.x, br.z).bridges.push({ ...br, seed: 50000 + seed++ * 104729 });
   for (const p of lay.plots) get(p.cx, p.cz).plots.push({ farm: p.farm, pts: p.pts, kind: p.kind, seed: p.seed, open: p.open, free: p.free, well: p.well, church: p.church });
   for (const w of lay.wells) get(w.x, w.z).wells.push({ x: w.x, z: w.z, seed: 70000 + seed++ * 31 });
+  for(const p of westSites)(get(p.x,p.z).west ??= []).push(p);
   const wp = wallPlan();
   for (const p of wp.pieces) get((p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2).walls.push(p);
   for (const t of wp.towers) get(t.x, t.z).towers.push(t);
@@ -705,6 +711,22 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
       const A1 = Y(cx + Math.cos(a0) * r, cz + Math.sin(a0) * r, h), B1 = Y(cx + Math.cos(a1) * r, cz + Math.sin(a1) * r, h);
       tri(walls, A0, B1, B0); tri(walls, A0, A1, B1);
       tri(walls, A1, Y(cx, cz, h), B1);
+    }
+  }
+  // At the fog limit only the rear skyline and its two returns survive.
+  for(const p of it.west ?? []){
+    if(p.kind==='trace')continue;
+    const c=Math.cos(p.ry),s=Math.sin(p.ry);
+    const at=(u:number,v:number,y:number)=>Y(p.x+c*u+s*v,p.z-s*u+c*v,y);
+    const w=p.w*.5-1.4,d=p.d*.5-1.4;
+    const h=2.76+(p.seed%23)*.055;
+    inside=at(0,0,1);
+    const peak=at(-w*.6,-d,h),foot=at(-w*.6,-d,-.32);
+    for(const sign of [-1,1]){
+      const base=at(sign*w,-d,-.34),edge=at(sign*w,-d,h*(sign===1?.51:.91));
+      tri(walls,foot,base,edge);tri(walls,foot,peak,edge);
+      const toe=at(sign*w,d*.4,-.33);
+      tri(walls,base,edge,toe);tri(walls,toe,edge,at(sign*w,d*.4,h*.35));
     }
   }
   // Keep the broken silhouettes when the streamed interiors disappear.

@@ -18,6 +18,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, type Cell } from './builder';
 import type { MatName } from './materials';
+import { westSites, westClearance, westWear, westVerge } from './benevento/west';
+import { westPaths } from './benevento/west-plan';
 import { arcadeGeo, arcade, ruin, column, fallenDrum, gable, leanTo, pyramidRoof, ringGeo, archRings, quoinBox } from './shapes';
 import { torch, brazier, hangingLamp, lucerna, polykandelon, candle } from './lights';
 import { buildForest, treeSpots } from './forest';
@@ -407,6 +409,7 @@ export function getMapData() {
     roads: ROADS,
     gates: GATES,
     streets: lay.streets.map((s) => ({ pts: s.pts, w: s.w, main: s.main, kind: s.kind })),
+    westSites, westPaths,
     gateRooms: (() => {
       const {ruins,shells}=traianaRooms();
       const site=S.arcusTraiani;
@@ -503,9 +506,20 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
   buildForest(scene, bc, {
     inside: (x, z) => insideness(x, z) > 0.35,
     keepOut,
+    reserve:westClearance,
+    // A new generation of trees is taking root against the old houses.
+    verge:westVerge,
+    saplings:westSites.flatMap(p=>{
+      const c=Math.cos(p.ry),s=Math.sin(p.ry);
+      const at=(u:number,v:number)=>({x:p.x+s*v+c*u,z:p.z+c*v-s*u});
+      const trees=[at((rand01(p.seed)-.5)*p.w,-p.d*.5-1.25)];
+      if(p.seed%5!==0)trees.push(at((p.seed%2?-1:1)*(p.w*.5+1),p.d*(.39-rand01(p.seed*.69)*.46)));
+      if(p.seed%3===0)trees.push(at(p.w*(p.seed%2?.39:-.39),p.d*.5+.97));
+      return trees;
+    }),
     groundKeepOut: (x,z) => {
       const rv=riverAt(x,z,45);
-      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true);
+      return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true) || westClearance(x,z,-1.38);
     },
     density: woodDensity,
     bounds: BOUNDS,
@@ -764,6 +778,7 @@ function townTexture(L: Layout): THREE.DataTexture {
       data[(j * T.w + i) * 4 + 2] = v;
     }
   }
+  westWear(data,T);
   // Roads outside the walls: beaten earth, the Appia and the Traiana still paved in places.
   for (const rd of ROADS) {
     const paved = rd.name === 'Via Appia' || rd.name === 'Via Traiana';

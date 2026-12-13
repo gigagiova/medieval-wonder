@@ -1,0 +1,80 @@
+import rows from './west-sites.json';
+import { westPaths, type WestSite } from './west-plan';
+
+/** The same site is used in the collision pass, worker streams, tree
+ * reservations and inked plan. The offline packing test lives in tools/. */
+export const westSites:WestSite[] = (rows as [WestSite['kind'],number,number,number,number,number,number][])
+  .map(([kind,x,z,ry,w,d,seed])=>({kind,x,z,ry,w,d,seed}));
+
+// Index the ruins and the paths through them in 16 m cells. No per-tree
+// scans of the district, no extra texture to look up for the renderer.
+const index=new Map<number,WestSite[]>(), tracks=new Map<number,WestSite[]>();
+const cell=(x:number,z:number)=>Math.floor(x/16)*4096+Math.floor(z/16);
+function insert(map:typeof index,p:WestSite){
+  const r=.5*Math.hypot(p.w,p.d)+4;
+  for(let i=Math.floor((p.x-r)/16);i<=Math.floor((p.x+r)/16);i++)
+    for(let j=Math.floor((p.z-r)/16);j<=Math.floor((p.z+r)/16);j++){
+      const key=i*4096+j;
+      let list=map.get(key);
+      if(!list)map.set(key,list=[]);
+      list.push(p);
+    }
+}
+for(const p of westSites)insert(index,p);
+for(const path of westPaths)for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
+  insert(tracks,{x:x+dx/2,z:z+dz/2,w:Math.hypot(dx,dz)+2.5,d:3.25,ry:Math.atan2(-dz,dx),kind:'trace',seed:0});
+}
+function inside(map:typeof index,x:number,z:number,pad:number){
+  const list=map.get(cell(x,z));
+  if(!list)return false;
+  for(const p of list){
+    const c=Math.cos(p.ry),s=Math.sin(p.ry);
+    if(Math.abs((x-p.x)*c-(z-p.z)*s)<p.w/2+pad && Math.abs((x-p.x)*s+(z-p.z)*c)<p.d/2+pad)return true;
+  }
+  return false;
+}
+export function westClearance(x:number,z:number,pad=0){
+  return inside(index,x,z,pad)||inside(tracks,x,z,pad);
+}
+
+// Existing winter scrub, now denser on the verges of the former yards.
+// Index lookups happen only when the nearby six-metre cover cells change.
+export function westVerge(x:number,z:number){
+  if(!inside(index,x,z,4))return 0;
+  return .37+.14*Math.sin(.17*x-.26*z)+.09*Math.sin(.32*x+.21*z);
+}
+
+// Darken the earth in doorways. Keep grass in the hollows, worn patches
+// beside collapsed walls, and a broken tread only along informal tracks.
+export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
+  for(const p of westSites){
+    const c=Math.cos(p.ry),s=Math.sin(p.ry);
+    const r=Math.ceil(Math.hypot(p.w,p.d)*.5)+1;
+    for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+      const x=Math.floor(p.x)+i,z=Math.floor(p.z)+j;
+      const u=(x+.5-p.x)*c-(z+.5-p.z)*s,v=(x+.5-p.x)*s+(z+.5-p.z)*c;
+      const edge=Math.min(p.w*.5-Math.abs(u),p.d*.5-Math.abs(v));
+      if(edge<0)continue;
+      const o=((z-T.z0)*T.w+x-T.x0)*4;
+      const bare=1-Math.min(1,Math.abs(edge-1.25)/1.5);
+      const steps=Math.max(0,1-Math.abs(u+.45*Math.sin(v))/2.1)*Math.max(0,Math.min(1,v*.44+.5));
+      const wear=Math.max(bare,steps)*(.77+.22*Math.sin(x*.93+z*.38));
+      data[o+2]=Math.min(data[o+2],Math.round(193-150*wear));
+      if(p.kind!=='trace')data[o+1]=Math.max(data[o+1],Math.round(166*steps));
+    }
+  }
+  for(const path of westPaths)for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z,L=Math.hypot(dx,dz);
+    for(let t=0;t<L;t+=.4){
+      const drift=.32*Math.sin(t*.53+x)*Math.sin(Math.PI*t/L);
+      const px=x+(t*dx-drift*dz)/L,pz=z+(t*dz+drift*dx)/L;
+      for(let j=Math.floor(pz)-1;j<=Math.floor(pz)+1;j++)for(let k=Math.floor(px)-1;k<=Math.floor(px)+1;k++){
+        const o=((j-T.z0)*T.w+k-T.x0)*4, dist=Math.hypot(k+.5-px,j+.5-pz);
+        const wear=Math.max(0,Math.min(1,1.55-dist))*(.76+.22*Math.sin(.34*t+x));
+        data[o+1]=Math.max(data[o+1],Math.round(231*wear));
+        data[o+2]=Math.min(data[o+2],Math.round(193*(1-wear)));
+      }
+    }
+  }
+}

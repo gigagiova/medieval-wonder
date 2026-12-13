@@ -1,6 +1,7 @@
 // Every travel point (teleport), the spawn and the plan-trace capture cameras must stand in the
 // open: not inside a house's footprint, a plot's shed or hut, or a curtain/tower body.
 // Usage: npx tsx tools/check-travel-points.ts
+import { westSites } from '../src/benevento/west';
 import { layoutTown } from '../src/benevento/layout';
 import { inPoly, distPolyline, WALL700, type P2 } from '../src/benevento/geo';
 import { getTeleports, SPAWN, setLayoutForTools } from '../src/world';
@@ -10,6 +11,11 @@ import { worldTerrain } from '../src/displace';
 const lay = layoutTown();
 setLayoutForTools(lay);
 const solids: P2[][] = [];
+for(const p of westSites){
+  const c=Math.cos(p.ry),s=Math.sin(p.ry);
+  solids.push([[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+    [p.x+.5*(c*u*p.w+s*v*p.d),p.z+.5*(c*v*p.d-s*u*p.w)] as P2));
+}
 for (const l of lay.lots) solids.push(l.c.map((p) => [p.x, p.y] as P2));
 for (const p of lay.plots) if (PLANNED.has(p.kind)) for (const s of plotSolids(p)) solids.push(s);
 

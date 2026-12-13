@@ -281,6 +281,70 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   }
   // Earth wash within the broken rooms, red ochre under surviving tiles.
   // Keep the copperplate line at its true footprint and break it at doors.
+  // Broken outlines and faded footways distinguish conjectural ruins
+  // from the red, inhabited roofs of the traced plan.
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle='#64402257';ctx.lineWidth=.73*k;
+  ctx.setLineDash([2.4*k,2*k]);
+  for(const path of d.westPaths){
+    ctx.beginPath();
+    for(const [x,z] of path)ctx.lineTo(...P(x,z));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for(const p of d.westSites){
+    ctx.save();ctx.translate(...P(p.x,p.z));ctx.rotate(-p.ry);ctx.scale(k,k);
+    const u=p.w/2-1.21,v=p.d/2-1.21,mark=seeded(p.seed);
+    const trace=p.kind==='trace',hand=mark()<.5?-1:1;
+    const roof=p.kind==='house' && mark()<.46;
+    ctx.scale(hand,1);
+    const line=(...points:number[])=>{
+      ctx.beginPath();ctx.moveTo(points[0],points[1]);
+      for(let i=2;i<points.length;i+=2)ctx.lineTo(points[i]+mark()*.42-.21,points[i+1]+mark()*.42-.21);
+      ctx.stroke();
+    };
+    // Faint wash in the excavated hollow and short, discontinuous strokes
+    // for the masonry. The eight fire sites and other patched bays share
+    // the same roll of the dice for a surviving roof as the worker.
+    ctx.fillStyle=trace?'#9a733628':'#8e63352e';
+    ctx.beginPath();ctx.moveTo(-u,v*.77);ctx.lineTo(-u,-v*.65);
+    ctx.quadraticCurveTo(-u,-v,u*.4,-v);ctx.lineTo(u,v*(mark()-.2));
+    ctx.lineTo(u*.38,v*.74);ctx.fill();
+    ctx.lineWidth=(trace?.53:.82)+.37*mark();
+    ctx.strokeStyle=trace?'#6b523477':'#65351fba';
+    if(trace){
+      line(-u,v*mark(),-u,-v,-u*mark(),-v);
+      line(u*.73,-v,u,-v,u,v*(mark()-.2));
+    }else if(p.kind==='thermal'){
+      const a=u*.46;
+      ctx.beginPath();ctx.moveTo(-u,v*.78);ctx.lineTo(-u,-v+a);
+      ctx.arc(-u+a,-v+a,a,Math.PI,2*Math.PI);ctx.lineTo(-u+2*a,v*.54);ctx.stroke();
+      line(0,-v*.62,u,-v*.59,u,v*mark());
+    }else if(p.kind==='house'){
+      line(-u,v*(mark()+.1),-u,-v*.75,-u*.85,-v,u*.46,-v);
+      if(mark()>.25)line(u*.68,-v,u,-v,u,v*.81,u*.6,v);
+      if(roof){
+        ctx.fillStyle='#92411f99';ctx.beginPath();ctx.moveTo(-u,-v);
+        ctx.lineTo(4-u,-v);ctx.lineTo(3.82-u,4.3-v);ctx.lineTo(-u,4-v);ctx.fill();
+      }else line(-u*.3,-v,-u*.27,-v*.28);
+    }else if(p.kind==='arena'){
+      const bays=p.w>15?3:2;
+      line(-u,-v,u*.37,-v);
+      for(let j=0;j<=bays;j++){
+        const x=-u+2*u*j/bays;
+        line(x,-v,x,v*(mark()*1.2-.2));
+      }
+    }else{
+      line(-u,v*.08,-u,-v,-u*.28,-v);
+      line(u*.18,-v,u,-v,u,v*(mark()-.27));
+      for(let x=-u+.27;x<u+.5;x+=2.85)line(x,.04,x+.63,.04);
+    }
+    ctx.fillStyle='#61401a88';
+    for(let i=0;i<5;i++)ctx.fillRect(u*(mark()*2-1),v*(mark()+.18),.69,.54);
+    ctx.restore();
+  }
+  ctx.restore();
   const remains=[...d.plots,d.gateRooms];
   for(const plot of remains) for(const room of plot.shells) {
     const {x,z,w,h,d:depth,ry,roof}=room;
