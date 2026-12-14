@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { rng } from '../builder';
+import { inRiverBed } from '../benevento/river-footprint';
 import { fastTerrain, field } from '../displace';
 import { shared } from '../materials';
 import { noiseGLSL, atmosGLSL } from '../shaders';
@@ -65,8 +66,10 @@ export function verge(scene:T.Scene, terrain:T.DataTexture, x0:number,z0:number)
       const patch=.52+.24*Math.cos(i*.61+j*.28)+.24*Math.sin(j*.85-i*.32);
       for(let n=0;n<3 && count<offset.count;n++) {
         if(r()>.91*patch) continue;
-        const x=i+r(),z=j+r(),y=fastTerrain(x,z)+field(x,0,z,'ground',v).y;
-        offset.setXYZW(count++,x,y-.046,z,(.11+r()*.26)*(.4+.8*patch));
+        const x=i+r(),z=j+r(),height=(.11+r()*.26)*(.4+.8*patch);
+        if(inRiverBed(x,z)) continue;
+        const y=fastTerrain(x,z)+field(x,0,z,'ground',v).y;
+        offset.setXYZW(count++,x,y-.046,z,height);
       }
     }
     g.instanceCount=count;

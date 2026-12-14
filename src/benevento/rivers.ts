@@ -2,8 +2,8 @@ import { eveningSky } from '../atmosphere';
 import * as THREE from 'three';
 import { shared } from '../materials';
 import { noiseGLSL, atmosGLSL } from '../shaders';
-import { RIVERS, DATUM } from './geo';
-import { fastTerrain } from '../displace';
+import { RIVERS } from './geo';
+import { ACROSS, riverRibbon } from './river-footprint';
 import type { Builder } from '../builder';
 
 // The Calore and the Sabato: ribbons of water following the surveyed courses
@@ -57,37 +57,7 @@ export function buildRivers(scene: THREE.Scene, collision?: Builder) {
   const mat = riverMaterial();
   for (const r of RIVERS) {
     const P = r.pts, n = P.length;
-    const pos: number[] = [], flow: number[] = [], edge: number[] = [], idx: number[] = [];
-    const ACROSS = 6;
-    for (let k = 0; k < n; k++) {
-      const a = P[Math.max(0, k - 1)], c = P[Math.min(n - 1, k + 1)];
-      let dx = c[0] - a[0], dz = c[1] - a[1];
-      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      const nx = -dz, nz = dx;
-      const y = r.level[k] - DATUM;
-      // A high river wets more of the floodplain. Extend *each* side into
-      // its own bank, with margin for the lower-detail ground triangles.
-      const shore = (sign:number) => {
-        let d = r.w / 2 + 2.5;
-        for (; d < 85; d++) {
-          const x=P[k][0]+nx*d*sign, z=P[k][1]+nz*d*sign;
-          if(fastTerrain(x,z)>y+.66) break;
-        }
-        return d+1.7;
-      };
-      const left=shore(-1), right=shore(1);
-      for (let i = 0; i <= ACROSS; i++) {
-        const t = i / ACROSS * 2 - 1;
-        const hw = t < 0 ? left : right;
-        pos.push(P[k][0] + nx * hw * t, y, P[k][1] + nz * hw * t);
-        flow.push(dx, dz);
-        edge.push(Math.abs(t));
-      }
-    }
-    for (let k = 0; k < n - 1; k++) for (let i = 0; i < ACROSS; i++) {
-      const a = k * (ACROSS + 1) + i, b = a + 1, c = a + ACROSS + 1, d = c + 1;
-      idx.push(a, b, c, b, d, c); // counter-clockwise seen from above (the other way round they faced down and were culled)
-    }
+    const { pos, flow, edge, idx } = riverRibbon(r);
     // The controller has no swimming state. Give both rivers a
     // submerged wading surface so the camera cannot pass underneath
     // the water and look up at the backs of the waves.

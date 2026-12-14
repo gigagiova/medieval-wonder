@@ -1,4 +1,5 @@
 import { rng } from '../builder';
+import { inRiverBed } from '../benevento/river-footprint';
 import type { ForestOpts } from '../forest';
 import type { TreeField, CoverPlant } from './field';
 
@@ -24,7 +25,10 @@ export function thickets(trees: TreeField, opts: Required<Pick<ForestOpts,'densi
     const density=wet*(.28+.86*wave);
     const place=(kind:number, u:number,v:number,s:number)=>{
       if(u<x0 || u>x1 || v<z0 || v>z1 || opts.inside(u,v)||opts.keepOut(u,v)) return;
-      out.push({kind,x:u,y:ground(u,v)-.04,z:v,s,yaw:r()*6.28,tint:.77+r()*.5,hue:r()});
+      // Test the final offset, retaining the patch's random sequence.
+      const yaw=r()*6.28, tint=.77+r()*.5, hue=r();
+      if(inRiverBed(u,v,.2)) return;
+      out.push({kind,x:u,y:ground(u,v)-.04,z:v,s,yaw,tint,hue});
     };
     for(let k=0;k<5;k++){
       const u=x+6*r()-3,v=z+6*r()-3;

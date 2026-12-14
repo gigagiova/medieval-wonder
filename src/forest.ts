@@ -2,8 +2,9 @@ import { thickets } from './vegetation/thickets';
 import * as THREE from 'three';
 import { Builder, rng } from './builder';
 import { field, fastTerrain } from './displace';
-import { placeProp, commitProps, propsLoaded, type PropId } from './props';
+import { placeProp, commitProps, propsLoaded, propSize, type PropId } from './props';
 import { riverAt } from './benevento/geo';
+import { inRiverBed } from './benevento/river-footprint';
 import { loadTreePack, treePack } from './vegetation/pack';
 import { addUnderstory } from './vegetation/understory';
 import { TreeField } from './vegetation/field';
@@ -60,6 +61,13 @@ const SPECIES: Record<string, Sp> = {
   poplar: { ids:['poplar'], ends:[3.5,7,14,29], far:120, scale:[.8,1.16], room:3.8, leafy:true, breadth:.62 },
   willow: { ids:['willow'], ends:[13,47], far:0, scale:[.75,1.32], room:2, leafy:false, breadth:1 },
 };
+
+// The pack measures the trunk at chest height. Across all mesh LODs the
+// roots spread up to 1.82 times that radius for oaks and 2.74 for poplars.
+// Keep at least the usual .65 m clearance for small stems and willow stools.
+function wetRoots(x: number, z: number, trunk: number, poplar = false) {
+  return inRiverBed(x, z, Math.max(.65, trunk * (poplar ? 3 : 2)));
+}
 
 export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THREE.Object3D {
   const opts = {
@@ -120,7 +128,14 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   const scan = (id: PropId, x: number, z: number, s: number, ry: number, sink: number) => {
     if(!propsLoaded(id))return false;
     const tilt:[number,number]=[R(-.08,.08),R(-.08,.08)];
-    return !opts.reserve?.(x,z,.12) && placeProp(null,id,x,sink*s,z,ry,s,{tilt})!==null;
+    // Cover the full scaled base of a stump or fallen trunk, including its lean.
+    let pad = .12;
+    if (id.startsWith('tree_stump') || id.startsWith('dead_tree_trunk')) {
+      const size = propSize(id);
+      pad = (Math.hypot(size.x, size.z) * .5 + size.y * .12) * s;
+    }
+    if (opts.reserve?.(x,z,.12) || inRiverBed(x,z,pad)) return false;
+    return placeProp(null,id,x,sink*s,z,ry,s,{tilt})!==null;
   };
 
   // Collision: a four-sided prism round the foot of each sizeable trunk.
@@ -167,7 +182,10 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     const season = sp.leafy && (name === 'poplar' || u<.71) ? 2 : 1;
     const yaw=R(0, Math.PI*2);
     const vine = ivy.get(k);
-    const blocked=opts.reserve?.(x,z,.65);
+    // Reject late, after choosing the species. Keep the same random draws
+    // and spacing reservations so dry trees elsewhere don't move.
+    const trunk = def.trunk * s * sp.breadth;
+    const blocked = opts.reserve?.(x,z,.65) || wetRoots(x,z,trunk,name === 'poplar');
     if(vine!==undefined && gr()<.65){
       const breadth=GR(.91,1.23), shade=GR(.23,.78);
       if(!blocked)trees.add(vine,x,y,z,s,yaw,breadth,0,shade);
@@ -176,7 +194,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     mark(x, z, room);
     if(blocked)return true;
     trees.add(k, x, y, z, s, yaw, breadth, season, shade);
-    prism(x, z, def.trunk * s * sp.breadth * 1.05);
+    prism(x, z, trunk * 1.05);
     if (name === 'large' || name === 'big' || name === 'poplar') treeSpots.push(new THREE.Vector2(x, z));
     return true;
   };
@@ -255,9 +273,12 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     const y = groundAt(t.x, t.z) - 0.12 - 0.04 * def.trunk * sc;
     const u = rand();
     // A few sheltered branches retain dry leaves.
-    trees.add(k, t.x, y, t.z, sc, R(0, Math.PI * 2), R(0.85, 1.08), u < .82 ? 2 : 1, R(0.2, 0.8));
+    const yaw = R(0, Math.PI * 2), tint = R(0.85, 1.08), hue = R(0.2, 0.8);
+    const trunk = def.trunk * sc * .84;
     mark(t.x, t.z, sp.room * sc);
-    prism(t.x, t.z, def.trunk * sc * .84 * 1.05);
+    if (wetRoots(t.x, t.z, trunk)) continue;
+    trees.add(k, t.x, y, t.z, sc, yaw, tint, u < .82 ? 2 : 1, hue);
+    prism(t.x, t.z, trunk * 1.05);
   }
 
   for(const {x,z} of opts.saplings ?? []){
