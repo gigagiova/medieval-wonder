@@ -4,6 +4,7 @@ import { model, type ObjectId } from './objects';
 
 function subject(id:string,key:string,line:number):ObjectId|undefined{
   if(id==='xli'&&key!=='cold')return 'relics';
+  if(id==='theatre'&&key==='mill')return 'key';
   if(id==='gold'&&key==='start'&&(line===1||line===2))return 'coin';
   if(id==='book'&&key==='start'&&line===2)return 'plan';
   if(id==='viper'&&key==='start'&&line===2)return 'chalice';
@@ -104,7 +105,7 @@ export function showcase(root:HTMLElement){
       pivot.rotation.set(tilt,-.22,-.045,'YXZ');
       const names={
         relics:t('Silver reliquary','Reliquiario d’argento'),
-        coin:t('Gold coin','Moneta d’oro'),chalice:t('Chalice','Calice'),comb:t('Boxwood comb','Pettine di bosso'),
+        key:t('Mill key','Chiave del frantoio'),coin:t('Gold coin','Moneta d’oro'),chalice:t('Chalice','Calice'),comb:t('Boxwood comb','Pettine di bosso'),
         lead:t('Lead tablet','Lamina di piombo'),plan:t('Plan','Pianta'),dove:t('Wooden dove','Colomba di legno')
       };
       const action=document.pointerLockElement?t('Arrow keys to turn','Ruota con le frecce'):t('Drag to turn','Trascina per ruotare');

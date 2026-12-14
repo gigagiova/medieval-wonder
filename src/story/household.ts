@@ -51,7 +51,7 @@ export class Household {
       yaw:Math.atan2(at.x-ahead.x,at.z-ahead.z)};
   }
   private height(x:number,z:number){
-    const y=this.neighbours.length?fastTerrain(x,z):this.mark.y-1.65;
+    const y=this.neighbours.length||this.q.id==='theatre'?fastTerrain(x,z):this.mark.y-1.65;
     return this.stage.floorAt(x,z,y);
   }
   direct(aside?:{index:number;text:string}){

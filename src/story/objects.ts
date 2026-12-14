@@ -2,7 +2,7 @@ import * as T from 'three';
 import { reliquary } from './reliquary';
 import { cupProfile } from './props';
 
-export type ObjectId='relics'|'coin'|'lead'|'comb'|'chalice'|'plan'|'dove';
+export type ObjectId='relics'|'key'|'coin'|'lead'|'comb'|'chalice'|'plan'|'dove';
 const {sin,cos,PI}=Math;
 type Paint=CanvasRenderingContext2D;
 function canvas(n:number){
@@ -207,6 +207,22 @@ function wood(dove:boolean){
 export function model(id:ObjectId){
   switch(id){
     case 'relics':return reliquary();
+    case 'key':{
+      const key=new T.Group();
+      const iron=new T.MeshStandardMaterial({color:0x796351,metalness:.64,roughness:.69});
+      const add=(g:T.BufferGeometry,x:number,y:number)=>{
+        const part=new T.Mesh(g,iron);
+        part.position.set(x,y,0);
+        key.add(part);
+      };
+      add(new T.TorusGeometry(.24,.058,9,35),0,.67);
+      add(new T.CylinderGeometry(.069,.082,1.25,10),0,-.16);
+      for(const y of [.38,.31,-.51])add(new T.CylinderGeometry(.099,.099,.044,12),0,y);
+      add(new T.BoxGeometry(.34,.09,.12),.18,-.63);
+      for(const x of [.17,.31])add(new T.BoxGeometry(.085,.19,.12),x,-.76);
+      key.rotation.z=-.67;
+      return key;
+    }
     case 'coin':return flan();
     case 'lead':case 'plan':return leaf(id==='lead');
     case 'dove':case 'comb':return wood(id==='dove');

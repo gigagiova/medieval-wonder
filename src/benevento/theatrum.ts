@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
-import { arcadeGeo, ruin, column, fallenDrum, gable } from '../shapes';
-import { Acc, Frame, box as beam, reseedKit } from '../arch/kit';
-import { torch, brazier } from '../lights';
+import { arcadeGeo, ruin, column, fallenDrum } from '../shapes';
+import { Acc, Frame, box as beam, reseedKit, withStream } from '../arch/kit';
+import { furnish } from './theatre-fittings';
+import { arcadeBays, lucia, theatreHomes } from './theatre-homes';
+import { torch, brazier, hangingLamp } from '../lights';
 import { placeProp, type PropId } from '../props';
 import { markReadable } from './readables';
 
 // Hadrian's theatre of Benevento as it stood c. 700: outside the Lombard
 // circuit, the orchestra silted up, the lowest rows under the earth, the top
 // rows robbed for lime, two sectors of the cavea slumped where the vaults
-// under them gave way; families living in the arches of the outer arcade
-// and in huts on the seats.
+// under them gave way; families living in the vaulted rooms under the seats.
 //
 // Frame: the orchestra's centre at the origin, the cavea on +x (angles
 // −π/2…π/2 from +x towards +z), the stage wall along x ≈ −10.
@@ -89,6 +90,58 @@ function rampY(rows: Row[], r: number) {
     if (r <= m2) return rows[k].y + (rows[k + 1].y - rows[k].y) * (r - m0) / (m2 - m0);
   }
   return rows[rows.length - 1].y;
+}
+
+// Keep the Roman vault and radial walls as the house itself. Beyond the
+// entrance bay, a second arch leads under the seats to a lamplit bed.
+function household(b:Builder, acc:Acc, room:typeof lucia) {
+  const {bay,angle:a,front,back}=room;
+  const frame=(r:number)=>Frame.facade(r*Math.cos(a),r*Math.sin(a),-Math.sin(a),Math.cos(a),Math.cos(a),Math.sin(a));
+  const door=frame(front), inner=frame(39), bed=frame(back);
+  const ry=Math.PI/2-a, side=bay===10?-1:1;
+  const wall=(u:number,w:number,width:number,height:number,depth:number)=>{
+    const p=bed.p(u,0,w);
+    b.box('rubble',width,height+.3,depth,p.x,-.3,p.z,ry);
+  };
+  archBay(b,acc,door,'rubble',4.72,.46,-.3,6.68,room===lucia?1.84:1.48,2.02,false,true);
+  // Planked door folded against the inside cheek, a horn light and sill.
+  beam(acc,'wood',door,0,3.04,.24,1.63,.105,.153,.022);
+  beam(acc,'wood',door,0,3.87,.26,.57,.64,.091,.017);
+  beam(acc,'window',door,0,3.85,.353,.46,.52,.028);
+  for(const u of [-.31,0,.31])beam(acc,'wood',door,u,3.85,.4,.031,.56,.034);
+  beam(acc,'wood',door,0,3.27,.33,.64,.057,.23,.015);
+  const leaf=side*(room===lucia ? .98 : .81);
+  for(let k=0;k<6;k++)beam(acc,'wood',door,leaf,1.05,-.33-k*.19,.054,1.07,.092,.01);
+  for(const y of [.47,1.65])beam(acc,'wood',door,leaf-.065*side,y,-.8,.033,.054,.56);
+  const foot=door.p(-side*1.31,0,.63);
+  placeProp(null,bay===14?'wicker_basket_02':'ceramic_pot',foot.x,-.035,foot.z,ry,.97);
+  if(room===lucia){
+    const lamp=door.p(1.34,2.26,.27);
+    hangingLamp(b,lamp.x,lamp.y,lamp.z);
+  }
+  // Close the cut through the retaining ring with a brick arch whose
+  // jambs meet the old masonry on both sides of the passage.
+  archBay(b,acc,inner,'brick',3.92,2.16,-.3,4.68,2.08,2.36,false,true);
+  for(const s of [-1,1])wall(s*1.73,2.14,.46,4.68,4.76);
+  wall(0,0,3.92,6.45,.48);
+  vault(acc,inner,1.91);
+
+  // A work shelf in the outer room, with a basket below it.
+  beam(acc,'wood',inner,-side*1.84,.92,2.55,.29,.069,1.05,.014);
+  for(const z of [1.68,3.39])beam(acc,'wood',inner,-side*1.76,.43,z,.073,.5,.09);
+  const bowl=inner.p(-side*1.75,1,2.5);
+  placeProp(null,'wooden_bowl_01',bowl.x,bowl.y,bowl.z,ry,.9);
+  const basket=inner.p(-side*1.46,0,1.92);
+  placeProp(null,'wicker_basket_02',basket.x,-.04,basket.z,ry,.9);
+
+  // Build furnishings only when baking visible surfaces. The street and
+  // the sleeping bay keep their existing collision and navigation meshes.
+  if(b.mode!=='collide' && !b.bakedCells)withStream(4600+bay,()=>furnish(acc,bed,door,inner,bay));
+  beam(acc,'wood',bed,0,2.91,2.16,1.57,.09,.11,.017);
+  const lamp=bed.p(-side*1.07,2.16,2.16);
+  hangingLamp(b,lamp.x,lamp.y,lamp.z,true);
+  const jar=bed.p(side*1.09,0,1.86);
+  placeProp(null,'ceramic_pot',jar.x,-.026,jar.z,ry,.84);
 }
 
 export function theatrum(b: Builder) {
@@ -247,8 +300,12 @@ export function theatrum(b: Builder) {
   for (let i = 1; i <= AS * 2; i++) {
     const next = crest(i);
     const inside = P(RC,A0+Math.PI*(i-.5)/(AS*2),TOP-.65);
+    // Lift only the bottom of the two ring faces at each occupied bay.
+    // The inner arch spans the cut. The coping and every seat stay intact.
+    const passage=theatreHomes.some(h=>Math.abs(A0+Math.PI*(i-.5)/(AS*2)-h.angle)<.032);
+    const cut=(v:THREE.Vector3)=>passage && v.y<0 ? v.clone().setY(4.1) : v;
     for (let j=1; j<section.length; j++)
-      acc.quad('rubble', section[j-1], section[j], next[j], next[j-1], inside);
+      acc.quad('rubble', cut(section[j-1]), cut(section[j]), cut(next[j]), cut(next[j-1]), inside);
     section = next;
   }
 
@@ -306,7 +363,7 @@ export function theatrum(b: Builder) {
   }
 
   // ---- the outer arcade: two orders of 25 arches, houses walled into them
-  const NB = 25;
+  const NB = arcadeBays;
   const fabric = new Acc();
   for (let i = 0; i < NB; i++) {
     const a0 = A0 + (i / NB) * Math.PI, a1 = A0 + ((i + 1) / NB) * Math.PI, am = (a0 + a1) / 2;
@@ -315,7 +372,8 @@ export function theatrum(b: Builder) {
     const slumped = SLUMPS.some((s) => am > s.a0 - 0.05 && am < s.a1 + 0.05);
     const infill = rand() < 0.55;
     const frame = Frame.facade(x, z, -Math.sin(am), Math.cos(am), Math.cos(am), Math.sin(am));
-    archBay(b, fabric, frame, 'block', bay, 1.4, -.3, 7.9, 3.4, 4.3, true);
+    const homeBay = theatreHomes.find(h=>h.bay===i);
+    archBay(b, fabric, frame, 'block', bay, 1.4, -.3, 7.9, 3.4, 4.3, true, !!homeBay);
     // Run-off leaves the open thresholds clear but banks against each pier.
     for (const side of [-1, 1]) {
       const toe = (k: number) => {
@@ -333,7 +391,11 @@ export function theatrum(b: Builder) {
         bank = next;
       }
     }
-    if (infill) {
+    if (homeBay) {
+      // Preserve the random choices for the other bays and the stage.
+      if (infill) { rand(); rand(); }
+      household(b,fabric,homeBay);
+    } else if (infill) {
       // Earlier doors crossed a walkable opening. A plank leaf now folds
       // against the jamb. The household occupies the recess of the old arch.
       const shutter = rand() < .5, lit = rand() < .35;
@@ -383,20 +445,6 @@ export function theatrum(b: Builder) {
   fabric.flush(b);
   for (let k = 0; k < 6; k++) column(b, -6.0 + R(-0.2, 0.2), 1.0, (k - 2.5) * 9.4 + R(-.2, .2), R(5, 7), 0.32, rand() < 0.5 ? R(0.3, 0.7) : 0);
   for (let k = 0; k < 5; k++) fallenDrum(b, R(-1.8, 3), R(-20, 20), 0.35, R(1, 2.2), R(0, 3));
-
-  // ---- huts on the upper seats: the poor live here, outside the walls
-  for (let k = 0; k < 8; k++) {
-    const a = R(-1.3, 1.3);
-    if (SLUMPS.some((s) => a > s.a0 - 0.1 && a < s.a1 + 0.1) || stairAngles(1).some((s) => Math.abs(s - a) < 0.09)) continue;
-    const ri = 14 + Math.floor(R(0, 9));
-    const rw = rows[ri];
-    const r = rw.r + 1.6, y = rw.y;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const w = R(2.8, 3.6), d = R(2.4, 3.0), ry = -a + R(-0.15, 0.15);
-    b.box(rand() < 0.5 ? 'rubble' : 'wood', w, 2.3, d, x, y - 0.4, z, ry);
-    gable(b, w, d, 0.8, x, y + 1.9, z, ry, 'wood', 0.35);
-    if (rand() < 0.5) b.lamp('window', v3(x, y + 1.2, z));
-  }
 
   // ---- weeds in the joints, scrub on the robbed top rows
   {
@@ -454,21 +502,27 @@ function seatBlock(acc: Acc, m: MatName, c: THREE.Vector3[], back: boolean) {
  * turns into the reveal, with no long triangles fanning across the facade.
  * Outer piers are wedges so their ends meet on a radius of the cavea. */
 function archBay(b: Builder, acc: Acc, f: Frame, m: MatName, width: number, depth: number,
-  base: number, top: number, opening: number, spring: number, radial = false) {
+  base: number, top: number, opening: number, spring: number, radial = false, worn = false) {
   if (b.mode !== 'render') {
     const proxy = arcadeGeo(width, top - base, depth, 1, opening, spring - base);
     proxy.rotateY(Math.atan2(f.z.x, f.z.z)).translate(f.o.x, base, f.o.z);
     b.collideShape(proxy, m);
   }
   if (b.mode === 'collide') return;
-  const r = opening / 2, d = depth / 2, lip = Math.min(.09, r * .12);
+  const r = opening / 2, d = depth / 2, lip = worn ? .158 : Math.min(.09, r * .12);
   const edge = (z: number) => radial ? (THEATRE.RO + z) * Math.tan(Math.asin(width / (2 * THEATRE.RO))) + .02 : width / 2;
   const profile = (side: number, z: number) => {
     const pts: THREE.Vector3[] = [];
     const a = Math.PI * .5, outer = edge(z), face = Math.abs(z) === d;
-    const u = face ? r + lip : r;
-    const n = Math.ceil((spring - base) / 1.5);
-    for (let k = 0; k <= n; k++) pts.push(f.p(side * u, base + (spring - base) * k / n, z));
+    // Roll the jamb into the face over a quarter circle, broadening near
+    // the ground where mortar has accumulated against the foot of the wall.
+    const inset = Math.max(0,Math.abs(z)-d+lip);
+    const u = face ? r+lip : worn ? r+lip-Math.sqrt(lip*lip-inset*inset) : r;
+    const n = worn ? 6 : Math.ceil((spring - base) / 1.5);
+    for (let k = 0; k <= n; k++) {
+      const spread = worn ? .023*Math.sin(2.4*k+side+f.o.z)+.055*Math.min(k-2,0) : 0;
+      pts.push(f.p(side*(u+spread), base+(spring-base)*k/n,z));
+    }
     for (let k = 1; k <= 9; k++) pts.push(f.p(side * u * Math.cos(a*k/9), spring + u * Math.sin(a*k/9), z));
     const outside = pts.map((_, k) => k <= n
       ? f.p(side * outer, base + (spring - base) * k / n, z)
@@ -480,7 +534,9 @@ function archBay(b: Builder, acc: Acc, f: Frame, m: MatName, width: number, dept
   };
   for (const side of [-1, 1]) {
     const ctr = f.p(side * (width/2 + r)/2, spring, 0);
-    const rings = [-d, -d + lip, d - lip, d].map(z => profile(side, z));
+    const edgeZ = d - lip;
+    const rollZ = edgeZ + lip*Math.SQRT1_2;
+    const rings = (worn ? [-d,-rollZ,-edgeZ,edgeZ,rollZ,d] : [-d,-edgeZ,edgeZ,d]).map(z => profile(side,z));
     for (let i = 0; i < rings.length; i++) {
       const { pts, outside } = rings[i];
       for (let j = 1; j < pts.length; j++) {

@@ -1,3 +1,4 @@
+import { theatreFootprints } from '../src/benevento/theatre-homes';
 import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import {fringeInk} from '../src/benevento/fringe-plan';
 import { cellarulo, atCellarulo, ruins, ruinInk, pottersWay, shelterInk } from '../src/benevento/cellarulo-plan';
@@ -88,6 +89,12 @@ for (const [i, pts] of westFrontages.entries()) {
   add({ type: active ? 'track' : 'gap', id: 'west-' + i, title: active ? 'Western lane' : 'Abandoned frontage', pts });
 }
 for (const [i, pts] of d.houses.entries()) {
+  const home = theatreFootprints.indexOf(pts);
+  if (home >= 0) {
+    add({ type: 'house', id: 'theatre-home-' + home, pts,
+      title: home === 0 ? 'Lucia’s house' : 'Theatre household', visit: 'Theatrum' });
+    continue;
+  }
   const l = lay.lots[i],
     place = l?.explore && d.explorables.find((e) => e.id === l.explore!.id);
   const farm = FARMS.find((f) => Math.hypot(pts[0][0] - f.x, pts[0][1] - f.z) < 6);
@@ -99,7 +106,7 @@ for (const [i, pts] of d.houses.entries()) {
       ? 'Town house'
       : range === 0
         ? 'Orchard keep'
-        : i >= d.houses.length - 4
+        : i >= d.houses.length - theatreFootprints.length - 4
           ? 'San Modesto range'
           : 'Monastery range');
   add({

@@ -48,6 +48,7 @@ import { compiled, type preloadWorld, type Streets } from './world-pack';
 import { FabricStream } from './benevento/stream';
 import { planPlot, plotSolids, PLANNED, ranges } from './benevento/plotfill';
 import * as M from './benevento/monuments';
+import { theatreFootprints } from './benevento/theatre-homes';
 import { theatreView } from './benevento/theatrum';
 import { ponsOnuphrii } from './benevento/onuphrii';
 import { ponsLeprosus, PONS } from './benevento/pons';
@@ -457,7 +458,8 @@ export function getMapData() {
       monasteryPlan().map(plot=>plot.map(([x,z])=>sw(S.sanctusPetrus,x,z))),
       // Ink the church and ranges around the open cloister garden.
       [[-5,-3.8,13,6.05],[-5,6.05,-2.25,15.75],[10.5,6.05,17,15.75],[-5,15.75,17,22]]
-        .map(([u,v,U,V])=>[[u,v],[U,v],[U,V],[u,V]].map(([a,b])=>sw(S.sanctusModestus,...modestoPoint(a,b))))
+        .map(([u,v,U,V])=>[[u,v],[U,v],[U,V],[u,V]].map(([a,b])=>sw(S.sanctusModestus,...modestoPoint(a,b)))),
+      theatreFootprints,
     ),
     landmarks,
     /** Quarters of the town and its surroundings, for placing people (see sites.ts DISTRICTS). */

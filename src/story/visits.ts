@@ -3,7 +3,9 @@ import type { Teleport } from '../world';
 import { t } from './copy';
 import { encounters, read, returnLine, type Encounter } from './encounters';
 import { approach, meeting } from './marks';
-import { audible, score, silenceScene } from './sound';
+import { Vector3 } from 'three';
+import { byDoor, inTheatre } from '../benevento/theatre-homes';
+import { audience, prepareAudience, score, silenceScene } from './sound';
 import type { Stage } from './stage';
 
 import { Household, type Progress } from './household';
@@ -63,10 +65,12 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
   const blocked=()=>hud.inert || document.hidden || !map.hidden || !!document.querySelector('#speech.open');
   let active:Encounter|undefined, tracked:Encounter|undefined;
   let resident=0;
-  let busy=false, available=false, ready=false, lost=0, elapsed=0, aside=false;
+  let busy=false, available=false, ready=false, lost=0, aside=false;
+  let listening:ReturnType<typeof audience>|undefined;
   let preparing:Promise<void>|undefined;
   const ensure=()=>preparing??=prepare().then(()=>{available=true});
   function pause(){
+    listening=undefined;
     if(!root.hidden) silenceScene();
     if(active)location(active).stage.engaged=false;
     exhibit.hide();
@@ -106,8 +110,8 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       caption.classList.remove('narrated');
       answers.replaceChildren();
       button(t('Go on','Prosegui'),()=>{
-        if(!done)tracked=q;
-        else if(tracked===q)tracked=undefined;
+        if(!done && q.id!=='theatre')tracked=q;
+        else if(done && tracked===q)tracked=undefined;
         pause();
       },true);
       trail.hidden=true;root.hidden=false;
@@ -121,7 +125,8 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     const s=scene(q), l=s.lines[p.line], a=l.actor===undefined?undefined:s.cast[l.actor];
     silenceScene();
     sound();
-    elapsed=lost=0;
+    lost=0;
+    if(q.id==='theatre'&&!l.sound)prepareAudience();
     stage.engaged=true;
     stage.listen();
     root.hidden=false;
@@ -132,13 +137,23 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     caption.classList.toggle('narrated',!a);
     answers.replaceChildren();
     exhibit.show(q.id,p.scene,p.line);
-    if(l.sound)score('visit',p.line,stage.speaker,l.sound);
     if(l.sound==='audience'){
       actor.textContent='';
-      caption.textContent=audible()?'':audienceDescription();
+      caption.textContent=t('Listen…','Ascolta…');
+      const [x,z]=inTheatre(...byDoor(34,-1.5));
+      listening=audience(new Vector3(x,0,z));
+    }else{
+      if(l.sound)score('visit',p.line,stage.speaker,l.sound);
+      choices(q);
     }
+    words.scrollTop=0;
+    words.classList.toggle('scroll',words.scrollHeight>words.clientHeight);
+  }
+  function choices(q:Encounter){
+    const p=progress(q), s=scene(q), house=location(q);
     if(p.line+1<s.lines.length){
-      button(t('Continue','Continua')+'  ›',()=>{p.line++;show(q)},true);
+      const label=s.lines[p.line+1].sound==='audience'?t('Listen','Ascolta'):t('Continue','Continua');
+      button(label+'  ›',()=>{p.line++;show(q)},true);
     }else if(s.replies?.length){
       for(const r of s.replies)button(read(r.label),()=>{
         const old=house.route;
@@ -154,11 +169,31 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       button(t('Stay here','Resta qui'),()=>finish(q,false));
       button(t('Open map','Apri la mappa'),()=>finish(q,true));
     }
-    words.scrollTop=0;
-    words.classList.toggle('scroll',words.scrollHeight>words.clientHeight);
   }
-  const audienceDescription=()=>t('A cough. The murmur of an audience settling into the empty tiers. Silence.',
-    'Un colpo di tosse. Il brusio di una folla che prende posto sulle gradinate vuote. Poi più nulla.');
+  // The answers only exist after the source finishes, so a second tap
+  // cannot silently advance over the sound. Failed audio stays readable.
+  function hear(q:Encounter){
+    if(!listening)return;
+    const state=listening();
+    if(state==='loading')return;
+    if(state==='ended'||state==='unavailable'){
+      listening=undefined;
+      if(state==='ended' && progress(q).line+1<scene(q).lines.length){
+        progress(q).line++;
+        show(q);
+        return;
+      }
+      caption.textContent=state==='ended'?t('Silence.','Silenzio.'):
+        t('A cough. A crowd settles into the empty tiers. Then silence.',
+          'Un colpo di tosse. Una folla prende posto sulle gradinate vuote. Poi silenzio.');
+      choices(q);
+      return;
+    }
+    const text=state==='cough'?t('A cough.','Un colpo di tosse.'):
+      state==='crowd'?t('A murmur rises from the empty seats.','Un brusio sale dalle gradinate vuote.'):
+      t('Silence.','Silenzio.');
+    if(caption.textContent!==text)caption.textContent=text;
+  }
   async function go(){
     if(!active||busy)return;
     busy=true;pause();
@@ -185,16 +220,11 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     if(!available){void ensure();return}
     if(!root.hidden&&active){
       const house=location(active), stage=house.stage;
-      const range=aside||status(active)==='done'?house.range(player,resident):stage.proximity(player);
+      const range=aside||status(active)==='done'||active.id==='theatre'?house.range(player,resident):stage.proximity(player);
       lost=range<7&&stage.inSight(player)?0:lost+Math.min(dt,.25);
       if(range>6.3||lost>1.1)pause();
       else {
-        const p=progress(active);
-        if(!aside&&scene(active).lines[p.line].sound==='audience'){
-          elapsed+=dt;
-          if(elapsed>4.6&&!caption.textContent)caption.textContent=audienceDescription();
-          if(elapsed>9)answers.querySelector<HTMLButtonElement>('.further')?.click();
-        }
+        hear(active);
         return;
       }
     }
@@ -204,15 +234,19 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     for(const q of encounters){
       const house=location(q),stage=house.stage;
       if(!stage.occupied || stage.performingRite&&player.pos.z>stage.anchor.z+3.2)continue;
-      const enRoute=house.walking;
-      if(enRoute && tracked===q)continue;
+      const enRoute=house.walking, theatre=q.id==='theatre';
+      if(enRoute && tracked===q && !theatre)continue;
       for(let i=0;i<house.episode.cast.length;i++){
-        const guest=house.neighbours.some(g=>g.index===i) && (!house.route || progress(q)?.scene==='mare' || enRoute);
-        if(enRoute && i!==house.guide && !guest)continue;
+        const guest=house.neighbours.some(g=>g.index===i) && (theatre || !house.route || progress(q)?.scene==='mare' || enRoute);
+        if(enRoute && !guest && (tracked===q || i!==house.guide))continue;
         const d=house.range(player,i);
-        if(d>=4.8)continue;
+        // Stay close inside the arcade so adjacent households do not
+        // take over Lucia’s interaction from across the lane.
+        const close=theatre && (guest || (house.route && !enRoute));
+        if(d>=(close?2.35:4.8))continue;
         const pos=stage.at(i);
         const alignment=((player.pos.x-pos.x)*Math.sin(player.yaw)+(player.pos.z-pos.z)*Math.cos(player.yaw))/Math.max(.1,d);
+        if(theatre && guest && alignment<.7)continue;
         const priority=d-3*alignment;
         if(priority>=nearest)continue;
         nearest=priority;resident=i;active=q;ready=true;aside=guest;

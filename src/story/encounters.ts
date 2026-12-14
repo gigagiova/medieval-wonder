@@ -24,7 +24,8 @@ const at = (place:string,...cast:Person[]) => (lines: Beat[], ...replies: NonNul
   ({place,cast,lines,replies});
 
 const field = at('Coemeterium Langobardorum', person('mother','f','Gundelinda','Gundelinda'));
-const seats = at('Theatrum', person('spinner','s','Lucia'));
+const seats = at('Theatrum', person('spinner','s','Lucia'),
+  person('luca','m','Luca','Luke'), person('tanner','b','Fausto','Faustus'), person('hideworker','f','Marta','Martha'));
 const wedding = at('Synagoga', person('bride','s','Sara','Sarah'),person('natan','b','Natan','Nathan'),person('wido','m','Lo sposo','The groom'));
 const sickroom = at('Medicus', person('physician','d','Cosma','Cosmas'),person('kinswoman','f','Elena','Helena'));
 const bridge = at('Pons Leprosus', person('leper','m','Orso','Ursus'));
@@ -115,10 +116,10 @@ export const encounters: Encounter[] = [
       start:seats([
         n('Lucia e il piccolo dormivano sotto le gradinate del teatro. Nell’atto d’affitto era compresa una scala. Dove portasse non lo sapeva nessuno.',
           'Lucia and her little boy slept under the seats of the old theatre. The lease gave the tenants the use of a stair. No one could tell me where it ended.'),
-        v(0,'Li senti, lassù?','Can you hear them up there?','Audis eos?'),
-      ],reply('listen','Chi?','Who?')),
+        v(0,'Vieni. Da casa mia si sente meglio.','Come with me. You can hear it better from my house.','Veni mecum. Domi melius audies.'),
+      ],reply('listen','Ti seguo.','Lead the way.')),
       listen:seats([
-        v(0,'Aspetta.','Wait.','Exspecta.'),
+        v(0,'Li senti?','Can you hear them?','Audis eos?'),
         n('','', 'audience'),
         v(0,'Da Pasqua, tutte le sere. Senti la gente che si siede, poi vai su a vedere e non c’è anima viva.','Every evening since Easter I’ve heard a crowd take their seats. Go up there and there’s nobody.','Omni vespere. A Pascha.'),
       ],reply('more','E quando fanno silenzio?','What happens when the crowd goes quiet?'),reply('again','Fammi sentire un’altra volta.','Let me listen again.')),
@@ -492,7 +493,21 @@ export function returnLine(id:string,scene:string,index:number){
       :t('Tell my daughter she can bring the children if she likes.','Di’ a mia figlia che se vuole può portare anche i bambini.');
     case 'doves':return scene==='wait'?t('I’ll wait here a little longer. You put the pole under cover, didn’t you?','Aspetto ancora un po’ qui. Il palo è al riparo, vero?')
       :t('Leave the dove just as she is. She’s facing home now.','La colomba lasciala così. Adesso guarda verso casa.');
-    case 'theatre':return t('Speak softly. The little one’s asleep.','Parla piano. Il piccolo dorme.');
+    case 'theatre':{
+      const mill=scene==='mill';
+      if(index===1)return mill
+        ?t('Can I take my stone to the mill?','Posso portare il mio sasso al frantoio?')
+        :t('Sit here. If you put your ear to the wall you can hear them better.','Siediti qui. Se metti l’orecchio contro il muro li senti meglio.');
+      if(index===2)return mill
+        ?t('I’ll see to the hides. Tell Lucia she can sleep in.','Alle pelli ci penso io. Di’ a Lucia che domani può alzarsi tardi.')
+        :t('If you’re staying, mind the low beam by the bed.','Se resti, occhio alla trave bassa vicino al letto.');
+      if(index===3)return mill
+        ?t('I’ve left a lamp by the door for their walk to the mill.','Ho lasciato una lucerna alla porta per il viaggio al frantoio.')
+        :t('I’ll leave my door open tonight. Call if you need me.','Stanotte lascio la porta aperta. Chiamami se hai bisogno.');
+      return mill
+        ?t('I’ve packed his blanket. We’ll take the key back in the morning.','Ho preso la sua coperta. Ti riportiamo la chiave domattina.')
+        :t('Speak softly. He’s almost asleep.','Parla piano. Sta per addormentarsi.');
+    }
     case 'theodora':return index?t('Theodora’s asleep. Come back in the morning.','Teodora dorme. Torna domattina.')
       :t('I’ll sit with Theodora till dawn.','Veglio io su Teodora fino all’alba.');
     case 'gold':return index?t('I’ll weigh the next coin for you.','La prossima moneta te la peso io.')
