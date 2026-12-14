@@ -6,7 +6,7 @@ import { laneCosts } from './navigation';
 import * as THREE from 'three';
 import { castSpeaker } from './tales';
 import { stories } from './stories';
-import { makePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
+import { preparePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
 import * as Props from './props';
 import { makeApron, makeBuckle, makeFibula, makeScrip, makeWorkProp, type WorkProp } from './population-props';
 import type { BeltStyle } from '../npc2/kit';
@@ -357,7 +357,12 @@ function equipExtras(list: Extra[], h: EquipHooks) {
 }
 
 /** Make one person of a group (seeded: the same seed, the same person). */
-export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { name?: string; lines?: typeof PEOPLE_LINES[GroupId]; outfit?: number; ansprand?: boolean; stationKey?: string } = {}) {
+type GroupOptions = { name?: string; lines?: typeof PEOPLE_LINES[GroupId]; outfit?: number; ansprand?: boolean; stationKey?: string };
+export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: GroupOptions = {}) {
+  return planGroup(scene, id, seed, o, false).create();
+}
+
+function planGroup(scene: THREE.Scene, id: GroupId, seed: number, o: GroupOptions, background = true) {
   const g = G[id];
   const r = mulberry(seed);
   // Tailoring a new outfit/body pairing takes a few tenths of a second (on first use, src/npc.ts):
@@ -414,11 +419,18 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   }
   // Children never get the older scanned face; the old may.
   const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
-  const p = makePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face });
-  p.group.userData.station = o.stationKey;
-  p.group.userData.lineRole = story ? o.stationKey : id;
-  castSpeaker(p, id, o.stationKey);
-  return { person: p, speed: g.speed ?? (role === 'soldier' ? 1.3 : 1.15) };
+  const order = preparePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face }, background);
+  return {
+    get ready() { return order.ready; },
+    cancel: order.cancel,
+    create() {
+      const p = order.create();
+      p.group.userData.station = o.stationKey;
+      p.group.userData.lineRole = story ? o.stationKey : id;
+      castSpeaker(p, id, o.stationKey);
+      return { person: p, speed: g.speed ?? (role === 'soldier' ? 1.3 : 1.15) };
+    },
+  };
 }
 const mulberry = (a: number) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -591,7 +603,10 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
   const cost = laneCosts(data.raster,data.codes.street);
   let cool = 0, t = 0, walkSeed = 1;
   let centres: { st: Station; c: ReturnType<typeof where>; d: number }[] = [];
-  const queue: (() => void)[] = [];
+  type Order = ReturnType<typeof planGroup>;
+  type Job = { station: string; prepare: () => Order; add: (order: Order) => void; order?: Order };
+  const queue: Job[] = [];
+  let pendingWalker: { order: Order; point: typeof samples[number] } | undefined;
 
   const inPoly = (x: number, z: number, poly: [number, number][]) => {
     let c = false;
@@ -692,15 +707,14 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
   };
   const count = () => walkers.length + [...live.values()].reduce((n, l) => n + l.people.length, 0);
 
-  function openStation(st: Station) {
+  function openStation(st: Station, distance: number) {
     const spots = layout(st);
     const l: Live = { st, people: [], props: [] };
     live.set(st.id, l);
     if (!spots.length) return;
-    const jobs = spots.map((s, i) => () => {
-      if (live.get(st.id) !== l || l.people.length > i) return;
-      const id = st.who[i];
-      const { person, speed } = timed(() => makeOfGroup(scene, id, stationSeed(st.id, i), {
+    const jobs: Job[] = spots.map((s, i) => ({
+      station: st.id,
+      prepare: () => planGroup(scene, st.who[i], stationSeed(st.id, i), {
         // Natan lives by the synagogue and Menas trades at the Forum.
         // Keep the other groups populated without creating their doubles.
         stationKey: (st.id==='forumTalk'&&i===0 || st.id==='aureaPilgrims'&&i===2)
@@ -708,25 +722,35 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
         name: st.names?.[i],
         ansprand: st.id === 'aureaGuard' && i === 1,
         outfit: st.floor !== undefined ? 0 : undefined,
-      }));
-      if (st.floor !== undefined) person.line = 0;
-      T.add({ person, kind: s.kind, at: new THREE.Vector3(s.x, 0, s.z), yaw: s.yaw, floor: st.floor, pose: s.pose, speed, groupIndex: s.gi });
-      l.people.push(person);
-      if (s.prop && st.prop) {
-        const pr = makeWorkProp(st.prop, hash(st.id));
-        pr.position.set(s.prop.x, T.ground(s.prop.x, s.prop.z), s.prop.z);
-        pr.rotation.y = s.prop.yaw;
-        scene.add(pr);
-        l.props.push(pr);
-        blocks.set(pr,new THREE.Box3().setFromObject(pr).expandByScalar(.35));
-      }
-    });
+      }, st.floor === undefined || distance > 12),
+      add(order: Order) {
+        const { person, speed } = timed(order.create);
+        if (st.floor !== undefined) person.line = 0;
+        T.add({ person, kind: s.kind, at: new THREE.Vector3(s.x, 0, s.z), yaw: s.yaw, floor: st.floor, pose: s.pose, speed, groupIndex: s.gi });
+        l.people.push(person);
+        if (s.prop && st.prop) {
+          const pr = makeWorkProp(st.prop, hash(st.id));
+          pr.position.set(s.prop.x, T.ground(s.prop.x, s.prop.z), s.prop.z);
+          pr.rotation.y = s.prop.yaw;
+          scene.add(pr);
+          l.props.push(pr);
+          blocks.set(pr,new THREE.Box3().setFromObject(pr).expandByScalar(.35));
+        }
+      },
+    }));
+
     // A traveller may arrive in a room with a long queue of outdoor jobs
-    // left over from another quarter. Load its named host on the next tick.
+    // left over from another quarter. Prioritise hosts and keep the next
+    // tick synchronous for direct arrivals in the room itself.
     if (st.floor === undefined) queue.push(...jobs);
     else { queue.unshift(...jobs); cool = 0; }
   }
   function closeStation(id: string) {
+    for (let i = queue.length - 1; i >= 0; i--) {
+      if (queue[i].station !== id) continue;
+      queue[i].order?.cancel();
+      queue.splice(i, 1);
+    }
     const l = live.get(id)!;
     for (const p of l.people) T.remove(p);
     for (const pr of l.props) { blocks.delete(pr); scene.remove(pr); pr.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); }
@@ -754,7 +778,23 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
     const tot = table.reduce((a, [, w]) => a + w, 0);
     let x = r() * tot, gid = table[0][0];
     for (const [g, w] of table) { if ((x -= w) <= 0) { gid = g; break; } }
-    const { person, speed } = timed(() => makeOfGroup(scene, gid, Math.floor(r() * 1e9)));
+    pendingWalker = { point: s, order: planGroup(scene, gid, Math.floor(r() * 1e9), {}) };
+    return true;
+  }
+
+  function admitWalker(px: number, pz: number, camF: THREE.Vector3) {
+    const { point: s, order } = pendingWalker!;
+    const dx = s.x - px, dz = s.z - pz, d = Math.hypot(dx, dz);
+    // Movement while cutting the garment may have brought this point
+    // into view. Never introduce a walker at the player's feet.
+    if (d <= W_MIN || d > W_MAX || (d <= 60 && dx * camF.x + dz * camF.z >= .18 * d) || !T.canSpawn(s.x,s.z)) {
+      order.cancel();
+      pendingWalker = undefined;
+      return;
+    }
+    if (!order.ready) return;
+    pendingWalker = undefined;
+    const { person, speed } = timed(order.create);
     T.add({ person, kind: 'walk', start: { st: s.st, s: s.s }, speed });
     const origin=person.pos.clone();
     walkers.push({p:person,origin,travel:{name:person.name,x:origin.x,z:origin.z,walked:0,range:0}});
@@ -797,7 +837,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       for (const {st,d} of want) {
         if(st.floor===undefined || (d>ON && !live.has(st.id))) continue;
         budget-=st.who.length;
-        if(!live.has(st.id)) openStation(st);
+        if(!live.has(st.id)) openStation(st, d);
       }
       for (const l of live.values()) if(l.st.floor===undefined) budget-=l.st.who.length;
       if (budget<0) for(let i=want.length-1;i>=0 && budget<0;i--) {
@@ -810,21 +850,31 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       for (const {st,d} of want) {
         if(d>ON || live.has(st.id) || st.who.length>budget) continue;
         budget-=st.who.length;
-        openStation(st);
+        openStation(st, d);
       }
       // Walkers: away beyond W_OFF, or when stations need the room.
       for (let i = walkers.length - 1; i >= 0; i--) {
         const p = walkers[i].p, d = Math.hypot(p.pos.x - px, p.pos.z - pz);
         if (d > W_OFF || (count() + queue.length > CAP && d > 30 && !p.visible)) { T.remove(p); walkers.splice(i, 1); }
       }
-      // One person made at a time, a frame or two apart.
+      // Prepare just ahead of admission. Keep the original order and
+      // interval, including priority for a newly entered room.
+      for (let i = 0; i < Math.min(2, queue.length); i++) queue[i].order ??= queue[i].prepare();
       cool -= dt;
       if (cool <= 0) {
-        const job = queue.shift();
-        if (job) { job(); cool = 0.08; }
-        else if (count() < CAP && walkers.length < Math.max(4, CAP - 10)) {
+        const job = queue[0];
+        if (job) {
+          if (job.order?.ready) {
+            queue.shift();
+            job.add(job.order);
+            cool = 0.08;
+          }
+        } else if (count() < CAP && walkers.length < Math.max(4, CAP - 10)) {
           const f = camera.getWorldDirection(new THREE.Vector3());
-          if (spawnWalker(px, pz, f)) cool = 0.15; else cool = 1;
+          if (pendingWalker || spawnWalker(px, pz, f)) {
+            admitWalker(px, pz, f);
+            if (!pendingWalker) cool = 0.15;
+          } else cool = 1;
         }
       }
       popDebug.stations = [...live.values()].reduce((n, l) => n + l.people.length, 0);
@@ -842,6 +892,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       }
     },
     dispose() {
+      pendingWalker?.order.cancel();
       for (const id of [...live.keys()]) closeStation(id);
       for (const w of walkers) T.remove(w.p);
       walkers.length = 0;

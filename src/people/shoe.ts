@@ -1,5 +1,5 @@
 import { Color, MathUtils } from 'three';
-import type { Cloth } from './tailor';
+import type { Cloth } from './cut';
 import { sideName } from './rig';
 
 const { sin, cos, abs, PI, round } = Math;

@@ -6,7 +6,8 @@ import { dialogueChoices } from './npc/tales/choices';
 import type { Question } from './npc/tales/types';
 import { Navigation, advance, depart, stride, walkerClearance, type Journey, type WalkMap } from './npc/navigation';
 import type { MeshBVH } from 'three-mesh-bvh';
-import { Resident, facesFor, loadResidents } from './people/resident';
+import { requestGarment } from './people/wardrobe';
+import { Resident, facesFor, loadResidents, measureResident } from './people/resident';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadGltf } from './gltf';
@@ -1235,7 +1236,7 @@ function cast(role: Role, o: { outfit?: number; body?: number; seed?: number; ge
 
 /** Make one person (also used by the test page and src/npc/population.ts). */
 export function makePerson(scene: THREE.Scene, role: Role, o: { outfit?: number; body?: number; seed?: number; gear?: Gear; face?: boolean; outfitId?: string; look?: Look } = {}) {
-  return dress(scene, cast(role, o));
+  return preparePerson(scene, role, o, false).create();
 }
 
 // A performer uses the town tailor, but never joins its walkers, collision
@@ -1252,7 +1253,13 @@ export async function preparePerformers(){
   }
 }
 
-function dress(scene: THREE.Scene, c: Casting) {
+/** Plan with the same random stream as immediate creation. No scene objects
+ * are attached until the population director accepts the finished order. */
+export function preparePerson(scene: THREE.Scene, roleId: Role, options: Parameters<typeof cast>[1], background: boolean) {
+  return prepareCast(scene, cast(roleId, options), background);
+}
+
+function prepareCast(scene: THREE.Scene, c: Casting, background: boolean) {
   const { role, id, rnd } = c;
 
   let gear = c.gear;
@@ -1263,10 +1270,19 @@ function dress(scene: THREE.Scene, c: Casting) {
       : role === 'woman' ? { jar: x < 0.3, basket: x >= 0.3 && x < 0.65 }
       : { cap: id === 'peasantCloak', sticks: id === 'peasantHood' && x < 0.4, bucket: x >= 0.4 && x < 0.65, basket: x >= 0.65 && x < 0.8 };
   }
-  const p = residents ? new Resident(scene, role, OUTFITS[id], rnd, gear, c.look ?? {}, c.key)
-    : new LegacyPerson(scene, outfitFor(c.key), role, rnd, gear, c.look);
-  npcDebug.people.push(p);
-  return p;
+  const outfit = OUTFITS[id], look = c.look ?? {};
+  const fit = residents ? measureResident(role, outfit, rnd, gear, look) : undefined;
+  const order = background && fit ? requestGarment(fit) : undefined;
+  return {
+    get ready() { return !order || order.ready; },
+    cancel() { if (order) order.cancelled = true; },
+    create() {
+      const p = residents ? new Resident(scene, role, outfit, rnd, gear!, look, c.key, fit, order?.result)
+        : new LegacyPerson(scene, outfitFor(c.key), role, rnd, gear!, look);
+      npcDebug.people.push(p);
+      return p;
+    },
+  };
 }
 
 // ------------------------------------------------------------------ the streets
@@ -1552,7 +1568,7 @@ class Town {
       const q = this.pending[bi], ready = outfitTailored(q.c.key);
       if (!ready && k > 0) return;
       this.pending.splice(bi, 1);
-      const p = (q.a.p = dress(this.scene, q.c));
+      const p = (q.a.p = prepareCast(this.scene, q.c, false).create());
       p.pos.copy(q.pos);
       p.yaw = q.yaw;
       if (p.lamp) this.o.lamps.push(p.lamp);

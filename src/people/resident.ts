@@ -7,6 +7,7 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Rig, Movement, neutral, vec, sideName, sides } from './rig';
 import type { Drape } from './drape';
 import { tailor } from './tailor';
+import type { Pattern, Garment } from './cut';
 import { LINES, NAMES, TITLE, type Line } from '../npc/lines';
 import type { Look, Role, Gear, OutfitDef } from '../npc';
 import { residentAssets } from './assets';
@@ -71,6 +72,68 @@ class ResidentGroup extends T.Group {
   }
 }
 
+// Consume the same seeded choices in order, before the resident enters the scene.
+export function measureResident(role: Role, outfit: OutfitDef, rnd: () => number, gear: Gear, persona: Look) {
+  const female = outfit.sex === 'woman',
+    youth = !!persona.headScale,
+    monk = !!outfit.spec.scapular;
+  const long = outfit.spec.hem === 'ankle';
+  const seed = rnd();
+  const name = persona.name ?? pick(rnd, NAMES[role]);
+  const lines = persona.lines ?? LINES[role];
+  const line = Math.floor(rnd() * lines.length);
+  const title = persona.title ?? TITLE[role];
+  // Centre the adult variation on roughly 1.58 m and 1.72 m. Children
+  // already carry age-specific stature and head proportions in their look.
+  const stature = female ? (youth ? 0.935 : 0.91) : 0.99;
+  const scale = stature * (persona.scale ?? 0.966 + rnd() * 0.068);
+  const width = 0.942 + rnd() * 0.115;
+  const motionSeed = rnd();
+  const c = persona.colors;
+  const wool = monk ? 0x402e27 : pick(rnd, [0x785234, 0x803c39, 0x2b5965, 0x80322b, 0x565a3a]);
+  const tint = c?.tunic ?? wool;
+  const outer = c?.over ?? (monk ? 0x282027 : pick(rnd, [0x58412d, 0x79322e, 0x263746]));
+  const sash = c?.belt ?? (monk ? 0xb3996e : 0x402719);
+  const finish =
+    persona.gown ??
+    (monk || persona.belt === 'cord' || persona.headScale
+      ? 'plain'
+      : persona.apron || role === 'peasant'
+        ? 'work'
+        : gear.arms || (c?.kinds?.[0] === 'twill' && persona.belt === 'leather')
+          ? 'court'
+          : 'braid');
+  const thread =
+    finish === 'court'
+      ? seed < 0.48
+        ? 0xc29354
+        : 0xcfa366
+      : finish === 'braid'
+        ? seed < 0.48
+          ? 0x974e38
+          : 0xb8a587
+        : finish === 'work'
+          ? 0x9d8766
+          : 0x756147;
+  const pattern: Pattern = {
+    monk,
+    long,
+    mantle: !!outfit.spec.cape || (monk && !!outfit.spec.hood),
+    seed,
+    tunic: tint,
+    over: outer,
+    belt: sash,
+    trim: thread,
+    finish,
+    brooch: persona.brooch,
+    beltStyle: persona.belt ?? (monk ? 'cord' : female ? 'sash' : 'leather'),
+    apron: persona.apron,
+    coatFacing: persona.coatFacing,
+    kind: c?.kinds?.[0] ?? (monk ? 'tabby' : 'twill'),
+  };
+  return { female, youth, name, lines, line, title, scale, width, motionSeed, pattern };
+}
+
 export class Resident {
   readonly group = new ResidentGroup();
   readonly body: T.Group;
@@ -120,21 +183,16 @@ export class Resident {
     gear: Gear,
     readonly persona: Look,
     portrait: string,
+    fit = measureResident(role, outfit, rnd, gear, persona),
+    prepared?: Garment,
   ) {
-    const female = outfit.sex === 'woman',
-      youth = !!persona.headScale,
-      monk = !!outfit.spec.scapular;
-    const long = outfit.spec.hem === 'ankle';
-    const seed = rnd();
-    this.name = persona.name ?? pick(rnd, NAMES[role]);
-    this.lines = persona.lines ?? LINES[role];
-    this.line = Math.floor(rnd() * this.lines.length);
-    this.title = persona.title ?? TITLE[role];
-    // Centre the adult variation on roughly 1.58 m and 1.72 m. Children
-    // already carry age-specific stature and head proportions in their look.
-    const stature = female ? (youth ? 0.935 : 0.91) : 0.99;
-    this.scale = stature * (persona.scale ?? 0.966 + rnd() * 0.068);
-    const width = 0.942 + rnd() * 0.115;
+    const { female, youth, name, lines, line, title, scale, width, motionSeed, pattern } = fit;
+    const { long, monk, seed } = pattern;
+    this.name = name;
+    this.lines = lines;
+    this.line = line;
+    this.title = title;
+    this.scale = scale;
     const rig = (this.rig = new Rig(female, width, youth)),
       bones = rig.bones;
     this.body = rig.root;
@@ -144,54 +202,13 @@ export class Resident {
     if (carry) this.swing = [new Swing(), new Swing()];
     this.motion = new Movement(
       rig,
-      rnd(),
+      motionSeed,
       vertical ? 'up' : gear.lantern ? 'lamp' : carry ? 'down' : 'none',
       !!gear.jar,
       long,
       persona.manner,
     );
-    const c = persona.colors;
-    const wool = monk ? 0x402e27 : pick(rnd, [0x785234, 0x803c39, 0x2b5965, 0x80322b, 0x565a3a]);
-    const tint = c?.tunic ?? wool;
-    const outer = c?.over ?? (monk ? 0x282027 : pick(rnd, [0x58412d, 0x79322e, 0x263746]));
-    const sash = c?.belt ?? (monk ? 0xb3996e : 0x402719);
-    const finish =
-      persona.gown ??
-      (monk || persona.belt === 'cord' || persona.headScale
-        ? 'plain'
-        : persona.apron || role === 'peasant'
-          ? 'work'
-          : gear.arms || (c?.kinds?.[0] === 'twill' && persona.belt === 'leather')
-            ? 'court'
-            : 'braid');
-    const thread =
-      finish === 'court'
-        ? seed < 0.48
-          ? 0xc29354
-          : 0xcfa366
-        : finish === 'braid'
-          ? seed < 0.48
-            ? 0x974e38
-            : 0xb8a587
-          : finish === 'work'
-            ? 0x9d8766
-            : 0x756147;
-    const { mesh, belt, updateDetail, fastening, drape } = tailor(rig, {
-      monk,
-      long,
-      mantle: !!outfit.spec.cape || (monk && !!outfit.spec.hood),
-      seed,
-      tunic: tint,
-      over: outer,
-      belt: sash,
-      trim: thread,
-      finish,
-      brooch: persona.brooch,
-      beltStyle: persona.belt ?? (monk ? 'cord' : female ? 'sash' : 'leather'),
-      apron: persona.apron,
-      coatFacing: persona.coatFacing,
-      kind: c?.kinds?.[0] ?? (monk ? 'tabby' : 'twill'),
-    });
+    const { mesh, belt, updateDetail, fastening, drape } = tailor(rig, pattern, prepared);
     this.updateDetail = updateDetail;
     this.drape = drape;
     this.ownMaterials.push(mesh.material);
