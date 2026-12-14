@@ -257,6 +257,11 @@ World coordinates in metres (x, z).
   an **inference** from its type (S. Ilario's date); S. Benedetto ad Caballum (742) and S. Angelo de Caballo
   (undated) are left out and named in the readable. Positions: the square is placed in front of the curtis
   gate where the OSM Piazza Piano di Corte lies; exact sites of the churches are not known.
+
+  **Artistic reconstruction.** The swept mane, traces of a bridle and the folds
+  of the rider’s mantle are conjectural, as are the breaks at the waist, shins,
+  raised knee and tail. The [carving](../../tools/bake-caballus.py) is an original
+  model. The two finds mentioned above establish no such details of its appearance in 700.
 - **Churches standing in 700, checked (2026).** Documented by 700 and built: the cathedral of S. Maria (600),
   S. Pietro extra muros (before 687), S. Ilario a Port'Aurea (by its masonry), the chapel in the Santi
   Quaranta. Undated churches of the early town that may already have stood (not built, for lack of any

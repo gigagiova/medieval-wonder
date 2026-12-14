@@ -630,8 +630,25 @@ async function travel(target:Teleport) {
 const cityPlan = getMapData();
 summonTownsfolk();
 function startSound() {
-  if (!audio) { try { audio = new Soundscape(); connectVoice(audio.ctx); } catch { return; } }
+  if (!audio) {
+    try {
+      audio = new Soundscape();
+      connectVoice(audio.ctx, audio.dialogueOutput);
+    } catch (error) {
+      console.warn('Unable to start the soundscape', error);
+      return;
+    }
+  }
   if (audio.ctx.state !== 'running') void audio.ctx.resume().catch(()=>{});
+}
+// A deep link skips the title button. On touchscreens the activation
+// gesture is pointerup, and dialogue handlers consume some keys and taps.
+// Catch these before propagation stops, including after a phone interruption.
+function unlockAudio() {
+  if (audio?.ctx.state !== 'running' && !document.hidden && overlay.classList.contains('hidden')) startSound();
+}
+for (const event of ['keydown', 'pointerup', 'click']) {
+  window.addEventListener(event, unlockAudio, { capture: true, passive: true });
 }
 const stage=new Stage(scene,floorBelow);
 let companyReady:Promise<void>|undefined;
@@ -847,7 +864,7 @@ function frame() {
   campaign.frame(dt);
   updateTownsfolk(dt, camera, player);
   animals?.update(dt,camera);
-  followSound(player);
+  followSound(player, acoustics.room);
   perfAdd('npc', pt); pt = perfT();
 
   const camY = camera.position.y;
@@ -982,9 +999,6 @@ front();
 if (chapter && !params.has('shot')) {
   input.enter();
   campaign.begin(chapter);
-  // Deep links have no opening user gesture.
-  document.addEventListener('pointerdown',startSound,{once:true});
-  document.addEventListener('keydown',startSound,{once:true});
 }
 (window as unknown as { __ready: boolean }).__ready = true;
 // Screenshot tools: tweak the look and draw single frames after a shot has settled.

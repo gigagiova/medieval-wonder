@@ -38,7 +38,7 @@ def model(name, ix=0):
 
 # Keep the scan UVs and tangential detail. Never transfer face colour onto
 # different topology. Coordinates are metres relative to the cranial pivot.
-def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=None, join=None):
+def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=None, join=None, pinch=None):
     data = bytearray()
     views = []
     acc = []
@@ -71,6 +71,11 @@ def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=No
     )
     if normal_shift is not None:
         prim["targets"][0]["NORMAL"] = add(normal_shift)
+    if pinch is not None:
+        target = dict(POSITION=add(pinch[0]))
+        if pinch[1] is not None:
+            target["NORMAL"] = add(pinch[1])
+        prim["targets"].append(target)
     pbr = dict(metallicFactor=0, roughnessFactor=0.88, baseColorTexture=dict(index=0))
     mat = dict(pbrMetallicRoughness=pbr)
     if len(images) > 1:
@@ -80,7 +85,7 @@ def pack(label, pos, normal, uv, tri, images, delta, beard=None, normal_shift=No
         scene=0,
         scenes=[dict(nodes=[0])],
         nodes=[dict(mesh=0, name=label)],
-        meshes=[dict(primitives=[prim], weights=[0])],
+        meshes=[dict(primitives=[prim], weights=[0] * len(prim["targets"]))],
         materials=[mat],
         bufferViews=views,
         accessors=acc,
@@ -408,53 +413,60 @@ def hand():
     t = t[keep[t].all(1)]
     ix, rev = np.unique(t.ravel(), return_inverse=True)
     v = v[ix]
-    # Bake a second pose via hierarchical local knuckle rotations. The
-    # original four weights only ever participate in this offline operation.
-    bent = np.zeros_like(v)
-    mat = np.eye(3)
-    off = np.zeros(3)
-    trans = {}
-    # First rotate each ray towards the handle, then flex the three
-    # joints. The rest scan already has bent fingers. These angles leave
-    # a 20 mm channel through the fist (see src/people/grip.ts).
-    fingers = {
+
+    # Rotate each finger along its own joint chain using the scan's weights.
+    def pose(fingers, thumb):
+        bent = np.zeros_like(v)
+        trans = {}
+        for i, name in enumerate(b):
+            if not name.startswith("LeftHand") or name == "LeftHand":
+                continue
+            if name.endswith("1"):
+                mat = np.eye(3)
+                off = np.zeros(3)
+            p = (b[name] - origin) @ basis
+            angle = int(name[-1]) - 1
+            if "Thumb" in name:
+                euler = thumb[angle]
+            else:
+                # Fan from the first knuckle before bending the individual joints.
+                shift_mm, fan, *flex = fingers[name[8:-1]]
+                if not angle:
+                    off[2] = shift_mm * 0.001
+                    off[1] = -0.24 * off[2]
+                euler = [0, fan if not angle else 0, flex[angle]]
+            rot = Rotation.from_euler("xyz", euler, degrees=True).as_matrix()
+            off = off + mat @ (p - rot @ p)
+            mat = mat @ rot
+            trans[i] = (mat, off)
+        for i in range(4):
+            ids = a["JOINTS_0"][ix, i]
+            for k in np.unique(ids):
+                mask = ids == k
+                mat, off = trans.get(k, (np.eye(3), np.zeros(3)))
+                bent[mask] += (v[mask] @ mat.T + off) * a["WEIGHTS_0"][ix[mask], i, None]
+        # Bring the fingertips together.
+        bent[:, 2] *= 1 - 0.035 * np.clip((-bent[:, 1] - 0.046) / 0.047, 0, 1)
+        return bent
+
+    # Full curl around a 20 mm handle (see src/people/grip.ts).
+    bent = pose({
         "Index": (-3, -9, -35, -59, -33),
         "Middle": (3.5, 13, -44, -68, -36),
         "Ring": (8, 19, -43, -61, -33),
         "Pinky": (11, 24, -27, -52, -35),
-    }
-    for i, name in enumerate(b):
-        if not name.startswith("LeftHand") or name == "LeftHand":
-            continue
-        if name.endswith("1"):
-            mat = np.eye(3)
-            off = np.zeros(3)
-        p = (b[name] - origin) @ basis
-        angle = int(name[-1]) - 1
-        if "Thumb" in name:
-            # Oppose the index pad without cutting across the channel.
-            euler = ([18, -14, -7], [17, -10, -12], [18, 0, 7])[angle]
-        else:
-            # Gather the fingers along the tilted handle, preserving
-            # the radial clearance as the gaps between digits close.
-            shift_mm, fan, *flex = fingers[name[8:-1]]
-            if not angle:
-                off[2] = shift_mm * 0.001
-                off[1] = -0.24 * off[2]
-            euler = [0, fan if not angle else 0, flex[angle]]
-        rot = Rotation.from_euler("xyz", euler, degrees=True).as_matrix()
-        off = off + mat @ (p - rot @ p)
-        mat = mat @ rot
-        trans[i] = (mat, off)
-    for i in range(4):
-        ids = a["JOINTS_0"][ix, i]
-        for k in np.unique(ids):
-            mask = ids == k
-            mat, off = trans.get(k, (np.eye(3), np.zeros(3)))
-            bent[mask] += (v[mask] @ mat.T + off) * a["WEIGHTS_0"][ix[mask], i, None]
-    # Bring the fingertips together, retaining space for the handle.
-    bent[:, 2] *= 1 - 0.035 * np.clip((-bent[:, 1] - 0.046) / 0.047, 0, 1)
+    }, ([18, -14, -7], [17, -10, -12], [18, 0, 7]))
+    # Precision grip. Flex at the base, leaving the last two joints
+    # nearly straight. Thumb and index oppose on a plane at +0.34 rad
+    # around X, through (-63, -94.7, 17) mm in the exported model.
+    pinch = pose({
+        "Index": (-3, -9, -47, -18, -8),
+        "Middle": (3.5, 13, -48, -19, -10),
+        "Ring": (8, 19, -44, -26, -16),
+        "Pinky": (11, 24, -28, -30, -19),
+    }, ([18, -14, -5], [17, -10, -12], [18, 0, 7]))
     v[:, 2] *= 1 - 0.15 * np.clip((-v[:, 1] - 0.064) / 0.075, 0, 1)
+    fit_wrist(v.copy(), pinch)
     fit_wrist(v, bent)
     pack(
         "hand_far",
@@ -464,9 +476,12 @@ def hand():
         rev.reshape(-1, 3),
         ["npc2/m_young_7.webp"],
         (bent - v) * 0.94,
+        pinch=((pinch - v) * 0.94, None),
     )
+    _, pinch, _, _, _, dp = smooth_hand(v, pinch, a["TEXCOORD_0"][ix], rev.reshape(-1, 3))
     v, bent, uv, tri, n, dn = smooth_hand(v, bent, a["TEXCOORD_0"][ix], rev.reshape(-1, 3))
-    pack("hand", v * 0.94, n, uv, tri, ["npc2/m_young_7.webp"], (bent - v) * 0.94, normal_shift=dn)
+    pack("hand", v * 0.94, n, uv, tri, ["npc2/m_young_7.webp"], (bent - v) * 0.94,
+         normal_shift=dn, pinch=((pinch - v) * 0.94, dp))
 
 
 if __name__ == "__main__":

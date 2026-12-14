@@ -127,6 +127,12 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
       return;
     }
     switch (e.code) {
+      case 'KeyR': {
+        const replay = document.querySelector<HTMLButtonElement>('.dialogue:not([hidden]) .replay');
+        if (!replay) return;
+        replay.click();
+        break;
+      }
       case 'KeyF': element('lanternbtn').click(); break;
       case 'KeyM': element('mapbtn').click(); break;
       case 'KeyE': action?.click(); break;
