@@ -227,7 +227,7 @@ const sites: Record<string, [string, string, string?]> = {
   ],
   rufina: [
     'Inferred gate',
-    'The game places the earlier gate on the southern circuit. Its exact position before later displacement is uncertain.',
+    'Pizzella’s plan, published in 1764, shows a round arch beside a taller building at the old gate. Its position and the roofed watch post imagined here for AD 700 are uncertain.',
   ],
   'gradus-muri': [
     'Inferred access',

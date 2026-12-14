@@ -16,9 +16,10 @@ import { Builder, rng, DETAIL, type Lamp } from '../builder';
 import { MAT, SMALL, townUV, type MatName } from '../materials';
 import type { FireSource } from '../fire';
 import { buildHouse, buildBridge, reseedTown, type BridgeSpec, type Lot } from '../town';
+import { rufinaHouse, distantRufina, distantOpening } from './rufina';
 import { dressGate, gateSkin, gateSize } from '../arch/city-gate';
 import { curtainRepairs } from '../arch/patina';
-import { reseedKit, withStream } from '../arch/kit';
+import { Acc, reseedKit, withStream } from '../arch/kit';
 import { planFront, frontColliders, sideLine } from '../arch/dress';
 import { reseedShapes, arcadeGeo, wellHead } from '../shapes';
 import { fastTerrain, GROUND_STEP } from '../displace';
@@ -118,7 +119,7 @@ export interface ChunkItems {
 export const chunkKey = (i: number, j: number) => (i + 2048) * 4096 + (j + 2048);
 
 // ---------------------------------------------------------------- the curtain
-const GATE_GAP: Record<string, number> = { aurea: 4.8, sacramenti: 3.8 };
+const GATE_GAP: Record<string, number> = { aurea: 4.8, sacramenti: 3.8, rufina: 3.01 };
 export function wallPlan() {
   const pieces: WallPiece[] = [], towers: TowerSpec[] = [], gates: GateSpec[] = [];
   const W = WALL700, n = W.length;
@@ -222,9 +223,9 @@ export function wallPlan() {
   return { pieces, towers, gates, perim };
 }
 
-function curtain(b: Builder, w: WallPiece) {
+function curtain(b: Builder, w: WallPiece, joined?: Acc) {
   reseedShapes(w.seed); reseedKit(w.seed + 1);
-  wallWalk(b,w);
+  wallWalk(b,w,joined);
   if (b.mode !== 'collide') curtainRepairs(b,w.a,w.b,w.seed);
 }
 
@@ -243,15 +244,18 @@ function tower(b: Builder, t: TowerSpec) {
 
 function gateway(b: Builder, g: GateSpec) {
   reseedShapes(g.seed); reseedKit(g.seed + 1);
-  const { half, top, radius, spring } = gateSize(g.main);
+  const { half, top, radius, spring } = gateSize(g);
   if (b.mode !== 'render') {
     const shape = arcadeGeo(2*half, top+.8, 3, 1, 2*radius, spring+.8);
     b.collideShape(shape.rotateY(Math.atan2(-g.dz, g.dx)).translate(g.x,-.8,g.z),'rubble');
   }
+  if (g.id === 'rufina') withStream(g.seed+17, () => rufinaHouse(b,g));
   if (b.mode === 'collide') return;
   dressGate(b, g);
   const nx = -g.dz, nz = g.dx;
-  torch(b, g.x + nx * 1.9 + g.dx * (half - .8), 3.0, g.z + nz * 1.9 + g.dz * (half - .8), Math.atan2(nx, nz));
+  const lamp = g.id === 'rufina' ? -2.53 : half - .8;
+  const arm = g.id === 'rufina' ? 1.58 : 1.9;
+  torch(b, g.x + nx * arm + g.dx * lamp, 3.0, g.z + nz * arm + g.dz * lamp, Math.atan2(nx, nz));
   if (g.main) brazier(b, g.x - nx * 4.5 + g.dx * 2.2, g.z - nz * 4.5 + g.dz * 2.2);
 }
 
@@ -492,7 +496,19 @@ export function buildContents(b: Builder, it: ChunkItems) {
   for (const p of it.plots) plot(b, p);
   if(it.cellarulo) buildCellarulo(b);
   for (const p of it.west ?? []) westBuilding(b,p);
-  for (const w of it.walls) curtain(b, w);
+  // Shade the opening and its two adjoining spans as a single surface.
+  // Creased normals computed per span left a straight line in lamplight.
+  const gateWall = !coll && it.walls.find(w => w.walk?.over?.rufina);
+  const joined = gateWall ? new Acc() : undefined;
+  for (const w of it.walls) {
+    const adjacent = gateWall && (w===gateWall || w.b===gateWall.walk!.over!.a);
+    curtain(b,w,adjacent ? joined : undefined);
+  }
+  if (joined) {
+    const old = b.absY;
+    b.absY = 0;
+    try { joined.flush(b,false,true); } finally { b.absY = old; }
+  }
   for (const t of it.towers) tower(b, t);
   for (const g of it.gates) gateway(b, g);
   for (const w of it.wells) {
@@ -706,6 +722,8 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
     tri(walls, P1, P2_, R1); tri(walls, P3, P0, R0);
   }
   for (const w of it.walls) {
+    const opening = w.walk?.over;
+    if (opening?.rufina) distantOpening(opening.rufina,opening.a,opening.b,walls);
     const [ax, az] = w.a, [bx, bz] = w.b, T = 1.25;
     inside = [(ax + bx) / 2, fastTerrain((ax + bx) / 2, (az + bz) / 2) + w.h * 0.4, (az + bz) / 2];
     const nx = w.out[0] * T, nz = w.out[1] * T;
@@ -720,6 +738,7 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
     tri(walls, Y(q[0][0], q[0][1], crest), Y(q[2][0], q[2][1], crest), Y(q[3][0], q[3][1], crest));
   }
   for (const g of it.gates) {
+    if (g.id === 'rufina') { distantRufina(g,walls,roofs); continue; }
     const lift = (p:THREE.Vector3)=>Y(p.x,p.z,p.y);
     gateSkin(g,true,(_m,a,b,c,d)=>{
       const A=lift(a), B=lift(b), C=lift(c), D=lift(d);

@@ -256,7 +256,12 @@ function walls(b: Builder, occ: Occupancy) {
       const x = gt.x + gt.dx * u + n[0] * 1.5, z = gt.z + gt.dz * u + n[1] * 1.5;
       if (!occ.free(x + n[0] * 2.0, z + n[1] * 2.0, 0.3)) continue;
       const id = pick(['relief_funerary', 'altar_grave', 'head_priestess', 'tondo', 'bust_man'] as SpoliaId[]);
-      inWall(id, x, z, n, id === 'altar_grave' ? R(0.0, 0.3) : R(1.4, 2.6), { proud: id.startsWith('head') || id.startsWith('bust') ? 0.5 : 0.3, roll: id === 'altar_grave' && rand() < 0.5 ? Math.PI / 2 : 0, s: id === 'altar_grave' ? 0.9 : 1 });
+      const height = id === 'altar_grave' ? R(0.0, 0.3) : R(1.4, 2.6);
+      const roll = id === 'altar_grave' && rand() < 0.5 ? Math.PI / 2 : 0;
+      // These fixed-depth inserts clip through Rufina's sloping masonry.
+      // Keep the random draws above so the other sites retain their pieces.
+      if (gt.id === 'rufina') continue;
+      inWall(id, x, z, n, height, { proud: id.startsWith('head') || id.startsWith('bust') ? 0.5 : 0.3, roll, s: id === 'altar_grave' ? 0.9 : 1 });
       count('gate');
     }
   }
