@@ -1,3 +1,4 @@
+import { workshop } from './workshop';
 import { t as tr } from './story/copy';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -323,11 +324,17 @@ export function updateLibrary(camera: THREE.Camera) {
   // The press in the north partition can be examined (and closed again).
   // Facing the hidden press, examining it wins over reading one of the closed books.
   const door = secretDoorTick(camPos, camDir) && !isReading() && (!best || !best.open);
-  examine = door;
-  if (door) target = null;
-  btn.hidden = !target && !door;
+  officina?.tick(camPos,secret.angle !== 0);
+  clue = isReading() ? undefined : officina?.focus(camPos,camDir);
+  examine = door && !clue;
+  if (door || clue) target = null;
+  btn.hidden = !target && !door && !clue;
   const label = btn.querySelector('span')!, small = btn.querySelector('small')!;
-  if (door) {
+  if (clue) {
+    label.textContent = clue.verb;
+    small.textContent = clue.title;
+    btn.setAttribute('aria-label',clue.verb+' '+clue.title);
+  } else if (door) {
     label.textContent = secret.target === 0 ? tr('Examine','Esamina') : tr('Close','Chiudi');
     small.textContent = secret.target === 0 ? tr('this press sits oddly','questo armadio è storto') : tr('the hidden door','la porta nascosta');
     btn.setAttribute('aria-label', secret.target === 0 ? 'Examine the press' : 'Close the hidden door');
@@ -338,9 +345,12 @@ export function updateLibrary(camera: THREE.Camera) {
   }
 }
 
+let officina: ReturnType<typeof workshop> | undefined;
+let clue: ReturnType<ReturnType<typeof workshop>['focus']>;
 let examine = false;
 let room: THREE.Group | null = null;
 function activate() {
+  if (clue) { const entry=clue; clue=undefined; entry.activate(); return; }
   if (examine) { secret.target = secret.target === 0 ? OPEN_ANGLE : 0; return; }
   if (target) openCodex(target.text, target.page, target.seed, target.scroll);
 }
@@ -392,9 +402,7 @@ export function buildLibrary(b: Builder, scene: THREE.Scene, sharedAisle = false
   capsa(parts, -9.1, -45.35, anchor);
   chest(b, parts, IX1 - 0.4, -54.6, anchor);
 
-  // --- lights: candles at the desks are placed with the desks; lamps on presses, a lantern
-  lucerna(b, IX0 + 0.4, 2.42, -59.2, Math.PI / 2);
-  lucerna(b, IX1 - 0.35, 2.35, -60.6, -Math.PI / 2);
+  // --- lights: candles at the desks are placed with the desks.
   hangingLamp(b, -7.8, 2.95, -50.4);
   b.box('iron', 0.012, H - 0.4 - 3.22, 0.012, -7.8, 3.22, -50.4, 0, false);
   bracketLantern(b, X0 - 0.02, 2.2, -48.7, -Math.PI / 2);
@@ -410,6 +418,7 @@ export function buildLibrary(b: Builder, scene: THREE.Scene, sharedAisle = false
   registerClosedBooks(group);
   refreshWhenFontsReady(group);
   scene.add(group);
+  updateSecretTransform();
   if (!btn) btn = readButton();
   return group;
 }
@@ -586,7 +595,8 @@ function armarium(b: Builder, parts: Parts, books: BookInst[], x: number, z: num
     const angs = [rand() < 0.75 ? R(1.3, 2.0) : 0, R(1.1, 2.1)];
     if (rand() < 0.5) angs.reverse();
     [-1, 1].forEach((s, i) => {
-      const lw = W / 2 - 0.02, ang = angs[i] * -s;
+      // Fasten both leaves on the moving press so they clear the side shelves.
+      const lw = W / 2 - 0.02, ang = collide ? angs[i] * -s : 0;
       const hx = s * (W / 2 - 0.01), hz = D / 2 + 0.02;
       const cxl = hx - s * Math.cos(ang) * lw / 2, czl = hz + Math.sin(-ang * s) * lw / 2 * s;
       const lm = M(cxl, Hh / 2 - 0.02, czl, ang);
@@ -792,11 +802,15 @@ function refreshWhenFontsReady(group: THREE.Object3D) {
  * The hidden door: a full press standing in the partition's opening, hinged
  * on its west edge. Examined, it swings out into the library.
  */
-const secret = { pivot: null as THREE.Group | null, angle: 0, target: 0, front: new THREE.Vector3(), box: new THREE.Box3() };
-const OPEN_ANGLE = -1.45;
+const PRESS_WIDTH = 1.32, PRESS_HEIGHT = 2.32, PRESS_DEPTH = 0.46;
+const OPEN_ANGLE = -Math.PI / 2;
+const secret = {
+  pivot: null as THREE.Group | null, angle: 0, target: 0,
+  front: new THREE.Vector3(), inverse: new THREE.Matrix4(), point: new THREE.Vector3(),
+};
 
 function secretDoor(group: THREE.Group, m: ReturnType<typeof materials>, anchor: Anchor) {
-  const W = 1.32, Hh = 2.32, D = 0.46;
+  const W = PRESS_WIDTH, Hh = PRESS_HEIGHT, D = PRESS_DEPTH;
   const x = (OX0 + OX1) / 2, z = PZ + 0.225 + D / 2 + 0.01;
   const a = anchor(x, 0.6, z);
   const parts = new Parts();
@@ -815,7 +829,7 @@ function secretDoor(group: THREE.Group, m: ReturnType<typeof materials>, anchor:
   inner.userData.secret = true;
   group.add(pivot);
   secret.pivot = pivot;
-  secret.front.set(x + a.x, 1.3 + a.y, z + D / 2 + a.z);
+  secret.angle = secret.target = 0;
   // Telltale scrape marks on the floor where the press has swung before.
   const P = new Parts();
   for (let i = 0; i < 9; i++) {
@@ -824,13 +838,17 @@ function secretDoor(group: THREE.Group, m: ReturnType<typeof materials>, anchor:
     P.add('iron', bx(0.18, 0.004, 0.012, 0, 0, 0), M(hinge.x + Math.cos(t) * r, a.y + 0.004, hinge.z + Math.sin(t) * r, -t + Math.PI / 2 + R(-0.2, 0.2)));
   }
   addMeshes(P, [], m, group);
-  updateSecretBox();
 }
 
-function updateSecretBox() {
-  if (!secret.pivot) return;
-  secret.pivot.updateMatrixWorld(true);
-  secret.box.setFromObject(secret.pivot);
+// The interaction camera is in library space, but the player walks in world
+// space. Include the cathedral's rotation and elevation after attaching the room.
+function updateSecretTransform() {
+  const pivot = secret.pivot;
+  if (!pivot) return;
+  pivot.rotation.y = secret.angle;
+  pivot.updateWorldMatrix(true, false);
+  secret.inverse.copy(pivot.matrixWorld).invert();
+  secret.front.set(PRESS_WIDTH / 2, 1.45, PRESS_DEPTH / 2).applyMatrix4(pivot.matrix);
 }
 
 export const isSecretDoorOpen = () => secret.angle < OPEN_ANGLE * 0.9;
@@ -841,13 +859,38 @@ export const isSecretDoorOpen = () => secret.angle < OPEN_ANGLE * 0.9;
  * the door's current footprint. Returns true if it pushed.
  */
 export function pushOutOfSecretDoor(p: THREE.Vector3, radius = 0.35): boolean {
-  const b = secret.box;
-  if (b.isEmpty() || p.y - 1.65 > b.max.y || p.y < b.min.y) return false;
-  const x0 = b.min.x - radius, x1 = b.max.x + radius, z0 = b.min.z - radius, z1 = b.max.z + radius;
-  if (p.x <= x0 || p.x >= x1 || p.z <= z0 || p.z >= z1) return false;
-  const dx0 = p.x - x0, dx1 = x1 - p.x, dz0 = p.z - z0, dz1 = z1 - p.z;
-  const mn = Math.min(dx0, dx1, dz0, dz1);
-  if (mn === dx0) p.x = x0; else if (mn === dx1) p.x = x1; else if (mn === dz0) p.z = z0; else p.z = z1;
+  if (!secret.pivot) return false;
+  // Test the circular player against the rigid case in hinge coordinates.
+  // A world-aligned box around the whole mesh also blocks the open passage.
+  const q = secret.point.copy(p).applyMatrix4(secret.inverse);
+  if (q.y < 0 || q.y > PRESS_HEIGHT + 1.65) return false;
+  const back = -PRESS_DEPTH / 2, front = PRESS_DEPTH / 2 + 0.04;
+  const dx = q.x - THREE.MathUtils.clamp(q.x, 0, PRESS_WIDTH);
+  const dz = q.z - THREE.MathUtils.clamp(q.z, back, front);
+  const d2 = dx * dx + dz * dz;
+  if (d2 >= radius * radius) return false;
+  if (d2 > 0) {
+    const d = Math.sqrt(d2);
+    // If the press swings towards someone examining it up close, ease them
+    // back along the aisle. Following its normal sweeps them into the shelves.
+    const sx = -Math.sin(secret.angle), sz = Math.cos(secret.angle);
+    const along = (dx * sx + dz * sz) / d;
+    if (secret.angle > secret.target && along > 0.25) {
+      const retreat = (radius - d) / along;
+      q.x += sx * retreat;
+      q.z += sz * retreat;
+    } else {
+      q.x += dx * (radius / d - 1);
+      q.z += dz * (radius / d - 1);
+    }
+  } else {
+    const edge = Math.min(q.x, PRESS_WIDTH - q.x, q.z - back, front - q.z);
+    if (edge === q.x) q.x = -radius;
+    else if (edge === PRESS_WIDTH - q.x) q.x = PRESS_WIDTH + radius;
+    else if (edge === q.z - back) q.z = back - radius;
+    else q.z = front + radius;
+  }
+  p.copy(q.applyMatrix4(secret.pivot.matrixWorld));
   return true;
 }
 
@@ -866,23 +909,10 @@ function cabinetMaterials() {
   return { glass: glassMat, mercury: mercuryMat };
 }
 
-function labelTexture(words: string[]) {
-  return canvasTex(256, 64 * words.length, (c) => {
-    words.forEach((w, i) => {
-      c.fillStyle = '#d8c59a'; c.fillRect(0, i * 64, 256, 64);
-      c.fillStyle = 'rgba(110,80,40,0.25)'; c.fillRect(0, i * 64 + 56, 256, 8);
-      c.fillStyle = '#3d2616';
-      c.font = '34px "Cardo", serif';
-      c.textAlign = 'center';
-      c.fillText(w, 128, i * 64 + 44);
-    });
-  });
-}
-
 /**
  * Behind the press: a low vaulted room for the art of Zosimos and the
  * Alexandrians, come up from Byzantine Italy in Greek books. A small furnace,
- * cucurbit and glass ambix, a kerotakis, crucibles, jars of orpiment, cinnabar,
+ * cucurbit and copper ambix, crucibles, jars of orpiment, cinnabar,
  * sulphur and quicksilver, scales, a mortar; the Greek codex open at the
  * serpent that eats its tail. (No astrolabe, no Latin alchemy: both came later.)
  */
@@ -890,52 +920,22 @@ function cabinet(b: Builder, parts: Parts, group: THREE.Group, anchor: Anchor) {
   const cm = cabinetMaterials();
   const lm = materials();
   const extra: THREE.Mesh[] = [];
-  const at = (x: number, y: number, z: number) => { const a = anchor(x, 0.5, z); return new THREE.Vector3(x + a.x, y + a.y, z + a.z); };
   const put = (key: string, g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => {
-    const p = at(x, y, z);
-    parts.add(key, g, M(p.x, p.y, p.z, ry, rx, rz));
+    parts.add(key, g, M(x, y, z, ry, rx, rz));
   };
   const own = (g: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) => {
-    const p = at(x, y, z);
     const mesh = new THREE.Mesh(g, material);
-    mesh.applyMatrix4(M(p.x, p.y, p.z, ry, rx, rz));
+    mesh.applyMatrix4(M(x, y, z, ry, rx, rz));
     extra.push(mesh);
     return mesh;
   };
-  // Furnace against the north wall, a glowing mouth.
-  const fx = -8.85, fz = IZ0 + 0.42;
-  b.box('brick', 1.0, 0.95, 0.84, fx, -0.05, fz, 0.04);
-  b.geo('brick', arcadeGeo(0.7, 0.55, 0.12, 1, 0.34, 0.2), fx, 0.05, fz + 0.43, 0.04, false);
-  b.box('ember', 0.3, 0.1, 0.3, fx, 0.06, fz + 0.2, 0.04, false);
-  b.lamp('candle', new THREE.Vector3(fx, 0.25, fz + 0.38), false, 'brazier', 0.25);
-  // Cucurbit on the furnace, ambix above, spout down into a receiver.
-  const cuc = new THREE.SphereGeometry(0.15, 14, 10); cuc.scale(1, 1.1, 1);
-  put('clay', cuc, fx, 1.05, fz);
-  put('clay', new THREE.CylinderGeometry(0.06, 0.08, 0.12, 10), fx, 1.25, fz);
-  const amb = new THREE.SphereGeometry(0.12, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  own(amb, cm.glass, fx, 1.33, fz);
-  own(new THREE.CylinderGeometry(0.018, 0.012, 0.55, 8, 1, true), cm.glass, fx + 0.27, 1.27, fz + 0.04, 0, 0, -1.15);
-  own(new THREE.SphereGeometry(0.1, 14, 10), cm.glass, fx + 0.55, 1.0, fz + 0.06);
-  put('wood', new THREE.CylinderGeometry(0.035, 0.05, 0.9, 6), fx + 0.55, 0.45, fz + 0.06);
-  // Kerotakis on its own little stand: a sealed bronze vessel with the palette inside.
-  put('clay', new THREE.CylinderGeometry(0.16, 0.13, 0.45, 12), -9.25, 0.225, -61.8);
-  put('bronze', new THREE.CylinderGeometry(0.075, 0.075, 0.2, 12), -9.25, 0.55, -61.8);
-  put('bronze', new THREE.SphereGeometry(0.075, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), -9.25, 0.65, -61.8);
-  // Work table along the east wall.
-  const tx = IX1 - 0.38, tz = -61.4, ty = 0.84;
-  b.box('wood', 0.62, 0.05, 1.7, tx, ty - 0.05, tz, -0.03);
-  for (const [dx, dz] of [[-0.25, -0.75], [0.25, -0.78], [-0.24, 0.76], [0.26, 0.74]]) b.box('wood', 0.06, ty - 0.05, 0.06, tx + dx, 0, tz + dz, 0, false);
+  officina = workshop(b,group);
+  const tx = -6.72, tz = -61.28, ty = .84;
   // Mortar and pestle, crucibles, scales, mineral lumps, quicksilver.
   put('stone', bothSides(new THREE.CylinderGeometry(0.11, 0.08, 0.12, 14, 1, true)), tx - 0.05, ty + 0.06, tz - 0.55);
   put('stone', new THREE.CylinderGeometry(0.08, 0.08, 0.02, 14), tx - 0.05, ty + 0.01, tz - 0.55);
   put('stone', new THREE.CylinderGeometry(0.02, 0.03, 0.22, 8), tx - 0.02, ty + 0.15, tz - 0.53, 0, 0.5, 0.3);
   for (let i = 0; i < 3; i++) put('clay', bothSides(new THREE.CylinderGeometry(0.045, 0.028, 0.07, 9, 1, true)), tx + R(-0.15, 0.1), ty + 0.035, tz - 0.25 + i * 0.12);
-  put('bronze', bx(0.4, 0.012, 0.012, 0, 0, 0), tx - 0.1, ty + 0.42, tz + 0.15);
-  put('bronze', new THREE.CylinderGeometry(0.01, 0.012, 0.42, 6), tx - 0.1, ty + 0.21, tz + 0.15);
-  for (const s of [-1, 1]) {
-    put('bronze', new THREE.CylinderGeometry(0.075, 0.07, 0.012, 14), tx - 0.1 + s * 0.19, ty + 0.17, tz + 0.15);
-    for (let k = 0; k < 3; k++) put('iron', bx(0.003, 0.24, 0.003, 0, 0, 0), tx - 0.1 + s * 0.19 + Math.sin(k * 2.1) * 0.05, ty + 0.3, tz + 0.15 + Math.cos(k * 2.1) * 0.05, 0, Math.cos(k * 2.1) * 0.2, -Math.sin(k * 2.1) * 0.2);
-  }
   const lumps: [number, number][] = [[0xd8a520, 4], [0xa3281a, 4], [0xe0d058, 3]];
   lumps.forEach(([c, n], li) => {
     const mtl = withAtmos(new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 }), 'lump' + li);
@@ -947,28 +947,13 @@ function cabinet(b: Builder, parts: Parts, group: THREE.Group, anchor: Anchor) {
   own(new THREE.SphereGeometry(0.06, 14, 10).scale(1, 1.25, 1), cm.glass, tx + 0.12, ty + 0.075, tz - 0.05);
   own(new THREE.SphereGeometry(0.042, 16, 10).scale(1, 0.75, 1), cm.mercury, tx + 0.12, ty + 0.035, tz - 0.05);
   own(new THREE.SphereGeometry(0.012, 10, 6).scale(1, 0.5, 1), cm.mercury, tx - 0.08, ty + 0.004, tz + 0.02);
-  // Jars with Greek labels on a wall shelf.
-  b.box('wood', 0.28, 0.04, 2.0, IX0 + 0.14, 1.45, -61.4, 0, false);
-  const words = ['ΘΕΙΟΝ', 'ΚΙΝΝΑΒΑΡΙ', 'ΑΡΣΕΝΙΚΟΝ', 'ΥΔΡΑΡΓΥΡΟΣ', 'ΧΑΛΚΑΝΘΟΝ', 'ΝΙΤΡΟΝ'];
-  const lt = labelTexture(words);
-  words.forEach((w, i) => {
-    const jz = -62.2 + i * 0.3 + R(-0.03, 0.03), jh = R(0.18, 0.28);
-    put('clay', new THREE.CylinderGeometry(0.065, 0.075, jh, 12), IX0 + 0.14, 1.49 + jh / 2, jz);
-    put('cloth', new THREE.CylinderGeometry(0.07, 0.068, 0.025, 12), IX0 + 0.14, 1.49 + jh + 0.01, jz);
-    const g = new THREE.PlaneGeometry(0.11, 0.035);
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let k = 0; k < uv.count; k++) uv.setY(k, (words.length - 1 - i + uv.getY(k)) / words.length);
-    own(g, withAtmos(new THREE.MeshStandardMaterial({ map: lt, roughness: 0.9 }), 'label'), IX0 + 0.14 + 0.077, 1.49 + jh * 0.55, jz, Math.PI / 2);
-    void w;
-  });
-  // Two Greek books and the recipe book lie on the shelf's end.
+  // The two books have their own shelf just south of the apothecary jars.
+  parts.add('wood',bx(.38,.046,.65,-9.28,1.447,-60.36),M(0,0,0));
   const shelfBooks: [string, Size][] = [['chrysopoeia', 'quarto'], ['compositiones', 'pocket']];
   shelfBooks.forEach(([id, size], i) => {
     const v = bookVariant(size, i === 0 ? 2 : 1);
-    const p = at(IX0 + 0.14, 1.47, -60.55 + i * 0.32);
+    const p = new THREE.Vector3(-9.26, 1.47, -60.525 + i * 0.3);
     const bm = M(p.x, p.y, p.z, R(-0.1, 0.1));
-    const lea = new THREE.Mesh(v.leather, lm.leather);
-    lea.material = lm.leather;
     const inst = new THREE.InstancedMesh(v.leather, lm.leather, 1);
     inst.setMatrixAt(0, bm); inst.setColorAt(0, new THREE.Color(i ? 0x6b4429 : 0x3a2a40));
     const par = new THREE.InstancedMesh(v.parch, lm.parch, 1);
@@ -976,10 +961,9 @@ function cabinet(b: Builder, parts: Parts, group: THREE.Group, anchor: Anchor) {
     group.add(inst, par);
     if (v.metal) { const mt = new THREE.InstancedMesh(v.metal, mat('bronze'), 1); mt.setMatrixAt(0, bm); group.add(mt); }
     readables.push({ pos: p.clone().add(new THREE.Vector3(0, 0.05, 0)), text: TEXTS.find((t) => t.id === id)!, page: 0, seed: 50 + i, open: false });
-    void lea;
   });
-  // Scattered quires on the floor and table.
-  for (let i = 0; i < 5; i++) put('parch', bx(R(0.17, 0.24), 0.008, R(0.22, 0.3), 0, 0, 0), R(-9.2, -7.2), 0.005 + (i % 2) * 0.008, R(-62.4, -59.8), R(0, 3));
+  // A few fallen scraps just above the paving.
+  for (let i = 0; i < 5; i++) put('parch', bx(R(0.17, 0.24), 0.008, R(0.22, 0.3), 0, 0, 0), R(-9.2, -7.2), 0.084 + (i % 2) * 0.008, R(-61.9, -59.8), R(0, 3));
   // The Greek codex open on a slanted desk: Democritus, and the serpent.
   const dx = -8.75, dz = -60.0, dry = Math.PI / 2 + 0.12;
   const da = anchor(dx, 0.4, dz);
@@ -1003,11 +987,11 @@ function cabinet(b: Builder, parts: Parts, group: THREE.Group, anchor: Anchor) {
   b.collideShape(new THREE.BoxGeometry(0.7, 1.05, 0.5).applyMatrix4(M(dx, 0.52, dz, dry)), 'wood');
   const cp = new THREE.Vector3(0.27, 0, -0.18).applyMatrix4(M(dx, 1.08, dz, dry));
   candle(b, cp.x, cp.y, cp.z, 0.2);
-  lucerna(b, tx + 0.2, ty, tz - 0.8, -Math.PI / 2 - 0.4, false, true);
+
   // Cobwebs in the corners of the vault.
   const web: number[] = [];
   for (const [cx, cy, cz, sx, sz] of [[IX0, 1.95, IZ0, 1, 1], [IX1, 1.95, IZ0, -1, 1], [IX0, 1.95, PZ - 0.23, 1, -1], [IX1, 1.6, -61.0, -1, 1]] as const) {
-    const o = at(cx, cy, cz);
+    const o = new THREE.Vector3(cx, cy, cz);
     const rays = 6;
     const pts: THREE.Vector3[] = [];
     for (let k = 0; k < rays; k++) {
@@ -1039,8 +1023,7 @@ function secretDoorTick(camPos: THREE.Vector3, camDir: THREE.Vector3) {
     const d = secret.target - secret.angle;
     const step = Math.sign(d) * Math.min(Math.abs(d), dt * (0.5 + 1.2 * Math.abs(d)));
     secret.angle += step;
-    secret.pivot.rotation.y = secret.angle;
-    updateSecretBox();
+    updateSecretTransform();
   }
   if (!secret.pivot) return false;
   tmp.subVectors(secret.front, camPos);
@@ -1053,8 +1036,7 @@ export function setSecretDoor(open: boolean, instant = false) {
   secret.target = open ? OPEN_ANGLE : 0;
   if (instant && secret.pivot) {
     secret.angle = secret.target;
-    secret.pivot.rotation.y = secret.angle;
-    updateSecretBox();
+    updateSecretTransform();
   }
 }
 
