@@ -15,8 +15,9 @@ const solids=layout.lots.map(l=>l.c.map(p=>[p.x,p.y] as P2));
 for(const p of layout.plots)if(PLANNED.has(p.kind))solids.push(...plotSolids(p));
 const sites = new Map(getTeleports().map(p => [p.name,p]));
 Object.assign(globalThis,{document:{documentElement:{}}});
-assert.equal(new Set(encounters.map(q=>q.id)).size,13);
-assert.equal(new Set(encounters.map(q=>q.scenes.start.place)).size,13);
+assert.equal(encounters.length,14);
+assert.equal(new Set(encounters.map(q=>q.id)).size,encounters.length);
+assert.equal(new Set(encounters.map(q=>q.scenes.start.place)).size,encounters.length);
 assert.equal(entry(new URLSearchParams('chapter=grove')),'grove');
 for (const language of ['it','en'] as const) {
   selectLanguage(language);
@@ -28,6 +29,13 @@ for (const language of ['it','en'] as const) {
       const endings=petition.replies!.map(({to})=>q.scenes[q.scenes[to].replies![0].to]);
       assert.equal(new Set(endings.map(e=>read(e.revisit!))).size,3);
       for(const end of endings)assert(end.place===start.place && !end.replies?.length && read(end.revisit!));
+    }
+    if(q.id==='benedettine'){
+      const {start,hand,ear}=q.scenes;
+      assert.equal(start.place,'Sanctus Petrus ad Forum');
+      assert.deepEqual(start.replies?.map(r=>r.to),['hand','ear']);
+      assert(hand.revisit && ear.revisit && read(hand.revisit)!==read(ear.revisit));
+      for(const scene of [start,hand,ear])assert(scene.lines.every(l=>l.actor===undefined));
     }
     const seen=new Set<string>();
     assert.equal(entry(new URLSearchParams({chapter:q.id})),q.id);

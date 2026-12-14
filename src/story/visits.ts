@@ -261,7 +261,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     if(!ready&&!follow&&d<=16)return;
     const resume=status(q)==='started'&&!aside;
     const person=read(house.episode.cast[house.guide].name);
-    const text=ready?(resume?t('Resume','Riprendi'):t('Speak','Parla'))+' · '+name
+    const text=ready?(resume?t('Resume','Riprendi'):q.id==='benedettine'?t('Watch','Osserva'):t('Speak','Parla'))+' · '+name
       :follow?(house.waiting?t('Waiting','Ti aspetta'):t('Follow','Segui'))+' · '+person+' · '+Math.round(d)+' m'
       :t('Travel','Vai')+' · '+(target.name==='Tugurium'?t('Woodland path','Sentiero nel bosco'):read(q.title))+' · '+Math.round(d)+' m';
     if(trail.textContent!==text)trail.textContent=text;

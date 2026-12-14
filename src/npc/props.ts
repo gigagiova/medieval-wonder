@@ -199,6 +199,30 @@ function headShell(h: Measure['head'], y0: number, H: number, margin: number, po
   return { ax, az, at, H };
 }
 
+// A short linen veil for the two sisters at San Pietro. The front edge
+// turns out above the brows and hangs free of the jaw down to the shawl.
+export function makeVeil({head}: Measure, colour: number) {
+  // Rows give height from the eye line, half-width, depth and face opening.
+  const rows = [
+    [.119, .001, .001, 0], [.115, .034, .042, 0], [.099, .06, .076, 0],
+    [.079, .079, .097, 0], [.056, .094, .111, 0], [.037, .101, .12, 0],
+    [.029, .103, .12, .32], [.019, .107, .124, .67], [-.015, .11, .131, .88],
+    [-.069, .117, .148, .92], [-.121, .129, .166, .91], [-.176, .15, .184, .83],
+    [-.181, .146, .18, .83],
+  ];
+  const g = surface(rows.length-1, 32, (t,s) => {
+    const [y,x,z,open] = rows[Math.round(t*(rows.length-1))];
+    const a = open + s*(Math.PI*2-2*open);
+    const fold = .011*t*t*(Math.sin(8*a+t)+.48*Math.sin(13*a-2*t));
+    return new THREE.Vector3((x+fold)*Math.sin(a),y+.72*fold+.014*t*t*Math.cos(a),
+      (z+fold)*Math.cos(a)-.006);
+  });
+  const cloth = fabric('linen', colour, {attr:'position'});
+  cloth.side = THREE.DoubleSide;
+  const obj = new THREE.Mesh(g,cloth);
+  return {obj,place:placeAt(new THREE.Vector3(head.c.x,head.brow,head.c.z))};
+}
+
 /**
  * A felt cap, the pileus pannonicus: a soft, flat-topped pillbox of matted
  * wool, its sides a little uneven and its crown sagging.

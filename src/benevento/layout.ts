@@ -1,4 +1,5 @@
 import {fitFrontages,type Frontage} from './frontages';
+import { fitForum } from './forum-plan';
 import { fitAppia } from './appia-plan';
 import * as THREE from 'three';
 import { addFarmsteads, type FarmId } from './farmsteads';
@@ -580,6 +581,7 @@ export function layoutTown(seed = 700, tracedOnly = false, withFrontages = true)
   addFarmsteads(lay, lotId);
   if (!tracedOnly) fitAppia(lay);
   if (!tracedOnly && withFrontages) fitFrontages(lay);
+  if (!tracedOnly) fitForum(lay);
   void BOUNDS; void distPolyline;
   return lay;
 }

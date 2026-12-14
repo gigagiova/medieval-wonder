@@ -1,3 +1,4 @@
+import { bench } from './arch/bench';
 import * as THREE from 'three';
 import { Builder, rng } from './builder';
 import type { MatName } from './materials';
@@ -351,14 +352,6 @@ function prop(b: Builder, id: PropId, x: number, y: number, z: number, ry: numbe
   return placeProp(null, id, x, y, z, ry, s, { collide: collide ? b : undefined, stretch, tilt }) !== null;
 }
 
-function bench(b: Builder, x: number, z: number, len: number, ry: number) {
-  // A plain old plank bench (scan), stretched to the wall's length.
-  if (prop(b, 'WoodenTable_01', x, 0, z, ry, 1, true, [len / 1.8, 0.85, 0.62])) return;
-  b.box('wood', len, 0.08, 0.38, x, 0.4, z, ry, false);
-  const ex = Math.cos(ry), ez = -Math.sin(ry);
-  for (const s of [-0.42, 0.42]) b.box('wood', 0.08, 0.42, 0.32, x + ex * s * len, 0, z + ez * s * len, ry);
-}
-
 /** An iron-bound chest. */
 function chest(b: Builder, x: number, z: number, ry: number, w = 1.1) {
   if (prop(b, 'treasure_chest', x, 0, z, ry, w / 0.96, true)) return;
@@ -523,7 +516,7 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   // The foot of the cross is socketed into the rear of the altar.
   b.box('wood', 0.06, 1.33, 0.06, ox - 0.09, 0.62, oz, 0, false);
   b.box('wood', 0.06, 0.06, 0.6, ox - 0.09, 1.65, oz, 0, false);
-  bench(b, 47.6, -24.6, 1.6, Math.PI / 2);
+  bench(b, 47.6, -24.6, Math.PI / 2, 1.6, .38, .48);
   b.box('slab', 3.9, 0.06, 6.6, 48.6, -0.25, -22.75, 0, false);
   // Store at the back of the east range: amphorae lying in sand.
   prop(b, 'ceramic_pot', 49.6, 0, -28.3, 0.3, 1.4, true);
@@ -547,7 +540,7 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   prop(b, 'carved_wooden_plate', 31.1, 0.79, -20.2, 1.1);
   prop(b, 'folding_wooden_stool', 31.3, 0, -21.0, 0.5, 1, true);
   prop(b, 'wooden_axe', 29.1, 0, -21.6, Math.PI / 2, 1, false, undefined, [0.22, 0]);
-  bench(b, 30.5, -19.0, 1.8, 0.1);
+  bench(b, 30.5, -19.0, 0.1, 1.8, .38, .48);
   for (let i = 0; i < 5; i++) spear(b, 29.05, -17.4 - i * 0.35, 0.1, Math.PI / 2);
   for (let i = 0; i < 3; i++) shield(b, 28.85, 2.1, -18.4 - i * 1.6, 1, 0, R(0.38, 0.44));
   lucerna(b, 30.9, 0.86, -20.15, 0.4);
@@ -595,9 +588,9 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   prop(b, 'wooden_bucket_01', hearth.x + 1.5, 0, hearth.z + 0.7, 0.6, 0.95);
   ducalCourt(b, scene);
   // Benches along the long walls, shields and spears of the arimanni on pegs.
-  bench(b, 37.5, -34.85, 4.2, 0.012);
-  bench(b, 42.2, -34.8, 2.6, 0.012);
-  bench(b, 37.6, -30.0, 3.0, 0.012);
+  bench(b, 37.5, -34.85, 0.012, 4.2, .38, .48);
+  bench(b, 42.2, -34.8, 0.012, 2.6, .38, .48);
+  bench(b, 37.6, -30.0, 0.012, 3.0, .38, .48);
   for (let i = 0; i < 6; i++) {
     const x = 34.7 + i * 1.75 + R(-0.2, 0.2);
     shield(b, x, 2.75 + R(-0.12, 0.12), -35.1, 0, 1, R(0.4, 0.47));

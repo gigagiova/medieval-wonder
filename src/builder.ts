@@ -70,7 +70,7 @@ export const DETAIL = { mid: false };
 /** Materials whose pieces are thin cards, seen from both sides. */
 const THIN: Partial<Record<MatName, true>> = { leaf: true };
 const WORN: Partial<Record<MatName, number>> = { stone: 1, block: 1, limestone: 1.06, bigstone: 1.3, rubble: 1.2, curtain: 1.2, brick: 0.8, marble: 0.9, slab: 0.7, plaster: 1.1, rock: 1.4, ground: 1.4, clay: 0.6 };
-import { mat, MAT, SMALL, type MatName } from './materials';
+import { mat, MAT, SMALL, townUV, type MatName } from './materials';
 import { compact, type Surface, type Indices } from './vertex-index';
 import { sortByCluster, newClusters, addClustered, type Clusters } from './clusters';
 import type { PoolEntry } from './benevento/pool';
@@ -381,7 +381,7 @@ export class Builder {
       }
       for (const [m, geos] of b) {
         // Preserve local coordinates and the shelter and wear weights on packed floors.
-        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive' && m !== 'synagoguePaint' && m !== 'thatch' && m !== 'packedEarth') for (const g of geos) g.deleteAttribute('uv');
+        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive' && !townUV(m) && m !== 'packedEarth') for (const g of geos) g.deleteAttribute('uv');
         const merged = mergeGeometries(geos, false)!;
         geos.length = 0;
         merged.computeBoundingSphere();

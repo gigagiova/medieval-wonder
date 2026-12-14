@@ -2,7 +2,7 @@ import { DoubleSide, MathUtils, Ray, Vector3 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 import { riverAt, type P2 } from './benevento/geo';
 import { SITES, PORTICUS_FLOOR, PORTICUS_DECK, modestoFrame, siteToWorld, type Frame2 } from './benevento/sites';
-import { PACCA_SITE } from './benevento/pacca-burials';
+import { PETRUS } from './benevento/sites';
 import { inRiverBed } from './benevento/river-footprint';
 
 const directions = Array.from({length: 8}, (_, i) => {
@@ -30,7 +30,7 @@ const churches = [
   nave(SITES.caballus, 1.9, 13.4, .21, 5.79),
   nave(SITES.nux, 0, 9, -11.55, -6.45),
   nave(SITES.triggioBurials, -2.72, 2.72, -7.34, 3.97),
-  nave(PACCA_SITE, -2.72, 2.72, -7.34, 3.97),
+  nave(PETRUS, -11.55, 12.5, -4.8, 4.8),
 ];
 const terrace = nave(SITES.quadraginta, 23.3, 28.7, -14, -4);
 

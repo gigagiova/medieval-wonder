@@ -1,3 +1,4 @@
+import { benchParts } from '../arch/bench';
 import * as T from 'three';
 import {
   add,
@@ -166,7 +167,7 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
       }
     }
   }
-  function bench(x: number, z: number, w: number, d: number, h: number) {
+  function platform(x: number, z: number, w: number, d: number, h: number) {
     solid(x, z, w, d);
     shadow(x, 0, z, w * 1.69, d * 2.36);
     for (const s of [-1, 1]) {
@@ -211,8 +212,16 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
     loop(shell, red, x, y + 0.48 * r, z, r * 0.962, 0.005).rotation.x = pi / 2;
   }
   const tableTop = 0.785;
-  bench(-1.76, 0.3, 2.62, 0.915, tableTop);
-  bench(-1.76, -0.447, 2.27, 0.313, 0.442);
+  platform(-1.76, 0.3, 2.62, 0.915, tableTop);
+  // The house uses its own painted grain, running horizontally across the map.
+  solid(-1.76, -.447, 2.27, .313);
+  shadow(-1.76, 0, -.447, 3.84, .74);
+  for (const {geometry, metal} of benchParts(2.27, .313, .442, 3, false)) {
+    const uv = geometry.attributes.uv;
+    if (!metal) for (let i=0;i<uv.count;i++)
+      uv.setXY(i, 3*(uv.getY(i)-.34), 4*(uv.getX(i)-.4));
+    add(shell, metal ? iron : oak, geometry, -1.76, 0, -.447);
+  }
   block(linen, -1.79, 0.792, 0.3, 0.455, 0.012, 0.938);
   for (const side of [-1, 1]) {
     for (const offset of [0.157, 0.184]) {
@@ -275,7 +284,7 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
       [-2.496 + 0.214 * Math.sin(a), 0.166, -3.39 + 0.214 * Math.cos(a)],
     );
   }
-  bench(-1.004, -3.452, 1.262, 0.721, 0.691);
+  platform(-1.004, -3.452, 1.262, 0.721, 0.691);
   put('mortar', 0.335, -1.262, 0.84, -3.428);
   put('key', 0.229, -0.977, 0.704, -3.18, -pi / 2, 0.16);
   put('jar', 0.626, -3.48, 0.313, -3.333);
@@ -325,7 +334,7 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
     bead(shell, gold, -4.228, 0.311, z, 0.013);
   }
   // Upright loom. The loose warp continues below the last woven row.
-  bench(-4.398, 1.795, 0.682, 1.771, 0.582);
+  platform(-4.398, 1.795, 0.682, 1.771, 0.582);
   for (const s of [-1, 1]) block(oak, -4.718, 1.14, 1.824 + s * 0.837, 0.111, 2.28, 0.124, 0.012);
   for (const y of [0.71, 1.27, 2.17]) block(wood, -4.643, y, 1.824, 0.123, 0.101, 1.899, 0.013);
   for (let i = 0; i < 46; i++) {
@@ -339,8 +348,8 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
   put('weight', 0.174, -4.304, 0.673, 2.427, 0, pi / 2);
   put('beads', 0.184, -4.174, 0.605, 2.159, -pi / 2, pi / 2);
   // The writing table, stool and sleeping place share a smaller chamber.
-  bench(3.14, -3.359, 2.572, 0.916, 0.819);
-  bench(2.125, -2.49, 0.511, 0.448, 0.447);
+  platform(3.14, -3.359, 2.572, 0.916, 0.819);
+  platform(2.125, -2.49, 0.511, 0.448, 0.447);
   put('wax', 0.452, 2.654, 0.853, -3.248, -pi / 2, -0.158);
   put('coin', 0.038, 3.073, 0.827, -3.086, -pi / 2);
   put('ring', 0.048, 3.205, 0.843, -3.346, -0.17);
@@ -412,7 +421,7 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
       const [x, y, z] = blanket(side, j / 68);
       line(bed, j % 3 ? linen : red, 0.0036, [x, y, z], [x - 0.005, y - 0.041 - 0.012 * Math.sin(j), z + 0.011]);
     }
-  bench(2.436, 3.201, 1.501, 0.796, 0.603);
+  platform(2.436, 3.201, 1.501, 0.796, 0.603);
   put('comb', 0.221, 2.907, 0.626, 3.015, -pi / 2, pi, 0.024);
   put('bones', 0.157, 2.546, 0.637, 3.268, -pi / 2, pi, 0.3);
   put('cross', 0.122, 2.111, 0.614, 3.269, -pi / 2, pi);

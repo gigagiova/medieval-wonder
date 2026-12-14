@@ -1,3 +1,4 @@
+import { bench } from '../arch/bench';
 // Theuderada's house of women, outside the walls. The foundation is attested.
 // The plan is conjectural. A modest court of re-used shafts and brick arches
 // links the cells to the refectory. No later tracery or paired Gothic columns.
@@ -198,7 +199,8 @@ function range(b:Builder,a:Acc,x:number,z:number,ry:number,w:number,d:number,doo
       // Two tables, with a shared passage through the middle.
       for(const s of [-1,1]) {
         board(s*4,-d*.59,5.63,.957,.82);
-        board(s*4,-d*.59+.845,5.52,.36,.468);
+        const seat=at(s*4,-d*.59+.845);
+        bench(b,seat.x,seat.z,ry,5.52,.36,.468);
         for(let k=0;k<5;k++){
           const p=at(4*s+(k-2)*1.11,-d*.59+.186);
           const bowl=new T.LatheGeometry([[0,0],[.08,0],[.147,.064],[.161,.096],[.147,.098],[.114,.061],[.068,.027],[0,.022]]

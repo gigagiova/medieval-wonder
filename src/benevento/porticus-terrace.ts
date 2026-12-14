@@ -1,3 +1,4 @@
+import { bench } from '../arch/bench';
 // Upper works are a reconstruction. See PORTICUS.md for the evidence
 // for the recorded brick columns and interpretation of the marble arcade, opus spicatum and possible position of the chapel.
 import { BoxGeometry, CylinderGeometry, PlaneGeometry, ShapeUtils, Vector2, type Vector3 } from 'three';
@@ -94,9 +95,7 @@ function sanctuary(b:Builder) {
     b.geo('bronze',new CylinderGeometry(r,r,h,20),26.31,deck+y,-12.01,0,false);
   cross(a,f,26.31,1.325,-12.01,.066,'gilt');
   // A wall bench opposite the keeper's lamp stand, oil and folded linen.
-  furnishing('wood',-2.18,.45,-6.84,.49,.09,3.53);
-  for(const z of [-5.36,-8.31])furnishing('limestone',-2.18,.2,z,.39,.42,.31);
-  solid(-2.18,.244,-6.84,.49,.488,3.53);
+  bench(b,26-2.18,-6.84,Math.PI/2,3.53,.49,.488,{base:deck});
   furnishing('wood',2.09,.81,-7.25,.68,.085,1.85);
   for(const x of [1.87,2.32])for(const z of [-6.5,-8])furnishing('wood',x,.39,z,.088,.79,.088);
   solid(2.09,.425,-7.25,.68,.85,1.85);

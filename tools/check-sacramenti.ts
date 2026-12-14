@@ -31,8 +31,10 @@ for(const q of [[-95.704,-72.15],[-84.896,-66.167],[-78.83,-62.67]] as P2[])
 const datum=baseHeight(site.x,site.z);
 for(let u=-1.95;u<=2;u+=.15)for(let v=-2.22;v<=2.23;v+=.15)
   assert(Math.abs(ground(siteToWorld(site,u,v))-datum)<.015,'uneven arch threshold');
-for(const sign of [-1,1])for(let d=11;d<=30;d++){
-  const p=section(d*sign);
+// The surveyed descent stays intact. Inland the former cross-slope
+// has a separate check against the two datums in check-forum.ts.
+for(let d=11;d<=30;d++){
+  const p=section(d);
   assert(Math.abs(fastTerrain(...p)-baseHeight(...p))<.1,'unexpected street height override at '+d);
 }
 assert(Math.hypot(church.x+21.69,church.z-8.99)<3);

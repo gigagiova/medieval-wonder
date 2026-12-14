@@ -115,10 +115,16 @@ const L: Lore[] = [
     source: 'Psalm 118:105 in the Vulgate numbering. The book, the names and this funerary oratory above the Triggio graves are conjectural.',
   },
   {
+    id: 'dormitoriumPetri', place: 'Dormitorium Sancti Petri', title: 'Fino al mattino', kind: 'codex', status: 'attested',
+    latin: 'CANDELA IVGITER IN EADEM CELLA ARDEAT VSQVE MANE',
+    italian: '«Nella stessa stanza arda sempre un lume fino al mattino». La Regola di san Benedetto è aperta al capitolo sul sonno. I letti delle più giovani sono intercalati a quelli delle anziane.',
+    source: 'Regula Benedicti 22. A lamp through the night and the mixing of ages are prescribed. The room, beds and local copy are conjectural.',
+  },
+  {
     id: 'sanctusPetrusForum', place: 'Sanctus Petrus ad Forum', title: 'Le chiavi dell’apostolo', kind: 'codex', status: 'attested',
     latin: 'ET TIBI DABO CLAVES REGNI CAELORVM',
-    italian: '«A te darò le chiavi del regno dei cieli». Sull’altare di pietra una lucerna arde accanto al libro. Dietro il muretto, i gradini scendono verso le tombe.',
-    source: 'Matthew 16:19, Vulgate phrase. Church placement uses the San Pietro delle Monache/Piazza Cardinal Pacca area; AD 700 predecessor, ad Forum identification and this compact plan are reconstruction hypotheses, not a measured excavated basilica. See MISSING-CHURCHES.md.',
+    italian: '«A te darò le chiavi del regno dei cieli». Le benedettine di San Pietro cantano i salmi a cori alterni. Dal sagrato, sulla via dei sepolcri, si passa davanti alla porta del dormitorio.',
+    source: 'Matthew 16:19, Vulgate phrase. Church placement uses the San Pietro delle Monache/Piazza Cardinal Pacca area; AD 700 predecessor, ad Forum identification and the form of the converted bath hall are reconstruction hypotheses, not a measured excavated basilica. See MISSING-CHURCHES.md.',
   },
   {
     id: 'synagogaWax', title: 'Il nome sotto la fascia', kind: 'note', status: 'style', range: 1.95,

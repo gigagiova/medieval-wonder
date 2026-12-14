@@ -154,14 +154,14 @@ export function buildHouse(b: Builder, lot: Lot) {
   if (front) {
     const width = lot.street ?? 2;
     jetty = facade(b, acc, { a: front.a, b: front.b, out: front.out, base, h1, h: Math.max(h, h1 + 0.01), lower, upper, street: width, lamp: rand() < 0.28, stair: fp?.stair, seed, lombard });
-    withStream(seed * 11 + 4, () => buildFront(acc, front, fp!, seed));
+    withStream(seed * 11 + 4, () => buildFront(b, acc, front, fp!, seed));
     if (jetty > 0) c = c.map((p, i) => (i < 2 ? p.clone().addScaledVector(front.out, jetty) : p));
   } else {
     backWindows(acc, c, base, h, lower);
   }
   // Side and back walls that stand on a lane: windows, doors and street things there too.
   for (const [k, w] of lot.side ?? []) {
-    withStream(seed * 13 + k * 7 + 1, () => sideFace(acc, sideLine(lot.c, k), w, h, h1, lower, seed + k * 101, (p) => b.lamp('window', p), lombard));
+    withStream(seed * 13 + k * 7 + 1, () => sideFace(b, acc, sideLine(lot.c, k), w, h, h1, lower, seed + k * 101, (p) => b.lamp('window', p), lombard));
   }
   // A footprint drawn on the plan that is no quad gets a hipped roof that follows it
   // (and so does a tower: a low four-sided roof).
@@ -299,7 +299,10 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
     const out = V(e.y, -e.x).multiplyScalar(sgn);
     const A = corner[k], Q = corner[(k + 1) % n];
     const ra = ridgePt(a), rq = ridgePt(q);
-    const yE = h - over * pitch;
+    // Set the wall head inside the timber deck. Otherwise the
+    // shallower hips over irregular plots expose masonry above the tiles.
+    const bearing=deck*.86;
+    const yE = h + bearing - over * pitch;
     const tri = (p1: number[], p2: number[], p3: number[]) => {
       // Wind so the face looks up.
       const ux = p2[0] - p1[0], uz = p2[2] - p1[2], vx = p3[0] - p1[0], vz = p3[2] - p1[2];
@@ -317,7 +320,7 @@ export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: nu
       // fascia. (Only on the street front: elsewhere nobody stands under them.)
       for (let u = R(0.15, 0.35); street && k === 0 && u < L - 0.1; u += R(0.48, 0.62)) {
         const w0 = a.clone().addScaledVector(e, u).addScaledVector(out, -0.1), w1 = a.clone().addScaledVector(e, u).addScaledVector(out, over - R(0.0, 0.08));
-        const y0 = h + 0.1 * pitch - 0.08, y1 = h - (over - 0.04) * pitch - 0.08;
+        const y0 = h + bearing + 0.1 * pitch - 0.08, y1 = yE + .04 * pitch - 0.08;
         const sx = e.x * 0.045, sz = e.y * 0.045;
         const p = (q: V2, y: number, s: number, dy: number) => new THREE.Vector3(q.x + sx * s, y + dy, q.y + sz * s);
         acc.hexa('wood', [p(w0, y0, -1, -0.11), p(w0, y0, 1, -0.11), p(w1, y1, 1, -0.11), p(w1, y1, -1, -0.11), p(w0, y0, -1, 0), p(w0, y0, 1, 0), p(w1, y1, 1, 0), p(w1, y1, -1, 0)]);

@@ -110,7 +110,7 @@ const sites: Record<string, [string, string, string?]> = {
   ],
   paccaBurials: [
     'Burial precinct',
-    'Archaeology records several periods of burial at Piazza Pacca. The game connects a reconstructed chamber to the church above.',
+    'Archaeology records several periods of burial at Piazza Pacca. The game connects a reconstructed burial court to San Pietro by an open path.',
     'PIAZZA-PACCA',
   ],
   necropolis: [
@@ -323,10 +323,10 @@ export function describe(f?: Feature) {
       'Evidence for a Jewish community in this period is uncertain. The household and its prayer room anticipate later documentation.',
       'JEWISH-PRESENCE',
     );
-  if (f.kind === 'sanctusPetrusForum' || f.id === 'ad-sepulcra-sancti-petri')
+  if (f.kind === 'sanctusPetrusForum' || f.kind === 'dormitoriumPetri' || f.id === 'ad-sepulcra-sancti-petri')
     return info(
-      'Reconstructed church',
-      'The church and burial stairs at Piazza Pacca are distinct from the women’s community beyond the Sabato.',
+      'Benedictine community of San Pietro',
+      'The urban community is documented from the eleventh century. Its earlier presence, dormitory and care of the Pacca graves are conjectural. The house beyond the Sabato is a separate foundation.',
       'PIAZZA-PACCA',
     );
   if (f.kind === 'triggioOratory' || f.id === 'ad-sepulcra')

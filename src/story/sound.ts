@@ -3,7 +3,7 @@ import speech from './voice-index.json';
 import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
-type Cue = 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
+type Cue = 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath' | 'knocks';
 type Mix = 'effect' | 'crowd' | 'dialogue';
 type Source = { mix: Mix; reflection?: GainNode; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
 const playing = new Set<Source>();

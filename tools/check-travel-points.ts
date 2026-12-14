@@ -32,8 +32,8 @@ const pts: { name: string; x: number; z: number; under?: boolean }[] = [
 let bad = 0;
 for (const p of pts) {
   if (p.under) { console.log('under  ', p.name, '(an underground room: its own geometry)'); continue; }
-  if(p.name.startsWith('Ad Sepulcra')) {
-    const id=p.name==='Ad Sepulcra'?'triggioOratory':'sanctusPetrusForum';
+  if(p.name==='Ad Sepulcra') {
+    const id='triggioOratory';
     const host=lay.lots.find(l=>l.explore?.id===id);
     if(!host || !inPoly(p.x,p.z,host.c.map(v=>[v.x,v.y]))) bad++;
     continue; // Interior landing. Walked end to end by check-burial-route.ts.

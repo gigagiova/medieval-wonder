@@ -474,7 +474,7 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   }
 }
 #endif
-#if MAT == 39
+#if MAT == 39 || MAT == 42 || defined(BEDDED_BASALT)
 varying vec2 vSignsUv;
 #elif MAT == 36
 uniform sampler2D uCulm;
@@ -524,6 +524,25 @@ Surf surface(vec3 p, vec3 n){
 #elif MAT == 12 || MAT == 32
   facing(s,p,n);
   weather(s,p,n,.39);
+#elif MAT == 42
+  // The same scan as architectural timber, confined to a single board.
+  // Follow the grain over the rounded edges using the thatch tangent frame.
+  vec2 uv=vSignsUv;
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  vec3 a=cross(dFdy(p),n), b=cross(n,dFdx(p));
+  vec3 t=a*dx.x+b*dy.x, v=a*dx.y+b*dy.y;
+  float inv=inversesqrt(max(1.e-15,max(dot(t,t),dot(v,v))));
+  vec2 grooves=texture2D(tN,uv).xy*2.-1.;
+  vec3 pack=texture2D(tM,uv).rgb;
+  float swirl=vnoise2(uv*vec2(47.,11.));
+  float fibre=texture2D(uNoise,vec2(uv.x*39.+.12*swirl,uv.y*1.2)).b-.5;
+  fibre+=.58*(texture2D(uNoise,uv*vec2(12.,.48)).b-.5);
+  float rub=smoothstep(.38,.98,n.y);
+  s.alb=texture2D(tA,uv).rgb*vec3(1.23,.91,.68)*(.78+.34*rub+.78*fibre);
+  s.nrm=normalize(n+inv*((grooves.x+.12*fibre)*t+grooves.y*v));
+  s.ao=pack.r;
+  s.rough=clamp(pack.g-.16*rub,.46,.92);
+  s.h=pack.b;
 #elif MAT == 39
   // Reuse the mud scan at grain and clod scales. A compacted, smoother
   // track winds between cooler banks of grit at the foot of the masonry.
@@ -551,6 +570,21 @@ Surf surface(vec3 p, vec3 n){
   #if MAT == 10
     s.rough = t.m.g;
     basaltFinish(s, 1.);
+    #ifdef BEDDED_BASALT
+      // Distance from the cut stone edge, in metres. The uncut apse and
+      // the vertical sides carry zero in both channels.
+      float gap = mix(.31, vSignsUv.x, vSignsUv.y);
+      vec2 dust = texture2D(uNoise,p.xz*.97).rg;
+      float grout = 1.-smoothstep(.009,.036,gap+.032*(dust.r-.5)+.014*(s.h-.5));
+      float contact = exp(-max(0.,gap)*(14.+10.*dust.g));
+      float grit = texture2D(uNoise,p.xz*4.5).b;
+      s.alb = mix(s.alb,vec3(.18,.14,.10)*(.5+.82*grit),grout);
+      s.alb *= 1.-.22*contact;
+      s.ao *= 1.-.32*contact;
+      s.polish *= 1.-grout;
+      s.rough = mix(s.rough,.97,grout);
+      s.nrm = normalize(mix(s.nrm,n+vec3(dust.r-.5,0.,grit-.5)*.31,grout));
+    #endif
   #elif MAT == 35 || MAT == 40
     // Mineral colours abraded in the same relief as the lime beneath.
     vec2 wash = texture2D(uNoise, vSignsUv*vec2(1.21,.86)).rg;

@@ -4,6 +4,9 @@ import {innerCourt} from './benevento/frontages';
 import { courtPlan } from './benevento/triggio';
 import { passages } from './benevento/trescene';
 import { cutGround } from './benevento/ground-cut';
+import { PETRUS } from './benevento/sites';
+import { apse, forumBounds } from './benevento/forum-plan';
+import { buildForum } from './benevento/forum';
 import { churchFooting } from './benevento/burial-aisle';
 import { FARMS } from './benevento/farmsteads';
 import { porticusRooms } from './benevento/sites';
@@ -168,7 +171,7 @@ export function getTeleports(): Teleport[] {
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
   at('Porticus Romanae', S.quadraginta, 48, 0, 35, 0);
-  // These landings are inside the churches. The ordinary street
+  // These landings are beside the stair mouths. The ordinary street
   // search would move the player out through a wall.
   for(const [name,site,plan,datum] of [
     ['Ad Sepulcra', S.triggioBurials, TRIGGIO_BURIALS, triggioBurialDatum()],
@@ -460,6 +463,7 @@ export function getMapData() {
       // Ink the church and ranges around the open cloister garden.
       [[-5,-3.8,13,6.05],[-5,6.05,-2.25,15.75],[10.5,6.05,17,15.75],[-5,15.75,17,22]]
         .map(([u,v,U,V])=>[[u,v],[U,v],[U,V],[u,V]].map(([a,b])=>sw(S.sanctusModestus,...modestoPoint(a,b)))),
+      [apse],
       theatreFootprints,
     ),
     landmarks,
@@ -637,6 +641,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('Under the Arch of Trajan', 0.5, S.arcusTraiani, () => M.arcusTraiani(b));
   if (opts.reliefs !== false) await addTrajanReliefs(siteGroups.arcusTraiani);
   await at('At the forum', 0.52, S.arcusSacramenti, () => M.arcusSacramenti(b));
+  buildForum(b);
   await at('At the forum', 0.53, { ...S.forum, x: S.forum.x - 9, z: S.forum.z - 7, lx: 21, lz: 6 }, () => temple(b));
   await at('At the forum', 0.54, S.forum, () => { M.forumMarket(b); forumFind(b); });
   await at('In the theatre', 0.56, S.theatrum, () => M.theatrum(b));
@@ -992,7 +997,8 @@ export function regionName(p: THREE.Vector3): string {
   if (ly < -1.0 && near(PACCA_SITE, 12)) return 'Sepulcra Sancti Petri';
   if (Math.hypot(p.x-OX_SITE.x,p.z-OX_SITE.z)<6) return OX_SITE.name;
   if (p.x>S.nux.x && p.x<S.nux.x+9 && Math.abs(p.z-S.nux.z+9)<2.55) return 'Sancta Maria de Voto';
-  if (near(PACCA_SITE, 10)) return 'Sanctus Petrus ad Forum';
+  if (near(PACCA_SITE, 8)) return 'Ad Sepulcra Sancti Petri';
+  if (Math.hypot(p.x-PETRUS.x,p.z-PETRUS.z)<14) return 'Sanctus Petrus ad Forum';
   if (inModesto(p.x,p.z,2)) return 'Sanctus Modestus';
   for (const g of GATES) if (Math.hypot(p.x - g.at[0], p.z - g.at[1]) < 8) return g.name;
   const named: [SiteDef, number][] = [[S.iseum, 13], [S.caballus, 15], [S.curtis, 26], [S.episcopium, 30], [S.forum, 18], [S.theatrum, 50], [S.thermae, 28], [S.amphitheatrum, 55], [S.quadraginta, 48],
@@ -1000,6 +1006,7 @@ export function regionName(p: THREE.Vector3): string {
   for (const [s, r] of named) if (near(s, r)) return s.name;
   if(Math.hypot(p.x-cellarulo.x,p.z-cellarulo.z)<42)return cellarulo.name;
   if (inPons(p.x, p.z)) return PONS_FRATTO.name;
+  if (inPoly(p.x,p.z,forumBounds)) return S.forum.name;
   for (const d of DISTRICTS) if (d.poly && inPoly(p.x, p.z, d.poly)) return d.name;
   const rv = riverAt(p.x, p.z, 40);
   if (rv && rv.d < rv.w / 2 + 25) return rv.river.name === 'Calor' ? 'Ripa Caloris' : 'Ripa Sabbati';
