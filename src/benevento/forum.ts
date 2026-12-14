@@ -25,9 +25,12 @@ function paving(a:Acc,path:P2[],width:number,spacing:number) {
       const eroded=.14+.17*Math.sin(t*.75+j)+.11*Math.cos(t*.47-j);
       for(let k=-w;k<w-.32;){
         const d=Math.min(w-k,R(.67,1.41)*spacing);
-        if(d>.36 && R(0,1)>eroded+.21*Math.abs(k/w))
-          flag(a,R(0,1)<.38?'slab':'limestone',f,t+l/2,centre+k+d/2,
-            l-.056,d-.058,R(.012,.047),.19);
+        if(d>.36 && R(0,1)>eroded+.21*Math.abs(k/w)){
+          // One carved block, never a tiled pavement. Keep the old
+          // material draw so the seeded path and chipped edges stay put.
+          R(0,1);
+          flag(a,'limestone',f,t+l/2,centre+k+d/2,l-.056,d-.058,R(.012,.047),.19);
+        }
         k+=d;
       }
       t+=l;
