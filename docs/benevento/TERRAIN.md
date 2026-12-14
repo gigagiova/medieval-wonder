@@ -86,10 +86,12 @@ The height grid, its datum and all 205,039 stored values are unchanged.
 
 Some building foundations and doorways still need level floor surfaces.
 These are surveyed separately by `tools/check-ridge.ts` and leave the
-stored heights intact. At 459 of 205,039 grid nodes the runtime surface
+stored heights intact. At 475 of 205,039 grid nodes the runtime surface
 differs from the grid by more than 1 cm. The largest difference there
 is 3.17 m. Floor slabs, stair openings, bridges and the
 seasonal river surfaces are architectural or environmental reconstructions.
+At the [Porticus](PORTICUS.md), the main gallery stands on its own paving
+above the survey. Only the buried side rooms mask ground inside their walls.
 The former 70 m terrace at Santi Quaranta and the western riverbed cut
 have been removed. See [registration](REGISTRATION.md) for the wall
 line and the independent distance checks.

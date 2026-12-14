@@ -38,7 +38,41 @@ const chapel = at('Sanctus Hilarius',person('deusdedit','m','Frate Deusdedit','B
 const wood = at('Tugurium',person('lamp','s','La donna col lume','The woman with the lamp'),
   person('spinner','s','La giovane','The young woman'),person('mother','f','L’anziana','The older woman'));
 
+const relics = at('Porticus Romanae',person('custos','b','Il vecchio monaco','The old monk'));
+
 export const encounters: Encounter[] = [
+  {
+    id:'xli', title:['XLI · Il quarantunesimo','XLI · The Forty-First'],
+    hook:['Nella chiesetta sopra i portici un monaco ti porge una scatola d’argento.',
+      'In the little church above the galleries a monk hands you a silver box.'],
+    scenes:{
+      start:relics([
+        v(0,'Tienila in piano. Basta un soffio e la cenere vola via.',
+          'Keep it level. One breath and the ashes are gone.',
+          'Rectam tene. Uno flatu cinis avolat.','silver'),
+        v(0,'Sono i Quaranta di Sebaste. Li lasciarono nudi sul lago gelato.',
+          'These are the Forty of Sebaste. They left them naked on the frozen lake.',
+          'Hi sunt quadraginta Sebasteni. Nudos in lacu gelato reliquerunt.'),
+        v(0,'Sulla riva c’era un bagno caldo. Bastava rinnegare Cristo.',
+          'There was a hot bath on the shore. All you had to do was deny Christ.',
+          'In ripa balneum calidum erat. Satis erat Christum negare.'),
+        v(0,'Uno ci andò. Una guardia si spogliò e prese il suo posto. Di nuovo quaranta.',
+          'One went in. A guard took off his clothes and took his place. Forty again.',
+          'Unus intravit. Unus ex custodibus vestes deposuit et locum eius tenuit. Iterum quadraginta.'),
+        n('Quaranta croci tutt’intorno. Sul fondo, un’altra. Graffiata a mano.',
+          'Forty crosses around the rim. On the underside, another one, scratched by hand.'),
+      ],reply('cross','E questa qui sotto?','And this one underneath?')),
+      cross:relics([
+        v(0,'Quella l’ho fatta io.','I put that one there.','Hanc ego feci.'),
+      ],reply('cold','Per quello che se n’è andato?','For the one who walked away?')),
+      cold:relics([
+        v(0,'Qualcuno dovrà pur pregare per lui.','Someone ought to pray for him.','Oportet aliquem pro illo orare.'),
+        v(0,'Tu l’hai mai passata una notte intera al freddo?',
+          'Have you ever spent a whole night in the cold?',
+          'Tu umquam totam noctem in frigore egisti?','wick'),
+      ]),
+    },
+  },
   {
     id:'doves', title:['Le colombe di legno','The Wooden Doves'],
     hook:['Dicono che il figlio di Gundelinda sia morto in Sicilia. Tuo padre ha mandato a piantare un palo con la colomba. Lei ha cacciato tutti.','Gundelinda’s son is said to be dead in Sicily. She won’t let your father’s men put up his wooden dove.'],
@@ -435,6 +469,7 @@ export function entry(params: URLSearchParams) {
 // Short greetings when the player comes back, without replaying the choice.
 export function returnLine(id:string,scene:string,index:number){
   switch(id){
+    case 'xli':return t('Put your hands near the lamp.','Scaldati le mani alla lucerna.');
     case 'sara':
       if(scene==='mare'){
         if(index===2)return t('Where’s Nathan?','Dov’è Natan?');

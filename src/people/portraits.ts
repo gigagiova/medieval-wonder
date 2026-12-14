@@ -41,6 +41,7 @@ const cast: Record<Exclude<Part, 'guard'>, Design> = {
   abbess: { face: [1, 4, 1, -1], features: [-1, 0, -2, 3], hair: [0, 4, 2, 0], acting: [0.22, 0.26, 0.06, 0.82], eye: umber },
   bishop: { face: [-4, -6, 5, 2], features: [0, -2, -3, -1], hair: [-2, 5, 5, -6], acting: [0.12, 0.06, -0.08, 0.67], eye: slate },
   priest: { face: [4, 1, -4, -3], features: [-6, 2, -2, 2], hair: [6, 3, 4, -4], acting: [0.2, 0.36, 0.16, 1.1], eye: moss, flush: 0.5 },
+  custos: { face: [-2, 2, 5, -3], features: [4, -2, 1, 1], hair: [-4, 1, 1, 0], acting: [.29, -.04, .12, .76], eye: hazel },
   deusdedit: { face: [-3, 2, 4, 4], features: [5, -3, 2, -2], hair: [0, 0, 1, 0], acting: [0.27, -0.07, 0.06, 0.7], eye: slate },
   maurus: { face: [-3, -5, 5, 2], features: [3, -2, -1, -3], hair: [0, 0, 2, 0], acting: [0.18, 0.05, 0.31, 0.95], eye: hazel, flush: 0.28 },
   // Natan calls across the market. Paulus purses his mouth and Wido

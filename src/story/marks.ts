@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { PONS, ponsDeckY } from '../benevento/pons';
-import { OX_SITE, OX_LOCAL, SITES, siteToWorld, modestoFrame } from '../benevento/sites';
+import { PORTICUS_FLOOR, PORTICUS_DECK, OX_SITE, OX_LOCAL, SITES, siteToWorld, modestoFrame } from '../benevento/sites';
 import { modestoDatum } from '../benevento/san-modesto';
 import { fastTerrain } from '../displace';
 import type { Teleport } from '../world';
@@ -24,6 +24,9 @@ export function meeting(place: Teleport, key: string): Teleport {
       const yaw = place.yaw + Math.PI / 2;
       return { ...place, yaw, x: place.x + 2.35 * Math.sin(yaw), z: place.z + 2.35 * Math.cos(yaw) };
     }
+    case 'Porticus Romanae':
+      if(key==='xli')return inside(SITES.quadraginta,26,-9.5,26,-4,PORTICUS_FLOOR+PORTICUS_DECK);
+      return place;
     case 'Forum':
       if (key === 'gold') {
         // Meet Menas down the aisle, within earshot of the argument.
@@ -71,6 +74,7 @@ export function centre(at: Teleport) {
 // Distances from the actors and turns off the listening axis. Walked with
 // the player capsule: the theatre needs a side aisle, the hall is shallow.
 const approaches: Record<string, [metres: number, degrees: number]> = {
+  'Porticus Romanae': [8, 0],
   'Curtis Ducis': [9, 0],
   'Synagoga': [10, -60],
   'Medicus': [7, 0],

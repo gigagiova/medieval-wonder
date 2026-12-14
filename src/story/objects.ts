@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { reliquary } from './reliquary';
 import { cupProfile } from './props';
 
-export type ObjectId='coin'|'lead'|'comb'|'chalice'|'plan'|'dove';
+export type ObjectId='relics'|'coin'|'lead'|'comb'|'chalice'|'plan'|'dove';
 const {sin,cos,PI}=Math;
 type Paint=CanvasRenderingContext2D;
 function canvas(n:number){
@@ -205,6 +206,7 @@ function wood(dove:boolean){
 }
 export function model(id:ObjectId){
   switch(id){
+    case 'relics':return reliquary();
     case 'coin':return flan();
     case 'lead':case 'plan':return leaf(id==='lead');
     case 'dove':case 'comb':return wood(id==='dove');
