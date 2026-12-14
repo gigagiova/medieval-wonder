@@ -81,6 +81,16 @@ function course(acc: Acc, m: MatName, f: Frame, u0: number, u1: number, floor?: 
   }
 }
 
+// Close the whole reveal just behind the boards. Their lean, bow and gaps
+// remain visible against this dark inset. Extend under the jambs and arch
+// to accommodate displaced masonry. The facade frame faces the street.
+function backDoor(acc: Acc, f: Frame, o: Opening, face: number) {
+  const x0 = o.u0 - .04, x1 = o.u1 + .04, y0 = o.v0 - .04;
+  const y1 = o.v1 + (o.arch ? (o.u1 - o.u0) / 2 : 0) + .04;
+  const z = face - .073;
+  acc.quad('iron', f.p(x0,y0,z), f.p(x1,y0,z), f.p(x1,y1,z), f.p(x0,y1,z));
+}
+
 /** Planked leaf filling an opening at depth w (arched tops follow the arch). */
 function leaf(acc: Acc, f: Frame, o: Opening, w: number, straps = true) {
   const r = (o.u1 - o.u0) / 2, c = (o.u0 + o.u1) / 2;
@@ -297,7 +307,9 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   if (ops.includes(door)) {
     detailOpening(door, 0, true, true);
     if (chance(0.82)) {
-      leaf(acc, f, door, -T * R(0.4, 0.6));
+      const face = -T * R(0.4, 0.6);
+      leaf(acc, f, door, face);
+      backDoor(acc, f, door, face);
       // Ring handle.
       box(acc, 'iron', f, door.u0 + dw * 0.78, 1.0, -T * 0.5 + 0.03, 0.035, 0.05, 0.02);
     } else {
@@ -347,6 +359,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
       const mid = { ...o, u1: c - 0.005 }, mid2 = { ...o, u0: c + 0.005 };
       leaf(acc, f, mid, upFace - 0.1, true);
       leaf(acc, f, mid2, upFace - 0.1, true);
+      if (isDoor) backDoor(acc, f, o, upFace - 0.1);
       if (glow) box(acc, 'window', f, c, (o.v0 + o.v1) / 2, behind + 0.06, w / 2, (o.v1 - o.v0) / 2, 0.01);
     } else {
       // One leaf swung open flat against the wall; inside, dark or firelit.

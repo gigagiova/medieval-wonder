@@ -21,6 +21,7 @@ import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
 import { Acoustics } from './acoustics';
+import { home } from './home/site';
 import { OX_SITE } from './benevento/sites';
 import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
@@ -585,6 +586,20 @@ await progress('Building the lanes about you', 0.9);
 await progress('Lighting the candles', 0.97);
 try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first frame instead */ }
 const input = session(player, renderer.domElement, params.has('shot'));
+input.door.onclick=async()=>{
+  if(input.house.open || input.door.hidden || input.suspended())return;
+  input.house.setAttribute('aria-label',t('My home','Casa mia'));
+  input.house.textContent=t('Entering…','Entro…');
+  input.house.showModal();
+  input.suspended();
+  try{
+    const {enterHouse}=await import('./home/visit');
+    if(input.house.open)await enterHouse(input.house,renderer);
+  }catch(error){
+    console.error(error);
+    input.house.close();
+  }
+};
 async function travel(target:Teleport) {
   const veil = input.loading;
   veil.textContent = target.name;
@@ -792,6 +807,7 @@ function adaptResolution(frameDt: number) {
 const look = { key: 1.32, env: 0.083, hemi: 0.68 };
 const clock = new THREE.Clock();
 const acoustics = new Acoustics(bvh);
+const hallAcoustics = { river: 0, pan: 0, room: 0.84, chapel: false };
 let speechPanel: HTMLElement | null = null;
 if (params.has('debug')) Object.assign(window, { __acoustics: acoustics });
 document.addEventListener('visibilitychange',()=>{
@@ -803,6 +819,12 @@ let fps = 60;
 let frames = 0;
 function frame() {
   const rawDt = clock.getDelta();
+  if(input.house.open){
+    syncViewport();
+    audio?.update(Math.min(rawDt, 0.05), 0, home.name, hallAcoustics, 0.73, voiceBusy());
+    requestAnimationFrame(frame);
+    return;
+  }
   if (!params.has('shot') && frames > 1 && input.suspended()) {
     resetIntervals();
     requestAnimationFrame(frame);

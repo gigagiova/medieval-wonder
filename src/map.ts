@@ -1,3 +1,4 @@
+import { home } from './home/site';
 import { gild, illustrate, landmark } from './map-landmarks';
 import { minimap, type Interests } from './minimap';
 import { mapGestures } from './map-gestures';
@@ -933,7 +934,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     detail.hidden=false;
     const q=pins.get(t);
     get('h3').textContent=(q?read(q.title):t.name)+' · '+Math.round(dist(t))+' m';
-    get('footer p').textContent=q ? summary(q,t) : local(describe(t.name));
+    get('footer p').textContent=q ? summary(q,t) : t.name===home.name
+      ? tr('Your family home in the Lombard quarter. Enter at the street door.','La casa della tua famiglia nel quartiere longobardo. Entra dalla strada.')
+      : local(describe(t.name));
     guide.textContent=q?(stories?.selected===q?tr('Stop tracking','Non seguire'):tr('Track','Segui')):local(goal===t?'Clear bearing':'Guide me');
     get('.visit').textContent=q?(stories?.status(q)==='done'?tr('Play again','Rigioca'):tr('Travel nearby','Vai nei pressi')):local('Travel');
     x=t.x;
@@ -964,6 +967,8 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     intro.textContent=tr('I was the younger son of a Lombard nobleman. I had barely finished my schooling with the monks of San Modesto when my father rode out with the duke and left the household in my care.',
       'Ero il figlio cadetto di un nobile longobardo. Avevo appena finito gli studi presso i monaci di San Modesto quando mio padre partì col duca e mi affidò la casa.');
     list.append(intro);
+    const door=d.teleports.find(p=>p.name===home.name);
+    if(door)row(tr('My home','Casa mia'),home.name,()=>{pick(door);get('.visit').focus({preventScroll:true})});
     for(const [pin,q] of pins){
       const state=stories!.status(q);
       const place=pin.name==='Tugurium'?tr('Woodland path','Sentiero nel bosco'):pin.name;

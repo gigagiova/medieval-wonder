@@ -1,3 +1,4 @@
+import { home } from './home/site';
 import { illustrate, landmark } from './map-landmarks';
 import type { getMapData } from './world';
 import { PONS } from './benevento/pons';
@@ -99,6 +100,17 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan, interests?: Inter
         c.fill();c.stroke();
         break;
       }
+    }
+    const distanceHome=Math.hypot(home.x-x,home.z-z)*scale;
+    if(distanceHome<50){
+      const angle=Math.atan2(home.x-x,z-home.z)-heading;
+      const u=Math.max(16,distanceHome)*Math.sin(angle),v=-Math.max(16,distanceHome)*Math.cos(angle);
+      c.save();c.translate(u,v);
+      c.fillStyle='#f9d789';c.strokeStyle='#391e0a';c.lineWidth=1.7;
+      c.beginPath();c.moveTo(-6,0);c.lineTo(0,-6);c.lineTo(6,0);c.lineTo(5,0);
+      c.lineTo(5,5);c.lineTo(-5,5);c.lineTo(-5,0);c.closePath();c.fill();c.stroke();
+      c.fillStyle='#4a2b14';c.fillRect(-1.5,1,3,4);c.restore();
+      used.push([u,v]);
     }
     for(const p of interests?.people()??[])dot(p,true);
     for(const p of objects)dot(p,false);

@@ -1,3 +1,4 @@
+import { home } from './home/site';
 import { atCellarulo, cellarulo, cellaruloFinds } from './benevento/cellarulo-plan';
 import {innerCourt} from './benevento/frontages';
 import { courtPlan } from './benevento/triggio';
@@ -149,6 +150,7 @@ export function getTeleports(): Teleport[] {
   out.push(tp('Vicus Thermarum',-463.72,-61.43,-451.36,-82.28));
   out.push(tp('Trescene',598.99,-127.8,passages[1].x,passages[1].z));
   out.push(tp('Textrina',561.06,-101.77,565.5,-102.2));
+  out.push(tp(home.name,home.x+home.nx*2.5,home.z+home.nz*2.5,home.x,home.z));
   at('Curtis Ducis', S.curtis, 39.6, -4.5, 39.6, -16);
   at('Episcopium', S.episcopium, -15.5, -31, -17, -45);
   at('Sancta Maria', S.episcopium, -17.6, -45, -17, -62);

@@ -1446,3 +1446,38 @@ leaf, Orso's decorated boxwood comb, the dove carving and the chalice profile
 were designed for these fictional conversations. They do not reproduce finds
 from the sites. The dealer's son, the meeting with the groom and the routes
 walked by these households are fictional too.
+
+## Domus mea · a younger son's home
+
+**Local evidence.** For built and timber houses, upper storeys and cellars see
+Bertelli (1992) in the street discussion above. The property of Wandulf in the
+early eighth century gives a sense of what a household might oversee. For
+pottery with painted bands compare the report on Piazza Sabariani above.
+For the cemetery and the limits of reading status from burial goods see
+Rotili (1977) and [People](PEOPLE.md). A grave assemblage cannot tell us
+where the living kept their belongings.
+
+**Analogies and inference.** Timber joists, plastered masonry, small shuttered
+openings and a partition behind the receiving room are an interpretation of
+a prosperous household. The textile colours draw on Paul the Deacon IV.22
+and the comparisons under clothing above. Isidore, *Etymologiae* VI.8–9,
+discusses writing surfaces, including wax. The school exercise follows
+Psalm 1 in Latin. The gold piece repeats the fictional die in the market
+story. Neither script nor die is a facsimile. The meal uses broad beans.
+
+**Fiction.** Lot 59 is an existing street front. Its assignment to this family,
+the two-room plan behind it, views, furniture, painted birds, individual
+objects and recollections are artistic choices. The knucklebones,
+merchant and schooling refer to the narrator's other stories.
+
+**The tusks.** [Procopius, *Wars* V.15.8](https://www.gutenberg.org/ebooks/20298)
+describes the crescent-shaped tusks of the Calydonian boar, left to Benevento
+by Diomedes and still preserved there in the sixth century. This attests the
+local tradition and the display of relics. Their later whereabouts, a damaged
+roof, Gisulf's decision to entrust them to the narrator's father, the mounts
+and the child's memory of their arrival are fictional.
+
+**Isis.** The figure reuses the [Minneapolis Institute of Art scan](https://sketchfab.com/3d-models/goddess-isis-c-664-bce-30-ce-8cd1f63c87a143c7b6c8cda8cf6b644f)
+of *Goddess Isis* (c. 664 BCE to 30 CE, CC0), rescaled for the bedside shelf.
+The cult in Roman Benevento provides the local connection. The find, its
+connection to the Iseum and its presence in this family are fictional.
