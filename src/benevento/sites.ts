@@ -79,7 +79,7 @@ export const SITES: Record<string, SiteDef> = {
     reserve: [[-28, -28.6], [-2.5, -28.6], [-2.5, -6.5], [-28, -6.5]] },
   necropolis: { id: 'necropolis', name: 'Coemeterium Langobardorum', x: 238, z: 286, rot: 0 },
   nux: { id: 'nux', name: 'Nux Sacra', x: -330, z: 478, rot: 0, flat: [12, 24] },
-  molendinum: { id: 'molendinum', name: 'Molendinum', x: -692, z: 2, rot: 0 },
+  molendinum: { id: 'molendinum', name: 'Molendinum', x: -679.5, z: -3, rot: -2.63, flat: [5, 9], clear: 8 },
   forum: { id: 'forum', name: 'Forum', x: -40, z: -168, rot: GRID_ROT, flat: [16, 30], clear: 18 },
   // The Roman castellum aquae adjoining the curtain by Porta Summa, where the Rocca dei Rettori will stand
   // (OSM: the Rocca at 41.1290 N, 14.7820 E); the aqueduct comes in from the east-south-east.
@@ -100,6 +100,10 @@ for (const [site, radius, edge] of [
   [SITES.thermae,23,28], [SITES.sanctusHilarius,8,11], [SITES.caballus,10,13],
   [SITES.hortusSophiae,8,11], [SITES.castellumAquae,12,16],
 ] as const) plateau(site.x,site.z,radius,edge);
+// Sabato town bank. Level only the occupied footprint and sill, fading
+// back into the natural slope before the paddles at local x = 6.2.
+const mill = SITES.molendinum;
+plateau(mill.x,mill.z,1,1.7,0,{ex:3.66,ez:3.56,rot:-mill.rot});
 // The small chapel alone has a level bed. Keep the descent to the walnut.
 plateau(SITES.nux.x+4,SITES.nux.z-9,1,5,-.38,{ex:5.3,ez:3.24,rot:0});
 // The built threshold sits at the DTM height of the footprint centre.
@@ -218,7 +222,7 @@ export const ROADS: Road[] = [
   // East from Porta Summa.
   { name: 'Via Summa', w: 2.8, pts: [g('summa'), [672, 106], [700, 128], [740, 168], [790, 200], [900, 236]] },
   // The mill lane off the Leproso road.
-  { name: 'Semita Molendini', w: 1.8, pts: [[-600, -48], [-640, -20], [-676, 0]] },
+  { name: 'Semita Molendini', w: 1.8, pts: [[-600, -48], [-640, -20], [-660, -10], [-669, -3], [-674, 2.2], siteToWorld(mill,0,-4.8), siteToWorld(mill,0,-3)] },
   // Reconstructed surface track from the descending side lane to the Appia.
   // It is not evidence for a buried connection to Porta S. Lorenzo.
   { name: 'Semita Porticus', w: 2.65, pts: [

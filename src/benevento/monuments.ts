@@ -17,6 +17,7 @@ import { dedication } from '../arch/carve';
 import { tiledGable } from '../arch/roof';
 import { torch, brazier, lucerna, candle, bracketLantern } from '../lights';
 import { fastTerrain, toWorldXZ, toLocalXZ, SITE } from '../displace';
+import { riverAt } from './geo';
 import { markReadable } from './readables';
 import { placeProp } from '../props';
 
@@ -234,6 +235,15 @@ export { nux } from './votum';
 /** A water mill on a leat off the Sabato: undershot wheel, two millstones inside. Door to local -z. */
 export function molendinum(b: Builder, group?: THREE.Group) {
   seed(721);
+  const previous = b.absY;
+  const [cx,cz] = toWorldXZ(0,0,[]);
+  const floor = fastTerrain(cx,cz);
+  const wheelX = 6.2;
+  const [wx,wz] = toWorldXZ(wheelX,0,[]);
+  const water = riverAt(wx,wz)!.level - floor;
+  // Paddles sweep a 1.73 m radius. Keep the lowest 12 cm in the current.
+  const axle = water + 1.61;
+  b.absY = floor;
   const W = 7, D = 5.4, H = 4.2, T = 0.6;
   b.box('rubble', W, H, T, 0, -0.4, D / 2 - T / 2);
   b.box('rubble', T, H, D, -W / 2 + T / 2, -0.4, 0);
@@ -272,18 +282,20 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   }
   if(group) {
     placeProp(null,'wicker_basket_02',1.48,0,-3.43,.45,.91);
-    placeProp(null,'wooden_bucket_01',4.7,0,-1.32,.32,.96);
+    placeProp(null,'wooden_bucket_01',-2.1,0,-3.23,.32,.96);
   }
-  // The leat and the wheel outside the east wall.
-  b.box('rubble', 1.0, 1.4, 9, W / 2 + 1.6, -1.4, 0);
-  b.box('rubble', 1.0, 1.4, 9, W / 2 + 3.8, -1.4, 0);
-  if(group) millWheel(group);
+  // The masonry cheeks follow the current. Both bearings and the
+  // rotating hub share one level shaft, independent of the bank slope.
+  if(group) millWheel(group,wheelX,axle);
   for(const sign of [-1,1]) {
-    b.box('wood',.24,1.94,.27,6.2+sign*.89,-.15,0);
-    b.box('wood',.41,.18,.53,6.2+sign*.89,1.54,0);
+    const x = wheelX + sign*.91;
+    b.box('rubble',.68,1.16,5.6,x,water-1,0);
+    b.box('wood',.24,axle-water-.25,.27,x,water+.12,0);
+    b.box('wood',.41,.18,.53,x,axle-.27,0);
   }
-  b.geo('wood', new THREE.CylinderGeometry(.13,.13,4.5,10),5.1,1.77,0,0,false,0,Math.PI/2);
-  markReadable('molendinum', 2.2, 0.9, -0.6);
+  b.geo('wood', new THREE.CylinderGeometry(.13,.13,4.5,10),5.1,axle,0,0,false,0,Math.PI/2);
+  markReadable('molendinum', 2.2, 0.9, -0.6, floor);
+  b.absY = previous;
 }
 
 // ---------------------------------------------------------------- the forum and its market

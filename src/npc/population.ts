@@ -543,7 +543,7 @@ const STATIONS: Station[] = [
   { id: 'theatrum', at: 'l:Theatrum', off: [10, 0], kind: 'group', who: ['mulier', 'puer', 'puella', 'anus'] },
   { id: 'calcaria', at: 'l:Amphitheatrum', off: [0, -48], kind: 'work', who: ['calcarius', 'calcarius'], prop: 'kiln' },
   { id: 'catena', at: 'l:Turris Catenae', off: [-8, 4], kind: 'post', who: ['arimannus'], street: false },
-  { id: 'molendinum', at: 'l:Molendinum', off: [2, -8], kind: 'work', who: ['molendinarius', 'servus'], prop: 'sacks', street: false },
+  { id: 'molendinum', at: 'l:Molendinum', off: [6.7, 2], kind: 'work', who: ['molendinarius', 'servus'], prop: 'sacks', street: false },
   { id: 'lavandariae', at: 'r:Sabbatus@-700,-20', kind: 'kneel', who: ['lavandaria', 'lavandaria'], prop: 'laundry' },
   { id: 'quadraginta', at: 't:Porticus Romanae', off: [2, 4], kind: 'post', who: ['monachus'], street: false, face: 't:Porticus Romanae' },
   // Outside the walls: the nuns, the Lombard graves, the walnut stump, the Iseum.

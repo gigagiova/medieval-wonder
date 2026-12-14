@@ -1413,3 +1413,12 @@ Natan’s family draws on the Jewish inscriptions of Venosa, where Greek and Lat
 **Inferred.** Long layered garments, gathered belts and a range of finishes allow for shared Italian fashions and differences in work and resources. Some prosperous women in the Lombard quarter and Greek trading households wear figured cloth. Plainer working clothes, children's garments and the sisters' dark layers carry much less ornament.
 
 **Artistic hypotheses.** The undyed shift, lengths of exposed sleeves and hems, folds of a shawl, girdle ends, bead colours, precise woven designs and assignments to individuals are interpretive. Hair remains visible. The shoe uses a closed leather upper with either crossed thongs or simple transverse ties. Its dimensions, stitching, heel profile, closure and distribution are model choices. Neither these shoes nor the dresses claim to replicate a complete local find.
+
+## Molendinum on the Sabato
+
+The mill building, its wheel and the last stretch of its approach lane are
+hypothetical. Their placement follows the dry town bank in the
+[Campania terrain model](TERRAIN.md) and the game's winter river surface.
+Neither the exact site of a mill in AD 700 nor the water height for that
+year is established by these modern data. Only the house and sill receive
+a level foundation. The watercourse and the survey grid remain unchanged.

@@ -194,7 +194,7 @@ export function getTeleports(): Teleport[] {
   at('Coemeterium Langobardorum', S.necropolis, 0, 11, 0, 0);
   at('Nux Sacra', S.nux, -9.4, 1.5, 2, -6.6);
   at(OX_SITE.name, OX_SITE, -.45, 7.5, -.61, 1.4);
-  at('Molendinum', S.molendinum, 8, -9, 4, 0);
+  at('Molendinum', S.molendinum, 1, -11.5, 2.5, 0);
   out.push(tp('Gradus Muri',645.74,-157.09,660,-147));
   at('Hortus Curtis', S.hortusSophiae, 0, 8, 0, 0);
   at('Sancta Sophia', S.hortusSophiae, 5.5, 15, 9.5, 8.5);
