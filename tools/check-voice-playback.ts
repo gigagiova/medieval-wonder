@@ -48,9 +48,12 @@ async function check() {
     start() { started.push(this); }
   }
   const started: Source[] = [];
-  let finishDecode!: () => void;
+  let finishDecode!: () => void, resume!: () => void;
   const context = {
     currentTime: 0, state: 'running',
+    resume: () => new Promise<void>(resolve => {
+      resume = () => { context.state = 'running'; resolve(); };
+    }),
     decodeAudioData: () => new Promise(resolve => { finishDecode = () => resolve(pcm); }),
     createBufferSource: () => new Source(),
     createGain: () => ({ gain: {}, connect() {}, disconnect() {} }),
@@ -104,6 +107,49 @@ async function check() {
   await show();
   assert(!voiceBusy());
   assert.equal(started.length, count, 'unexpected fallback speech');
-  console.log('Caption ownership, interruption, stale decode, language reuse and failure checks passed');
+  // A cached line can arrive before an embedded browser unlocks its output.
+  context.state = 'suspended';
+  const waiting = show(1);
+  await tick();
+  assert.equal(started.length, count);
+  resume();
+  await waiting;
+  assert.equal(started.length, count+1, 'audio lost during device startup');
+  context.state = 'suspended';
+  const stale = show(1);
+  map.hidden = false;
+  changed();
+  resume();
+  await stale;
+  assert.equal(started.length, count+1, 'late audio after opening the map');
+
+  // Native media recovery must use the exact same URL and stop on dismissal.
+  map.hidden = true;
+  fail = false;
+  let decodedUrl = '', playing = '', paused = false;
+  Object.assign(globalThis, {
+    fetch: async (url: string) => {
+      decodedUrl = url;
+      return { ok: true, arrayBuffer: () => new ArrayBuffer(8) };
+    },
+    Audio: class {
+      constructor(readonly url: string) {}
+      async play() { playing = this.url; }
+      pause() { paused = true; }
+      removeAttribute() {}
+      load() {}
+    },
+  });
+  context.decodeAudioData = () => Promise.reject(new Error('decoder unavailable'));
+  const warn = console.warn;
+  try {
+    console.warn = () => {};
+    await show();
+  } finally { console.warn = warn; }
+  assert(decodedUrl.endsWith('.mp3') && decodedUrl === playing && voiceBusy());
+  panel.hidden = true;
+  changed();
+  assert(paused && !voiceBusy());
+  console.log('Caption ownership, interruptions, device startup and media recovery passed');
 }
 check().catch(e => { console.error(e); process.exitCode = 1; });

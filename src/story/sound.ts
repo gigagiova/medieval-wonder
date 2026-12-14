@@ -4,20 +4,21 @@ import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
 type Cue = 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
-type Source = { broad: boolean; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
+type Mix = 'effect' | 'crowd' | 'dialogue';
+type Source = { mix: Mix; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
 const playing = new Set<Source>();
 let generation = 0;
 let origin: Player | undefined;
 
 // Positions stay in town coordinates. Equal-power stereo leaves the
 // browser's global listener untouched and avoids HRTF work on phones.
-function spatial(c: AudioContext, point: Vector3, source: AudioNode, broad = false) {
+function spatial(c: AudioContext, point: Vector3, source: AudioNode, mix: Mix = 'effect') {
   const pan = c.createStereoPanner(),
     level = c.createGain(),
     filter = c.createBiquadFilter();
   filter.type = 'lowpass';
   source.connect(filter).connect(pan).connect(level).connect(c.destination);
-  const part = { broad, point, pan, level, filter };
+  const part = { mix, point, pan, level, filter };
   playing.add(part);
   if (origin) locate(part, origin, true);
   return () => {
@@ -32,10 +33,13 @@ function locate(part: Source, player: Player, snap = false) {
   const time = part.pan.context.currentTime;
   const front = -(dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw)) / d;
   const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
-  const gain = part.broad ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
+  // A dialogue partner can be 6 m away, or off to one side of a group.
+  // Keep both ears audible at the edge of interaction range.
+  const gain = part.mix === 'dialogue' ? Math.max(.86, 1 - .035 * Math.max(0, d - 2)) :
+    part.mix === 'crowd' ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
   const smooth = snap ? 0.001 : 0.052;
-  part.pan.pan.setTargetAtTime((part.broad ? .46 : .83) * pan, time, smooth);
-  part.filter.frequency.setTargetAtTime(5600 + 3500 * front, time, smooth);
+  part.pan.pan.setTargetAtTime((part.mix === 'dialogue' ? .32 : part.mix === 'crowd' ? .46 : .83) * pan, time, smooth);
+  part.filter.frequency.setTargetAtTime(part.mix === 'dialogue' ? 9800 : 5600 + 3500 * front, time, smooth);
   part.level.gain.setTargetAtTime(gain, time, smooth);
 }
 export function followSound(player: Player) {
@@ -90,7 +94,7 @@ export function audience(point: Vector3): () => Listening {
       src.connect(gain);
       // The tiers are a broad source. Keep the pan but hold a steady
       // level across the room instead of attenuating like a distant NPC.
-      const release = spatial(c, point, gain, true);
+      const release = spatial(c, point, gain, 'crowd');
       src.onended = () => {
         release();
         gain.disconnect();
@@ -186,6 +190,7 @@ function unwatch() {
 }
 let voice: { src: AudioBufferSourceNode; gain: GainNode; start: number; samples: Float32Array } | undefined;
 let pending: AbortController | undefined;
+let media: HTMLAudioElement | undefined;
 let voiced = false;
 export function audible() {
   return ctx?.state === 'running';
@@ -196,12 +201,12 @@ export function connectVoice(c: AudioContext) {
   window.addEventListener('pagehide', hush);
 }
 export function voiceBusy() {
-  return audible() && !!(pending || voice);
+  return !!media || (audible() && !!(pending || voice));
 }
 // A short window of the actual voice controls the jaw, including sentence
 // breaks. Unvoiced characters keep their usual conversational animation.
 export function voiceMouth() {
-  if (!voiced) return undefined;
+  if (media || !voiced) return undefined;
   if (!voice || !ctx) return 0;
   const { src, start, samples } = voice;
   const rate = src.buffer!.sampleRate;
@@ -216,6 +221,12 @@ export function hush() {
   pending?.abort();
   pending = undefined;
   voiced = false;
+  if (media) {
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+    media = undefined;
+  }
   if (voice) {
     const { src, gain } = voice;
     gain.disconnect();
@@ -231,7 +242,7 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
   const caption = panel.querySelector('.caption');
   const text = caption?.textContent;
   const actor = panel.querySelector('.actor')?.textContent;
-  if (!c || !text || !actor) return;
+  if (!text || !actor) return;
   const clip = clips[voiceKey(speaker, text, latin)];
   if (!clip) return;
   const hud = document.getElementById('hud');
@@ -241,31 +252,39 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     panel.querySelector('.actor')?.textContent === actor;
   if (!visible()) return;
   const path = 'speech/' + clip;
+  const url = (import.meta.env?.BASE_URL ?? './') + path + '.mp3';
   const request = pending = new AbortController();
   watch = new MutationObserver(() => { if (!visible()) hush(); });
   watch.observe(panel, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   if (map) watch.observe(map, { attributes: true, attributeFilter: ['hidden'] });
   if (hud) watch.observe(hud, { attributes: true, attributeFilter: ['inert'] });
   const timeout = setTimeout(() => { if (pending === request) hush(); }, 6000);
+  // On iOS a resume can complete *after* a short clip decodes. Request
+  // it inside the gesture and let decoding and device startup overlap.
   voiced = true;
   try {
+    if (!c) throw new Error('Web Audio unavailable');
+    const ready = c.state === 'running' ? undefined : c.resume().catch(() => {});
     let data = voices.get(path);
     if (!data) {
-      const response = await fetch((import.meta.env?.BASE_URL ?? './') + path + '.mp3', { signal: request.signal });
-      if (!response.ok) throw new Error(path);
+      const response = await fetch(url, { signal: request.signal });
+      if (!response.ok) return;
       const bytes = await response.arrayBuffer();
       if (request.signal.aborted) return;
       data = await c.decodeAudioData(bytes);
     }
-    if (pending !== request || request.signal.aborted || c.state !== 'running' || !visible()) return;
+    if (ready) await ready;
+    if (pending !== request || request.signal.aborted || !visible()) return;
+    if (c.state !== 'running') throw new Error('Audio device suspended');
     voices.delete(path);
     voices.set(path, data);
     if (voices.size > 6) voices.delete(voices.keys().next().value!);
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = data;
-    gain.gain.value = 0.78;
+    // Takes peak below .75. Lift speech above the river and wind.
+    gain.gain.value = 1.22;
     src.connect(gain);
-    const release = position && spatial(c, position, gain);
+    const release = position && spatial(c, position, gain, 'dialogue');
     if (!position) gain.connect(c.destination);
     src.onended = () => {
       release?.();
@@ -276,14 +295,29 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     const samples = data.getChannelData(0);
     src.start(start);
     voice = { src, gain, start, samples };
-  } catch {
-    // A missed download must never block the caption or the next line.
+  } catch (error) {
+    if (request.signal.aborted || pending !== request || !visible()) return;
+    // Some embedded browsers support MP3 in a media element only. The
+    // *same* take stays under the same caption and cancellation rules.
+    console.warn('Using media playback for dialogue', error);
+    try {
+      const player = media = new Audio(url);
+      player.onended = player.onerror = () => {
+        if (media === player) { media = undefined; unwatch(); }
+      };
+      await player.play();
+    } catch (reason) {
+      if (pending === request) {
+        console.warn('Dialogue playback unavailable', reason);
+        hush();
+      }
+    }
   } finally {
     clearTimeout(timeout);
     if (pending === request) {
       pending = undefined;
       voiced = !!voice;
-      if (!voice) unwatch();
+      if (!voice && !media) unwatch();
     }
   }
 }
