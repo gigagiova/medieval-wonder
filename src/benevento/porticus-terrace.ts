@@ -243,7 +243,7 @@ function wear(x:number,z:number) {
 
 // One continuous paving skin, including the half-metre landing at the
 // stair head. Build the rolled rim from the boundary of the walking mesh.
-const stairHead = 31.5, outer = -6.55, flank = -2.74;
+const stairHead = 31.52, outer = -6.55, flank = -2.74;
 // Where a flag has spalled away, turn the broken stone down into the
 // worn hollow. Share the perimeter with the four neighbours.
 function wornPocket(a:Acc, corners:Vector3[], random:()=>number) {
@@ -309,24 +309,38 @@ function upperPaving(a: Acc) {
   // Plan corner, easing radius and corresponding vertex on the inner walk.
   const plan = [
     [-30,-19.8,.36,0,0], [31,-19.8,.31,67,0],
-    [31,outer,.15,67,13], [stairHead,outer,.23,68,13],
-    [stairHead,flank,.27,68,23], [41,flank,.37,87,23],
+    [31,outer,.15,67,13], [stairHead,outer,.34,68,13],
+    [stairHead,flank,.57,68,23], [41,flank,.54,87,23],
     [41,2.69,.43,87,34], [-30,2.69,.32,0,34],
   ];
   const corners = plan.map(([x,z]) => new Vector2(x,z));
   const rim: Vector3[][] = [];
-  const section = (p: Vector2, tangent: Vector2, anchor: Vector3, corner:boolean) => {
+  // The stair return has lost whole bites of the outer course. Vary
+  // the surviving projection by flag, then cut into the mortar beds.
+  const riven=rng(775);
+  const section = (p: Vector2, tangent: Vector2, anchor: Vector3, corner:boolean,
+    offset=0, cleft=0, crumble=0, guide?:Vector3) => {
     const {x,y:z} = p;
     const scuff = .5 + .28*Math.sin(x*2.09+z*1.4) + .22*Math.cos(z*4.7-x*3.6);
     const chip = corner ? 0 : Math.max(0,rand()-.70)/.30;
-    const inset = .053*Math.sin(1.36*x+z*2.05) + .028*Math.sin(5.27*x-3.3*z) + chip*.11;
+    const inset = .053*Math.sin(1.36*x+z*2.05) + .028*Math.sin(5.27*x-3.3*z)
+      + chip*.11 + offset;
     const w = .075 + .064*scuff + chip*.071;
-    const level = wear(x,z) - chip*.057;
+    const level = wear(x,z) - chip*.057 - crumble*.046;
     const point = (d:number, drop:number) =>
       terrace.p(x-tangent.y*(inset+d*w), level-drop*w, z+tangent.x*(inset+d*w));
     const foot = point(.14,0);
     foot.y = deck-.28;
-    rim.push([anchor,point(1,0),point(.45,.08),point(.12,.31),point(0,.73),foot]);
+    const top=point(1,0);
+    top.y-=cleft*.037;
+    const inner=anchor.clone().lerp(top,.47);
+    if(guide){
+      if(tangent.y) inner.set(31.22,(guide.y+top.y)*.5,z);
+      else inner.set(x,(guide.y+top.y)*.5,-2.32);
+    }
+    inner.y+=.016*scuff-.014*cleft;
+    rim.push([anchor,inner,top,point(.45,.08+cleft*.61),
+      point(.12,.31+cleft*.69),point(0,.73+cleft*.58),foot]);
   };
   corners.forEach((p,i) => {
     const next = (i+1)%plan.length;
@@ -346,12 +360,32 @@ function upperPaving(a: Acc) {
     for(let j=0;j<n;j++){
       const X=u+j*Math.sign(U-u), Z=v+j*Math.sign(V-v);
       const t=(xs[X]-xs[u]+zs[Z]-zs[v])/distance;
-      section(end.clone().lerp(stop,t),outgoing,grid[Z][X],!j);
+      if(i!==3 && i!==4){
+        section(end.clone().lerp(stop,t),outgoing,grid[Z][X],!j);
+        continue;
+      }
+      // Subdivide only the exposed rim. The inner margin fans from the
+      // original vertices so there are no T-junctions in the walk.
+      const start=grid[Z][X], finish=grid[Z+Math.sign(V-v)][X+Math.sign(U-u)];
+      const phase=riven(), width=i===3?.105:.19;
+      const bite=i===4 && [2,3,9,14,15].includes(j);
+      const reach=bite ? .135 : -.07-width*phase;
+      const lean=(riven()-.5)*.112;
+      for(const [u,joint] of [[0,1],[.13,.16],[.36,0],[.72,0],[.91,.28]]){
+        const f=(j+u)/n;
+        const location=end.clone().lerp(stop,f);
+        const fade=Math.min(1,j+u,n-j-u);
+        const loss=(reach+lean*(u-.5)+.047*Math.sin(13*f)+joint*.053
+          + (riven()-.5)*.047)*fade;
+        const anchor=u<.5?start:finish;
+        section(location,outgoing,anchor,true,loss,joint*fade,
+          (bite?1:phase*.62)*fade,start.clone().lerp(finish,u));
+      }
     }
   });
   // Soften abrupt changes at chipped sections without flattening the roll.
   const profile=rim.map((row,i)=>row.map((p,j)=>{
-    if(!j) return p;
+    if(j<2) return p;
     return p.clone().multiplyScalar(.64)
       .addScaledVector(rim[(i+rim.length-1)%rim.length][j],.18)
       .addScaledVector(rim[(i+1)%rim.length][j],.18);
@@ -375,7 +409,8 @@ function stairFlight(a: Acc) {
   const row=(i:number, inset:number, drop:number) => zs.map((z,j)=>{
     const x=stairHead+.5*i;
     const worn=Math.exp(-((z+4.55)**2)*.72);
-    const loss=.016*Math.sin(z*3.14+i*2.42)+.026*worn;
+    const loss=.033*Math.sin(z*3.14+i*2.42)+.065*worn
+      + .035*Math.cos(i*.69+z*1.18);
     const lip=.045+.021*worn+.009*Math.cos(i*4.1+z*2);
     const y=deck-i*.18-.013*worn+.005*Math.sin(i*2.73-z);
     return base.p(x-loss-inset*lip,y-drop*lip-(j===0?.051:j===1?.01:0),
@@ -390,7 +425,7 @@ function stairFlight(a: Acc) {
       a.quad('limestone',p,q,r,l,base.p(p.x,1,-4.4));
     }
   };
-  let prev=row(1,0,0).map(p=>p.setX(31));
+  let prev=row(1,0,0).map(p=>p.setX(30.98));
   for(let i=1;i<=23;i++){
     const back=row(i,1,0), crown=row(i,.31,.12), nose=row(i,0,.75);
     join(prev,back);

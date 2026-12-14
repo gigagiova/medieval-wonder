@@ -101,6 +101,23 @@ for(let u=29.317;u<40.61;u+=.047)for(let v=-6.247;v<1.02;v+=.043){
   landingRays++;
 }
 assert(highest-lowest>.075 && lowest>-.16 && highest<.07,'check terrace wear');
+// Trace the rolled edge beside the stair, excluding the corner radii.
+// The remaining flags should project beyond their broken neighbours.
+const edge: number[] = [];
+const probeCount = 106;
+for (let i = 0; i < probeCount; i++) {
+  const u = 32.25 + i * .075;
+  for (let v = -3.3; v < -2.3; v += .02) {
+    const [x, z] = siteToWorld(site, u, v);
+    down.origin.set(x, top + .15, z);
+    if (paving.raycastFirst(down, T.FrontSide, 0, .34)) {
+      edge.push(v);
+      break;
+    }
+  }
+}
+const rimVariation = Math.max(...edge) - Math.min(...edge);
+assert(edge.length === probeCount && rimVariation > .28, 'missing or too regular Porticus rim');
 // Test the rendered ribs, which have no colliders. Every edge must be
 // shared by two triangles with opposite winding, including the broken ends.
 for(const u of [-37,-43,56,62]){
@@ -258,7 +275,7 @@ console.log(
       materials: b.parts.size,
       lamps: b.lamps.length,
       arrival,
-      samples, clearance, rays, landingRays, lowest, highest,
+      samples, clearance, rays, landingRays, rimVariation, lowest, highest,
       walked: Math.round(metres),
       destinations: destinations.length,
     },
