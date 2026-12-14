@@ -14,7 +14,9 @@ export function stoneFace(a:Acc, p:Vector3, q:Vector3, r:Vector3, s:Vector3,
   const point=(u:number,v:number,h:number)=>p.clone().lerp(q,u)
     .lerp(s.clone().lerp(r,u),v).addScaledVector(out,h*strength);
   const top=.036+.008*noise(20), centre=point(.49+.04*noise(21),.53+.04*noise(22),top+.006);
-  const bed=point(.5,.5,-1), corners=[p,q,r,s];
+  // Follow the winding of the host wall even on tight corners, where a
+  // reference point behind the block can lie outside the bevel.
+  const corners=[p,q,r,s];
   const bevel=corners.map((c,i)=>{
     const w=Math.max(.16,c.distanceTo(corners[(i+1)%4]));
     const h=Math.max(.16,c.distanceTo(corners[(i+3)%4]));
@@ -30,17 +32,17 @@ export function stoneFace(a:Acc, p:Vector3, q:Vector3, r:Vector3, s:Vector3,
     const j=(i+1)%4, split=splits?.[i];
     const A=corners[i], B=corners[j], C=bevel[j], D=bevel[i];
     if(DETAIL.mid && !split){
-      a.quad('limestone',A,B,C,D,bed);
-      a.tri('limestone',D,C,centre,bed);
+      a.quad('limestone',A,B,C,D);
+      a.tri('limestone',D,C,centre);
       continue;
     }
     const edge=split??A.clone().lerp(B,.5);
     const inset=(.034+.006*noise(i+42))/Math.max(.19,edge.distanceTo(centre));
     const shoulder=edge.clone().lerp(centre,inset)
       .addScaledVector(out,(top-.005)*strength);
-    a.quad('limestone',A,edge,shoulder,D,bed);
-    a.quad('limestone',edge,B,C,shoulder,bed);
-    a.tri('limestone',D,shoulder,centre,bed);
-    a.tri('limestone',shoulder,C,centre,bed);
+    a.quad('limestone',A,edge,shoulder,D);
+    a.quad('limestone',edge,B,C,shoulder);
+    a.tri('limestone',D,shoulder,centre);
+    a.tri('limestone',shoulder,C,centre);
   }
 }
