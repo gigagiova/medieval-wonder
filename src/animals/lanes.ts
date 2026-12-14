@@ -77,7 +77,7 @@ export function animal(type: Species | boolean, variant: number) {
     stock = swine || horse || sheep;
   const study = studies.get(kind);
   if (!study) throw new Error('Animal studies are not loaded');
-  const { mat, lid, gaze, comb } = coatMaterial(kind, variant, study.map);
+  const { mat, comb } = coatMaterial(kind, variant, study.map);
   const rig = neck(kind);
   const gait = walkRig(kind, scale[kind]);
   const bow = horse ? null : grazing(kind);
@@ -149,9 +149,6 @@ export function animal(type: Species | boolean, variant: number) {
       0,
       1,
     );
-    const blink = 0.93 * (1 - smooth(Math.abs(((t + variant * 0.48) % 4.63) - 1.82), 0.017, 0.117));
-    lid.value = blink;
-    gaze.set(0.168 * look + 0.048 * Math.sin(t * 2.3), -0.075 * sniff + 0.07 * Math.sin(t * 1.29));
     const earFlick = Math.pow(Math.max(0, Math.sin(t * 1.92)), 12);
     for (let i = 0; i < bind.length; i += 3) {
       let x = bind[i],
@@ -469,10 +466,11 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
       const radius = home.radius ?? 5;
       const close = p.distanceToSquared(eye) < (wild ? 30 : 4);
       if (mount) {
-        // Move a few paces along a clear lead, pause, and retrace it.
-        // Keep all four hooves outside the dealer's walking line.
+        // The lead is fixed in the yard. Only the heading rotates when
+        // the horse reaches an end and steps around to face the other.
         if (a.pause <= 0 && a.offset === a.goal) {
           a.goal = a.offset === 0 ? mount.lead : 0;
+          a.heading = mount.yaw + (a.goal < a.offset ? Math.PI : 0);
           a.check = 0;
         }
       } else if (a.run <= 0 && (a.pause <= 0 || (close && !confined))) {
@@ -490,27 +488,35 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         a.pause = wild ? .65 + random() * 1.65 : (confined ? 3.6 : 1.3) + random() * 4;
         a.check = 0;
       }
-      const delta = Math.atan2(Math.sin(a.heading - a.yaw), Math.cos(a.heading - a.yaw));
+      const gap = a.heading - a.yaw;
+      const delta = mount ? gap : Math.atan2(Math.sin(gap), Math.cos(gap));
       const previousYaw = a.yaw;
       const turn = dt * (wild ? 1.65 : confined ? 1.28 : 2.6);
-      const yaw = a.yaw + T.MathUtils.clamp(delta, -turn, turn);
-      if (!confined || Math.abs(delta) < 0.001 || clear(a.kind, p.x, p.z, yaw)) a.yaw = yaw;
+      const yaw = mount && Math.abs(delta) <= turn ? a.heading : a.yaw + T.MathUtils.clamp(delta, -turn, turn);
+      if (!confined || yaw === previousYaw || clear(a.kind, p.x, p.z, yaw, mount)) a.yaw = yaw;
+      else if (mount) {
+        // If the turn is obstructed, wait on this spot. Never slide
+        // along the tether with the body facing the wrong way.
+        a.heading = a.yaw;
+        a.goal = a.offset;
+        a.pause = 3;
+      }
       else {
         a.heading = a.yaw - Math.sign(delta) * 1.27;
         a.run = 0;
       }
       const turning = Math.abs(delta) > .68;
       if (!turning) a.run -= dt;
-      const remaining = a.goal - a.offset;
+      const remaining = Math.abs(a.goal - a.offset);
       const paceLimit = pace[a.kind] * (close && !confined ? 1.33 : 1);
       const target = mount
-        ? Math.sign(remaining) * Math.min(remaining < 0 ? .53 : .8, Math.sqrt(3 * Math.abs(remaining)))
+        ? (a.yaw === a.heading ? Math.min(.8, Math.sqrt(3 * remaining)) : 0)
         : a.run > 0 && !turning ? paceLimit : 0;
       a.speed = T.MathUtils.damp(a.speed, target, 8, dt);
       const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw);
       a.check -= dt;
-      if (Math.abs(a.speed) > .01 && a.check <= 0) {
-        const ahead = mount ? Math.sign(remaining) * Math.min(.24, Math.abs(remaining)) :
+      if (a.speed > .01 && a.check <= 0) {
+        const ahead = mount ? Math.min(.24, remaining) :
           confined ? Math.min(.15 + a.speed * .18, radius * .5) : reach[a.kind];
         const x = p.x + dx * ahead, z = p.z + dz * ahead;
         const crowded = confined && pool.some(b => b !== a && b.home >= 0 &&
@@ -533,24 +539,26 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         a.heading = Math.atan2(home.x - p.x, home.z - p.z);
       }
       if (mount) {
-        if (Math.abs(ds) >= Math.abs(remaining) || Math.abs(remaining) < .001) {
-          ds = a.goal - a.offset;
+        ds = a.yaw === a.heading ? Math.min(ds, remaining) : 0;
+        if (ds > 0 && ds === remaining) {
           a.offset = a.goal;
-          if (a.speed !== 0) a.pause = 4 + random() * 7;
+          a.pause = 4 + random() * 7;
           a.speed = 0;
-        } else a.offset += ds;
-        p.x = home.x + dx * a.offset;
-        p.z = home.z + dz * a.offset;
+        } else {
+          a.offset += Math.sign(a.goal - a.offset) * ds;
+        }
+        p.x = home.x + Math.sin(mount.yaw) * a.offset;
+        p.z = home.z + Math.cos(mount.yaw) * a.offset;
       } else {
         p.x += dx * ds;
         p.z += dz * ds;
       }
-      a.step += Math.abs(ds);
+      a.step += ds;
       const rotation = a.yaw - previousYaw;
       const strideLength = walks[a.kind].stride * a.group.scale.z;
       const pivot = Math.abs(rotation) * strideLength * .85;
-      const advance = Math.abs(ds) + pivot;
-      a.stride += (ds < 0 ? -advance : advance) / a.group.scale.z;
+      const advance = ds + pivot;
+      a.stride += advance / a.group.scale.z;
       a.turnRate = T.MathUtils.damp(a.turnRate, advance ? rotation * strideLength / advance : 0, 12, dt);
       p.y = h.ground(p.x, p.z);
       if (!a.group.visible) continue;
@@ -570,8 +578,7 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
       a.patch.rotation.x = -Math.atan(slope);
       a.patch.position.y = 0.025;
       a.group.children[0].rotation.x = a.patch.rotation.x;
-      // Fade the swing over starts and stops. Phase follows distance,
-      // including negative steps when a horse backs up.
+      // Forward steps and turns both advance the walk cycle.
       a.walk = T.MathUtils.damp(a.walk, Math.min(1, advance / Math.max(.00001, dt * pace[a.kind] * .65)), 14, dt);
       const walk = a.walk;
       // Court horses lean forward less often.
@@ -604,6 +611,7 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         step: a.step,
         yaw: a.yaw,
         speed: a.speed,
+        stride: a.stride,
       }));
   return { update, debug, homes };
 }

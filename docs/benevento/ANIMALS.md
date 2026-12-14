@@ -19,7 +19,12 @@ the roots and blends in strands along the groom.
 The coats use the warm ground and cool sky fill of the residents in
 `ansprand.ts`. The Lambert material in `animals/paint.ts` keeps the
 skin, mane and muzzle matte. The short coat and the fleece have different
-amounts of surface relief. The eye pigment retains a small catchlight.
+amounts of surface relief. Only the cornea catches a highlight.
+Both meshes use fixed upper and lower lid folds in region 1.
+The second region is a convex cap with a pupil boundary, iris and
+analytic normals. The nose, nostril recess and lip rolls use regions 3,
+4 and 7. Short tapered guard hairs in region 8 use the colour and normal
+of the coat at the root and share the body’s draw call.
 Both detail levels use the same material and texture set.
 
 ## Motion
@@ -50,8 +55,8 @@ to prevent a knee snapping straight. The proportions, timing and
 weight shifts are artistic approximations. The tests sample the chest
 and pelvis through a stride to catch a rigid trunk or a jump at the seam.
 
-The world advances the cycle by distance travelled, including reverse
-steps. During the planted part of a steady stride the contact point
+The world advances the cycle by distance travelled, including steps
+around a pivot. During the planted part of a steady stride the contact point
 moves backwards by the same distance in local space. The root follows
 the local terrain pitch and cross-slope. This fits a plane under the
 animal, so individual feet may miss small irregularities on uneven ground.
@@ -80,15 +85,16 @@ a horse reuses a coat from another site.
 The Sepino party has three horses outside Porta Aurea, including the grey
 by Martin. Their positions and coats are tied to the site independently of
 dialogue progress. Two mounts stand outside the Curtis Ducis with a third
-in the west stable. Two more horses stand in grass by the Via Traiana.
+by the west stable. Two more horses stand in grass by the Via Traiana.
 The wild boar range in loose groups on
 wooded margins. These placements are interpretations. See
 [HISTORY.md](HISTORY.md) for the historical basis and its limits.
 
 Homes record potential placements. The game checks dry ground, clear
 footing and visibility locally. It animates up to eight nearby animals and
-uses the high-detail sculpt for at most two at a time. Each horse takes short steps forward and back along a lead at its site.
-The three merchants’ horses step back from the dialogue, then return.
+uses the high-detail sculpt for at most two at a time. Each horse takes short steps along a lead at its site.
+At either end a horse pauses and turns before walking forward again.
+The signed lead gives the location of the far end in the original yard frame.
 The farm horse has the longest lead, 2.45 m. Wild boar take longer
 walks with short pauses and turn back within nine metres of their
 woodland home. These ranges are staging choices.
@@ -96,9 +102,9 @@ woodland home. These ranges are staging choices.
 ## Checks
 
 Run `npx tsc --noEmit -p .` and `npx tsx tools/check-lanes.ts`. The
-checks cover both detail levels, eyes, foot contact, the distance between
+checks cover both detail levels, eye geometry, foot contact, the distance between
 the eyes through a bend, the mane, tail clearance, planted-foot slip during a straight walk, containment
-in all the planned folds, horse positions and distance culling. Run
+in all the planned folds, forward travel, horse turns and distance culling. Run
 `npx tsx tools/check-farmsteads.ts` for the farm approaches and
 `npx tsx tools/check-walks.ts` for the dealer's route.
 

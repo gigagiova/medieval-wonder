@@ -6,8 +6,7 @@ import type { Species } from './paint';
 export type Fold = { ring: P2[]; kind: 'sheep' | 'pig' };
 export type Home = {
   x: number; z: number; kind: Species; radius?: number;
-  // A signed lead bounds the horse's steps along its facing direction.
-  // A negative lead allows backing away from the speakers.
+  // Signed distance to the other end of the route along the original yaw.
   held?: { yaw: number; coat: number; size: number; ducal: boolean; lead: number };
 };
 
@@ -69,11 +68,11 @@ export function pastures(folds: Fold[]) {
   horse([407.95,-250.43],-.94,0,-1.05,1.042);
   horse([410.5,-248.4],-.52,1,-.89,1.025);
 
-  // Two mounts beside the ducal entrance and one inside the west stable.
+  // Two mounts beside the ducal entrance and one by the west stable.
   const court = SITES.curtis;
   horse(siteToWorld(court,32,-8),court.rot+1.33,1,-1.2,1.059,true);
   horse(siteToWorld(court,35.65,-7.65),court.rot+1.78,0,1.23,1.051,true);
-  horse(siteToWorld(court,32.8,-13.5),court.rot+Math.PI,2,1.02,1.043,true);
+  horse(siteToWorld(court,38.55,-19.25),court.rot+Math.PI+.45,2,1.02,1.043,true);
 
   // Small groups off the main paths. These marks are surveyed within
   // the registered meadow and orchard plots, clear of pens, threshing

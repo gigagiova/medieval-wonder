@@ -495,13 +495,32 @@ const routes = laneAnimals(new T.Scene(), {
   folds: [], streets: [], ground: () => 0, safe: () => true, visible: () => false
 });
 const travelled = new Set();
+const walkers = new Set<string>();
+const directions = new Map<object, Set<number>>();
 for (const [x,z] of [[405,-244],[494,-125],[589,-353],[-384,454],[-594,-249],
                      [637,-419],[263,408],[-747,179],[789,22],
-                     [647,-397],[820,168],[720,-474],[-99,-533],[280,351]]) {
+                     [647,-397],[820,168],[720,-474],[-99,-533],[280,351],[-623,-312],[358,-135],[381,-218]]) {
+  const previous = new Map<object,{x:number,z:number,yaw:number,stride:number}>();
   cam.position.set(x,1.6,z);
   for (let i=0; i<650; i++) {
     routes.update(.05,cam);
     for (const a of routes.debug()) {
+      const prev = previous.get(a.home);
+      previous.set(a.home,{x:a.position.x,z:a.position.z,yaw:a.yaw,stride:a.stride});
+      if (!prev) continue;
+      const dx = a.position.x-prev.x, dz = a.position.z-prev.z;
+      assert(a.speed >= 0 && a.stride >= prev.stride, a.kind + ' reversed its gait');
+      assert(Math.abs(a.yaw-prev.yaw) <= .131, a.kind + ' snapped around');
+      if (Math.hypot(dx,dz) > 1e-7) {
+        walkers.add(a.kind);
+        assert(dx*Math.sin(a.yaw)+dz*Math.cos(a.yaw) > 0, a.kind + ' backed up');
+        assert(Math.abs(dx*Math.cos(a.yaw)-dz*Math.sin(a.yaw)) < 1e-6, a.kind + ' slid sideways');
+        if (a.home.held) {
+          const ends = directions.get(a.home) ?? new Set<number>();
+          ends.add(Math.sign(Math.cos(a.yaw-a.home.held.yaw)));
+          directions.set(a.home,ends);
+        }
+      }
       if (a.kind!=='horse' && a.kind!=='boar') continue;
       const delta = Math.hypot(a.position.x-a.home.x, a.position.z-a.home.z);
       if (a.kind==='horse') {
@@ -519,3 +538,7 @@ for (const [x,z] of [[405,-244],[494,-125],[589,-353],[-384,454],[-594,-249],
 const roamers = routes.homes.filter(h=>h.kind==='horse'||h.kind==='boar');
 assert.equal(travelled.size,roamers.length,'all horses and boars should walk');
 console.log(roamers.length,'horses and wild boars moved inside their ranges');
+
+assert.equal(walkers.size,6,'all species should move forward');
+for (const h of roamers) if (h.held)
+  assert.equal(directions.get(h)?.size,2,'horse must turn and walk back');

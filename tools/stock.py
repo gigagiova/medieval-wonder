@@ -138,6 +138,14 @@ def horse(w):
         m(d*24,526,479,14,18,18,8)
         s([(d*24,675,333,17),(d*35,716,326+d*9,14),(d*44,753,332+d*15,4)],7,(.78,1,1.18))
         m(d*36,722,340+d*10,7,21,9,3,True)
+        # Sweep the facial crest from the orbit down the cheek. Set a
+        # depression into the bridge for the folded wing of the nostril.
+        m(d*29,605,354,30,53,40,18)
+        s([(d*40,616,367,14),(d*35,603,394,9),(d*27,561,435,5)],20)
+        s([(d*37,650,370,14),(d*41,651,389,15),(d*35,641,405,10)],9)
+        m(d*57,633,394,12,14,19,6,True)
+        m(d*36,526,481,12,14,14,4,True)
+        m(d*15,498,478,22,18,22,7)
     # The dock grows out of the croup and curves away from the hock.
     # A short fall of overlapping, unequal locks separates at the ends.
     s([(0,474,-276,26),(0,467,-311,27),(1,444,-338,24),
@@ -243,6 +251,12 @@ def ewe(w):
         s([(d*52,544,332,25),(d*102,541+d*4,336,32),
            (d*146,521+d*9,340,26),(d*180,512+d*11,348,9)],8,(1,.8,.4))
         m(d*115,535+d*5,351,38,14,12,6,True)
+        s([(d*46,552,358,25),(d*50,549,382,21),(d*45,538,400,15)],10)
+        m(d*69,527,390,14,16,23,6,True)
+        m(d*46,495,362,24,31,39,14)
+        m(d*15,446,461,21,20,29,9)
+        m(d*31,456,478,10,10,11,4,True)
+    m(0,440,487,4,16,8,5,True)
     s([(0,412,-284,38),(0,324,-322,27),(0,242,-327,15)],17)
     # Crimp the surface itself in three bands so that the fleece reads
     # against the sky as well as against the shaded side of a fold.
@@ -276,6 +290,12 @@ def swine(w,wild):
         m(d*21,262,end+4,9,14,12,3,True)
     for d in [-1,1]:
         m(d*61,359,340,35,25,43,14)
+        # Brow overhang, orbital hollow, jaw, snout and chin.
+        s([(d*73,363,318,27),(d*77,371,346,22),(d*62,365,375,20)],11)
+        m(d*91,347,354,13,15,21,6,True)
+        m(d*65,302,334,32,44,45,14)
+        m(d*21,239,end-49,22,20,42,9)
+        s([(d*46,289,end-59,12),(d*33,292,end-32,9),(d*26,294,end-18,8)],8)
         m(d*52,295,318,42,53,65,18)
         if wild:
             s([(d*58,405,290,38),(d*87,465,261,31),(d*111,514,225,6)],13,(1,1,.53))
@@ -377,50 +397,31 @@ class Detail(Portrait):
         j=((z-a[:,2])*u[:,1]-(y-a[:,1])*u[:,2])/det
         return np.max((side*(a[:,0]+i*u[:,0]+j*v[:,0]))[(i>=0)&(j>=0)&(i+j<=1)],initial=0)
 
-    def inset(self,side,y,z,w,h,eye):
-        rings=[]
-        levels=[(1.49,-2),(1.21,2.3),(1.06,1.6),(.98,1.2),(.65,3.3),(.02,4.25)] if eye else [(1.3,-2),(1.09,1.6),(.97,1.1),(.62,.9),(.02,.8)]
-        for r,rise in levels:
-            row=[]
-            for t in np.linspace(0,2*np.pi,18 if self.near else 9,endpoint=False):
-                a,b=np.cos(t)*r,np.sin(t)*r
-                yy=y+b*h*(1-.24*abs(a))+.15*a*w
-                zz=z-a*w
-                x=self.project(side,yy,zz)
-                row.append(([side*(x+rise),yy,zz],[a*side*w/h,b],.33 if r>1.2 else 0))
-            rings.append(row)
-        self.strip(rings[:4],1,side<0)
-        self.strip(rings[3:],2 if eye else 4,side<0)
-
     def build(self):
         k=self.kind
+        self.feather(k)
         for d in [-1,1]:
             if k=='horse':
-                self.inset(d,687,394,10,6.4,True)
-                self.inset(d,580,481,10,7.5,False)
+                self.orbit(d,687,394,12,8,53,.32,.12,(.59,.28))
+                self.nares(d,580,481,11,8,lambda u,v: self.project(d,580+v,481-u),True)
                 line=[(548,491),(549,474),(558,453),(571,437)]
             elif k=='sheep':
-                self.inset(d,527,390,13,8,True)
-                self.inset(d,456,479,7,5,False)
+                self.orbit(d,527,390,14,9,66,.25,.09,(.61,.28))
+                self.nares(d,456,477,6,4,lambda u,v: self.project(d,456+v,477-u),True)
                 line=[(442,483),(437,469),(440,449),(449,430)]
             else:
-                self.inset(d,347,354,11,7,True)
+                self.orbit(d,347,354,11.5,7.4,91,.4,.15,(.44,.56))
                 end=489 if k=='boar' else 460
                 line=[(231,end-28),(230,end-52),(237,end-84),(249,end-103)]
-                # Dark, oval nostrils on the flat end of the disc.
-                rings=[]
-                for r in [1,.66,.02]:
-                    rings.append([([d*21+9*r*np.cos(t),262+14*r*np.sin(t),end+3-7*(1-r)],
-                                   [0,0],0) for t in np.linspace(0,2*np.pi,12,endpoint=False)])
-                self.strip(rings,4)
+                self.nares(d,262,21,9,13,lambda u,v: end+3-.01*u*u-.006*v*v)
                 if k=='boar':
                     rings=[]
                     for x,y,z,r in [(30,242,399,13),(51,251,412,10),(63,265,413,7),(67,283,410,4),(66,299,405,.35)]:
                         rings.append([([d*x+r*np.cos(t),y,z+r*np.sin(t)],[0,0],0)
                                       for t in np.linspace(0,2*np.pi,8,endpoint=False)])
                     self.strip(rings,5,True)
-            pts=np.vstack([np.linspace(a,b,5,endpoint=False) for a,b in zip(line,line[1:])])
-            self.stroke(np.array([[d*(self.project(d,y,z)+.25),y,z] for y,z in pts]),1.3,4,0)
+            pts=np.vstack([np.linspace(a,b,5 if self.near else 2,endpoint=False) for a,b in zip(line,line[1:])])
+            self.lips(d,pts,3.6,True)
         return self
 
 
@@ -439,7 +440,7 @@ def bake(kind):
     w.field=ndimage.gaussian_filter(w.field,.77)
     w.extract()
     levels=[]
-    for budget in [9300,1850]:
+    for budget in [9010,1740]:
         v,f,n=w.reduce(budget)
         ao=ambient(w,v,n)
         coat,depth=len(v),None
