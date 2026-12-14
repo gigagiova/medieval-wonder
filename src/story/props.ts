@@ -141,7 +141,7 @@ export function censer(woman: Resident) {
 }
 
 // A single curled membrane, pinched on the right margin by Sabbatius's name.
-export function roll(clerk: Resident, corrected?: () => boolean) {
+export function roll(clerk: Resident, corrected?: () => boolean, letter?: string[]) {
   const sheet = document.createElement('canvas');
   sheet.width = 192;
   sheet.height = 256;
@@ -166,7 +166,7 @@ export function roll(clerk: Resident, corrected?: () => boolean) {
         'Sergius',
         'Romuald',
       ]
-    : ['†', '', 'ΤΟΙΣ ΔΩΔΕΚΑ', '', 'ΤΗΙ ΔΕΥΤΕΡΑΙ ΚΩΔΩΝΙ', 'ΠΑΡΑΔΟΤΕ ΤΗΝ', 'ΔΥΤΙΚΗΝ ΠΥΛΗΝ'];
+    : letter ?? ['†', '', 'ΤΟΙΣ ΔΩΔΕΚΑ', '', 'ΤΗΙ ΔΕΥΤΕΡΑΙ ΚΩΔΩΝΙ', 'ΠΑΡΑΔΟΤΕ ΤΗΝ', 'ΔΥΤΙΚΗΝ ΠΥΛΗΝ'];
   if (!corrected) {
     pen.fillStyle = '#802a19';
     pen.beginPath();

@@ -367,9 +367,11 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     // Return just the exposed parapet ends. The wing abuts the adjoining
     // wall below the paving, including the edge of every upper doorway.
     if(!i || i===count){
-      const inside=at(i?.97:.03,0,-.45);
-      if(outer)for(let j=rows;j<pavement;j++)mesh.tri('limestone',p[j],p[j+1],at(t,1.24,0),inside);
-      if(inner)for(let j=pavement+2;j<pavement+5;j++)mesh.tri('rubble',p[j],p[j+1],at(t,-1.25,0),inside);
+      // Opposite ends of the same strip have opposite boundary directions.
+      const cap=(m: 'limestone' | 'rubble', j:number, tip:T.Vector3)=>
+        mesh.tri(m,p[i?j+1:j],p[i?j:j+1],tip);
+      if(outer)for(let j=rows;j<pavement;j++)cap('limestone',j,at(t,1.24,0));
+      if(inner)for(let j=pavement+2;j<pavement+5;j++)cap('rubble',j,at(t,-1.25,0));
     }
     last=p;
   }

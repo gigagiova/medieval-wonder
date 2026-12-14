@@ -5,6 +5,8 @@ import type { Part } from './blocking';
 
 type Costume = [outfit: string, body: number, tunic: number, mantle: number, look: Look, station?: string];
 const costumes: Record<Part, Costume> = {
+  envoy: ['robeCloak', 2, 0xb79463, 0x284453, { hair: 0x33231c, grey: .32, beard: .52, manner: 'measured', brooch: 'right', belt: 'leather' }],
+  midwife: ['womanShawl', 1, 0x51403a, 0x9a6642, { grey: .71, gown: 'work', manner: 'warm' }],
   bride: ['womanShawl', 1, 0x5d3547, 0xb58759, { gown: 'work', hair: 0x35251f, manner: 'measured' }],
   physician: ['robeCloak', 0, 0x433d48, 0x78594b, { grey: 0.43, beard: 0.64, manner: 'measured' }],
   kinswoman: ['womanShawl', 2, 0x534632, 0x394d4a, { grey: 0.35, gown: 'work' }],

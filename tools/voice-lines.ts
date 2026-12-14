@@ -98,7 +98,7 @@ for (const q of encounters) {
       if (actor === undefined) continue;
       register(episode.cast[actor].name[0], la!, en, it, la);
     }
-    if (episode.replies?.length) continue;
+    if (episode.replies?.length || episode.revisit) continue;
     episode.cast.forEach((person, i) => {
       selectLanguage('en');
       const en = returnLine(q.id, scene, i);
