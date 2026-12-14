@@ -828,7 +828,12 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
         }
       });
       popDebug.samples = samples.length;
-      const stations = STATIONS.slice();
+      // Use the same elevated posts and streaming budget as the reservoir watch.
+      const watch = data.towers.map<Station>(({id, post: {x,z,dx,dz,floor}}) => ({
+        id: 'towerWatch-' + id, kind: 'post', who: ['arimannus'], floor,
+        at: `p:${x},${z}`, face: `p:${x+dx},${z+dz}`,
+      }));
+      const stations = [...STATIONS, ...watch];
       const room = data.explorables.find(e => e.id === 'synagoga');
       if (room?.reader) {
         const [x,z] = room.reader;

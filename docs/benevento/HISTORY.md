@@ -79,6 +79,19 @@ minus the Civitas nova (the plan's shaded area 1) with the uncertain eastern enc
 inner west line runs from the NW corner past the remains still standing (OSM ways 373786220,
 373759266) to the Arch of Sacramento and on to Porta Rufina.
 
+**Curtain and galleries, artistic reconstruction.** The [masonry evidence](MASONRY.md)
+describes large reused blocks below mortared river stone, with occasional tile
+and squared Roman stone above. The walk retains short courses of salvaged tile.
+Recessed lime bedding at the coping, tower sills and brick arches is inferred from the mortared masonry.
+The irregular coping, chipped returns and gallery sills suggest different
+episodes of repair. Their profiles and degree of wear in 700 are conjectural.
+The tower positions have [different levels of certainty](TOWERS.md).
+
+**Tower watch (hypothesis).** Paul the Deacon, *Historia Langobardorum* V.7–9,
+describes the siege of Benevento in 663. A watch on the walls is inferred.
+One sentinel in each of the eight reconstructed galleries is a staging choice.
+The sources give no roster or post locations for 700.
+
 Gates: **Porta Aurea** (the Arch of Trajan, on the Via Traiana), **Arcus Sacramenti** (the arch at
 the forum, reused as a gate), **Porta Sancti Laurentii** (NW, where the decumanus leaves for the
 Appia and the Calore), **Porta Gloriosa** (north, at the bridge of S. Onofrio), **Porta Rectoris**

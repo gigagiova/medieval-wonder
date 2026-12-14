@@ -82,8 +82,13 @@ void facing(inout Surf s, vec3 p, vec3 n){
     // Light limestone headers and darker tuff. Expose the upper
     // river cobble in the hollows of a staggered terminal course.
     float bed=1.-smoothstep(1.18,1.52,h-.95*(wash.r-.5)-.71*(base.a-.45));
-    float repair=1.-smoothstep(.056,.107,abs(fract(p.y*.48)-.5));
-    repair*=smoothstep(.50,.66,wash.g+.11*grit.g)*smoothstep(1.55,2.1,h);
+    // Local tile repairs in mortared river stone. Vary the length of
+    // adjacent rows, while the individual brick beds remain level.
+    float row=floor(p.y*14.95);
+    vec2 patchUV=vec2(.32*p.x+.18*p.z,.31*p.z-.22*p.x);
+    float salvage=texture2D(uNoise,patchUV+.027*row).g;
+    float repair=1.-smoothstep(.042,.098,abs(fract(p.y*.48)-.5));
+    repair*=smoothstep(.53,.69,.45*wash.g+.55*salvage+.14*grit.g)*smoothstep(1.55,2.1,h);
     vec4 tile=laid(uLateres,p,n,vec2(2.83,2.14),slope,dx,dy);
     t=mix(tile,base,bed);
     slope=mix(slope,baseSlope,bed);

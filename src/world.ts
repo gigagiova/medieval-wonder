@@ -39,6 +39,7 @@ import { BOUNDS, RIVERS, WALL700, CIVITAS_NOVA, MEDIEVAL_OUTLINE, insideWalls, i
 import { oxShelter, shelterClearance } from './benevento/ox-shelter';
 import { OX_SITE, SITES, GATES, ROADS, siteToWorld, inModesto, DISTRICTS, onWall, type SiteDef } from './benevento/sites';
 import { layoutTown, density, FREE, STREET, RESERVED, HOUSE, PLOT, type Layout } from './benevento/layout';
+import { towerPost } from './benevento/wall-walk';
 import { REGISTERED_WALL_TOWERS } from './benevento/tower-sites';
 import { makeChunks, buildChunk, wallPlan, CHUNK, lotForm, type Hole, type ChunkItems } from './benevento/fabric';
 import { reseedTown, townSeed } from './town';
@@ -431,7 +432,7 @@ export function getMapData() {
     bounds: BOUNDS,
     raster: lay.r,
     codes: { free: FREE, street: STREET, reserved: RESERVED, house: HOUSE, plot: PLOT, outside: 4 },
-    towers: wallPlan().towers.map(t => ({ x: t.x + t.ox * 2.4, z: t.z + t.oz * 2.4, kind: t.kind, name: t.name })),
+    towers: wallPlan().towers.map(t => ({ x: t.x + t.ox * 2.4, z: t.z + t.oz * 2.4, kind: t.kind, name: t.name, id: t.id, post: towerPost(t) })),
     wall: WALL700, civitasNova: CIVITAS_NOVA, medievalOutline: MEDIEVAL_OUTLINE,
     rivers: mapRivers(RIVERS),
     roads: ROADS,
