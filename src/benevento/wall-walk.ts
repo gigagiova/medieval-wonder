@@ -2,6 +2,7 @@
 // Heights are measured in world coordinates. Following the terrain separately
 // at each corner of a parapet left steps at every change of bearing.
 import * as T from 'three';
+import { runners } from './west-growth';
 import { stoneFace } from '../arch/stone-face';
 import { Acc, Frame, box, withStream } from '../arch/kit';
 import { DETAIL, type Builder } from '../builder';
@@ -387,6 +388,18 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
       const split=i>0&&i<count?[profiles[i][j-1],undefined,profiles[i][j]]:undefined;
       stoneFace(mesh,joint(i,j-1),joint(i+1,j-1),joint(i+1,j),joint(i,j),out,start.s+i*3.6,.95,split);
     }
+  }
+  // Only the outward skin of long, solid stretches. Reuse the actual
+  // curved surface and its changing elevation, never the collision mesh.
+  if(!depth && outer && length>4.6 && Math.sin(start.s*.38)+Math.cos(start.s*.061)>.1){
+    const vines=new Acc(), seed=Math.floor(start.s*73);
+    const centre=.5+.13*Math.sin(start.s);
+    runners(vines,seed,length*.61,2.8+1.7*Math.sin(start.s*.73)**2,(x,y,d)=>{
+      const t=centre+x/length;
+      const bed=at(t,1.38,0);
+      return at(t,1.37+d-.026*y,fastTerrain(bed.x,bed.z)-bed.y+y);
+    });
+    vines.flush(b,false,true);
   }
   mesh.flush(b,false,true);
 }

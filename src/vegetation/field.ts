@@ -1,3 +1,4 @@
+import { groundSprays } from './sprays';
 import * as THREE from 'three';
 import type { TreePack } from './pack';
 import { barkMaterial, leafMaterial, impostorMaterial, vegUniforms } from './materials';
@@ -26,7 +27,7 @@ const NONE: number[] = [];
 const keyOf = (i: number, j: number) => (i + 2048) * 4096 + (j + 2048);
 
 export interface CoverPlant {
-  kind:number; x:number; y:number; z:number; yaw:number; s:number; hue:number; tint:number;
+  kind:number; form:number; x:number; y:number; z:number; yaw:number; s:number; hue:number; tint:number;
 }
 
 export class TreeField {
@@ -56,7 +57,8 @@ export class TreeField {
   private leafIds: number[] = [];
   private frame = 0;
   private lod = new Uint8Array(0);
-  readonly stats = { meshes: 0, impostors: 0, tris: 0, trees: 0, lodTris: [0, 0, 0, 0] };
+  private sprays?: ReturnType<typeof groundSprays>;
+  readonly stats = { sprays:0, groundTris:0, meshes: 0, impostors: 0, tris: 0, trees: 0, lodTris: [0, 0, 0, 0] };
 
   constructor(readonly pack: TreePack, private poolSize = 900, private impPool = 2600) {
     this.group.name = 'trees';
@@ -112,6 +114,7 @@ export class TreeField {
 
   /** Build the GPU side. Call once after planting. */
   commit(): THREE.Group {
+    if(this.coverAt) this.sprays=groundSprays(this.group);
     this.stats.trees = this.count;
     this.lod = new Uint8Array(this.n).fill(255);
     const p = this.pack;
@@ -273,28 +276,42 @@ export class TreeField {
     }
     // Reuse the leaf batch and its lighting. Give all standing trees
     // priority, then deal out just the visible part of the ground flora.
-    if(this.coverAt) for(const plant of this.coverAt(cp.x,cp.z)){
-      if(nl>=this.poolSize) break;
+    let detail=0;
+    const sprays=this.sprays;
+    if(sprays && this.coverAt) for(const plant of this.coverAt(cp.x,cp.z)){
       const {x,y,z,s,kind,yaw,hue,tint}=plant;
-      const k=this.kinds[kind], ends=k.ends;
       const d2=(x-cp.x)**2+(z-cp.z)**2+(y-cp.y)**2;
-      const range=ends[ends.length-1];
-      if(d2>(range+1)**2) continue;
-      const def=p.trees[k.tree];
+      if(d2>24*24) continue;
+      const def=p.trees[this.kinds[kind].tree];
       this.sph.center.set(x,y+def.h*s*.4,z);
       this.sph.radius=def.crown*s+.35;
       if(!this.frustum.intersectsSphere(this.sph)) continue;
-      let level=0;
-      while(level<ends.length-1 && d2>ends[level]**2) level++;
+      if(d2>=64){sprays.distant.add(plant);continue;}
+      sprays.close.add(plant);
+      // Retain broad leaves above the fine base. Give the clustered
+      // thorn silhouettes more reach and limit full fronds to close views.
+      const shrub=plant.form===1;
+      if(d2>(shrub?56:25) || nl>=this.poolSize)continue;
+      if(!shrub && d2>9 && hue>.38)continue;
+      const level=d2<6 ? 1 : def.lods.length-1;
+      if(detail+def.tris[level]>10500)continue;
       const lm=def.lods[level][1], id=this.leafIds[nl++];
       this.q.setFromAxisAngle(this.up,yaw);
       this.m4.compose(this.v.set(x,y,z),this.q,this.sv.setScalar(s));
       this.leaf.setGeometryIdAt(id,this.leafGeo[lm]);
       this.leaf.setMatrixAt(id,this.m4);
-      this.leaf.setColorAt(id,this.col.setRGB(tint,hue,range));
+      this.leaf.setColorAt(id,this.col.setRGB(tint,hue,shrub?8:5));
       this.leaf.setVisibleAt(id,true);
       const cost=p.geos[lm]!.index!.count/3;
-      tris+=cost; lodTris[level]+=cost;
+      detail+=cost; tris+=cost; lodTris[level]+=cost;
+    }
+    if(sprays){
+      const close=sprays.close.flush(), far=sprays.distant.flush();
+      this.stats.sprays=close+far;
+      this.stats.groundTris=close*36+far*8+detail;
+      tris+=close*36+far*8;
+      lodTris[1]+=close*36;
+      lodTris[2]+=far*8;
     }
     for (let j = nl; j < this.leafIds.length; j++) if (this.leaf.getVisibleAt(this.leafIds[j])) this.leaf.setVisibleAt(this.leafIds[j], false);
     for (let j = nb; j < this.barkIds.length; j++) if (this.bark.getVisibleAt(this.barkIds[j])) this.bark.setVisibleAt(this.barkIds[j], false);

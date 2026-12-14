@@ -66,7 +66,9 @@ export function verge(scene:T.Scene, terrain:T.DataTexture, x0:number,z0:number)
       const patch=.52+.24*Math.cos(i*.61+j*.28)+.24*Math.sin(j*.85-i*.32);
       for(let n=0;n<3 && count<offset.count;n++) {
         if(r()>.91*patch) continue;
-        const x=i+r(),z=j+r(),height=(.11+r()*.26)*(.4+.8*patch);
+        const x=i+r(),z=j+r();
+        const rough=Number(data[k+2])===193;
+        const height=(.11+r()*.26)*(.4+.8*patch)*(rough?1.75:1);
         if(inRiverBed(x,z)) continue;
         const y=fastTerrain(x,z)+field(x,0,z,'ground',v).y;
         offset.setXYZW(count++,x,y-.046,z,height);

@@ -20,7 +20,7 @@ export function thickets(trees: TreeField, opts: Required<Pick<ForestOpts,'densi
     const wood=opts.density(x,z);
     if (wood<=.02) return out;
     // Lower plants grow in sweeps through the gaps in the high canopy.
-    const wet=Math.min(1,wood*1.9);
+    const wet=Math.min(1,wood*1.65+.18);
     const wave=.5+.24*Math.sin(.38*x+.19*z)+.26*Math.cos(z*.49-.21*x);
     const density=wet*(.28+.86*wave);
     const place=(kind:number, u:number,v:number,s:number)=>{
@@ -28,9 +28,11 @@ export function thickets(trees: TreeField, opts: Required<Pick<ForestOpts,'densi
       // Test the final offset, retaining the patch's random sequence.
       const yaw=r()*6.28, tint=.77+r()*.5, hue=r();
       if(inRiverBed(u,v,.2)) return;
-      out.push({kind,x:u,y:ground(u,v)-.04,z:v,s,yaw,tint,hue});
+      const form=kind===grass?0:kind===fern?.5:1;
+      const scale=s*(form===0?1.12:form===1?.87:1);
+      out.push({kind,form,x:u,y:ground(u,v)-.055,z:v,s:scale,yaw,tint,hue});
     };
-    for(let k=0;k<5;k++){
+    for(let k=0;k<7+Math.floor(wet*6);k++){
       const u=x+6*r()-3,v=z+6*r()-3;
       const a=r()*6.28, cs=Math.cos(a),sn=Math.sin(a);
       const shrub=r() < density;
@@ -64,7 +66,10 @@ export function thickets(trees: TreeField, opts: Required<Pick<ForestOpts,'densi
     px=a;pz=b;
     local.length=0;
     const keep=new Set<number>();
-    for(let i=a-5;i<=a+5;i++) for(let j=b-5;j<=b+5;j++){
+    // Deal out nearby cells first, even on a very wide display.
+    for(let ring=0;ring<=5;ring++)
+    for(let i=a-ring;i<=a+ring;i++) for(let j=b-ring;j<=b+ring;j++){
+      if(Math.max(Math.abs(i-a),Math.abs(j-b))!==ring)continue;
       const id=(i+1024)*4096+j;
       keep.add(id);
       if(!cache.has(id)) cache.set(id,patch(i,j));
