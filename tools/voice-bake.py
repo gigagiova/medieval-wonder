@@ -37,9 +37,23 @@ GREETINGS = {
 }
 
 
+# Spoken Romance adaptation used for the linked Sant’Ilario audition.
+# Keep the literary Latin and both subtitle tracks as the lookup source.
+DEUSDEDIT_OPENING = {
+    "Hodie mane venit ad me mulier. Quaesivit an maledictum revocari posset.":
+        "[in confidenza, tutto di seguito] Stamane vènit ammé una mulière, me rogàvit si se pòte revocare la maledizióne.",
+    "Abbatem vocare ivi. Cum redii, iam abierat. Maritus eius moritur.":
+        "[tutto legato, a mezza voce] Ivi a vocar l’abbate e quando redìi, jam non erat. Maritu suo mòritur.",
+    "Sub vesperum unus ex fratribus vidit eam cum duabus mulieribus in silvam ire. Vis eam quaerere?":
+        "[confidenziale, senza esitare] A vespero unu de fratribus la vide ire in silva con duàs mulières. Vis tu cercarla?",
+}
+
+
 def direction(row):
     """Italian pronunciation guide for the actor only. Leave the source Latin intact."""
     text = row["la"]
+    if row["role"] == "Frate Deusdedit" and text in DEUSDEDIT_OPENING:
+        return {"voice_id": CAST[row["role"]], "text": DEUSDEDIT_OPENING[text]}
     for a, b in GREETINGS.items():
         text = text.replace(a, b)
     h = sum(map(ord, text))

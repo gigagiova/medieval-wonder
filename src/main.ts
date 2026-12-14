@@ -628,7 +628,7 @@ function startSound() {
   if (!audio) {
     try {
       audio = new Soundscape();
-      connectVoice(audio.ctx);
+      connectVoice(audio.ctx, audio.dialogueOutput);
     } catch (error) {
       console.warn('Unable to start the soundscape', error);
       return;
@@ -859,7 +859,7 @@ function frame() {
   campaign.frame(dt);
   updateTownsfolk(dt, camera, player);
   animals?.update(dt,camera);
-  followSound(player);
+  followSound(player, acoustics.room);
   perfAdd('npc', pt); pt = perfT();
 
   const camY = camera.position.y;

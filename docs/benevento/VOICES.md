@@ -8,6 +8,14 @@ The characters speak an imagined, fairly intelligible Latin of southern Italy ar
 
 The Mezza voce direction uses ElevenLabs dialogue v4 in Italian at stability 0.36. The aim is a quiet conversation with an audible melodic contour, connected words and gently reduced unstressed endings. The original bridge audition is split into three separate turns. Its phonetic Latin and the son's looser Romance phrasing are performance choices. Other lines use a respelling guide. Neither the pronunciation nor the modern synthetic voices are historical evidence. For background see József Herman, *Vulgar Latin*, translated by Roger Wright (2000), and Martin Maiden, *A Linguistic History of Italian* (1995).
 
+Deusdedit’s three opening lines at Sant’Ilario use the approved Romance adaptation. The guide in `tools/voice-bake.py` preserves those spoken variants alongside the literary Latin used to identify each turn. The performance is an artistic interpretation of conversational speech.
+
+## In-world playback
+
+Story characters, encounters and residents share the same Web Audio path. The voice moves with its speaker. Turning away and stepping back soften the upper frequencies. The player’s surroundings control a short reflection and the same interior filter used for ambient sound. Only the current line feeds the reflection. During conversation the church choir keeps 56% of its usual level and can begin while someone is speaking. The native media fallback bypasses these effects if Web Audio cannot play a take.
+
+Tap the speaker’s name or press R during a spoken caption to replay that line. This leaves choices and progress alone. Test the same line at 1, 3 and 6 metres in an open area and in a nave. Check the final stereo output, then interrupt a line to verify that both paths stop.
+
 ## One take per caption
 
 - `tools/voice-lines.ts` visits the campaign graph, end states, street questions including nested replies, encounters, neighbours and return visits in both languages. Street lines and encounters carry their own Latin. The other adaptations live in `tools/voice-latin.json` and `tools/greeting-latin.json`.

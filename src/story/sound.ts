@@ -4,20 +4,37 @@ import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
 type Cue = 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
-type Source = { broad: boolean; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
+type Mix = 'effect' | 'crowd' | 'dialogue';
+type Source = { mix: Mix; reflection?: GainNode; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
 const playing = new Set<Source>();
 let generation = 0;
 let origin: Player | undefined;
+let enclosure = 0;
+let dialogueOutput: AudioNode | undefined;
 
 // Positions stay in town coordinates. Equal-power stereo leaves the
 // browser's global listener untouched and avoids HRTF work on phones.
-function spatial(c: AudioContext, point: Vector3, source: AudioNode, broad = false) {
+function spatial(c: AudioContext, point: Vector3, source: AudioNode, mix: Mix = 'effect') {
   const pan = c.createStereoPanner(),
     level = c.createGain(),
     filter = c.createBiquadFilter();
   filter.type = 'lowpass';
-  source.connect(filter).connect(pan).connect(level).connect(c.destination);
-  const part = { broad, point, pan, level, filter };
+  const part: Source = { mix, point, pan, level, filter };
+  source.connect(filter).connect(pan).connect(level);
+  if (mix === 'dialogue') {
+    // Keep the direct voice and its reflection behind the same disconnect
+    // so no return from a previous speaker can leak into the next caption.
+    filter.Q.value = -4;
+    filter.frequency.value = 3900;
+    const delay = c.createDelay(.05), stone = c.createBiquadFilter();
+    delay.delayTime.value = .029;
+    stone.frequency.value = 1650;
+    stone.Q.value = -4;
+    part.reflection = c.createGain();
+    part.reflection.gain.value = 0;
+    filter.connect(delay).connect(stone).connect(part.reflection).connect(level);
+    level.connect(dialogueOutput ?? c.destination);
+  } else level.connect(c.destination);
   playing.add(part);
   if (origin) locate(part, origin, true);
   return () => {
@@ -32,14 +49,27 @@ function locate(part: Source, player: Player, snap = false) {
   const time = part.pan.context.currentTime;
   const front = -(dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw)) / d;
   const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
-  const gain = part.broad ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
   const smooth = snap ? 0.001 : 0.052;
-  part.pan.pan.setTargetAtTime((part.broad ? .46 : .83) * pan, time, smooth);
+  if (part.reflection) {
+    // Distance softens the upper consonants first. Keep the vowel body
+    // audible across a group, including on a single phone speaker.
+    const far = Math.min(1, Math.max(0, (d - 1) / 4));
+    const behind = (1 - front) * .5;
+    part.pan.pan.setTargetAtTime(.62 * pan, time, smooth);
+    part.filter.frequency.setTargetAtTime(4650 - 1850 * far - 780 * behind, time, smooth);
+    part.level.gain.setTargetAtTime((.96 - .38 * far) * (1 - .13 * behind), time, smooth);
+    part.reflection.gain.setTargetAtTime(.045 + enclosure * (.21 + .12 * far), time, .08);
+    return;
+  }
+  const broad = part.mix === 'crowd';
+  const gain = broad ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
+  part.pan.pan.setTargetAtTime((broad ? .46 : .83) * pan, time, smooth);
   part.filter.frequency.setTargetAtTime(5600 + 3500 * front, time, smooth);
   part.level.gain.setTargetAtTime(gain, time, smooth);
 }
-export function followSound(player: Player) {
+export function followSound(player: Player, room = 0) {
   origin = player;
+  enclosure = room;
   for (const part of playing) locate(part, player);
 }
 export function silenceScene() {
@@ -90,7 +120,7 @@ export function audience(point: Vector3): () => Listening {
       src.connect(gain);
       // The tiers are a broad source. Keep the pan but hold a steady
       // level across the room instead of attenuating like a distant NPC.
-      const release = spatial(c, point, gain, true);
+      const release = spatial(c, point, gain, 'crowd');
       src.onended = () => {
         release();
         gain.disconnect();
@@ -184,14 +214,15 @@ function unwatch() {
   watch?.disconnect();
   watch = undefined;
 }
-let voice: { src: AudioBufferSourceNode; gain: GainNode; start: number; samples: Float32Array } | undefined;
+let voice: { src: AudioBufferSourceNode; gain: GainNode; release?: () => void; start: number; samples: Float32Array } | undefined;
 let pending: AbortController | undefined;
 let media: HTMLAudioElement | undefined;
 let voiced = false;
 export function audible() {
   return ctx?.state === 'running';
 }
-export function connectVoice(c: AudioContext) {
+export function connectVoice(c: AudioContext, output: AudioNode = c.destination) {
+  dialogueOutput = output;
   ctx = c;
   document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
   window.addEventListener('pagehide', hush);
@@ -225,6 +256,7 @@ export function hush() {
   }
   if (voice) {
     const { src, gain } = voice;
+    voice.release?.();
     gain.disconnect();
     src.stop();
     voice = undefined;
@@ -266,7 +298,8 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
   const c = ctx;
   const caption = panel.querySelector('.caption');
   const text = caption?.textContent;
-  const actor = panel.querySelector('.actor')?.textContent;
+  const label = panel.querySelector<HTMLElement>('.actor');
+  const actor = label?.textContent;
   if (!text || !actor) return;
   const clip = clips[voiceKey(speaker, text, latin)];
   if (!clip) return;
@@ -276,6 +309,20 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     panel.isConnected && !panel.hidden && panel.querySelector('.caption')?.textContent === text &&
     panel.querySelector('.actor')?.textContent === actor;
   if (!visible()) return;
+  // The next caption replaces the label's text and removes this action.
+  // Replaying never advances the scene or triggers its other sound cues.
+  if (!label.querySelector('.replay')) {
+    const replay = document.createElement('button');
+    replay.type = 'button';
+    replay.className = 'replay';
+    replay.textContent = actor;
+    replay.title = document.documentElement.lang === 'it' ? 'Riascolta (R)' : 'Replay line (R)';
+    replay.setAttribute('aria-label', actor + ' · ' + replay.title);
+    replay.onclick = () => {
+      if (replay.isConnected && visible()) void speakCaption(panel, speaker, position, latin);
+    };
+    label.replaceChildren(replay);
+  }
   const path = 'speech/' + clip;
   const url = (import.meta.env?.BASE_URL ?? './') + path + '.mp3';
   const request = pending = new AbortController();
@@ -310,7 +357,7 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     src.buffer = data;
     gain.gain.value = 0.78;
     src.connect(gain);
-    const release = position && spatial(c, position, gain);
+    const release = position && spatial(c, position, gain, 'dialogue');
     if (!position) gain.connect(c.destination);
     src.onended = () => {
       release?.();
@@ -320,7 +367,7 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     const start = c.currentTime;
     const samples = data.getChannelData(0);
     src.start(start);
-    voice = { src, gain, start, samples };
+    voice = { src, gain, release, start, samples };
   } catch (error) {
     if (!current()) return;
     // Some embedded browsers support MP3 in a media element only. The

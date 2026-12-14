@@ -22,6 +22,9 @@ export class Soundscape {
   private wet = this.ctx.createGain();
   private dry = this.ctx.createBiquadFilter();
   private noise: AudioBuffer;
+
+  // Dialogue shares the interior tone and master level with the world.
+  get dialogueOutput(): AudioNode { return this.dry; }
   private tolls = 0;
   private nextBell = 30 + Math.random() * 25;
   private nextBird = 3 + Math.random() * 6;

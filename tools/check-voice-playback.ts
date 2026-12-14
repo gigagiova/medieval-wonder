@@ -7,12 +7,18 @@ import { connectVoice, hush, silenceScene, speakCaption, voiceBusy, voiceMouth }
 async function check() {
   const episode = encounters[0].scenes.start;
   const lines = episode.lines.filter(l => l.actor !== undefined);
-  const actor = { textContent: '' }, caption = { textContent: '' };
+  let replay: HTMLButtonElement | undefined;
+  const actor = {
+    textContent: '',
+    querySelector: () => replay,
+    replaceChildren: (button: HTMLButtonElement) => { replay = button; },
+  }, caption = { textContent: '' };
   const panel = {
     isConnected: true, hidden: false,
     querySelector: (s: string) => s === '.caption' ? caption : actor,
   };
   function show(i = 0, lang = 0) {
+    replay = undefined;
     const line = lines[i], who = episode.cast[line.actor!].name;
     actor.textContent = who[lang];
     caption.textContent = line.words[lang];
@@ -21,6 +27,8 @@ async function check() {
 
   const map = { hidden: true }, hud = { inert: false };
   const doc = Object.assign(new EventTarget(), {
+    documentElement: {lang: 'it'},
+    createElement: () => ({ isConnected: true, setAttribute() {} }),
     hidden: false, getElementById: (id: string) => id === 'mapov' ? map : hud,
   });
   let changed = () => {};
@@ -132,6 +140,7 @@ async function check() {
   const who = monk.cast[0].name[0];
   actor.textContent = who;
   function reply(i: number) {
+    replay = undefined;
     const line = monk.lines[i];
     caption.textContent = line.words[0];
     return speakCaption(panel as unknown as HTMLElement, who, undefined, line.latin);
@@ -160,6 +169,12 @@ async function check() {
   assert.equal(new Set(urls).size, 3);
   assert.equal(urls[1], urls[2], 'download retry changed take');
   assert.equal(urls[3], urls[4], 'silent decode retry changed take');
+
+  assert(replay && replay.title === 'Riascolta (R)');
+  replay.onclick!({} as PointerEvent);
+  assert(voiceBusy() && started.length === before + 4 && urls.length === 5);
+  assert.equal(caption.textContent, monk.lines[3].words[0]);
+  started.at(-1)!.onended();
 
   // Cancel a retry mid-decode, then complete it after a new speaker starts.
   let retryCount = 0;
