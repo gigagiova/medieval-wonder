@@ -149,6 +149,7 @@ export class Cloth {
 export interface Pattern {
   monk: boolean;
   long: boolean;
+  guardWraps?: boolean;
   mantle: boolean;
   tunic: number;
   over: number;
@@ -736,7 +737,30 @@ export function cutGarment(rig: Rig, o: Pattern) {
       },
       () => hose,
     );
-    if (!long) {
+    if (!long && o.guardWraps) {
+      // Use the same 33 rings as the plain wraps. Turn the ends inward
+      // across the hose over a short distance to give the cuffs a clean lip.
+      const wool = dye(0x8e7858).lerp(dye(0x756954), seed);
+      const turn = (i: number, a: number) =>
+        i / 5.5 + phase + .12 * sin(s * a + i * .27 + phase) + .045 * sin(3 * a + i * .42);
+      g.ring(
+        18,
+        33,
+        (i, a) => {
+          const y = .135 + .0094 * clamp(i - 1, 0, 30) + .004 * sin(2 * a + phase + s * i * .1);
+          const cuff = Math.min(i, 32 - i);
+          const ridge = cos(TAU * turn(i, a) - s * a);
+          const r = .051 + .024 * ease((y - .186) / .12) - .006 * ease((y - .344) / .07)
+            + .0018 * ridge - (cuff === 0 ? .016 : cuff === 1 ? .002 : 0);
+          const shade = cuff === 0 ? .4 : .86 + .14 * ease(i / 10) + .055 * ridge;
+          return [x + r * sin(a), y, r * cos(a) * 1.08, { [calf]: 1 }, shade];
+        },
+        () => wool,
+        true,
+        9,
+        turn,
+      );
+    } else if (!long) {
       // The stepped overlap winds around a closed stocking. Ease the
       // first and last turn into the hose so the vertical seam cannot gape.
       g.ring(

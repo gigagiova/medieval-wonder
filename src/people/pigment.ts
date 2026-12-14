@@ -58,7 +58,21 @@ const ornament = /* glsl */ `
   float visible=1.-smoothstep(.18,.64,max(blur.x,blur.y));
   vec3 cloth=diffuseColor.rgb;
   vec3 thread=mix(cloth,uThread,.74);
-  if(abs(zone-7.)<.1){
+  if(abs(zone-9.)<.1){
+    // A continuous winding on each shin. Differentiate the circular
+    // coordinate before wrapping so the rear seam lights like the front.
+    float hand=sign(vFab.x);
+    vec2 around=vec2(vTailor.y,-vTailor.x)*.159154943*hand;
+    dx=vec2(0.,dFdx(vTailor.z)-dot(around,dFdx(vTailor.xy)));
+    dy=vec2(0.,dFdy(vTailor.z)-dot(around,dFdy(vTailor.xy)));
+    float lap=fract(vTailor.z-hand*sector);
+    float detail=1.-smoothstep(.12,.42,length(vec2(dx.y,dy.y)));
+    float crease=rule(lap-.39,.036,.082);
+    float lip=rule(lap-.52,.052,.075);
+    cavity=1.-.49*crease*detail;
+    diffuseColor.rgb*=1.+(.16*lip-.24*crease)*detail;
+    slope.y=(.26*rule(lap-.30,.056,.083)-.48*rule(lap-.46,.042,.068))*detail;
+  } else if(abs(zone-7.)<.1){
     // Hand-closed heel and a narrow line of saddle stitching. Measure
     // from the last so the stitches stay fixed as the foot flexes.
     float row=vTailor.z;

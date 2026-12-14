@@ -1023,6 +1023,10 @@ and supplies beside Porta Aurea are invented arrangements on the road margins.
 Their locations and quantities express an interpretation of daily life. Archaeology does
 not establish this level of detail. The registered urban footprint and the arch itself retain their positions.
 
+## Painted shields and leg wraps of the arimanni
+
+The [population notes](PEOPLE.md) describe the round painted shields. The six ochre leaves, paired bands and variations in colour are **artistic hypotheses** for the guards in the game. The design echoes the painted shield in the house collection. The same population notes describe leg wraps over hose. The wool colours, thickness and direction of winding on each leg are also artistic choices.
+
 ## The people at the loom, forge, gate and hostelry
 
 **Attested context.** The inhabitants of the duchy included people of Lombard and Roman background.

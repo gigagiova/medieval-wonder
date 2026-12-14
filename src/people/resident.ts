@@ -118,6 +118,7 @@ export function measureResident(role: Role, outfit: OutfitDef, rnd: () => number
   const pattern: Pattern = {
     monk,
     long,
+    guardWraps: !!gear.shield,
     mantle: !!outfit.spec.cape || (monk && !!outfit.spec.hood),
     seed,
     tunic: tint,
@@ -156,6 +157,8 @@ export class Resident {
   private readonly swing?: [Swing, Swing];
   private carryTime = 0;
   private readonly held = new T.Group();
+  private readonly spear?: T.Group;
+  private ground?: (x: number, z: number) => number;
   private readonly hands: T.Mesh[] = [];
   private readonly jar: T.Object3D | null = null;
   readonly handSize: number;
@@ -287,7 +290,7 @@ export class Resident {
     if (gear.shield)
       on(
         'Spine2',
-        Props.makeShield(new T.Color(0x594434)),
+        Props.makeShield(new T.Color(seed < .35 ? 0x703626 : seed < .7 ? 0x624532 : 0x384b50), seed * Math.PI * 2),
         Props.placeAt(vec(0, 1.22, -0.22), new T.Quaternion().setFromEuler(new T.Euler(0.11, Math.PI, 0.04))),
       );
     if ((gear.arms || persona.coatFacing !== undefined) && !persona.equip) on('Hips', Props.makeBeltFittings(belt, seed * 10), new T.Matrix4());
@@ -317,8 +320,11 @@ export class Resident {
       obj.rotation.y = Math.PI / 2;
       obj.position.y = -0.064 * obj.scale.y;
       this.held.add(obj);
-    } else if (vertical) {
-      this.held.add(gear.staff ? makeStaff(rnd) : Props.makeSpear());
+    } else if (gear.staff) {
+      this.held.add(makeStaff(rnd));
+    } else if (gear.spear) {
+      this.spear = Props.makeSpear();
+      this.held.add(this.spear);
     }
     if (this.held.children.length) this.group.add(this.held);
     this.group.scale.setScalar(this.scale);
@@ -339,6 +345,7 @@ export class Resident {
     if (!this.visible || (!this.justShown && ++this.frame % every !== 0)) return false;
 
     this.updateDetail(this.dist);
+    if (this.spear) this.ground = ground;
     const geometry = meshes.get(this.dist > 7 ? 'hand_far' : 'hand')!.geometry;
     for (const hand of this.hands) hand.geometry = geometry;
     this.motion.tick(
@@ -400,6 +407,29 @@ export class Resident {
       levelGrip(this, -1);
     }
     this.group.worldToLocal(hand.localToWorld(this.held.position.copy(this.grip)));
+    if (this.spear) {
+      // Rest on a fixed mark beside the feet. Let the hand move with
+      // breathing and speech without dragging the base across the ground.
+      const handAt = this.held.position;
+      const w = this.motion.weights;
+      const walk = T.MathUtils.smoothstep(w.walk + w.walkFormal, .04, .94);
+      axis.set(-.27, 0, .34).lerp(handAt, walk);
+      axis.y = 0;
+      if (this.ground) {
+        const world = this.group.localToWorld(axis);
+        const floor = this.ground(world.x, world.z);
+        this.group.worldToLocal(axis);
+        // The same step range as the foot solver keeps elevated posts
+        // from snapping down to a street beneath the parapet.
+        axis.y = T.MathUtils.clamp((floor - this.pos.y) / this.scale, -.125, .135);
+      }
+      axis.y += walk * Math.max(.07, handAt.y - axis.y - .97);
+      axis.subVectors(handAt, axis);
+      const distance = axis.length();
+      axis.normalize();
+      this.spear.quaternion.setFromUnitVectors(up, axis);
+      this.spear.position.copy(axis).multiplyScalar(Props.spearBase - distance);
+    }
     if (this.lamp) {
       this.held.updateWorldMatrix(true, false);
       this.lamp.pos.set(0, -0.23, 0).applyMatrix4(this.held.matrixWorld);
