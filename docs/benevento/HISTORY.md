@@ -640,6 +640,11 @@ intervening curtain opening aligned to the actual road. Existing lot footprints
 and registered streets remain in place. The precise return-wall arrangement is
 a reconstruction choice, not an excavated AD700 plan.
 
+The curtain ends meet the centres of the narrow sides, leaving both relief
+façades and the roof clear. A passage through the attic at 10.65 m keeps
+the in-game wall walk continuous. Its position, dimensions and use by guards
+are conjectural.
+
 The real monument's recognisable architectural order informs its replacement:
 broad relief piers, flat Corinthian pilasters, narrative registers, moulded
 archivolt, coffered intrados, entablature and attic dedication. The Ministry of

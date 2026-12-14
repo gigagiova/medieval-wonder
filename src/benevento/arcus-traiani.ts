@@ -7,7 +7,7 @@ import { arcadeGeo } from '../shapes';
 import { brazier, torch } from '../lights';
 import { markReadable } from './readables';
 import type { MatName } from '../materials';
-import { TRAJAN_DIMENSIONS } from './arcus-traiani-dimensions';
+import { AUREA_WALK, TRAJAN_DIMENSIONS } from './arcus-traiani-dimensions';
 export { TRAJAN_DIMENSIONS } from './arcus-traiani-dimensions';
 
 // Architectural proportions are centralized for the adjoining curtain walls.
@@ -30,13 +30,13 @@ export function arcusTraiani(b: Builder) {
   // Sheet of carved marble. Consecutive profiles share the vertices of
   // their joint, with the hidden back left open against the core.
   type Point=[number,number,number];
-  const sheet=(nx:number,ny:number,point:(i:number,j:number)=>Point,reverse=false)=>{
+  const sheet=(nx:number,ny:number,point:(i:number,j:number)=>Point,reverse=false,opening?:(i:number,j:number)=>boolean)=>{
     const xyz:number[]=[],idx:number[]=[];
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
       const [x,y,z]=point(i,j);
       const wear=.009*Math.sin(6*x+2*y+z)+.006*Math.sin(13*y+3*x+z);
       xyz.push(x+.012*Math.sin(y*2.3+x),y+wear,z+.013*Math.cos(3*x+y*2.4));
-      if(!i||!j)continue;
+      if(!i||!j||opening?.(i,j))continue;
       const d=j*(nx+1)+i,a=d-nx-2,b=a+1,c=d-1;
       if(reverse)idx.push(a,d,b,a,c,d);else idx.push(a,b,d,a,d,c);
     }
@@ -52,7 +52,8 @@ export function arcusTraiani(b: Builder) {
       return [cx+w*t,y,z+face*(d-(d+.078)*q*q*q)];
     },face<0);
   };
-  add(arcadeGeo(W, 10.65, D, 1, OW, SP), 0, 0, 0, 0, 0, 0, 'carvedMarble', true);
+  const {floor,ceiling,half}=AUREA_WALK;
+  add(arcadeGeo(W, floor, D, 1, OW, SP), 0, 0, 0, 0, 0, 0, 'carvedMarble', true);
 
   // Panel borders surround recessed fields; the licensed photographic relief
   // attachment supplies narrative scenes without primitive figure stand-ins.
@@ -115,17 +116,31 @@ export function arcusTraiani(b: Builder) {
   // Architrave, low processional frieze and strongly projecting cornice.
   // Single exterior profile from cornice to attic. The relief band
   // and upper ledge meet at 11.25 m. No internal horizontal partitions.
-  const course=[[9.92,6.31,3.01],[10.26,6.32,3.04],[11.12,6.29,3.024],[11.248,6.38,3.16],
+  const course=[[9.92,6.31,3.01],[10.26,6.32,3.04],[floor,6.31,3.03],[11.12,6.29,3.024],[11.248,6.38,3.16],
     [11.32,6.56,3.33],[11.51,6.68,3.351],[11.56,6.65,3.32],[11.71,6.26,2.912],
-    [13.43,6.288,2.908],[15.1,6.267,2.91],[15.17,6.41,3.04],[15.293,6.51,3.097],
+    [ceiling,6.288,2.908],[15.1,6.267,2.91],[15.17,6.41,3.04],[15.293,6.51,3.097],
     [15.362,6.614,3.212],[15.511,6.698,3.278],[15.6,6.65,3.24]];
   sheet(40,course.length-1,(i,j)=>{
     const [y,w,d]=course[j];
     const side=Math.floor(i/10)%4,t=(i%10)/5-1;
-    return [w*[t,1,-t,-1][side],y,d*[1,-t,-1,t][side]];
-  });
+    const z=d*[1,-t,-1,t][side];
+    // Keep the original mouldings on the two long faces. Only the
+    // centre of each narrow end opens onto the wall walk.
+    return [w*[t,1,-t,-1][side],y,side%2 && Math.abs(i%10-5)===1 ? Math.sign(z)*half : z];
+  },false,(i,j)=>course[j][0]>floor && course[j][0]<=ceiling &&
+    (i===15||i===16||i===35||i===36));
   sheet(10,4,(i,j)=>[(i-5)*1.33,15.6,(2-j)*1.62]);
-  b.collide(new THREE.BoxGeometry(12.54,5.4,5.82).translate(0,12.9,0));
+  // Follow the actual projecting profile into the reveals. One continuous
+  // lining and a solid ceiling, with the Roman crown itself as the floor.
+  const entry=course.filter(([h])=>h>=floor && h<=ceiling);
+  for(const side of [-1,1]){
+    sheet(16,entry.length-1,(i,j)=>[(i/8-1)*entry[j][1],entry[j][0],side*half],side>0);
+    b.collide(new THREE.BoxGeometry(W,ceiling-floor,D/2-half)
+      .translate(0,(floor+ceiling)/2,side*(half+D/2)/2));
+  }
+  sheet(16,2,(i,j)=>[(i/8-1)*entry.at(-1)![1],ceiling,(j-1)*half]);
+  b.collide(new THREE.BoxGeometry(W,TRAJAN_DIMENSIONS.height-ceiling,D)
+    .translate(0,(TRAJAN_DIMENSIONS.height+ceiling)/2,0));
 
   // Barrel-vault coffers: moulded rims follow the actual curved intrados.
   // The two large passage-wall relief fields are part of the monument too.
