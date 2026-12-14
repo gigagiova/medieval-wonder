@@ -1491,8 +1491,9 @@ position in the Triggio district retain their registered footprint.
 **Reconstruction hypothesis.** The three furnished households enter from the outer
 arcade. Each uses an existing vault and an inner room beneath the tiers.
 The location of each household, the openings in the retaining ring, the
-partitions and oil lamps are interpretive choices. The worn returns, low
-timber beds, straw ticks, folded cloth, earthenware, hanging hides and
+partitions, beaten earth floors, reused limestone sills, doorway torches,
+shelf lamps and suspended lamps are interpretive choices. The worn returns,
+low timber beds, straw ticks, linen covers, madder blankets, earthenware, hanging hides and
 stored firewood are furnishings for the story. Their distribution is
 hypothetical and does not document a specific excavated room. Lucia, her son Luca, their neighbours Fausto and Marta, the leather trade in these bays,
 their lease, the mill key and the sounds

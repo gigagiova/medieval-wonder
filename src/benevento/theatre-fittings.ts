@@ -47,22 +47,29 @@ export function furnish(acc: Acc, bed: Frame, door: Frame, inner: Frame, bay: nu
   // Profiles of wheel-thrown pots, including the rolled lip and dark mouth.
   function pot(f: Frame, u: number, y: number, w: number, h: number, wide=false) {
     const radius = h*(wide ? .76 : .41);
-    const lip = wide ? 1 : .52, axis = f.p(u,y+h*.48,w);
-    const point = (i: number, r: number, v: number) => {
-      const a = i*PI/4+u;
-      return f.p(u+radius*r*cos(a),y+h*(v+.018*r*sin(a*3)),w+radius*r*sin(a));
+    const lip = wide ? 1 : .48, count=h>.3?16:12;
+    const axis=f.p(u,y+h*.48,w);
+    const point = (i:number, r:number, v:number) => {
+      const a=i*2*PI/count+u;
+      return f.p(u+radius*r*cos(a),y+h*(v+.012*r*sin(a*3)),w+radius*r*sin(a));
     };
-    let ring: Vector3[] = [];
-    for (const [v,r] of [[-.08,.54],[.24,.88],[.58,1],[.87,lip],[1,lip+.08],[1,lip-.09],[.71,lip-.14]]) {
-      const row = Array.from({length:8},(_,i)=>point(i,r,v));
-      for (let i=0;ring.length && i<8;i++) {
-        const j=(i+1)%8;
-        const inner = v===.71;
-        acc.quad('clay',ring[i],ring[j],row[j],row[i],inner?row[i].clone().lerp(axis,-1):axis);
+    const profile=wide
+      ? [[-.08,.46],[.08,.52],[.3,.71],[.65,.91],[.95,1]]
+      : [[-.08,.48],[.07,.55],[.25,.87],[.48,1],[.6,.97],[.74,.78],[.83,.53],[.91,lip]];
+    // Give the lip a rounded return, separate from the dark interior.
+    profile.push([.967,lip+.06],[1,lip+.035],[1,lip-.049],[.96,lip-.073],[.65,lip-.09]);
+    let ring:Vector3[]=[];
+    for(const [level,[v,r]] of profile.entries()){
+      const row=Array.from({length:count},(_,i)=>point(i,r,v));
+      for(let i=0;ring.length && i<count;i++){
+        const j=(i+1)%count;
+        const inner=level>=profile.length-2;
+        const inside=inner?row[i].clone().lerp(axis,-1):axis;
+        acc.quad('clay',ring[i],ring[j],row[j],row[i],inside);
       }
       ring=row;
     }
-    for (let i=0;i<8;i++) acc.tri('iron',ring[i],ring[(i+1)%8],f.p(u,y+h*.65,w),axis);
+    for(let i=0;i<count;i++)acc.tri('iron',ring[i],ring[(i+1)%count],f.p(u,y+h*.57,w),axis);
   }
 
   // Keep a strip of bare earth between the bed and the curved masonry.
@@ -82,17 +89,31 @@ export function furnish(acc: Acc, bed: Frame, door: Frame, inner: Frame, bay: nu
   for(const [i,x] of columns.entries()){
     const end = Math.abs(x)>.9;
     const drape = i>=start && i<=finish;
-    const lift = end ? -.061 : .017*sin(i*2.5+bay);
+    const lift = end ? -.061 : .024*sin(i*2.5+bay);
     const hem = drape ? .173+.043*sin(i*1.3+bay) : .375;
     const u=x*side;
+    // Pull the hem off square and bunch it where it catches the frame.
+    const fold=.032*sin(i*2.2+bay);
     const row = [[-.302,.371],[-.318,.452],[-.249,.514],[.016,.545],[.244,.511],[.34,.455],[.409,.382],[.443,hem]]
-      .map(([w,y],j)=>cot.p(u,y+(j>0 && j<6 ? lift : 0),w+(j>=5 ? lift*.34 : 0)));
+      .map(([w,y],j)=>cot.p(u+(drape ? .06*w*side : 0),
+        y+(j>0 && j<6 ? lift+.013*sin(i*2+j*1.57) : 0),
+        w+(j>=5 && drape ? fold*(j-4)/3 : 0)));
     const centre=cot.p(u,.407,0);
-    for(let j=1;j<row.length;j++){
-      if(last.length && (j<7 || (i>start && i<=finish)))
-        acc.quad(i>start && i<=finish?'cloth':'straw',last[j-1],last[j],row[j],row[j-1],centre);
-      if(end && j<7)acc.tri('straw',row[j-1],row[j],centre,cot.p(0,.41,0));
+    const covered=i>start && i<=finish;
+    function panel(m:MatName, from:Vector3[], to:Vector3[]) {
+      for(let j=1;j<(covered?8:7);j++)
+        acc.quad(m,from[j-1],from[j],to[j],to[j-1],centre);
     }
+    // The woven borders follow the folds all the way down the front.
+    // Cut them into the same surface so they cannot flicker against it.
+    if(i===start+1 || i===finish) {
+      const strip=(t:number)=>last.map((p,k)=>p.clone().lerp(row[k],t));
+      const left=strip(.42), right=strip(.56);
+      panel('madder',last,left);
+      panel('linen',left,right);
+      panel('madder',right,row);
+    } else if(last.length)panel(covered?'madder':'linen',last,row);
+    if(end)for(let j=1;j<7;j++)acc.tri('linen',row[j-1],row[j],centre,cot.p(0,.41,0));
     last=row;
   }
 
@@ -104,8 +125,8 @@ export function furnish(acc: Acc, bed: Frame, door: Frame, inner: Frame, bay: nu
     const centre=cot.p(.655*side,.575,0);
     for(let i=0;i<8;i++){
       const j=(i+1)%8;
-      if(edge.length)acc.quad('cloth',edge[i],edge[j],row[j],row[i],centre);
-      if(Math.abs(w)>.2)acc.tri('cloth',row[i],row[j],cot.p(.655*side,.575,w),centre);
+      if(edge.length)acc.quad('linen',edge[i],edge[j],row[j],row[i],centre);
+      if(Math.abs(w)>.2)acc.tri('linen',row[i],row[j],cot.p(.655*side,.575,w),centre);
     }
     edge=row;
   }
@@ -200,9 +221,5 @@ export function furnish(acc: Acc, bed: Frame, door: Frame, inner: Frame, bay: nu
   }
   pot(inner,-side*1.19,-.02,1.596,.385);
   pot(inner,side*1.18,-.02,1.88,.28,true);
-  for(let i=0;i<28;i++){
-    const x=R(.7,1.27)*(i%2?-1:1), z=R(1.5,3.52);
-    const p=bed.p(x,.024,z);
-    acc.tri('straw',p,bed.p(x+.025,.023,z+.012),bed.p(x+R(-.13,.12),.033,z+R(.078,.23)),bed.p(x,-1,z));
-  }
+
 }

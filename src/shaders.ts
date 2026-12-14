@@ -351,7 +351,7 @@ vec3 tintTex(vec3 c, vec3 tint, float k){ return c * mix(vec3(1.0), tint, k); }
 
 // The small untextured materials (iron, horn, embers, shutters...): one function,
 // so that a single draw can carry all of them (MAT 20, the id per vertex).
-#if MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 20 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29
+#if MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 20 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29 || MAT == 37 || MAT == 38
 void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   if (id == 6) {
     float g = vnoise(p*40.);
@@ -380,6 +380,23 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
     vec3 nap=vec3(yarn-.5,.28-yarn*.56,.5-yarn);
     s.nrm=normalize(n+.29*(nap-n*dot(n,nap)));
     s.rough=.98;
+  } else if (id == 37 || id == 38) {
+    // Triplanar projection as in Geiss, GPU Gems 3, ch. 1, section 1.5.
+    // Bed linen turns from the top of the tick over the hem and bolster.
+    // Blend the weave in metres on all three planes to keep the yarn
+    // density steady on folds. Reuse the noise already bound for cloth.
+    vec3 w = n*n;
+    w *= w;
+    w /= max(dot(w,vec3(1.)),.0001);
+    vec3 q = p * 6.;
+    vec3 nap = vec3(texture2D(uNoise,q.zy).b,texture2D(uNoise,q.xz).b,
+                    texture2D(uNoise,q.xy).b) - .5;
+    float yarn = dot(w,nap);
+    vec3 dye = id == 38 ? vec3(.31,.072,.036) : vec3(.40,.30,.184);
+    s.alb = dye * (1. + .86*yarn);
+    vec3 fibre = w.yzx*nap.yzx - w.zxy*nap.zxy;
+    s.nrm = normalize(n+.24*(fibre-n*dot(n,fibre)));
+    s.rough = .98;
   } else if (id == 15) {
     // The recessed fuel bed supplies subdued heat beneath the charcoal.
     // No cell/vein pattern; fuel geometry or a separate surface supplies detail.
@@ -439,7 +456,9 @@ void smallSurf(int id, vec3 p, vec3 n, inout Surf s){
   }
 }
 #endif
-#if MAT == 36
+#if MAT == 39
+varying vec2 vSignsUv;
+#elif MAT == 36
 uniform sampler2D uCulm;
 uniform sampler2D uCulmNormal;
 varying vec2 vSignsUv;
@@ -478,6 +497,23 @@ Surf surface(vec3 p, vec3 n){
 #elif MAT == 12 || MAT == 32
   facing(s,p,n);
   weather(s,p,n,.39);
+#elif MAT == 39
+  // Reuse the mud scan at grain and clod scales. A compacted, smoother
+  // track winds between cooler banks of grit at the foot of the masonry.
+  vec4 drift=texture2D(uNoise,p.xz*.074);
+  vec2 uv=p.xz/TILE+.048*(drift.xy-.5);
+  Smp soil=sampleSet(tA,tN,tM,uv);
+  vec2 grit=texture2D(tN,uv*3.83).xy*2.-1.;
+  float fines=texture2D(tM,uv*3.83).b;
+  float worn=smoothstep(.17,.88,vSignsUv.y+.63*(drift.z-.5)+.37*(soil.m.b-.5));
+  float value=dot(soil.a,vec3(.30,.58,.12));
+  vec3 dust=mix(vec3(.72,.66,.61),vec3(1.22,1.08,.85),worn);
+  s.alb=mix(soil.a,vec3(value),.64)*dust*(.54+.83*drift.r+.52*(fines-.5));
+  s.nrm=normalize(n+vec3(soil.n.x,0.,soil.n.y)*mix(1.87,.94,worn)
+                   +vec3(grit.x,0.,grit.y)*.68);
+  s.h=soil.m.b;
+  s.ao=soil.m.r*vSignsUv.x;
+  s.rough=mix(.99,.88,worn);
 #elif defined(TILE) && MAT != 1 && MAT != 4
   Smp t = biplanar(p, n);
   s.alb = t.a * ALB_K;
@@ -675,7 +711,7 @@ Surf surface(vec3 p, vec3 n){
   s.nrm = normalize(mix(s.nrm,n,.14+.44*wet));
   s.wet = wet;
   s.alb *= 0.88 + 0.24*nz.b;
-#elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29
+#elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29 || MAT == 37 || MAT == 38
   smallSurf(MAT, p, n, s);
 #elif MAT == 20
   smallSurf(int(vMat + 0.5), p, n, s);

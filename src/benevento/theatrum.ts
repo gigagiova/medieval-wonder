@@ -5,7 +5,7 @@ import { arcadeGeo, ruin, column, fallenDrum } from '../shapes';
 import { Acc, Frame, box as beam, reseedKit, withStream } from '../arch/kit';
 import { furnish } from './theatre-fittings';
 import { arcadeBays, lucia, theatreHomes } from './theatre-homes';
-import { torch, brazier, hangingLamp } from '../lights';
+import { torch, brazier, hangingLamp, lucerna } from '../lights';
 import { placeProp, type PropId } from '../props';
 import { markReadable } from './readables';
 
@@ -92,11 +92,107 @@ function rampY(rows: Row[], r: number) {
   return rows[rows.length - 1].y;
 }
 
+// Thin beds of swept earth. The theatre terrace is flat here. Bury the
+// perimeter in the jambs and run out into the street in a ragged fan.
+// UV carries static shelter and wear through the existing surface pack.
+// Dynamic contacts (feet, visitors) are left to the game's AO pass.
+function packedFloor(b:Builder, bed:Frame, front:number, side:number, bay:number) {
+  // Never advance the theatre layout stream when adding surface detail.
+  const detail=rng(7250+bay);
+  const range=(lo:number,hi:number)=>lo+(hi-lo)*detail();
+  const positions:number[]=[], weights:number[]=[], indices:number[]=[];
+  const nx=22, nz=60;
+  const smooth=THREE.MathUtils.smoothstep;
+  for(let j=0;j<=nz;j++){
+    const z=j*(front+1.65)/nz;
+    const width=1.67+.55*smooth(z,4.9,5.84);
+    for(let i=0;i<=nx;i++){
+      const u=(i*2/nx-1)*width;
+      const w=z+smooth(z,front,front+1.5)*(.22*Math.sin(4*u)+.11*Math.cos(8*u));
+      const x=Math.abs(u), edge=Math.min(i,nx-i,j,nz-j);
+      const lane=1-smooth(Math.abs(u+.11*Math.sin(2*w)),.23,.98);
+      const y=edge===0?-.03:.016+.008*(1-lane)+.004*Math.sin(w*7+u*4);
+      positions.push(...bed.p(u,y,w).toArray());
+      // Diffuse contact under fixed furniture and in the returns of
+      // both arches. Keep the middle aisle open to the lamps.
+      const patch=(cx:number,cz:number,rx:number,rz:number)=>
+        1-smooth(Math.hypot((u-cx)/rx,(w-cz)/rz),.46,1.24);
+      const cot=patch(0,1,1.27,.69);
+      const shelf=patch(-side*1.79,7.2,.64,1.55);
+      const logs=patch(side*1.69,6.59,.68,.84);
+      const pots=Math.max(patch(-side*1.04,2.5,.39,.53),patch(side*1.07,1.88,.35,.38),
+        bay===12 ? patch(-side*.94,2.83,.30,.30) : 0);
+      const returns=smooth(x,.71,1.18)*(1-smooth(Math.abs(w-4.65),1,1.52));
+      const rim=smooth(x,width-.82,width-.19);
+      const wall=Math.max(returns,rim,1-smooth(w,.27,.72));
+      weights.push(1-Math.max(.72*cot,.46*shelf,.59*logs,.57*pots,.63*wall),lane);
+      const k=j*(nx+1)+i;
+      if(i && j)indices.push(k-nx-2,k-nx-1,k,k-nx-2,k,k-1);
+    }
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(weights,2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  b.add(g,'packedEarth',undefined,false,true,true);
+
+  // Partly buried sill stones. Clip the corners, let their adjoining
+  // edges settle to different depths, and leave a few chips at the ends.
+  const acc=new Acc();
+  function fragment(u:number,w:number,a:number,d:number,h:number){
+    const ring=[[-1,-.61],[-.74,-1],[.83,-1],[1,-.6],[1,.8],[.59,1],[-.72,1],[-1,.52]];
+    const top=ring.map(([x,z])=>bed.p(u+a*x*range(.92,1),h+range(-.006,.005),w+d*z*range(.87,1)));
+    const bottom=top.map(p=>p.clone().addScaledVector(bed.y,-.12));
+    const mid=bed.p(u,-.03,w);
+    for(let i=0;i<8;i++){
+      const k=(i+1)%8;
+      if(i>0 && i<7)acc.tri('limestone',top[0],top[i],top[k],mid);
+      acc.quad('limestone',top[i],bottom[i],bottom[k],top[k],mid);
+    }
+  }
+  for(const z of [4.65,front+.14]){
+    const span=z>6?.75:1.03;
+    for(let i=-1;i<=1;i++)fragment(i*span*.66,z+range(-.044,.044),span*.33,range(.19,.28),range(.047,.067));
+    for(const sign of [-1,1])for(let i=0;i<6;i++)
+      fragment(sign*range(.71,1.08),z+range(.34,.75),range(.023,.081),range(.029,.071),range(.032,.057));
+  }
+  // Clusters of broken rushes by the bed and beneath the work shelf.
+  for(const [u,w] of [[.91,1.5],[-.8,1.83],[-side*1.38,7.56],[side*1.16,6.45]]){
+    for(let i=0;i<15;i++){
+      const x=u+range(-.32,.32), z=w+range(-.32,.32), a=range(0,Math.PI), len=range(.05,.21);
+      acc.tri('straw',bed.p(x,.026,z),bed.p(x+.012*Math.cos(a),.03,z-.012*Math.sin(a)),
+        bed.p(x+len*Math.sin(a),.036,z+len*Math.cos(a)),bed.p(x,-1,z));
+    }
+  }
+  // Like the floor these sit on the terrace datum. Bending small pieces
+  // with the masonry would leave fragments suspended or completely buried.
+  acc.flush(b,false,true);
+}
+
+// A socket on the stone jamb holds a pitch torch clear of the door.
+// The bindings, iron and wood follow the same displacement as the flame.
+function doorwayTorch(b:Builder, acc:Acc, wall:Frame, u:number, height:number) {
+  const tip=wall.p(u,height,.55);
+  b.lamp('torch',tip,false,'torch',.88);
+  if(b.mode==='collide' || b.bakedCells)return;
+  beam(acc,'iron',wall,u,height-.52,0,.073,.146,.06);
+  beam(acc,'iron',wall,u,height-.52,.181,.028,.033,.193);
+  const shaft=new Frame(tip,wall.x,wall.y.clone().addScaledVector(wall.z,.32),
+    wall.z.clone().addScaledVector(wall.y,-.32));
+  beam(acc,'wood',shaft,0,-.45,0,.033,.30,.033);
+  beam(acc,'iron',shaft,0,-.52,0,.057,.066,.057);
+  beam(acc,'iron',shaft,0,-.108,0,.061,.102,.061);
+  for(const y of [-.18,-.085])beam(acc,'iron',shaft,0,y,0,.069,.013,.069);
+  beam(acc,'ember',shaft,0,-.005,0,.055,.014,.055);
+}
+
 // Keep the Roman vault and radial walls as the house itself. Beyond the
 // entrance bay, a second arch leads under the seats to a lamplit bed.
 function household(b:Builder, acc:Acc, room:typeof lucia) {
   const {bay,angle:a,front,back}=room;
   const frame=(r:number)=>Frame.facade(r*Math.cos(a),r*Math.sin(a),-Math.sin(a),Math.cos(a),Math.cos(a),Math.sin(a));
+  const firstLight=b.lamps.length;
   const door=frame(front), inner=frame(39), bed=frame(back);
   const ry=Math.PI/2-a, side=bay===10?-1:1;
   const wall=(u:number,w:number,width:number,height:number,depth:number)=>{
@@ -115,10 +211,10 @@ function household(b:Builder, acc:Acc, room:typeof lucia) {
   for(const y of [.47,1.65])beam(acc,'wood',door,leaf-.065*side,y,-.8,.033,.054,.56);
   const foot=door.p(-side*1.31,0,.63);
   placeProp(null,bay===14?'wicker_basket_02':'ceramic_pot',foot.x,-.035,foot.z,ry,.97);
-  if(room===lucia){
-    const lamp=door.p(1.34,2.26,.27);
-    hangingLamp(b,lamp.x,lamp.y,lamp.z);
-  }
+  // The tanners dry hides across the jambs. Use the brick piers outside
+  // those bays, keeping Lucia’s light tucked inside her entrance.
+  if(room===lucia)doorwayTorch(b,acc,frame(front+.23),1.3,2.18);
+  else doorwayTorch(b,acc,frame(THEATRE.RO+.7),-side*2.16,bay===10?2.13:2.29);
   // Close the cut through the retaining ring with a brick arch whose
   // jambs meet the old masonry on both sides of the passage.
   archBay(b,acc,inner,'brick',3.92,2.16,-.3,4.68,2.08,2.36,false,true);
@@ -131,6 +227,8 @@ function household(b:Builder, acc:Acc, room:typeof lucia) {
   for(const z of [1.68,3.39])beam(acc,'wood',inner,-side*1.76,.43,z,.073,.5,.09);
   const bowl=inner.p(-side*1.75,1,2.5);
   placeProp(null,'wooden_bowl_01',bowl.x,bowl.y,bowl.z,ry,.9);
+  const oil=inner.p(-side*1.69,1,2.02);
+  lucerna(b,oil.x,oil.y,oil.z,ry+side*Math.PI/2);
   const basket=inner.p(-side*1.46,0,1.92);
   placeProp(null,'wicker_basket_02',basket.x,-.04,basket.z,ry,.9);
 
@@ -139,7 +237,17 @@ function household(b:Builder, acc:Acc, room:typeof lucia) {
   if(b.mode!=='collide' && !b.bakedCells)withStream(4600+bay,()=>furnish(acc,bed,door,inner,bay));
   beam(acc,'wood',bed,0,2.91,2.16,1.57,.09,.11,.017);
   const lamp=bed.p(-side*1.07,2.16,2.16);
-  hangingLamp(b,lamp.x,lamp.y,lamp.z,true);
+  // Below the seats, but still on the above-ground lighting layer.
+  hangingLamp(b,lamp.x,lamp.y,lamp.z);
+  // Preserve the amber source but let cool skylight into the workroom.
+  for(let i=firstLight;i<b.lamps.length;i++){
+    const lamp=b.lamps[i];
+    lamp.color.g*=1.19;
+    lamp.color.b*=1.85;
+    lamp.intensity*=i===firstLight ? .82 : .77;
+  }
+  if(b.mode!=='collide' && !b.bakedCells)
+    packedFloor(b,bed,front-back,side,bay);
   const jar=bed.p(side*1.09,0,1.86);
   placeProp(null,'ceramic_pot',jar.x,-.026,jar.z,ry,.84);
 }
@@ -387,7 +495,7 @@ export function theatrum(b: Builder) {
       for (let k=1; k<=6; k++) {
         const next = toe(k);
         for(let j=1; j<next.length; j++)
-          fabric.quad('soil',bank[j-1], bank[j], next[j], next[j-1],frame.p(side*2,-1,.5));
+          fabric.quad('ground',bank[j-1], bank[j], next[j], next[j-1],frame.p(side*2,-1,.5));
         bank = next;
       }
     }

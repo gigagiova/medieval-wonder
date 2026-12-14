@@ -89,11 +89,11 @@ export const MAT = {
   soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
-  thatch: 36,
+  thatch: 36, linen: 37, madder: 38, packedEarth: 39,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
-export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true, heart:true, beet:true, leek:true };
+export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, linen: true, madder: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true, heart:true, beet:true, leek:true };
 
 /**
  * Per material: which texture set, metres per repeat, and gains. ALB scales
@@ -121,6 +121,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   21: { set: 'marble', tile: 0.65, alb: 1.0, nrm: 0.30, moss: 0.12 },
   30: { set: 'marble', tile: .38, alb: .92, nrm: .29, moss: .12 },
   // Reuse the earth maps without the street and water layers.
+  39: { set: 'mud', tile: 2.2 },
   26: { set: 'mud', tile: 1.13, alb: .84, nrm: .87, moss: 0 },
   22: { set: 'charcoal', tile: 0.70, alb: 0.4, rough: 1.0, nrm: 0, moss: 0 },
 };
@@ -167,7 +168,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, uniforms, {uPaper:{value:stock}});
     const misc = id === MAT.misc;
-    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.thatch;
+    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.thatch || id === MAT.packedEarth;
     const courses = id === MAT.reticulate;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (mapped ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
@@ -224,6 +225,11 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
           // Wet stone and puddles keep their gloss; dry porous stone does not.
           float specK = mix(SPEC_K, .38, S.wet);
           reflectedLight.directSpecular *= specK;
+          #if MAT == 39
+            // Light reaching the floor beneath the fixed fittings. The
+            // indirect term uses the same visibility in the AO pass below.
+            reflectedLight.directDiffuse *= vSignsUv.x;
+          #endif
           vec3 alb = diffuseColor.rgb;
           vec3 ga = 2.0404 * alb - 0.3324, gb = -4.7951 * alb + 0.6417, gc = 2.7552 * alb + 0.6903;
           reflectedLight.indirectDiffuse *= max(vec3(sAO), ((sAO * ga + gb) * sAO + gc) * sAO);
@@ -252,7 +258,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
         float incident = clamp(dot(body, vec3(.8,1.55,.65)),0.,.38);
         vec3 glint = vec3(.045,.098,.12)*edge*sAO*incident*(1.-uUnder);
         #if MAT == 20
-          if(abs(vMat-23.)<.5 || vMat>26.5){
+          if(abs(vMat-23.)<.5 || (vMat>26.5 && vMat<29.5)){
             // Broad fill on the underside of cupped leaves.
             body+=S.alb*vec3(.024,.041,.053)*sAO*(1.-uUnder);
             glint*=.18;
