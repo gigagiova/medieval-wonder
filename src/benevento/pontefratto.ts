@@ -9,7 +9,6 @@ import { field, fastTerrain } from '../displace';
 import { placeProp } from '../props';
 import { buildForest } from '../forest';
 import { markReadableWorld } from './readables';
-import { LORE } from './lore';
 import { DATUM, RIVERS, type P2 } from './geo';
 const CALORE_REAL=RIVERS[2], CALORE_W=CALORE_REAL.w;
 
@@ -68,22 +67,6 @@ export function ponsTeleport() {
   return { name: 'Pons Maior (Ponte Fratto)', x, z, y: fastTerrain(x, z) + 2.2, yaw: Math.atan2(-(lx - x), -(lz - z)) };
 }
 export const inPons = (x: number, z: number) => Math.hypot(x - PONS.x, z - PONS.z) < PONS.r;
-
-// ---------------------------------------------------------------- readables
-Object.assign(LORE, {
-  pontisTitulus: {
-    id: 'pontisTitulus', title: 'A block in the river', kind: 'inscription', status: 'style', range: 5,
-    latin: '[...] VIAM · ET · PONTEM\nVETVSTATE · CONLAPSVM\nPECVNIA · SVA · RESTITVIT',
-    english: '"[...] restored at his own cost the road and the bridge, fallen down through age." Part of the building inscription has come down with the middle arch and lies in the shallows. The formula is the old one; the bridge has fallen again, and the duke\'s men have laid timber across the gap.',
-    source: 'Formula of Roman road and bridge restorations ("vetustate conlapsum restituit"); this text is illustrative. The bridge: Meomartini (1889), Treccani EAA "Benevento".',
-  },
-  pontisNomen: {
-    id: 'pontisNomen', title: 'Carved on the trestle', kind: 'graffito', status: 'style', range: 3,
-    latin: '+ PONS MAIOR · FRACTVS EST · REFECIT AUDO GASTALDIVS',
-    english: '"The Great Bridge is broken. Audo the gastald\'s man mended it." Someone has cut it into the post of the timber trestle. Nine centuries later the ruin is still called Ponte Fratto, the broken bridge.',
-    source: '"Pons maior" for Ponte Fratto in the old texts (Archeomedia, Cellarulo); name and repair invented.',
-  },
-});
 
 // ---------------------------------------------------------------- the ground and the water
 function ground(b: Builder) {
@@ -424,7 +407,7 @@ export function buildPonteFratto(scene: THREE.Scene, b: Builder) {
   }
   bbox(b, 'marble', s, w, seat, 1.9, .9, .75, true, .12, -.08, .5);
   b.absY = null;
-  markReadableWorld('pontisTitulus', ...worldAt(2.2, WIDTH / 2 + 2.5, Math.max(L + 0.6, bedAt(2.2, WIDTH / 2 + 2.5) + 0.8)));
+  markReadableWorld('frattoTitulus', ...worldAt(2.2, WIDTH / 2 + 2.5, Math.max(L + 0.6, bedAt(2.2, WIDTH / 2 + 2.5) + 0.8)));
 }
 
 /** Landmark entry for the map. */

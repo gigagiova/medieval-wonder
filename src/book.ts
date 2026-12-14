@@ -41,9 +41,13 @@ export function openBook(reading: Reading) {
     source.lang=reading.original.lang;
     source.dir=source.lang==='he'?'rtl':'ltr';
     source.textContent=reading.original.text;
-    description.append(source,' ');
+    const note=document.createElement('span');
+    note.lang='it';
+    note.textContent=reading.description;
+    description.append(source,' ',note);
+  } else {
+    description.textContent=reading.description;
   }
-  description.append(reading.description);
   const stage=root.querySelector<HTMLElement>('.stage')!;
   const [close,prev,view,next,coin]=root.querySelectorAll('button');
   const renderer=foreground();

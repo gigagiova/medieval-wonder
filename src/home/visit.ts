@@ -33,7 +33,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     <div class="rim"></div>
     <button class="leave"></button>
     <div class="house-stick"><div class="house-knob"></div></div>
-    <article hidden><h3></h3><p></p></article>
+    <article lang="it" hidden><h3></h3><p></p></article>
     <footer hidden></footer>`;
   const el = (s: string) => dialog.querySelector<HTMLElement>(s)!;
   const leave = el('.leave'),
@@ -77,14 +77,13 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     info.hidden = el('footer').hidden = !held;
     dialog.classList.toggle('looking', !!held);
     if (held) {
-      const [, en, it, story, memoria] = held.entry;
-      el('h3').textContent = t(en, it);
-      el('p').textContent = t(story, memoria);
+      const [, , title, , memory] = held.entry;
+      el('h3').textContent = title;
+      el('p').textContent = memory;
       info.scrollTop = 0;
     }
     refresh();
   }
-  const label = (o: Relic) => t(o.entry[1], o.entry[2]);
   const known = new Set<string>();
   const key = 'beneventum.domus.1';
   try {
@@ -105,12 +104,12 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
       const text = scroll
         ? { id:'accounts', kind:'scroll' as const, latin:'GRANVM  XIIII\nOLEVM  IIII\nVINVM  XII\nSAL  II\nFABA  III' }
         : { id:'home', kind:'codex' as const, latin:'BEATVS VIR QVI NON ABIIT IN CONSILIO IMPIORVM ET IN VIA PECCATORVM NON STETIT ET IN CATHEDRA' };
-      const title = label(o), note = t(o.entry[3],o.entry[4]);
+      const [, , title, , note] = o.entry;
       held = undefined;
       keys.clear();
       status();
       closeReading = openBook({
-        title, first:0, count:2, scroll, description:text.latin+' '+note,
+        title, first:0, count:2, scroll, original:{text:text.latin, lang:'la'}, description:note,
         paint: (index,ctx,face) => inscription(ctx,text,index,title,note,'',face),
         close() {
           closeReading?.();

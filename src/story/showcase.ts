@@ -98,11 +98,10 @@ export function showcase(root:HTMLElement){
       underside=flip;
       const tilt=next==='relics'?(flip?-1.28:.98):next==='chalice'?.38:-.18;
       pivot.rotation.set(tilt,-.22,-.045,'YXZ');
-      const names={
-        pendant:t('Bronze pendant','Pendaglio di bronzo'),
-        relics:t('Silver reliquary','Reliquiario d’argento'),
-        key:t('Mill key','Chiave del frantoio'),coin:t('Gold coin','Moneta d’oro'),chalice:t('Chalice','Calice'),comb:t('Boxwood comb','Pettine di bosso'),
-        lead:t('Lead tablet','Lamina di piombo'),plan:t('Plan','Pianta'),dove:t('Wooden dove','Colomba di legno')
+      const names: Record<ObjectId,string> = {
+        pendant:'Pendaglio di bronzo', relics:'Reliquiario d’argento', key:'Chiave del frantoio',
+        coin:'Moneta d’oro', chalice:'Calice', comb:'Pettine di bosso',
+        lead:'Lamina di piombo', plan:'Pianta', dove:'Colomba di legno',
       };
       const action=document.pointerLockElement?t('Arrow keys to turn','Ruota con le frecce'):t('Drag to turn','Trascina per ruotare');
       hint.textContent=names[next]+'  ·  '+action;
