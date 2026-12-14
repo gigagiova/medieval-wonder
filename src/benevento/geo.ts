@@ -207,7 +207,7 @@ export const rawInsideness = insideness;
 export const insideWalls = (x: number, z: number) => insideness(x, z) > 0.5;
 
 /** Water level of a river near (x, z), and the distance to its centre line, or null if far. */
-export function riverAt(x: number, z: number, maxD = 60): { level: number; d: number; w: number; river: River } | null {
+export function riverAt(x: number, z: number, maxD = 60, nearest?: P2): { level: number; d: number; w: number; river: River } | null {
   let best: { level: number; d: number; w: number; river: River } | null = null;
   for (const r of RIVERS) {
     const P = r.pts;
@@ -218,7 +218,10 @@ export function riverAt(x: number, z: number, maxD = 60): { level: number; d: nu
       const dx = b[0] - a[0], dz = b[1] - a[1];
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
       const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-      if (d < maxD && (!best || d < best.d)) best = { level: r.level[k] + (r.level[k + 1] - r.level[k]) * t - DATUM, d, w: r.w, river: r };
+      if (d < maxD && (!best || d < best.d)) {
+        best = { level: r.level[k] + (r.level[k + 1] - r.level[k]) * t - DATUM, d, w: r.w, river: r };
+        if (nearest) { nearest[0] = a[0] + dx * t; nearest[1] = a[1] + dz * t; }
+      }
     }
   }
   return best;

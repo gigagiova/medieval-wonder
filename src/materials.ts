@@ -55,7 +55,7 @@ export const shared = {
   uTime: { value: 0 },
   uLampPos: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3(0, -999, 0)) },
   uLampCol: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3()) },
-  uFogCol: { value: new THREE.Color(0.028, 0.093, 0.156) },
+  uFogCol: { value: new THREE.Color(0.028, 0.059, 0.105) },
   uUnder: { value: 0 },
   // The key light: the bright part of the overcast in the west, low (~19°).
   uMoonDir: { value: new THREE.Vector3(-0.86, 0.33, 0.36).normalize() },
