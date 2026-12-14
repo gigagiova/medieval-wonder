@@ -1,6 +1,6 @@
-import { cueFor, LocationScore } from './location-score';
+import { ambienceFor, ChurchChoir } from './location-score';
 import type { Acoustics } from './acoustics';
-import { current, timber } from './ambient-buffers';
+import { current, impact, timber } from './ambient-buffers';
 
 export class Soundscape {
   ctx = new AudioContext();
@@ -12,11 +12,13 @@ export class Soundscape {
   private walls = this.ctx.createGain();
   private timber = timber(this.ctx);
   private creak = 0;
+  private nextImpact = 1.6;
+  private inCrypt = false;
   private nextMix = 0;
   private hearth = this.ctx.createGain();
   private snap = 0;
   private wind = this.ctx.createGain();
-  private score = new LocationScore(this.ctx, this.master);
+  private choir = new ChurchChoir(this.ctx, this.master);
   private wet = this.ctx.createGain();
   private dry = this.ctx.createBiquadFilter();
   private noise: AudioBuffer;
@@ -141,12 +143,32 @@ export class Soundscape {
     if (t >= this.nextMix) {
       this.nextMix = t + .1;
       const { river, pan, room } = place;
-      const cue = cueFor(region, under, river, place.chapel);
-      this.score.update(cue, speech, room);
+      const zone = ambienceFor(region, under, place.chapel);
+      this.choir.update(zone === 'church', speech, room);
+      const crypt = zone === 'crypt';
+      if (crypt !== this.inCrypt) {
+        this.inCrypt = crypt;
+        this.nextImpact = t + 1.6;
+      }
+      // Let the existing room reflections and crypt echo carry the sound.
+      // No looping soundtrack or persistent audio nodes for stone and water.
+      if (speech || (!crypt && zone !== 'ruins')) this.nextImpact = t + 1.6;
+      else if (t >= this.nextImpact) {
+        const drip = crypt && Math.random() < .8;
+        const source = c.createBufferSource(), gain = c.createGain(), side = c.createStereoPanner();
+        source.buffer = impact(c, drip);
+        source.playbackRate.value = .72 + Math.random() * .58;
+        gain.gain.value = (crypt ? .15 : .085) * (.65 + Math.random() * .6);
+        side.pan.value = Math.random() * 1.4 - .7;
+        source.connect(gain).connect(side).connect(this.dry);
+        side.connect(crypt ? this.wet : this.walls);
+        source.start(t);
+        this.nextImpact = t + (crypt ? 2.8 + Math.random() * 6 : 9 + Math.random() * 16);
+      }
       const outside = (1 - under) * (1 - .88 * room);
       const gust = .5 + .3 * Math.sin(.37 * t) + .2 * Math.sin(.91 * t + 1.1);
       const wind = (.045 + .135 * gust * gust) * (1 - .68 * river);
-      this.wind.gain.setTargetAtTime(.012 + wind * outside, t, .45);
+      this.wind.gain.setTargetAtTime(crypt ? .024 + .016 * gust : .012 + wind * outside, t, .45);
       this.river.gain.setTargetAtTime(.47 * river * outside, t, .32);
       if (river > 0) {
         this.shore.pan.setTargetAtTime(pan, t, .12);
@@ -159,10 +181,10 @@ export class Soundscape {
       this.dry.frequency.setTargetAtTime(2500 + (1 - under) * (15500 - 12100 * room), t, .18);
 
       if (t >= this.nextBird) {
-        if (outside > .8 && river < .65 && !cue && !speech) this.call(t);
+        if (outside > .8 && river < .65 && !zone && !speech) this.call(t);
         this.nextBird = t + 16 + Math.random() * 27;
       }
-      if (room < .55 || under > .15 || river > .5 || cue === 'vestiges' || cue === 'vespers') this.creak = t + 2.5;
+      if (room < .55 || under > .15 || river > .5 || zone) this.creak = t + 2.5;
       else if (t >= this.creak) {
         const wood = c.createBufferSource(), gain = c.createGain();
         wood.buffer = this.timber;
@@ -187,7 +209,7 @@ export class Soundscape {
     }
     this.nextBell -= dt;
     if (this.nextBell <= 0) {
-      if (speech || under >= .15 || cueFor(region, under, place.river, place.chapel)) {
+      if (speech || under >= .15 || ambienceFor(region, under, place.chapel)) {
         this.tolls = 0;
         this.nextBell = 8;
       } else {
