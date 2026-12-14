@@ -30,7 +30,11 @@ const voids: [number, number, number][] = [
   [-692, 2, 22],
   [-715, -165, 19],
 ];
-occupied.push({ x: -546, z: -392, w: 119, d: 43, ry: -0.38 });
+const porticus = SITES.quadraginta;
+const [px,pz] = siteToWorld(porticus,9,-5);
+occupied.push({ x:px, z:pz, w:119, d:32, ry:porticus.rot });
+const [tx,tz] = siteToWorld(porticus,8,0);
+occupied.push({ x:tx, z:tz, w:178, d:6, ry:porticus.rot });
 for (const river of RIVERS) protect(lanes, river.pts, river.w / 2 + 10);
 // The study boundary is a limit on dense rows to the south, not a wall in 700.
 // Continue the same fabric towards the amphitheatre and the Roman galleries.

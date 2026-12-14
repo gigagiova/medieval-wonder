@@ -57,9 +57,9 @@ export const SITES: Record<string, SiteDef> = {
   episcopium: { id: 'episcopium', name: 'Episcopium', x: -14, z: -98, rot: -0.618, lx: -14, lz: -48, flat: [26, 44], clear: 24,
     // Keep the ground intact under the nave, side aisle and library.
     reserve: [[-24, -70], [-3, -70], [-3, -27], [-24, -27]] },
-  // Santi Quaranta. The longitudinal gallery runs WNW–ESE with north branches.
+  // Santi Quaranta. The single gallery runs NW–SE with two uphill rooms.
   // The surviving 60 m, date and use are discussed in docs/benevento/PORTICUS.md.
-  quadraginta: { id: 'quadraginta', name: 'Porticus Romanae', x: -548, z: -392, rot: -0.38, flat: [44, 70] },
+  quadraginta: { id: 'quadraginta', name: 'Porticus Romanae', x: -548, z: -383, lx: 6.48709, lz: -16.45962, rot: -0.615, flat: [44, 70] },
   // Baths between the later Porta S. Lorenzo and Port'Arsa, outside the circuit of 700.
   thermae: { id: 'thermae', name: 'Thermae', x: -419, z: -140, rot: 0.38, lx: -33, lz: 24, flat: [24, 42] },
   // Nunnery of St Peter outside the walls, founded by Theuderada (wife of Romuald I) beyond the Sabato on the Appia.
@@ -111,8 +111,14 @@ plateau(SITES.nux.x+4,SITES.nux.z-9,1,5,-.38,{ex:5.3,ez:3.24,rot:0});
 // Include the paving just outside the 4.44 m deep arch in the level bed.
 const arch = SITES.arcusSacramenti;
 plateau(arch.x,arch.z,1,8,0,{ex:5.2,ez:3.8,rot:-arch.rot});
-// The Porticus follows the hillside too. Its western end is nearly
-// four metres below the middle of the surviving gallery.
+// The gallery and its side rooms sit on the unmodified survey.
+export const PORTICUS_FLOOR = 18.55, PORTICUS_DECK = 5.92;
+// Hide the ground only inside the walls, as for other buried interiors.
+// The main gallery and both mouths stand entirely above the survey.
+export const porticusRooms = [
+  [5.93,-12.7,10.07,-2.23], [23.84,-13.69,28.16,-2.23],
+].map(([x0,z0,x1,z1])=>({pts:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(
+  ([x,z])=>siteToWorld(SITES.quadraginta,x,z))}));
 // Keep both west door thresholds level with the cloister. The downhill
 // ranges rest on a masonry substructure above the surveyed slope.
 const modesto = SITES.sanctusModestus;
@@ -200,7 +206,7 @@ export const GATES: Gate[] = GATE_SPEC.map((g) => ({ id: g.id, name: g.name, mai
 export interface Road { name: string; pts: P2[]; w: number }
 
 const g = (id: string) => GATES.find((x) => x.id === id)!.at;
-export const porticusFork = siteToWorld(SITES.quadraginta, 61, 1.8);
+export const porticusFork = siteToWorld(SITES.quadraginta, 48, 0);
 export const ROADS: Road[] = [
   // The Appia: Ponte Leproso, north past the amphitheatre and the Santi Quaranta, to Porta S. Lorenzo.
   // Over the bridge it runs from ramp foot to ramp foot (pons.ts: the bridge's axis is OSM's).
@@ -226,8 +232,7 @@ export const ROADS: Road[] = [
   // Reconstructed surface track from the descending side lane to the Appia.
   // It is not evidence for a buried connection to Porta S. Lorenzo.
   { name: 'Semita Porticus', w: 2.65, pts: [
-    siteToWorld(SITES.quadraginta, 30, 0), siteToWorld(SITES.quadraginta, 44, 0),
-    porticusFork, siteToWorld(SITES.quadraginta, 76, 6.1), [-460, -345],
+    siteToWorld(SITES.quadraginta, 41, 0), porticusFork, [-520,-347], [-460, -345],
   ] },
   // A track from Porta Rectoris down the bluff to the Calore meadows.
   { name: 'Semita Caloris', w: 1.6, pts: [g('rectoris'), [192, -320], [170, -380], [150, -440], [140, -520]] },

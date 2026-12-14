@@ -26,6 +26,7 @@ export type Part =
   | 'priest'
   | 'bishop'
   | 'maurus'
+  | 'custos'
   | 'deusdedit'
   | 'aldo'
   | 'wido'
