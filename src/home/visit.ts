@@ -87,7 +87,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
       ? t('Put back', 'Riponi')
       : standalone
         ? t('Start over', 'Ricomincia')
-        : t('To the street', 'In strada');
+        : t('To the street', 'Esci di casa');
     select.textContent = held
       ? t('All objects', 'Tutti gli oggetti')
       : t('Explore', 'Esplora') +
@@ -96,11 +96,11 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
         ' / ' +
         objects.length;
     el('.prev').title = held ? t('Previous object', 'Oggetto precedente') : t('Previous view', 'Vista precedente');
-    el('.next').title = held ? t('Next object', 'Oggetto seguente') : t('Next view', 'Vista seguente');
+    el('.next').title = held ? t('Next object', 'Oggetto successivo') : t('Next view', 'Vista successiva');
     for (const s of ['.prev', '.next']) el(s).setAttribute('aria-label', el(s).title);
     el('.advice').textContent = held
-      ? t('Drag to turn', 'Trascina per ruotare')
-      : t('Drag to look  ·  Touch a diamond to examine', 'Trascina per guardare  ·  Tocca un rombo per osservare');
+      ? t('Drag to turn', 'Trascina per girare l’oggetto')
+      : t('Drag to look  ·  Touch a diamond to examine', 'Trascina per guardarti intorno  ·  Tocca un rombo');
     info.hidden = !held;
     marks.hidden = !!held;
     el('.step').hidden = !!held;
@@ -139,7 +139,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     turn.add(copy);
     const id = o.entry[0];
     turn.rotation.set(
-      id === 'statuette' ? -0.045 : id === 'bread' ? -1.13 : id === 'mortar' ? 0.31 : 0.14,
+      id === 'statuette' ? -0.045 : id === 'bread' ? 0.85 : id === 'mortar' ? 0.31 : 0.14,
       -0.23,
       id === 'sword' ? -0.32 : -0.065,
       'YXZ',
