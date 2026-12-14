@@ -12,6 +12,8 @@ parser.add_argument('url', nargs='?', default='http://localhost:4173/')
 parser.add_argument('--counts', action='store_true')
 parser.add_argument('--check', action='store_true')
 parser.add_argument('--home-only', action='store_true')
+parser.add_argument('--single-worker', action='store_true',
+                    help='Emulate two logical processors for one street worker')
 parser.add_argument('--visits', type=int, default=0, help='Enter, inspect and leave this many times before walking')
 args = parser.parse_args()
 
@@ -29,6 +31,7 @@ measure = """async name=>{
   try { await __stream.ready(v.x,v.z,26); } finally { clearInterval(timer); }
   __fixTime(10);
   __step(); __step();
+  const initialBakes=__lf.bakes;
   const rows=[];
   const r=__renderer.info.render;
   let prev=performance.now();
@@ -43,7 +46,7 @@ measure = """async name=>{
     const begin=performance.now();
     __step();
     const now=performance.now();
-    rows.push({frame:now-prev,submit:now-begin,tris:r.triangles,calls:r.calls,
+    rows.push({yaw:__player.yaw,frame:now-prev,submit:now-begin,tris:r.triangles,calls:r.calls,
       uploads:__stream.uploadedThisFrame,ready:__stream.stats.ready});
     prev=now;
   }
@@ -54,7 +57,10 @@ measure = """async name=>{
   const refresh=r.triangles, refreshCalls=r.calls;
   const times=rows.map(s=>s.frame).sort((a,b)=>a-b);
   const peak=key=>Math.max(...rows.map(s=>s[key]||0));
-  return {name,frames:rows.length,p50:times[60],p95:times[114],p99:times[119],
+  const busiest=rows.reduce((a,b)=>b.tris>a.tris ? b : a);
+  return {name,frames:rows.length,peakYaw:busiest.yaw,
+          overBudget:rows.filter(s=>s.tris>350000 || s.calls>130).length,
+          walkBakes:__lf.bakes-initialBakes,p50:times[60],p95:times[114],p99:times[119],
           over33:times.filter(t=>t>1000/30).length,peakCalls:peak('calls'),
           peakTriangles:peak('tris'),peakUploads:peak('uploads'),refresh,refreshCalls,
           tiles:__lf.tiles?.ready,bakes:__lf.bakes,glError:__renderer.getContext().getError(),stats:__stats()};
@@ -84,6 +90,8 @@ with sync_playwright() as pw:
         page=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
+        if args.single_worker:
+            page.add_init_script('Object.defineProperty(navigator,"hardwareConcurrency",{value:2})')
         if args.counts:
             page.add_init_script("""for(const key of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced'])
                 WebGL2RenderingContext.prototype[key]=function(){};""")
@@ -97,11 +105,20 @@ with sync_playwright() as pw:
         for site in sites:
             result=page.evaluate(measure,site)
             if args.counts:
+                if site == 'Domus mea' and result.get('tiles'):
+                    # Same frame and draw list, plus the legacy height pass.
+                    # Drop the second pass to leave the cached texture intact.
+                    result['withLocalRefresh']=page.evaluate('''()=>{
+                      const r=__renderer.info.render;
+                      __lf.bake(__player.pos.x,__player.pos.z);
+                      __lf.pending=null;
+                      return {triangles:r.triangles,calls:r.calls};
+                    }''')
                 for key in ['p50','p95','p99','over33']:
                     result.pop(key)
             print(json.dumps(result),flush=True)
             if args.check:
-                assert result['glError']==0, result
+                assert result['glError']==0 and result['walkBakes']==0, result
                 assert result.get('tiles') and result['peakUploads']<=1, result
                 if site=='Domus mea':
                     assert max(result['peakTriangles'],result['refresh'])<350000, result
