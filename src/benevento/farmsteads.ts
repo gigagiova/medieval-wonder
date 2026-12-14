@@ -87,6 +87,10 @@ export function farmPlan(id: FarmId, out: PlotPlan) {
     out.carts.push({...at(-5.88,7.1),ry:angle+.68});
     vessel('wicker_basket_02',5.1,5.4,-.4,1.05);
   } else {
+    // A narrow night fold behind the house. Its open end faces the
+    // passage beside the shed. Keep the front path and beds clear.
+    out.pens.push([f.point(-3.4*side,-3.55),f.point(-3.4*side,-7.65),
+      f.point(4.25*side,-7.65),f.point(4.25*side,-3.55)]);
     tree(8.5,-4.6,1.02);
     const rows = id === 'appia' ? 3 : 4;
     for (let i=0; i<rows; i++) {

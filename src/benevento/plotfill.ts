@@ -405,6 +405,16 @@ function makePlan(p: PlotInput): PlotPlan {
       }
       if (mid && !p.open) { const h = hut('shed', R(3.4, 4.2), R(2.4, 2.8)); woodpile(h); }
       trees(Math.min(8, Math.max(1, Math.floor(area / 160))), p.open ? 1.9 : 2.8, 'any');
+      // Fit a hurdle fold to spare grass after reserving the shed, cart,
+      // threshing floor and fruit trees. Leave common ways unfenced.
+      if (p.kind === 'pratum' && !p.open && area >= 190) {
+        const q = pick(4.1, 'wall', 200);
+        if (q) {
+          out.pens.push([[-3.2,-2.5],[3.2,-2.5],[3.2,2.5],[-3.2,2.5]].map(
+            ([u,v]): P2 => [q.x+lx*u-lz*v, q.z+lz*u+lx*v]));
+          take(q.x,q.z,4.1);
+        }
+      }
       weeds(Math.min(6, Math.floor(area / 150)), ['grass_medium_02', 'weed_plant_02', 'nettle_plant']);
       tufts(0.5);
       break;

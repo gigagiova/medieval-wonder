@@ -113,9 +113,9 @@ class Wax:
         m, s = self.mass, self.sweep
         # Different lines of action. The hound's deep breast turns up into
         # a tucked loin, the cat carries its long spine lower in front.
-        m(0, 419, -220, 93 if cat else 107, 116, 136)
-        m(0, 433, -40, 80 if cat else 89, 94, 214, 50)
-        m(0, 392, 116, 95 if cat else 108, 133 if cat else 158, 171, 45)
+        m(0, 419, -220, 98 if cat else 103, 120, 136)
+        m(0, 425, -40, 79 if cat else 84, 98 if cat else 97, 230, 58)
+        m(0, 392, 116, 92 if cat else 109, 121 if cat else 164, 171, 45)
         m(0, 405, 212, 83, 122, 99, 42)
         s([(0, 454, 183, 109), (0, 514, 255, 91), (0, 596, 333, 81)], 51, (0.83, 1, 1))
         # Change the shape of the feathering down the tail.
@@ -154,54 +154,57 @@ class Wax:
         s(PchipInterpolator(np.arange(len(rail)), rail)(q), 11)
         for d in [-1, 1]:
             x = d * (56 if cat else 66)
-            m(x, 380, 183, 52 if cat else 58, 130, 64, 34)
-            s(
-                [
-                    (x, 380, 192, 54),
-                    (x, 264, 153, 36),
-                    (x, 209, 172, 27),
-                    (x, 104, 205, 20),
-                    (x, 69, 208, 21),
-                    (x, 38, 228, 22),
-                ],
-                17,
-            )
-            m(x, 377, -213, 57 if cat else 66, 131, 98, 32)
-            s(
-                [
-                    (x, 365, -220, 70),
-                    (x, 287, -157, 55),
-                    (x, 218, -207, 35),
-                    (x, 152, -259, 24),
-                    (x, 122, -254, 20),
-                    (x, 55, -237, 18),
-                    (x, 34, -219, 23),
-                ],
-                19,
-                (0.86, 1, 1),
-            )
+            if cat:
+                # Sliding blade, rounded elbow, soft wrist and short pads.
+                s([(d*62,473,114,39),(d*72,390,193,48),(x,343,213,46),
+                   (x,263,151,41),(x,212,164,34),(x,119,196,26),
+                   (x,79,206,24),(x,36,225,27)],21,(1,1,1.19))
+                s([(d*73,391,130,42),(x,298,127,39),(x,213,139,22),
+                   (x,136,179,15)],21)
+                m(x,378,-217,61,122,102,34)
+                s([(d*67,364,-214,61),(d*68,280,-140,51),
+                   (x,231,-178,42),(x,154,-251,29),(x,124,-257,24),
+                   (x,59,-237,22),(x,34,-220,24)],16)
+                s([(x,341,-244,42),(x,271,-218,41),
+                   (x,213,-241,28),(x,150,-266,16)],17)
+            else:
+                # The shoulder wraps around the brisket. Brachial muscle
+                # behind the elbow and a long taper down the radius.
+                s([(d*60,474,106,41),(d*80,408,184,52),(x,360,221,50),
+                   (x,278,151,46),(x,228,159,41),(x,166,192,32),
+                   (x,105,203,26),(x,78,208,28),(x,33,226,28)],22,(1,1,1.18))
+                s([(d*86,392,129,44),(d*79,309,122,43),
+                   (x,250,127,36),(x,156,174,17)],20)
+                s([(x,283,188,31),(x,227,201,27),(x,149,212,17)],14)
+                m(x,384,-217,69,123,110,31)
+                s([(d*74,376,-222,69),(d*82,303,-156,61),
+                   (x,259,-163,52),(x,205,-224,40),(x,155,-268,29),
+                   (x,112,-265,25),(x,64,-239,24),(x,36,-221,28)],19)
+                s([(x,354,-257,55),(x,284,-243,44),
+                   (x,224,-253,32),(x,159,-279,16)],17)
             for z in (233, -211):
-                m(x, 31, z, 34, 29, 44, 12)
-                for dx in (-20, 0, 20):
-                    m(x + dx, 20, z + 34 - abs(dx) * 0.46, 15, 21, 23, 5)
+                m(x, 29, z, 37 if cat else 39, 29, 42 if cat else 48, 11)
+                for dx in (-25, -9, 9, 25):
+                    m(x+dx,19,z+(28 if cat else 36)-abs(dx)*.43,
+                      13 if cat else 15,20,21 if cat else 25,5)
         # A single sweeping line from breastbone to throat.
         s([(0, 520, 239, 65), (0, 433, 263, 49), (0, 341, 262, 35)], 33, (1.33, 1, 1))
         # Occiput and frontal plane. Leave a step between the brow and
         # the nose bridge. The jaw recedes under the whisker pads.
-        m(0, 642, 369, 118 if cat else 101, 104 if cat else 101, 112, 27)
-        m(0, 587, 415, 78 if cat else 71, 60, 65 if cat else 87, 34)
-        m(0, 559, 453 if cat else 491, 42 if cat else 46, 27, 47 if cat else 69, 15)
+        m(0, 642, 369, 110 if cat else 94, 96 if cat else 93, 112, 27)
+        m(0, 587, 415, 72 if cat else 69, 56, 65 if cat else 87, 34)
+        m(0, 559, 453 if cat else 491, 41 if cat else 46, 30, 48 if cat else 70, 15)
         if cat:
             s([(0, 642, 449, 31), (0, 622, 480, 22), (0, 603, 507, 18)], 14, (1, 1, 1))
         else:
             s([(0, 635, 440, 44), (0, 604, 501, 38), (0, 602, 552, 35)], 19, (1.14, 0.89, 1))
         for d in [-1, 1]:
-            m(56 * d, 606, 418, 51 if cat else 42, 48, 55, 27)
+            m(56 * d, 609, 418, 45 if cat else 38, 48, 55, 27)
             s(
                 [
                     (d * 54, 604, 422, 40),
                     (d * 31, 588, 477, 29),
-                    (d * 19, 587, 495 if cat else 542, 27 if cat else 32),
+                    (d * 19, 590, 492 if cat else 546, 30 if cat else 33),
                 ],
                 14,
                 (1, 0.91, 1),
@@ -213,7 +216,18 @@ class Wax:
             )
             # Broad zygomatic arch, narrowing under the ear.
             if cat:
-                m(d * 80, 618, 376, 43, 56, 79, 26)
+                m(d * 78, 618, 376, 39, 54, 73, 26)
+            # A cheek ruff, the hollow behind the jaw, separate locks
+            # of guard hair on the breast, and the paired scapular ridges.
+            for j in range(4):
+                s([(d*(78-j*4),638-j*16,402,32-j),
+                   (d*(105-j*4),622-j*19,359,17),
+                   (d*(131-j*7),603-j*22,322-j*3,3)], 10, (1,.76,1.26))
+                s([(d*(20+j*9),498-j*21,289,31-j*2),
+                   (d*(23+j*11),442-j*22,305-j*4,13),
+                   (d*(21+j*12),410-j*23,302-j*4,2)], 12)
+            s([(d*54,511,98,24),(d*82,455,156,33),(d*85,378,204,28)],29)
+            s([(d*84,430,-246,33),(d*91,368,-197,34),(d*72,298,-148,23)],21)
             self.pinna(d, cat)
             # Recess the eye before the raised lid is fitted.
             m(d * 54, 645, 464, 25, 19, 13, 11, True)
@@ -252,6 +266,26 @@ class Wax:
         points[:, 1] = np.maximum(points[:, 1], 0.5)
         tri = vtk_to_numpy(surf.GetPolys().GetConnectivityArray()).reshape(-1, 3).copy()
         normals = vtk_to_numpy(surf.GetPointData().GetNormals()).copy()
+        # Decimation leaves occasional thin triangles across the bending
+        # surfaces. Redistribute those vertices along the tangent plane,
+        # keeping sole heights, facial detail and the outline intact.
+        idx, adj = tri.ravel(), np.roll(tri, 1, axis=1).ravel()
+        degree = np.bincount(idx, minlength=len(points))[:, None]
+        for _ in range(3):
+            a, b, c = points[tri].transpose(1, 0, 2)
+            cross = np.cross(b-a, c-a)
+            area = (cross * normals[tri].mean(axis=1)).sum(axis=1)
+            edges = np.square(points[idx]-points[adj]).sum(axis=1).reshape(-1,3)
+            weak = area < .125 * edges.max(axis=1)
+            jj = np.unique(tri[weak])
+            jj = jj[(points[jj,1] > 36) & (points[jj,2] < 319)]
+            if not len(jj):
+                break
+            centre = np.zeros_like(points)
+            np.add.at(centre, idx, points[adj])
+            delta = centre[jj] / degree[jj] - points[jj]
+            delta -= normals[jj] * (delta * normals[jj]).sum(axis=1, keepdims=True)
+            points[jj] += .35 * delta
         return points, tri, normals
 
 
@@ -281,7 +315,7 @@ def markings(points, cat, rough=0):
         ):
             t = smooth(y, end - 20, 516)
             curve = start - bow * (1 - t) ** 1.55 + 16 * np.sin(0.02 * y + k * 0.74) + rough * 4
-            paint -= 0.5 * smooth(abs(z - curve), w * t + 7, 2) * t * smooth(z, -360, -304)
+            paint -= 0.87 * smooth(abs(z - curve), w * t + 7, 2) * t * smooth(z, -360, -304)
         paint = np.minimum(paint, -0.4 * smooth(y, 459, 537) * smooth(z, 250, 174))
         # Rings turn around the curved tail and break at its dark tip.
         tail = smooth(-z, 327, 407)
@@ -295,28 +329,30 @@ def markings(points, cat, rough=0):
         marks = smooth(abs(a - 0.35 * (y - 650) - 7 + rough * 1.9), 15, 2) + smooth(
             abs(a + 0.21 * (y - 673) - 45 + rough * 2), 14, 1
         )
-        paint -= 0.62 * brow * marks
+        paint -= 0.85 * brow * marks
         for k in range(2):
             line = 642 - 23 * k - 0.53 * (a - 58) + 0.010 * (a - 74) ** 2
-            paint -= 0.58 * smooth(abs(y - line + rough * 2), 12, 2) * smooth(a, 53, 79) * cheek
+            paint -= 0.81 * smooth(abs(y - line + rough * 2), 12, 2) * smooth(a, 53, 79) * cheek
         paint -= 0.75 * smooth(y, 730, 793) * smooth(a, 58, 96)
         paint += 0.34 * smooth(abs(y - 624 + 0.22 * (a - 55)), 14, 5) * cheek
     else:
         saddle = smooth(y + 44 * np.cos(0.014 * z) + 0.26 * z + rough * 6, 347, 410) * smooth(z, 243, 88)
         saddle = np.maximum(saddle, smooth(-z, 335, 430) * smooth(-z, 689, 584) * smooth(y, 293, 355))
-        paint = 0.07 - 0.83 * saddle
+        paint = 0.10 - 0.91 * saddle
         paint -= 0.82 * smooth(a, 95, 124) * smooth(z, 238, 341) * smooth(z, 458, 391) * smooth(y, 470, 552)
-        paint -= 0.39 * smooth(y, 728, 687) * smooth(y, 589, 635) * smooth(z, 413, 452) * smooth(a, 30, 50)
+        paint -= 0.63 * smooth(y, 728, 687) * smooth(y, 589, 635) * smooth(z, 413, 452) * smooth(a, 30, 50)
         paint += (
             0.51 * smooth(np.hypot((a - 56) * 0.68, y - 676 + 0.07 * (a - 56) + 2 * rough), 18, 6) * cheek
         )
         paint += 0.86 * smooth(-z, 619, 669)
+        paint -= 0.77*smooth(z,474,555)*smooth(y,562,611)
+        paint -= 0.61*smooth(a,76,121)*smooth(y,583,650)*smooth(z,249,332)
     white = np.maximum.reduce(
         [
             socks,
             breast * bib,
-            muzzle * 0.93,
-            smooth(a + rough * 3, 18 + 7 * np.cos(0.05 * y), 1) * smooth(z, 413, 461) * smooth(y, 735, 652),
+            muzzle * (0.93 if cat else 0.24),
+            smooth(a + rough * 3, (12 if cat else 6) + 4 * np.cos(0.05 * y), 1) * smooth(z, 413, 461) * smooth(y, 735, 652),
         ]
     )
     return np.clip(paint * (1 - white) + white, -1, 1)
@@ -440,9 +476,9 @@ class Portrait:
     def eye(self, side):
         cat = self.cat
         cx = 54 if cat else 57
-        cy = 646 if cat else 650
-        hw = 19 if cat else 16
-        hh = 13.2 if cat else 11.5
+        cy = 646 if cat else 648
+        hw = 18 if cat else 14
+        hh = 11.0 if cat else 8.9
         count = 32 if self.near else 14
         rings = []
         # Construct a recessed socket, lid fold, dark waterline and the
@@ -468,7 +504,7 @@ class Portrait:
                 dx = r * hw * c
                 dy = (
                     r * hh * s * (1 - 0.26 * abs(c)) * (1 + 0.11 * s)
-                    + dx * (0.12 if cat else -0.025)
+                    + dx * (0.22 if cat else 0.055)
                     + side * 0.05 * dx
                 )
                 x = side * (cx + dx)
@@ -538,12 +574,12 @@ class Portrait:
         def points(x, y):
             return np.column_stack([x, y, [self.skin(a, b) + 0.46 for a, b in zip(x, y)]])
 
-        self.stroke(points([0] * 6, np.linspace(chin, 600, 6)), 1.4 if cat else 1.9, 4, 0)
+        self.stroke(points([0] * 6, np.linspace(chin, 600, 6)), 1.15 if cat else 1.45, 4, 0)
         for side in (-1, 1):
             t = np.linspace(0, 1, 22 if self.near else 8)
             x = side * (40 if cat else 63) * t
-            y = chin - 4 * np.sin(t * np.pi) + (1 if cat else 4) * t * t + side * t * 1.52
-            self.stroke(points(x, y), 1.24 if cat else 2.1, 4, 0)
+            y = chin - (3 if cat else 6) * np.sin(t * np.pi) - (3 if cat else 8) * t**2 + side * t
+            self.stroke(points(x, y), 1.05 if cat else 1.35, 4, 0)
             if not self.near:
                 continue
             for j in range(4 if cat else 1):
@@ -594,9 +630,15 @@ def save(name, models):
             TEXCOORD_0=add(model.uv, "<f4", 5126, "VEC2"),
             _INK=add(model.ink, "<f4", 5126, "VEC3"),
         )
-        idx = add(np.ravel(model.f), "<u2", 5123, "SCALAR")
+        # Decimation can leave coincident points on the limb seams.
+        # Cull sub-micron edges before the skin deforms, at either LOD.
+        tri = np.asarray(model.f).reshape(-1,3)
+        corners = np.asarray(model.v, dtype="<f4")[tri]
+        edges = corners - np.roll(corners, 1, axis=1)
+        tri = tri[(np.sum(edges*edges,axis=2) > 1e-6).all(axis=1)]
+        idx = add(np.ravel(tri), "<u2", 5123, "SCALAR")
         meshes.append(dict(primitives=[dict(attributes=attrib, indices=idx)]))
-        print(name, len(model.v), len(model.f))
+        print(name, len(model.v), len(tri))
     uri = "data:application/octet-stream;base64," + base64.b64encode(binary).decode()
     result = dict(
         asset=dict(version="2.0"),
@@ -620,7 +662,20 @@ def bake(cat):
     for near in [True, False]:
         v, f, n = wax.reduce(11500 if near else 2300)
         atlas = fabric(name, v, f, n, cat) if near else None
-        levels.append(Portrait(v, f, n, ambient(wax, v, n), cat, atlas).build())
+        figure = Portrait(v, f, n, ambient(wax, v, n), cat, atlas).build()
+        v = np.array(figure.v)
+        x, y, z = v.T
+        head = smooth(z + .56*y, 462, 625)
+        y -= head*(82 if cat else 34)
+        z += head*(39 if cat else 12)
+        x *= 1-.09*head
+        if cat:
+            y -= 23*smooth(z,-174,165)*smooth(y,139,352)
+            z -= 29*smooth(-z,60,180)
+        else:
+            y -= 13*smooth(abs(x),98,129)*smooth(z,288,346)
+        figure.v = v
+        levels.append(figure)
     save(name, levels)
 
 

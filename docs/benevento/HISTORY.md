@@ -874,8 +874,8 @@ What the game puts in the open cells, and how sure it is:
   Brescia). Vines on the steep cells (hypothesis: the hillside). The rest: kitchen
   gardens, orchards, groups of timber and sunken-floored huts (*casaleni*), pens,
   meadows with hay and threshing floors.
-- Sheep and goats, pigs, hens: not shown (no animal models yet); their pens, sheds,
-  mangers, hay and dung heaps are.
+- Sheep and pigs occupy selected stock pens. Goats and hens are omitted.
+  The pens, sheds, mangers, hay and dung heaps are reconstructed.
 - Garden walls: dry-stone walls a little under eye height for gardens, vines and
   orchards; taller walls round yards and pens. Beds edged with boards (the beds of the
   St Gall plan, c. 820: inferred for the type, not for Benevento).
@@ -1030,6 +1030,16 @@ See Ottoni and colleagues, [The palaeogenetics of cat dispersal in the ancient w
 and Bergström and colleagues, [Origins and genetic legacy of prehistoric dogs](https://doi.org/10.1126/science.aba9572).
 These studies give broad geographical and chronological context. Coats,
 numbers, individual habits and routes around Benevento are artistic choices.
+
+**Working animals and woodland margins.** Regional evidence for sheep and pigs
+comes from the Naples assemblages described above (Arthur 2002, pp. 40–56).
+Rothari’s Edict (643), translated in K. Fischer Drew, *The Lombard Laws*
+(1973), discusses domestic livestock, horses and hunting. These are regional
+and legal comparisons. Keeping animals in some of Benevento’s enclosed
+yards and bringing horses to a gate are inferences. The distribution of
+flocks, the location of individual horses and encounters with wild boar
+beyond the houses are hypotheses. The reconstruction makes no claim about
+a particular breed, coat, herd size or encounter in AD 700.
 
 ### Roofless houses in the working yards
 

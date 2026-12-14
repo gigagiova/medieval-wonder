@@ -459,6 +459,14 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
   ctx.save();
   ctx.lineWidth=.61*k;ctx.strokeStyle='#4a321bca';
   for(const plot of d.plots) {
+    // The first hurdle has a 1.3 m entrance, as in the walkable yard.
+    for(const [a,b,...rest] of plot.pens) {
+      const gap=.65/Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const edge=(t:number)=>P(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]));
+      ctx.beginPath();ctx.moveTo(...edge(.5+gap));
+      for(const [x,z] of [b,...rest,a])ctx.lineTo(...P(x,z));
+      ctx.lineTo(...edge(.5-gap));ctx.stroke();
+    }
     for(const tree of plot.trees) {
       const [x,y]=P(tree.x,tree.z),r=tree.s*1.9*k;
       ctx.fillStyle='#75733eaa';ctx.beginPath();
