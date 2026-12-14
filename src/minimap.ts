@@ -1,6 +1,8 @@
 import { home } from './home/site';
 import { illustrate, landmark } from './map-landmarks';
 import type { getMapData } from './world';
+import { drawRuins } from './map-ruins';
+import { drawMonuments } from './map-monuments';
 import { PONS } from './benevento/pons';
 
 type Point = { x: number; z: number };
@@ -33,7 +35,6 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan, interests?: Inter
     }
     for (const r of plan.rivers) line(r.pts, r.w, '#415d60');
     for (const r of plan.roads) line(r.pts, r.w, '#ddbf89');
-    for (const path of plan.westPaths) line(path, 2, '#ceb37f');
     for (const s of plan.streets) {
       paper.beginPath();
       for (const p of s.pts) paper.lineTo(p.x, p.y);
@@ -42,13 +43,22 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan, interests?: Inter
       paper.stroke();
     }
     line([PONS.ne, PONS.sw], 6, '#efd49d');
+    const near = (u:number,v:number,r:number) => Math.max(Math.abs(u-x), Math.abs(v-z)) <= 80+r;
+    drawMonuments(paper,near);
     paper.fillStyle = '#62452e';
-    for (const house of plan.houses) {
+    for (const [index,house] of plan.houses.entries()) {
       const [u, v] = house[0];
       if (Math.abs(u - x) > 115 || Math.abs(v - z) > 115) continue;
+      if (plan.ruined[index]) {
+        paper.setLineDash([2.7,1.6]);
+        line(house, .85, '#514632', true);
+        paper.setLineDash([]);
+        continue;
+      }
       line(house, .65, '#392719', true);
       paper.fill();
     }
+    drawRuins(paper,plan,(u,v)=>[u,v],1,near);
     line(plan.wall, 4, '#3c3025', true);
     for (const g of plan.gates) {
       paper.fillStyle = '#e6c38b';
@@ -57,6 +67,10 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan, interests?: Inter
       paper.fill();
     }
   }
+  // Reuse the parchment illustrations at the same travel points. Never
+  // rotate the buildings themselves or turn ordinary house labels into pins.
+  const landmarks = plan.teleports.map(t => ({ t, id:landmark(t.name) }))
+    .filter(({id,t}) => id !== 'house' && t.name !== 'Tugurium');
   const objects=[...plan.readables,...plan.explorables,...interests?.books??[]];
   let last=-Infinity;
   let px = Infinity, pz = Infinity, angle = Infinity;
@@ -78,6 +92,20 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan, interests?: Inter
     c.drawImage(ink, (cx - x) - 80, (cz - z) - 80, 160, 160);
     c.restore();
     c.lineJoin = 'round';
+    // Paint beneath the player, people and object dots. Keep the icon
+    // beside the arrow on arrival, even before a destination is selected.
+    const pins: number[][] = [];
+    for (const { t, id } of landmarks) {
+      const dx = t.x - x, dz = t.z - z;
+      const distance = Math.hypot(dx,dz)*scale;
+      if (distance > 54 || (goal && !goal.follow && goal.name === t.name && distance >= 40)) continue;
+      const a = distance < 1 ? Math.PI : Math.atan2(dx,-dz)-heading;
+      const r = Math.max(20,Math.min(43,distance));
+      const u = r*Math.sin(a), v = -r*Math.cos(a);
+      if (pins.some(([b,h])=>Math.hypot(b-u,h-v)<20)) continue;
+      pins.push([u,v]);
+      illustrate(c,id,u,v,id.endsWith('theatrum') ? .46 : .63);
+    }
     // Reserve a little room for each neighbour on the small disc. Separate
     // family groups and adjacent manuscripts without burying the player.
     const used:number[][]=[];
