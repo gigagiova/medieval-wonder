@@ -7,6 +7,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { westWear } from '../src/benevento/west';
 import { fastTerrain, setSite, toLocalXZ } from '../src/displace';
 import { siteToWorld, SITES } from '../src/benevento/sites';
+import { rows } from '../src/benevento/amphitheatrum-plan';
 import { amphitheatrum } from '../src/benevento/monuments';
 import { groundCollider, initLayout, TOWN_TEX } from '../src/world';
 import { CHUNK, makeChunks } from '../src/benevento/fabric';
@@ -211,3 +212,32 @@ for (const upper of [false, true]) {
   assert(hits && brick / hits > 0.65, 'brick should dominate each storey of the facade');
   console.log(upper ? 'Upper' : 'Lower', 'arcade brick samples', brick, '/', hits);
 }
+
+// The collider behind each intact bank used to have no visible face.
+// Cast from the gallery through the wall plane, allowing for the upper
+// courses' lean. Exclude the four passages below the vault crowns.
+const masonry = new MeshBVH(mergeGeometries(b.parts.get('rubble')!)!);
+const sightline = new T.Ray();
+let samples = 0;
+for (const [i, count] of rows.entries()) {
+  if (count !== 19) continue;
+  const a = (i * Math.PI) / 24;
+  for (const side of [-0.78, -0.4, 0, 0.4, 0.78]) {
+    const at = (d: number) =>
+      siteToWorld(
+        site,
+        (27 + d) * (Math.cos(a) * Math.cos(Math.PI / 48) - side * Math.sin(a) * Math.sin(Math.PI / 48)),
+        (17 + d) * (Math.sin(a) * Math.cos(Math.PI / 48) + side * Math.cos(a) * Math.sin(Math.PI / 48)),
+      );
+    const [x, z] = at(19.15),
+      [tx, tz] = at(17);
+    sightline.direction.set(tx - x, 0, tz - z).normalize();
+    const bottom = i % 12 === 0 ? 4.95 : fastTerrain(x, z) - 18.25 + 0.15;
+    for (let h = bottom; h < 9.2; h += 0.2) {
+      sightline.origin.set(x, 18.25 + h, z);
+      assert(masonry.raycastFirst(sightline, T.FrontSide, 0, 2.65), 'open gallery back at ' + [i, side, h]);
+      samples++;
+    }
+  }
+}
+console.log(samples, 'front-facing gallery samples verified.');

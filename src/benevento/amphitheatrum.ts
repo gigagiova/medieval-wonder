@@ -1,25 +1,17 @@
 import * as THREE from 'three';
+import { angle, backOf, lowerBays, rear, rows, tread, upper, upperBays, walk } from './amphitheatrum-plan';
 import { Acc } from '../arch/kit';
 import { slump } from '../arch/fall';
 import { rng, type Builder } from '../builder';
 import { fastTerrain, toWorldXZ } from '../displace';
 import type { MatName } from '../materials';
 
-// Station d runs from the 54 × 34 m arena to the 96 × 76 m facade.
-// Interpolate along each chord so the risers, stairs and vaults meet on
-// exactly the same seam, including at the narrow ends of the ellipse.
-const angle = Math.PI / 24;
 // The survey falls almost four metres across the oval. Set the courses
 // level, bury the piers and let the arena and passages retain their slope.
 const datum = 18.25,
   footing = -3.1;
-const podium = 1.92,
-  rise = 0.4,
-  tread = 0.78;
-const walk = 1.35 + 9 * tread,
-  upper = walk + 1.65;
-const rear = upper + 10 * tread,
-  crest = podium + 19 * rise;
+const podium = 1.92, rise = 0.4, crest = podium + 19 * rise;
+// Interpolate along the chords from the 54 × 34 m arena to the 96 × 76 m facade.
 function point(i: number, d: number, u: number, y: number) {
   const t = i * angle,
     c = Math.cos(angle / 2),
@@ -295,23 +287,6 @@ function pavement(
   }
 }
 
-// Consecutive sectors were stripped together. Read clockwise from the
-// kiln. Zero leaves a breach at grade. The best-preserved runs retain
-// both seating banks. With seven rows omitted at each of the four
-// vaults, 440 of 884 row sections remain, along with 48 of 96 arches.
-// prettier-ignore
-const rows = [
-  10, 6, 0, 3, 0, 0, 2, 6, 13, 19, 19, 19,
-  19, 19, 17, 12, 10, 6, 3, 0, 0, 6, 10, 15,
-  19, 19, 19, 19, 19, 14, 8, 3, 0, 5, 8, 13,
-  14, 17, 19, 19, 15, 8, 0, 0, 0, 3, 5, 8,
-];
-const lowerBays = new Set([
-  47, 0, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41,
-]);
-const upperBays = new Set([0, 8, 9, 10, 11, 12, 13, 23, 24, 25, 26, 27, 28, 36, 37, 38]);
-const backOf = (n: number) => (n > 9 ? upper + (n - 9) * tread : 1.35 + n * tread);
-
 // Profiles run through the seats and the narrower steps between them.
 // Each sample is [depth, seat height, aisle height]. Closely spaced
 // samples roll from the riser onto the nose and ease back into the tread.
@@ -455,6 +430,9 @@ function cavea(a: Acc, solid: Acc, p: Point, i: number, first: number, count: nu
       for (let n = 0; n < 2; n++) a.tri('block', v, last[j + (n + 1) * side], last[j + n * side], v.clone().setY(footing));
     }
     ring(0.65, podium + 0.056, podium + 0.046, 0);
+  } else if (!gate) {
+    // Return the first riser into the stone beneath the podium flags.
+    ring(1.02, podium - 0.05, podium - 0.05, 0);
   }
   for (let k = first; k < count; k++) {
     const d = k === 9 ? upper : backOf(k),
@@ -472,7 +450,25 @@ function cavea(a: Acc, solid: Acc, p: Point, i: number, first: number, count: nu
   const end = backOf(count),
     high = podium + count * rise;
   ring(end, high, high, count - 1, count === 19 ? 0 : 0.1);
-  if (count === 19) return;
+  if (count === 19) {
+    // The ramp collider has a back face. Close the visible bank against
+    // the same plane, stopping at the vault crown over the passages.
+    // Use the tread's own vertices at the lip, including the worn aisle.
+    const shoulder = last.map((v, j) => {
+      const u = j === 0 ? -1 : j === last.length - 1 ? 1 : undefined;
+      return u === undefined ? v.clone().setY(crest - 0.32) : p(end, u, crest - 0.32);
+    });
+    for (let j = 1; j < last.length; j++) {
+      const l = shoulder[j - 1], r = shoulder[j];
+      a.quad('rubble', last[j - 1], last[j], r, l);
+      a.quad('rubble', l, r, skirt(r, base - 0.08), skirt(l, base - 0.08));
+    }
+    // The gallery slab is rounded along its inner edge. Bridge the
+    // recessed joint under the flags, including where a flag is missing.
+    const returnDepth = p(end + 0.38, 0, 0).sub(p(end, 0, 0));
+    strip(last, last.map((v) => v.clone().add(returnDepth).setY(crest - 0.06)));
+    return;
+  }
   const dir = p(end, 0, 0)
     .sub(p(end - 1, 0, 0))
     .multiplyScalar(0.12);
