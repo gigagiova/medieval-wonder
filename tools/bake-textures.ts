@@ -1,7 +1,7 @@
 // Bakes the low-frequency noise texture the shaders use (public/textures/
-// noise.png), and, on request, procedural tileable PBR sets. The world now
-// uses photo-scanned sets (tools/fetch-textures.ts); the procedural ones are
-// kept as a fallback and written with a proc_ prefix so they never clash.
+// noise.png), and, on request, procedural tileable PBR sets. The basoli set ships
+// in the game. Other sets keep their proc_ prefix to protect the scans.
+//   npx tsx tools/bake-textures.ts basoli && node tools/encode-ktx2.mjs basoli
 //
 //   npx tsx tools/bake-textures.ts            # noise.png only
 //   npx tsx tools/bake-textures.ts cobble ... # proc_cobble_a.webp, ...
@@ -247,9 +247,10 @@ async function write(b: Baked) {
     mm[o + 2] = Math.round(clamp((H[i] - hmin) / (hmax - hmin + 1e-9)) * 255);
   }
   const opt = { raw: { width: N, height: N, channels: 3 as const } };
-  await sharp(alb, opt).webp({ quality: 84, effort: 5 }).toFile(`${OUT}proc_${b.name}_a.webp`);
-  await sharp(nor, opt).webp({ quality: 88, effort: 5 }).toFile(`${OUT}proc_${b.name}_n.webp`);
-  await sharp(mm, opt).resize(512, 512).webp({ quality: 88, effort: 5 }).toFile(`${OUT}proc_${b.name}_m.webp`);
+  const prefix = b.name === 'basoli' ? 'basoli' : 'proc_' + b.name;
+  await sharp(alb, opt).webp({ quality: 84, effort: 5 }).toFile(`${OUT}${prefix}_a.webp`);
+  await sharp(nor, opt).webp({ quality: 88, effort: 5 }).toFile(`${OUT}${prefix}_n.webp`);
+  await sharp(mm, opt).resize(b.name === 'basoli' ? N : 512).webp({ quality: 88, effort: 5 }).toFile(`${OUT}${prefix}_m.webp`);
   // A small preview sheet for eyeballing.
   await sharp(alb, opt).resize(256, 256).png().toFile(`${OUT}../../tools/preview/${b.name}.png`);
   console.log(b.name, `h ${(hmin * 100).toFixed(1)}..${(hmax * 100).toFixed(1)} cm`);
@@ -331,63 +332,83 @@ function cobble(): Baked {
   return { name: 'cobble', H, A, Rg, tileM, normalStrength: 1.0 };
 }
 
-/** Big polygonal basalt slabs of the Roman street (basoli), worn smooth and rocked out of level. */
+/** Interlocking lava blocks. Plan in layout units, heights in metres. See MASONRY.md. */
 function basoli(): Baked {
-  const tileM = 3.0, texel = tileM / N, r = rng(21), n = makeNoise(21);
-  const pts = scatter(r, 22, 0.36 / texel, 0.52 / texel, 0.03 / texel);
-  const H = field(), ID = new Int32Array(N * N).fill(-1), EDGE = field();
-  const cols = pts.map(() => jitter(lin(pick(r, ['#3a3937', '#43413e', '#34312e', '#4a4640', '#3e3c3a'])), r, 0.14, 0.04));
-  const tilt = pts.map(() => [(r() - 0.5) * 0.02, (r() - 0.5) * 0.02, (r() - 0.5) * 0.012]);
+  const span = 4.8, tileM = 2.88, r = rng(700), n = makeNoise(84);
+  const H = field(), Rg = field(), A: [F, F, F] = [field(), field(), field()];
+  // A few courses share a setting line. Others interlock across it. Form a
+  // weighted Voronoi partition on a torus so opposite sides share stones.
+  const stones = [6, 5, 7, 6, 6, 5, 7, 6].flatMap((count, row) => {
+    const start = r();
+    return Array.from({ length: count }, (_, col) => ({
+      x: span * ((start + (col + (r() - .5) * .57) / count) % 1),
+      y: span * (row + .5 + (r() - .5) * .67) / 8,
+      weight: (r() - .5) * .087,
+      tiltX: .027 * (r() - .5), tiltY: .027 * (r() - .5),
+      level: .012 * (r() - .5), wear: r(), split: r() < .16,
+      colour: jitter(lin(pick(r, ['#525961', '#636970', '#525559', '#606367',
+        '#565b5e', '#636467', '#4f555b', '#686966'])), r, .17, .035),
+    }));
+  });
+  const faults = stones.map(() => {
+    const angle = Math.PI * r();
+    return { x: Math.cos(angle), y: Math.sin(angle), offset: r() * .4 - .2 };
+  });
+  const delta = (a: number) => a - span * Math.round(a / span);
+  const bed = lin('#61584a'), fleck = lin('#aaa99e');
+  const distances = new Float64Array(stones.length);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    let f1 = 1e9, f2 = 1e9, id = -1;
-    const wx = x + 40 * fbm(n, x / N, y / N, 4, 3), wy = y + 40 * fbm(n, x / N + 0.5, y / N, 4, 3);
-    for (let k = 0; k < pts.length; k++) {
-      let dx = pts[k].x - wx, dy = pts[k].y - wy;
-      dx -= N * Math.round(dx / N); dy -= N * Math.round(dy / N);
-      const d = Math.hypot(dx, dy);
-      if (d < f1) { f2 = f1; f1 = d; id = k; } else if (d < f2) f2 = d;
+    const i = y * N + x, u = x / N, v = y / N;
+    // Shared wandering joints, then independent chips on either lip.
+    const X = u * span + .056 * fbm(n, u, v, 7, 6) + .009 * n(u, v, 97);
+    const Y = v * span + .061 * fbm(n, u + .37, v, 7, 6) + .009 * n(u, v + .26, 91);
+    let id = 0, best = Infinity;
+    for (let j = 0; j < stones.length; j++) {
+      const s = stones[j], dx = delta(X - s.x), dy = delta(Y - s.y);
+      const d = dx * dx + dy * dy - s.weight;
+      distances[j] = d;
+      if (d < best) { best = d; id = j; }
     }
-    const edge = (f2 - f1) * 0.5 * texel; // metres from the joint
-    const gap = 0.008 + 0.014 * (fbm(n, x / N, y / N, 16, 3) * 0.5 + 0.5);
-    const i = y * N + x;
-    EDGE[i] = edge;
-    if (edge < gap) { H[i] = -0.035 + 0.01 * fbm(n, x / N, y / N, 64, 3); continue; }
-    const round = smooth(gap, gap + 0.05 + 0.03 * n(x / N, y / N, 30), edge);
-    const p = pts[id];
-    let dx = x - p.x, dy = y - p.y;
-    dx -= N * Math.round(dx / N); dy -= N * Math.round(dy / N);
-    const t = tilt[id];
-    H[i] = -0.03 + 0.03 * Math.pow(round, 0.6) + (dx * t[0] + dy * t[1]) * texel * 0.3 + t[2]
-      + 0.004 * fbm(n, x / N + id, y / N, 10, 4) + 0.0012 * n(x / N, y / N, 260);
-    // A few cracks across slabs.
-    const crack = smooth(0.012, 0.0, Math.abs(fbm(n, x / N + id * 0.3, y / N, 5, 3))) * step(0.6, (id * 0.618) % 1);
-    H[i] -= crack * 0.006;
-    ID[i] = id;
-  }
-  const A: [F, F, F] = [field(), field(), field()], Rg = field();
-  const dirt = lin('#3c3329'), moss = lin('#3b4126');
-  for (let i = 0; i < N * N; i++) {
-    const u = (i % N) / N, v = Math.floor(i / N) / N;
-    let c: [number, number, number];
-    if (ID[i] < 0) {
-      c = mixc(dirt, moss, smooth(0.4, 0.75, fbm(n, u + 2, v, 20, 4) * 0.5 + 0.5) * 0.8);
-      Rg[i] = 0.96;
-    } else {
-      const base = cols[ID[i]];
-      const top = smooth(0.0, 0.06, EDGE[i]);
-      const vesic = smooth(0.62, 0.8, n(u, v, 300) * 0.5 + 0.5);
-      const mott = 0.82 + 0.3 * fbm(n, u * 1.3 + ID[i], v, 16, 5);
-      const k = mott * (1 - vesic * 0.35) * lerp(0.8, 1.08, top);
-      c = mixc([base[0] * k, base[1] * k, base[2] * k], lin('#6b6458'), (1 - top) * 0.25);
-      Rg[i] = lerp(0.82, 0.6, top) + vesic * 0.15;
+    const s = stones[id];
+    // Perpendicular distance to the two closest cutting planes. A rounded
+    // intersection leaves a little earth where three corners meet.
+    let edge = 1, next = 1;
+    for (let j = 0; j < stones.length; j++) {
+      if (j === id || distances[j] - best > .85) continue;
+      const dx = delta(stones[j].x - s.x), dy = delta(stones[j].y - s.y);
+      const d = (distances[j] - best) / (2 * Math.sqrt(dx * dx + dy * dy));
+      if (d < edge) { next = edge; edge = d; } else next = Math.min(next, d);
     }
-    A[0][i] = c[0]; A[1][i] = c[1]; A[2][i] = c[2];
+    const dx = delta(X - s.x), dy = delta(Y - s.y), a = u + id * .117;
+    const dust = fbm(n, u, v, 27, 4);
+    const chip = smooth(.16, .66, fbm(n, a, v, 47, 3));
+    const radius = .082 + .083 * s.wear;
+    edge -= .25 * radius * clamp(1 - (next - edge) / radius) ** 2;
+    edge -= .005 + .004 * dust + .029 * chip;
+    const rim = smooth(0, .046 + .047 * s.wear, edge);
+    const stone = smooth(-.002, .009, edge);
+    const polish = smooth(.015, .15, edge) * (.54 + .46 * s.wear);
+    const mottling = fbm(n, a, v, 13, 6, .68);
+    const grain = n(a, v, 336), grit = r() - .5;
+    const pits = smooth(.45, .78, n(a, v, 195) + .35 * grit) * (1 - .65 * polish);
+    const crystals = smooth(.59, .88, grain + .55 * grit);
+    const cut = faults[id];
+    const fault = s.split ? 1 - smooth(.001, .008, Math.abs(
+      dx * cut.x + dy * cut.y + .077 * fbm(n, a, v, 15, 5) - cut.offset)) : 0;
+    const face = s.level + dx * s.tiltX + dy * s.tiltY + .008 * mottling
+      + .007 * polish - .003 * pits - .006 * fault + .001 * (grain + grit) * (1 - .62 * polish);
+    H[i] = lerp(-.014 + .005 * dust + .002 * grit, face, rim ** .78);
+    Rg[i] = .92 - .54 * polish + .055 * grain + .1 * mottling;
+    const light = (.86 + .22 * polish + .49 * mottling + .09 * grain + .16 * grit)
+      * (1 - .44 * pits) * (1 - .36 * fault);
+    const soil = clamp(1 - stone + (1 - rim) * (.35 + .36 * dust));
+    for (let c = 0; c < 3; c++) {
+      const rock = lerp(s.colour[c] * light, fleck[c], .33 * crystals);
+      A[c][i] = lerp(rock, bed[c] * (.84 + .56 * dust + .5 * grit), soil);
+    }
   }
-  grime(A, H, 0.8, [0.6, 0.55, 0.45]);
-  lichen(A, H, n, 0.05, lin('#56593c'), 4, 5);
-  return { name: 'basoli', H, A, Rg, tileM };
+  return { name: 'basoli', H, A, Rg, tileM, normalStrength: .93, aoStrength: .52 };
 }
-const step = (e: number, x: number) => (x < e ? 0 : 1);
 
 /** Packed earth and mud with pebbles and bits of straw. */
 function mud(): Baked {

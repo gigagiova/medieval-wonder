@@ -874,7 +874,8 @@ function townTexture(L: Layout): THREE.DataTexture {
     }
   }
   westWear(data,T);
-  // Roads outside the walls: beaten earth, the Appia and the Traiana still paved in places.
+  // Mark whole Roman road beds. Missing paving exposes soil through the
+  // coverage channel (G). Never switch individual metres to alley cobbles.
   for (const rd of ROADS) {
     const paved = rd.name === 'Via Appia' || rd.name === 'Via Traiana';
     for (let k = 0; k < rd.pts.length - 1; k++) {
@@ -892,7 +893,12 @@ function townTexture(L: Layout): THREE.DataTexture {
           if (i < 0 || j < 0 || i >= T.w || j >= T.h) continue;
           const o = (j * T.w + i) * 4;
           data[o + 1] = 255; data[o + 2] = 0;
-          if (paved && rand01(i * 0.37 + j * 1.13) < 0.55) data[o] = 200;
+          if (paved) {
+            data[o] = 255;
+            // Worn stretches on the outer roads, continuous across raster cells.
+            const wear = Math.sin(i * .27 + j * .12) + Math.sin(j * .35 - i * .17);
+            data[o + 1] = Math.round(255 - 190 * THREE.MathUtils.smoothstep(wear, .46, 1.4));
+          }
         }
       }
     }

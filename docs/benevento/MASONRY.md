@@ -79,3 +79,15 @@ The table samples 35 matched eye positions, with the same camera direction at 39
 | Ponte Leproso | 51 | 51 | 59k | 59k |
 | Curtain footing | 37 | 36 | 31k | 31k |
 | Western workshops | 35 | 36 | 38k | 38k |
+
+## Basolato
+
+The street shader and whole paved floors share a 2.88 m repeat of 48 unequal stones. The average area is about 0.17 m². The artwork uses a weighted version of [cellular noise](https://thebookofshaders.com/12/) with periodic distances. Each block has a tilt, chips and wear. The bake derives normals and occlusion from the same relief. Smoother crowns pick up highlights while the recessed earth scatters the light. A single height sample offsets the close view. World-space warping and weather vary the paving without superimposing two sets of joints.
+
+Regenerate from the repository root with the optional encoder described in `tools/encode-ktx2.mjs` installed. Use `npm ci` afterwards to restore the locked dependencies.
+
+```sh
+node --import tsx tools/bake-textures.ts basoli
+node --import tsx tools/preview-textures.ts basoli
+node tools/encode-ktx2.mjs basoli
+```

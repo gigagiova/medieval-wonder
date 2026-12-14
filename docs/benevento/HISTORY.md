@@ -8,6 +8,8 @@ user's plan, in plan pixels). Mysteries and readable texts: `SECRETS.md`.
 
 See [Worn stone and single blocks](MASONRY.md#worn-stone-and-single-blocks) for the inferred stone finishes, construction details and limits of the visual reconstruction.
 
+**Basalt paving (visual hypothesis).** The surviving [Via Appia Antica near Rome](https://www.parcoarcheologicoappiaantica.it/luoghi/via-appia-antica/) provides a comparison for the fitted, irregular volcanic stones used in the game. The reconstruction retains the existing areas of exposed paving. The size, source of the stone and its reuse on individual floors in Benevento in AD 700 remain uncertain.
+
 ## 1. Sources
 
 Primary and scholarly (consulted directly or through the encyclopaedic syntheses that quote them):

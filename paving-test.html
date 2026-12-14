@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pavement isolation test</title>
+<pre id="result">Testing the ground shader…</pre>
+<script type="module">
+import * as T from 'three';
+import {makeSurfaceMaterial, MAT, shared} from './src/materials';
+
+// Every column is a value of the Roman road mask, every row a noise value.
+// Vary each stone's albedo independently. No fragment may respond to both.
+const size = 256, span = 1 / .03;
+function texture(width, height, rgba) {
+  const data = new Uint8Array(width * height * 4);
+  for (let i = 0; i < width * height; i++)
+    data.set(rgba(i), i * 4);
+  const t = new T.DataTexture(data, width, height);
+  t.needsUpdate = true;
+  return t;
+}
+shared.uTown.value = texture(size, 1, i => [i,255,0,0]);
+shared.uTownBox.value.set(0,0,1/span,1/span);
+shared.uNoise.value = texture(1,size,i => [i,128,128,128]);
+const renderer = new T.WebGLRenderer();
+renderer.setSize(size,size);
+const camera = new T.OrthographicCamera(0,span,0,-span,.1,20);
+camera.position.y = 10;
+camera.rotation.x = -Math.PI/2;
+const scene = new T.Scene();
+const material = makeSurfaceMaterial(MAT.ground);
+const floor = new T.Mesh(new T.PlaneGeometry(span,span).rotateX(-Math.PI/2),material);
+floor.position.set(span/2,0,span/2);
+scene.add(floor);
+const probe = texture(1,1,() => [0,0,0,255]);
+const neutral = texture(1,1,() => [128,128,128,255]);
+const compile = material.onBeforeCompile;
+material.onBeforeCompile = (shader, r) => {
+  compile.call(material,shader,r);
+  for (const k of ['tA','tA2','tM','tM2','tN','tN2','tA3','tM3','tN3','tGrass','tEarth'])
+    shader.uniforms[k] = {value:neutral};
+  shader.uniforms.tA = {value:probe};
+  const basalt = texture(1,1,() => [0,0,0,255]);
+  shader.uniforms.tA2 = {value:basalt};
+  material.userData.basalt = basalt;
+  // Inspect linear albedo before lighting, fog or postprocessing.
+  shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>',
+    'gl_FragColor = vec4(S.alb, 1.);');
+};
+function read() {
+  renderer.render(scene,camera);
+  const gl = renderer.getContext(), data = new Uint8Array(size*size*4);
+  gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,data);
+  if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL error');
+  return data;
+}
+const base = read();
+function light(t) {
+  t.image.data.fill(255);
+  t.needsUpdate = true;
+  const data = read();
+  t.image.data.fill(0,0,3);
+  t.needsUpdate = true;
+  return data;
+}
+const alley = light(probe), road = light(material.userData.basalt);
+let mixed = 0, wrong = 0, soil = 0;
+for (let i = 0; i < size*size; i++) {
+  const a = alley[4*i] !== base[4*i], b = road[4*i] !== base[4*i];
+  if (a && b) mixed++;
+  if (!a && !b) soil++;
+  if ((i%size === 0 && !a) || (i%size === 255 && !b)) wrong++;
+}
+const ok = !mixed && !wrong && soil > 0;
+document.querySelector('#result').textContent =
+  `${ok ? 'PASS' : 'FAIL'} · ${size*size} samples · ${mixed} mixed · ${wrong} wrong endpoints · ${soil} earth`;
+if (!ok) throw Error('Paving isolation failed');
+</script>
