@@ -819,8 +819,14 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
         }
       });
       popDebug.samples = samples.length;
-      centres = STATIONS.map((st) => ({ st, c: where(st.at, st.off), d: 0 })).filter((q) => q.c.ok);
-      const missing = STATIONS.filter((st) => !centres.some((q) => q.st === st)).map((st) => st.id);
+      // Use the same elevated posts and streaming budget as the reservoir watch.
+      const watch = data.towers.map<Station>(({id, post: {x,z,dx,dz,floor}}) => ({
+        id: 'towerWatch-' + id, kind: 'post', who: ['arimannus'], floor,
+        at: `p:${x},${z}`, face: `p:${x+dx},${z+dz}`,
+      }));
+      const stations = [...STATIONS, ...watch];
+      centres = stations.map((st) => ({ st, c: where(st.at, st.off), d: 0 })).filter((q) => q.c.ok);
+      const missing = stations.filter((st) => !centres.some((q) => q.st === st)).map((st) => st.id);
       if (missing.length) console.warn('[pop] stations not placed:', missing.join(', '));
     },
     update(dt, player, camera) {
