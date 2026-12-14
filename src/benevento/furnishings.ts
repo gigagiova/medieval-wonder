@@ -104,10 +104,19 @@ function finish(a: Acc, f: IFrame, frame: Frame, r: () => number) {
         const y = 0.079 + r() * 0.01;
         const v = [p(u, y, w + 0.02), p(u + width - 0.01, y, w), p(u + width - 0.03, y, w + 0.307), p(u + 0.01, y, w + 0.312)];
         const mat = r() < 0.28 ? 'clay' : 'limestone';
+        // Taper the short limestone returns, keeping the original bed.
+        const bed = v.map(corner => corner.clone().setY(.022));
+        if (mat === 'limestone') {
+          const centre = p(u + width / 2, y, w + .16);
+          for (const corner of v) {
+            const inward = centre.clone().sub(corner);
+            corner.addScaledVector(inward, .037 / inward.length());
+          }
+        }
         a.quad(mat, v[0], v[1], v[2], v[3], down);
         for (let k = 0; k < 4; k++) {
           const l = (k + 1) % 4;
-          a.quad(mat, v[k], v[l], v[l].clone().setY(0.022), v[k].clone().setY(0.022), p(u + width / 2, 0.035, w + 0.15));
+          a.quad(mat, v[k], v[l], bed[l], bed[k], p(u + width / 2, 0.035, w + 0.15));
         }
       }
       u += width;
