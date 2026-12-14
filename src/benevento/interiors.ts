@@ -39,10 +39,11 @@ const at = (f: IFrame, u: number, w: number): [number, number] => [f.a.x + f.e.x
 export function interiorAnchors(l: LotData) {
   const f = interiorFrame(l);
   const church = urbanChurchLayout(f);
-  const [x, z] = l.explore?.kind === 'ecclesia' ? church.at(church.altarU, church.altarW) : l.explore?.kind === 'synagoga' ? synagogueLayout(f).read : at(f, f.L - f.T - 0.55, f.D * 0.55);
+  const prayerRoom = l.explore?.kind === 'synagoga' ? synagogueLayout(f) : undefined;
+  const [x, z] = l.explore?.kind === 'ecclesia' ? church.at(church.altarU, church.altarW) : prayerRoom?.read ?? at(f, f.L - f.T - 0.55, f.D * 0.55);
   const [sx, sz] = at(f, f.door, f.T + 1.2);
   const [ox, oz] = at(f, f.door, -1.6);
-  return { read: [x, 0.95, z] as [number, number, number], ry: f.ry, stand: [sx, sz] as [number, number], outside: [ox, oz] as [number, number], door: at(f, f.door, 0) };
+  return { prayerRoom, read: [x, 0.95, z] as [number, number, number], ry: f.ry, stand: [sx, sz] as [number, number], outside: [ox, oz] as [number, number], door: at(f, f.door, 0) };
 }
 
 /** Walls with a door gap, for collision only. */
@@ -112,7 +113,7 @@ export function buildInterior(b: Builder, l: LotData) {
   box(wm, L - 2 * T, l.h + 0.3, T, L / 2, -0.3, D - T / 2);
   // Inner plaster skin, fallen in patches.
   const sacred = kind === 'ecclesia' || kind === 'synagoga';
-  if (sacred && inner === 'plaster') {
+  if (kind === 'ecclesia' && inner === 'plaster') {
     box('plaster', 0.05, H1 - 0.2, D - 2 * T - 0.1, T + 0.03, 0, D / 2);
     box('plaster', 0.05, H1 - 0.2, D - 2 * T - 0.1, L - T - 0.03, 0, D / 2);
     box('plaster', L - 2 * T - 0.1, H1 - 0.2, 0.05, L / 2, 0, D - T - 0.03);
@@ -134,7 +135,7 @@ export function buildInterior(b: Builder, l: LotData) {
     acc.flush(b);
   }
   // A small barred window high in the back wall, and a slit beside the door.
-  box('iron', 0.5, 0.6, T + 0.05, L * 0.4, 2.3, D - T / 2);
+  if (kind !== 'synagoga') box('iron', 0.5, 0.6, T + 0.05, L * 0.4, 2.3, D - T / 2);
   box('window', 0.22, 0.6, T + 0.04, Math.min(L - 0.5, dr + 0.5), 1.5, T / 2);
 
   if (kind === 'ecclesia') {

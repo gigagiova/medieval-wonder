@@ -1,6 +1,8 @@
 import { local } from '../../story/copy';
 import type { Question } from './types';
 
+export type DialogueChoice = Question | { ask: string; read: string; needs?: never };
+
 // Numbered questions work equally with a captured mouse or free fingers.
 // Wheel + click stays within pointer lock, E remains the farewell action.
 export function dialogueChoices(panel: HTMLElement) {
@@ -30,7 +32,7 @@ export function dialogueChoices(panel: HTMLElement) {
   }, {capture:true, passive:false, signal:events.signal});
 
   return {
-    set(items: Question[], answer: (q: Question) => void) {
+    set(items: DialogueChoice[], answer: (q: DialogueChoice) => void) {
       selection = 0;
       list.replaceChildren(...items.map((q, i) => {
         const button = document.createElement('button');

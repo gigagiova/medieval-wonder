@@ -7,7 +7,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
  * two extra grid lines just inside every edge, projected onto a rounded box of
  * radius r. Worn arrises for the price of a few more triangles.
  */
-function wornBox(w: number, h: number, d: number, r: number, L: number) {
+export function wornBox(w: number, h: number, d: number, r: number, L: number) {
   const lines = (s: number) => {
     const half = s / 2, a = [-half];
     // Two arc segments suffice on narrow lips. Keep the tangent points
@@ -381,7 +381,7 @@ export class Builder {
       }
       for (const [m, geos] of b) {
         // Preserve local coordinates and the shelter and wear weights on packed floors.
-        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive' && m !== 'thatch' && m !== 'packedEarth') for (const g of geos) g.deleteAttribute('uv');
+        if (m !== 'granite' && m !== 'reticulate' && m !== 'votive' && m !== 'synagoguePaint' && m !== 'thatch' && m !== 'packedEarth') for (const g of geos) g.deleteAttribute('uv');
         const merged = mergeGeometries(geos, false)!;
         geos.length = 0;
         merged.computeBoundingSphere();

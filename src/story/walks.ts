@@ -34,8 +34,8 @@ export function walks(id:string, mark:Teleport) {
     inTheatre(...byDoor(lucia.back+2.13,.28)),
   ]);
   if(id==='sara'){
-    route(['mare'],[[506.5,-79.5],[489,-78],[481,-70]]);
-    route(['tell'],[[503,-91],[492,-104]],1);
+    route(['mare'],[[377,-69],[380,-62],[388,-58],[395,-58]]);
+    route(['tell'],[[368,-76],[362,-78.4],[355.4,-80.5]],1);
   }
   // The dealer steps aside to his son for the last two metres so the
   // three speakers are visible straight ahead through the arch.
@@ -77,6 +77,6 @@ export const neighbours:Partial<Record<string,Neighbour[]>> = {
     {index:4,x:407.04,z:-247.82,yaw:-.95,words:['Ho già pagato la paglia. Ora mi dicono che si paga anche il cortile.',
       'I’ve paid for the straw. Now they want money for the yard too.']},
   ],
-  sara:[{index:2,x:490.8,z:-104.8,yaw:1,words:['Aspetto Natan, il padre di Sara. Mi ha chiesto di venire da solo.',
+  sara:[{index:2,x:354.1,z:-80.7,yaw:1,words:['Aspetto Natan, il padre di Sara. Mi ha chiesto di venire da solo.',
     'I’m waiting for Nathan, Sarah’s father. He asked me to come alone.']}],
 };
