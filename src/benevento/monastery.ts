@@ -1,3 +1,4 @@
+import { wornEdge } from './worn-stone';
 import { bench } from '../arch/bench';
 // Theuderada's house of women, outside the walls. The foundation is attested.
 // The plan is conjectural. A modest court of re-used shafts and brick arches
@@ -235,7 +236,10 @@ function paving(b:Builder) {
   // The four walks share the same grid, leaving an open square of earth.
   const side=36;
   for(let j=0;j<=side;j++)for(let i=0;i<=side;i++){
-    const x=X+(i-18)*.493,z=Z+(j-18)*.493;
+    let x=X+(i-18)*.493,z=Z+(j-18)*.493;
+    // Break back the walk at the grass and at the outside of the range.
+    if (i===0 || i===side || ((i===7 || i===29) && j>=7 && j<=29)) x+=.16*wornEdge(z+i);
+    if (j===0 || j===side || ((j===7 || j===29) && i>=7 && i<=29)) z+=.16*wornEdge(x+j);
     field(x,0,z,'ground',d);
     pos.push(x+d.x,d.y+.074+.009*Math.sin(i*3+j*2.34),z+d.z);
   }

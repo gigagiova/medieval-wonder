@@ -3,10 +3,11 @@ import { atCellarulo, cellarulo, cellaruloFinds } from './benevento/cellarulo-pl
 import {innerCourt} from './benevento/frontages';
 import { courtPlan } from './benevento/triggio';
 import { passages } from './benevento/trescene';
-import { cutGround } from './benevento/ground-cut';
+import { cutGround, repairGround } from './benevento/ground-cut';
 import { PETRUS } from './benevento/sites';
 import { apse, forumBounds } from './benevento/forum-plan';
 import { buildForum } from './benevento/forum';
+import { cisternPaving } from './benevento/stair-paving';
 import { churchFooting } from './benevento/burial-aisle';
 import { FARMS } from './benevento/farmsteads';
 import { porticusRooms } from './benevento/sites';
@@ -498,9 +499,9 @@ export const siteGroups: Record<string, THREE.Group> = {};
 /** Stair openings and solid floor cuts in the ground, in world space. */
 function holes(): Hole[] {
   const S = SITES;
-  const rect = (s: SiteDef, x0: number, z0: number, x1: number, z1: number): Hole => ({ pts: [sw(s, x0, z0), sw(s, x1, z0), sw(s, x1, z1), sw(s, x0, z1)] });
   const c = M.CISTERN;
-  const list = [...porticusRooms,rect(S.hortusSophiae, -5.26,-6.24,5.26,5.5),
+  const list = [...porticusRooms,
+    { pts: cisternPaving.footprint().map(([x,z])=>sw(S.hortusSophiae,x,z)) },
     { pts: churchFooting().map(([x, z]) => sw(S.triggioBurials, x, z)) },
     { pts: churchFooting().map(([x,z])=>sw(PACCA_SITE,x,z)) },
     { pts: MODESTO_FLOOR.map(([x,z])=>sw(S.sanctusModestus,x,z)) }];
@@ -599,6 +600,7 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
     ],
   });
   buildPonteFratto(scene, b);
+  repairGround(b, 'landmarks');
   for(const [id,u,y,v] of cellaruloFinds){
     const [x,z]=atCellarulo(u,v);
     markReadableWorld(id,x,y,z);
@@ -842,9 +844,9 @@ function townProps(scene: THREE.Scene) {
 }
 
 // ---------------------------------------------------------------- the town texture
-/** RGBA over the whole world at 1 m: R Roman paving (main), G any street or road, B gutter, A terrain height. */
+/** RGBA over the whole world at 1 m: R Roman paving (main), G stone coverage, B gutter, A terrain height. */
 export const TOWN_TEX = { x0: BOUNDS.x0, z0: BOUNDS.z0, w: Math.ceil(BOUNDS.x1 - BOUNDS.x0), h: Math.ceil(BOUNDS.z1 - BOUNDS.z0), hMin: -10, hMax: 110 };
-function townTexture(L: Layout): THREE.DataTexture {
+export function townTexture(L: Layout): THREE.DataTexture {
   const T = TOWN_TEX, data = new Uint8Array(T.w * T.h * 4);
   const r = L.r;
   for (let j = 0; j < T.h; j++) for (let i = 0; i < T.w; i++) {
@@ -980,6 +982,17 @@ function townTexture(L: Layout): THREE.DataTexture {
   clear(SITES.quadraginta,8,-10,5,17);
   clear(SITES.quadraginta,26,-7,5,12);
   clear(SITES.thermae,-25,26,38,38);
+  // A travelled lane is generally compacted earth. Keep B low there so
+  // walking still suppresses turf. G now measures surviving stone, with
+  // occasional coherent patches of small repairs rather than random cells.
+  // R protects the mapped Roman beds, including their existing losses.
+  for (let o = 0; o < data.length; o += 4) {
+    if (!data[o+1] || data[o]) continue;
+    const k = o / 4, x = T.x0 + k % T.w + .5, z = T.z0 + Math.floor(k / T.w) + .5;
+    const patch = Math.sin(.33*x+.17*z) + .79*Math.cos(.47*z-.23*x)
+      + .47*Math.sin(.74*x+.61*z) + .28*Math.cos(1.21*z-.96*x);
+    data[o+1] = Math.round(data[o+1] * THREE.MathUtils.smoothstep(patch, .54, 1.84));
+  }
   const tex = new THREE.DataTexture(data, T.w, T.h, THREE.RGBAFormat);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;

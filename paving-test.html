@@ -4,7 +4,7 @@
 <pre id="result">Testing the ground shader…</pre>
 <script type="module">
 import * as T from 'three';
-import {makeSurfaceMaterial, MAT, shared} from './src/materials';
+import {makeSurfaceMaterial, MAT, shared, texturesReady} from './src/materials';
 
 // Every column is a value of the Roman road mask, every row a noise value.
 // Vary each stone's albedo independently. No fragment may respond to both.
@@ -19,6 +19,7 @@ function texture(width, height, rgba) {
 }
 shared.uTown.value = texture(size, 1, i => [i,255,0,0]);
 shared.uTownBox.value.set(0,0,1/span,1/span);
+const worldNoise = shared.uNoise.value;
 shared.uNoise.value = texture(1,size,i => [i,128,128,128]);
 const renderer = new T.WebGLRenderer();
 renderer.setSize(size,size);
@@ -69,8 +70,39 @@ for (let i = 0; i < size*size; i++) {
   if (!a && !b) soil++;
   if ((i%size === 0 && !a) || (i%size === 255 && !b)) wrong++;
 }
-const ok = !mixed && !wrong && soil > 0;
+// Feed perfectly straight 1 m raster borders to the production shader.
+// Measure the visible edge at every scanline with the real noise texture.
+// Both axes and both material changes must break up over every 8 m run.
+await texturesReady;
+shared.uNoise.value = worldNoise;
+let straight = 0, runs = 0;
+for (const horizontal of [false,true]) for (const flags of [false,true]) {
+  const field = texture(32,32,i => {
+    const side = (horizontal ? Math.floor(i/32) : i%32) >= 16;
+    return side ? [flags ? 255 : 0,255,0,0] : [0,flags ? 255 : 0,0,0];
+  });
+  field.magFilter = field.minFilter = T.LinearFilter;
+  shared.uTown.value = field;
+  const dark = read(), lit = light(flags ? material.userData.basalt : probe);
+  const edge = [];
+  for (let row=0; row<size; row++) {
+    let count = 0;
+    for (let col=0; col<size; col++) {
+      const p = 4*(horizontal ? col*size+row : row*size+col);
+      if (lit[p]-dark[p] > 12) count++;
+    }
+    if (Math.abs(count-size/2)>12) throw Error('Pavement edge left its lane');
+    edge.push(count);
+  }
+  for (let i=0; i<=size-64; i+=16) {
+    const part = edge.slice(i,i+64);
+    if (Math.max(...part)-Math.min(...part) < 2) straight++;
+    runs++;
+  }
+  field.dispose();
+}
+const ok = !mixed && !wrong && soil > 0 && !straight;
 document.querySelector('#result').textContent =
-  `${ok ? 'PASS' : 'FAIL'} · ${size*size} samples · ${mixed} mixed · ${wrong} wrong endpoints · ${soil} earth`;
+  `${ok ? 'PASS' : 'FAIL'} · ${size*size} samples · ${mixed} mixed · ${wrong} wrong endpoints · ${soil} earth · ${straight}/${runs} straight runs`;
 if (!ok) throw Error('Paving isolation failed');
 </script>

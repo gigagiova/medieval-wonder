@@ -122,19 +122,16 @@ const flags = new MeshBVH(mergeGeometries([...b.parts.get('block')!, ...b.parts.
 const turf = new Uint8Array(TOWN_TEX.w * TOWN_TEX.h * 4).fill(193);
 westWear(turf, TOWN_TEX);
 const ray = new T.Ray(new T.Vector3(), new T.Vector3(0, -1, 0));
-// Use each bedding quad rather than a regular grid. The joints wander
-// and two stones in adjacent courses can be considerably offset.
+// The bed is continuous. Probe the actual stone crowns (eight sectors
+// of three triangles per flag), independently of the bedding grid.
 setSite(site);
 let stones = 0;
-for (const ground of b.parts.get('soil')!) {
+for (const ground of [...b.parts.get('block')!, ...b.parts.get('limestone')!]) {
+  if (ground.name !== 'arena-paving') continue;
   const v = ground.getAttribute('position');
-  for (let i = 0; i < v.count; i += 6) {
-    let px = 0,
-      pz = 0;
-    for (let j = i; j < i + 6; j++) {
-      px += v.getX(j) / 6;
-      pz += v.getZ(j) / 6;
-    }
+  assert.equal(v.count % 72, 0);
+  for (let i = 0; i < v.count; i += 72) {
+    const px = v.getX(i), pz = v.getZ(i);
     const [u, w] = toLocalXZ(px, pz, []);
     if (Math.hypot(u / 48, w / 38) < 1) continue;
     const h = fastTerrain(px, pz);

@@ -2,6 +2,12 @@ import { Acc, Frame, R } from '../arch/kit';
 // A single block cannot carry a multi-stone paving pattern.
 type FlagStone = 'limestone' | 'marble' | 'block' | 'rubble';
 
+// A chipped margin sampled in metres along an existing paving grid.
+// No layout RNG. Both the top and the return use the same corner.
+export function wornEdge(t: number) {
+  return .48*Math.sin(2.16*t) + .33*Math.sin(4.82*t+.63) + .19*Math.cos(8.3*t);
+}
+
 // A chipped flagstone. Carry the same broken outline around the shoulder
 // and a smaller, irregular arris up to the upper bed.
 export function flag(a: Acc, mat: FlagStone, face: Frame, x:number, z:number, w:number, d:number, y:number, thick:number) {

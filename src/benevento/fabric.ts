@@ -7,7 +7,7 @@ import { westSites } from './west';
 import { westBuilding } from './west-build';
 import type { WestSite } from './west-plan';
 import { registerWalk, walkCuts, wallWalk, watchRoom, type Walk, type Gallery } from './wall-walk';
-import { cutGround } from './ground-cut';
+import { cutGround, repairGround } from './ground-cut';
 import { removeCollapsedFaces } from './face-cleanup';
 import { gardenBeds } from '../arch/garden';
 import * as THREE from 'three';
@@ -454,6 +454,18 @@ const toLot = (l: LotData): Lot => ({
 });
 /** Build a chunk's content. In 'collide' mode only the cheap collision proxies are made. */
 export function buildChunk(b: Builder, it: ChunkItems) {
+  buildContents(b,it);
+  if (b.mode !== 'collide') {
+    ground(b,it);
+    repairGround(b, repairKey(it));
+  }
+}
+
+export const repairKey = (it: ChunkItems) => (DETAIL.mid ? 'mid:' : 'near:') + it.i + ',' + it.j;
+
+// The offline surface audit indexes structures across chunk boundaries
+// before testing their intersections with the terrain.
+export function buildContents(b: Builder, it: ChunkItems) {
   const coll = b.mode === 'collide';
   for (const l of it.lots) {
     reseedTown(l.seed); reseedKit(l.seed + 1); reseedShapes(l.seed + 2);
@@ -488,7 +500,6 @@ export function buildChunk(b: Builder, it: ChunkItems) {
     wellHead(b, 'rubble', w.x, 0, w.z, 0.95, 0.85, 'limestone');
     if(!coll && byCourt(w.x,w.z)) windlass(b,w.x,w.z,w.seed);
   }
-  if (!coll) ground(b, it);
 }
 
 /** Merge a render-mode Builder into one interleaved array per material (for transfer). */

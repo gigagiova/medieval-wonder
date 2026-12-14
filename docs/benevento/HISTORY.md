@@ -8,7 +8,7 @@ user's plan, in plan pixels). Mysteries and readable texts: `SECRETS.md`.
 
 See [Worn stone and single blocks](MASONRY.md#worn-stone-and-single-blocks) for the inferred stone finishes, construction details and limits of the visual reconstruction.
 
-**Basalt paving (visual hypothesis).** The surviving [Via Appia Antica near Rome](https://www.parcoarcheologicoappiaantica.it/luoghi/via-appia-antica/) provides a comparison for the fitted, irregular volcanic stones used in the game. The reconstruction retains the existing areas of exposed paving. The size, source of the stone and its reuse on individual floors in Benevento in AD 700 remain uncertain.
+**Basalt paving (visual hypothesis).** The surviving [Via Appia Antica near Rome](https://www.parcoarcheologicoappiaantica.it/luoghi/via-appia-antica/) provides a comparison for the fitted, irregular volcanic stones used in the game. The size, source of the stone and its reuse on individual floors in Benevento in AD 700 remain uncertain.
 
 ## 1. Sources
 
@@ -1386,6 +1386,16 @@ Nineteen further alignments guide the placement of ruined walls only.
 The 701 courts, their access, occupancy and the status of individual
 lanes in 700 are conjectural. Modern access roads provide no independent
 dating for the route below San Modesto.
+
+### Earthen lanes and surviving road beds
+
+**Visual hypothesis.** The [western finds](TRIGGIO.md#reading-the-evidence)
+and [excavated paving on Corso Dante](APPIA.md) support the presence of
+stone on particular Roman alignments. They leave the extent of visible
+paving in AD 700 uncertain. The game shows mostly compacted earth on minor
+lanes and in the burial court at Piazza Pacca, with scattered pockets of
+cobbles. The mapped main roads retain longer stretches of stone. Both the
+locations of individual patches and the proportion of earth are conjectural.
 
 ### The Appia inside the earlier walls
 
