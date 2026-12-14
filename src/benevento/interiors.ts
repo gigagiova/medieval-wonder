@@ -97,9 +97,9 @@ export function buildInterior(b: Builder, l: LotData) {
     // Keep the extruded arch intact. Subdividing adjacent triangles at
     // different rates opens cracks when the wall is displaced. Bed the
     // panel slightly inside the worn edges of both neighbouring walls.
-    // Leave clearance above the stone so the wall cannot poke through it.
+    // Cut behind the middle of the full stone surround, including the jambs.
     const spring = 1.75;
-    const panel = arcadeGeo(dr - dl + .16, l.h + .3, T - .02, 1, f.dw, spring + .1);
+    const panel = arcadeGeo(dr - dl + .16, l.h + .3, T - .06, 1, f.dw + .36, spring);
     b.geo(wm, panel, x, -.3, z, ry, false, 0, 0, true);
     archRings(b, 'block', x, -0.3, z, ry, T, f.dw, spring, 0.34, 0.24);
     box('block', f.dw + 0.4, 0.12, T + 0.25, f.door, -0.1, T / 2);
