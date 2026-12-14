@@ -6,7 +6,7 @@ import { obelisks, sanctum, serpentStone } from './iseum-order';
 import { iseumCella } from './iseum-cella';
 import { iseumDatum, iseumPodium } from './iseum-podium';
 import { petrusCaballi } from './petrus-caballi';
-import { slump } from '../arch/fall';
+import { buildArena } from './amphitheatrum';
 import { marketStall, millWheel } from './craft';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
@@ -122,38 +122,9 @@ export { theatrum } from './theatrum';
 // ---------------------------------------------------------------- the amphitheatre, quarried
 export function amphitheatrum(b: Builder) {
   seed(301);
-  const A = 48, B = 38, a = 27, bb = 17;
-  const N = 56;
-  for (let i = 0; i < N; i++) {
-    const t = (i / N) * Math.PI * 2;
-    const ox = Math.cos(t) * A, oz = Math.sin(t) * B, ix = Math.cos(t) * a, iz = Math.sin(t) * bb;
-    const mx = (ox + ix) / 2, mz = (oz + iz) / 2, L = Math.hypot(ox - ix, oz - iz);
-    const ry = Math.atan2(ox - ix, oz - iz) - Math.PI / 2;
-    // Radial walls: mostly cut down to stumps, some still standing to the first vault.
-    const standing = (i > 6 && i < 13) || (i > 34 && i < 38);
-    const h = standing ? R(7, 10) : R(0.4, 3.2);
-    ruin(b, rand() < 0.6 ? 'rubble' : 'bigstone', L * R(0.5, 1), h, 1.1, mx, -0.4, mz, ry, standing ? 0.3 : 0.8);
-    if (standing && i % 2 === 0) {
-      const t2 = ((i + 0.5) / N) * Math.PI * 2;
-      const bay = 2 * A * Math.sin(Math.PI / N);
-      b.geo('block', arcadeGeo(bay + 0.1, 9, 1.2, 1, bay * 0.62, 5), Math.cos(t2) * A, -0.4, Math.sin(t2) * B, -t2 - Math.PI / 2);
-    }
-  }
-  // Podium wall round the arena, a sunken floor of mud and weeds.
-  for (let i = 0; i < 28; i++) {
-    const t0 = (i / 28) * Math.PI * 2, t1 = ((i + 1) / 28) * Math.PI * 2;
-    const x0 = Math.cos(t0) * a, z0 = Math.sin(t0) * bb, x1 = Math.cos(t1) * a, z1 = Math.sin(t1) * bb;
-    if (rand() < 0.3) continue;
-    ruin(b, 'block', Math.hypot(x1 - x0, z1 - z0) + 0.1, R(0.6, 2.2), 0.9, (x0 + x1) / 2, -0.5, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0) - Math.PI / 2, 0.6);
-  }
-  // Spoil heaps and blocks waiting for carts; a lime kiln burning marble.
-  for (let i = 0; i < 9; i++) {
-    const t = R(0, 6.28), r = R(0.7, 1.15);
-    const x = Math.cos(t) * A * r, z = Math.sin(t) * B * r;
-    b.geo('rubble', slump(R(2, 3.5), R(1.2, 2.2)), x, 0, z, R(0, 3));
-    for (let k = 0; k < 4; k++) b.box(rand() < 0.5 ? 'marble' : 'block', R(0.6, 1.2), R(0.4, 0.7), R(0.5, 1), x + R(-3, 3), -0.2, z + R(-3, 3), R(0, 3));
-  }
-  const kx = A + 9, kz = 6;
+  buildArena(b);
+  // Lime kiln and the burner's tally, outside the eastern entrance.
+  const kx = 57, kz = 6;
   b.geo('rubble', ringGeo(2.2, 1.4, 3.0), kx, -0.3, kz);
   b.box('rubble', 1.0, 1.2, 0.9, kx + 2.0, -0.3, kz, 0);
   b.lamp('brazier', V3(kx, 2.2, kz), false, 'brazier', 1.4);

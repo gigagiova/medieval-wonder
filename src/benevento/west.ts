@@ -1,3 +1,4 @@
+import { SITES } from './sites';
 import {cellaruloBeds} from './cellarulo-streets';
 import fringe from './fringe.json';
 import { fringeInk } from './fringe-plan';
@@ -118,6 +119,15 @@ export function westVerge(x:number,z:number){
 // Darken the earth in doorways. Keep grass in the hollows, worn patches
 // beside collapsed walls, and a broken tread only along informal tracks.
 export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
+  // Keep verge tufts out of the paved ring and the four approaches.
+  // Leave weeds on the silt in the middle of the arena.
+  const arena=SITES.amphitheatrum, ca=Math.cos(arena.rot), sa=Math.sin(arena.rot);
+  for(let i=-54;i<=54;i++)for(let j=-54;j<=54;j++){
+    const u=(i+.5)*ca-(j+.5)*sa, v=(i+.5)*sa+(j+.5)*ca;
+    if ((u/23.6)**2+(v/13.6)**2<1 || (u/54)**2+(v/44)**2>1) continue;
+    const index=((arena.z+j-T.z0)*T.w+arena.x+i-T.x0)*4;
+    data[index+2]=0;
+  }
   for(const p of [...westSites,...workshops]){
     const c=Math.cos(p.ry),s=Math.sin(p.ry);
     const plots=p.lots?courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited):undefined;

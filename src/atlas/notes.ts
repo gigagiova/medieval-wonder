@@ -49,7 +49,7 @@ const sites: Record<string, [string, string, string?]> = {
   ],
   amphitheatrum: [
     'Roman remains',
-    'The arena supplied stone for later construction. Surviving bays, the lime kiln and the pattern of abandoned rooms around the oval are reconstructed.',
+    'The arena supplied stone for later construction. Between the banks of stepped seats (cavea), gaps expose the walls that once supported the rows. A paved circuit follows the oval past the four vaulted entrances. The layout and lime kiln are reconstructed. The surviving height in 700 is unknown.',
     'WEST',
   ],
   thermae: [
