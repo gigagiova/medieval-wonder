@@ -1407,6 +1407,9 @@ export function pushOutOfTownsfolk(p: THREE.Vector3, radius = 0.32) {
 class Town {
   private nav: Navigation;
   private bodies: THREE.Vector3[] = [];
+  private view = new THREE.Frustum();
+  private projection = new THREE.Matrix4();
+  private bounds = new THREE.Sphere();
   agents: Agent[] = [];
   streets: Street[];
   ui = makeUI();
@@ -1677,8 +1680,8 @@ class Town {
     this.o.director?.update(dt, player, camera);
     const cam = camera.position;
     if (this.pending.length) this.admit(cam, 2);
-    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const sphere = new THREE.Sphere();
+    const frustum = this.view.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const sphere = this.bounds;
     // --- behaviour
     this.nav.beginFrame();
     this.bodies.length = 0;
@@ -1720,7 +1723,7 @@ class Town {
       if (a.mode !== 'walk' || a.chatCool > 0 || a.p.dist > 40) continue;
       for (const b of this.agents) {
         if (b === a || b.mode !== 'walk' || b.chatCool > 0) continue;
-        if (a.p.pos.distanceTo(b.p.pos) > 1.4) continue;
+        if (a.p.pos.distanceToSquared(b.p.pos) > 1.4 * 1.4) continue;
         a.chatCool = b.chatCool = 40;
         if (a.p.rnd() < 0.35) {
           const T = 5 + a.p.rnd() * 7;

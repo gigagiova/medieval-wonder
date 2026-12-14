@@ -20,16 +20,7 @@ import { ceiling } from './ceiling';
 import { possession } from './possessions';
 import { collection, type Entry, type Item, type Station } from './collection';
 
-export const views: Record<Station, [string, string, V, V]> = {
-  hall: ['Our hall', 'La nostra sala', [-0.78, 1.59, 3.56], [-2.39, 1.27, -1.82]],
-  table: ['At supper', 'A cena', [-1.72, 1.49, 2.24], [-1.76, 0.93, 0.28]],
-  fire: ['The hearth', 'Il focolare', [-2.16, 1.42, -0.867], [-2.216, 1.046, -3.46]],
-  honour: ['The place of honour', 'Il posto d’onore', [-2.74, 1.48, -1.03], [-4.8, 1.25, -1.12]],
-  loom: ['By the loom', 'Al telaio', [-2.48, 1.46, 1.85], [-4.54, 1.17, 1.88]],
-  desk: ['The accounts', 'I conti di casa', [3.12, 1.54, -1.75], [3.13, 0.93, -3.35]],
-  bed: ['My chamber', 'La mia camera', [2.15, 1.48, 0.398], [3.038, 1.02, 2.914]],
-};
-export type Relic = { entry: Entry; station: Station; body: T.Group; centre: T.Vector3; size: number };
+export type Relic = { entry: Entry; body: T.Group; bounds: T.Box3; size: number };
 export function buildHome(refresh: () => void, statuette: T.Group) {
   const scene = new T.Scene(),
     shell = group(scene),
@@ -53,7 +44,7 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
     pivot.add(body);
     const station = (Object.keys(collection) as Station[]).find((k) => collection[k].some((e) => e[0] === id))!;
     const entry = collection[station].find((e) => e[0] === id)!;
-    objects.push({ entry, station, body, centre: pivot.position, size });
+    objects.push({ entry, body, bounds: new T.Box3(), size });
     return pivot;
   }
   const block = (mat: Finish, x: number, y: number, z: number, w: number, h: number, d: number, r = 0) =>
@@ -288,6 +279,8 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
   put('mortar', 0.335, -1.262, 0.84, -3.428);
   put('key', 0.229, -0.977, 0.704, -3.18, -pi / 2, 0.16);
   put('jar', 0.626, -3.48, 0.313, -3.333);
+  solid(-3.48, -3.333, 0.42, 0.42);
+  solid(-4.24, -3.41, 0.67, 0.48);
   bowl(-0.685, 0.692, -3.587);
   shadow(-3.48, 0, -3.333, 1, 1);
   for (const [x, z, r] of [
@@ -502,5 +495,8 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
   bead(shell, iron, -3.606, 2.024, 0.196, 0.172, 0.078, 0.172);
   fire(-3.506, 2.156, 0.187, 0.82);
   batch(shell);
+  // All placements are final, including items seated on another surface.
+  scene.updateMatrixWorld(true);
+  for (const o of objects) o.bounds.setFromObject(o.body, true);
   return { scene, shell, objects, solids };
 }

@@ -28,12 +28,27 @@ Plastic is rarely specular in this game (world specular is already ~0):
 
 | Technique | Fixes | Phone cost | Implementation | Status |
 |---|---|---|---|---|
-| Top-down height map "world AO" + heightfield sun shadow, baked around the player | street floors dark, upper walls lit; interiors/arches dark; soft directional shadows with no shadow-map pass per frame | 2 fetches/pixel; bake (1 top-down draw + 1 quad) every ~30 m | home-made (`src/lightfield.ts`), after the top-down "world AO" idea used in AAA open-world games | adopted |
+| Sky occlusion and heightfield sun shadows from static streets and landmarks | alley floors stay dark while upper walls catch the sun, independent of the street detail currently loaded | 2 fetches/pixel, one 1024² half-float field, usually 4 new 256² tiles per 44 m | `tools/compile-light.ts`, `src/light-tiles.ts` and `src/lightfield.ts` | adopted |
 | Low key light from the bright west of the overcast (directional, ~19°) | gives normal maps and relief something to respond to | free (one light) | three.js DirectionalLight | adopted |
 | Micro-shadowing from the AO map on *direct* light, `saturate(abs(NoL) + 2·ao² − 1)` | relief shadows itself under the key light; no flat "painted" AO | ~4 ALU | Naughty Dog, [Technical Art of Uncharted 4](https://advances.realtimerendering.com/other/2016/naughty_dog/index.html); Unity HDRP [Micro Shadows](https://docs.unity3d.com/Packages/hdrp/manual/Override-Micro-Shadows.html) | adopted |
 | Multi-bounce AO (GTAO polynomial per albedo) on indirect diffuse | dark materials' crevices go properly dark, light ones keep some bounce | ~6 ALU | Jimenez et al., [Practical Real-Time Strategies for Accurate Indirect Occlusion](https://www.activision.com/cdn/research/Practical_Real_Time_Strategies_for_Accurate_Indirect_Occlusion_NEW%20VERSION_COLOR.pdf) | adopted |
 | Specular occlusion from AO, NoV and roughness | no sky sheen inside crevices and joints (one of the plastic tells) | ~5 ALU | Lagarde & de Rousiers, [Moving Frostbite to PBR](https://careers.ea.com/frostbite/news/moving-frostbite-to-pb) §4.10.2; Lygia [specularAO.glsl](https://git.gay/kaneraZh/lygia/src/branch/main/lighting/common/specularAO.glsl) | adopted |
 | Screen-space AO (N8AO) at half res, depth-aware upsample | contacts, creases | existing pass | `n8ao` | kept; per-frame transparency detection and its two extra scene renders removed |
+
+### Moving the light field
+
+The dusk sun and the architecture stay fixed. The build rasterises the highest
+opaque surface at each sample, then evaluates the same 36 shadow samples and
+three sky scales across a shared height pyramid before splitting it into tiles.
+This is an approximation. Roofs occlude the floors below, and tile lighting
+does not include individual moving people or foliage. Shading, firelight and
+mist still run in the game.
+
+The 176 m window wraps on both axes, using the incremental update in
+[Asirvatham and Hoppe, GPU Gems 2, chapter 2, section 2.3](https://developer.nvidia.com/gpugems/gpugems2/part-i-geometric-complexity/chapter-2-terrain-rendering-using-gpu-based-geometry).
+The player keeps the existing complete field while the next edge downloads.
+A missed download, Save-Data, an unsupported decoder or travel beyond coverage
+can use the original local bake. Use `?procedural` to exercise that path.
 
 ## Shading
 

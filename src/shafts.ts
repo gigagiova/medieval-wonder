@@ -11,7 +11,7 @@ const march = /* glsl */ `
   uniform sampler2D tDepth;
   uniform mat4 uProjInv, uCamWorld;
   uniform vec3 uCam;
-  uniform sampler2D uLF; uniform vec4 uLFBox;
+  uniform sampler2D uLF; uniform vec4 uLFBox; uniform vec2 uLFOffset;
   uniform vec4 uFogK; uniform float uFogBase; uniform float uUnder;
   uniform sampler2D uNoise;
   uniform float uTime;
@@ -21,7 +21,7 @@ const march = /* glsl */ `
     vec4 ndc = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
     vec4 vp = uProjInv * ndc; vp /= vp.w;
     vec3 wp = (uCamWorld * vp).xyz;
-    vec3 rd = wp - uCam; float L = length(rd); rd /= L;
+    vec3 rd = wp - uCam; float L = length(rd); rd /= max(L,1e-5);
     if (d >= 1.0) L = 140.0;
     float tMax = min(L, 90.0);
     // Fixed interleaved offsets stratify samples without changing the
@@ -30,17 +30,19 @@ const march = /* glsl */ `
     float T = 1.0, acc = 0.0, bankT = 1.0, glow = 0.0;
     float t0 = 0.0;
     vec2 breeze = vec2(.008,.005)*sin(.091*uTime);
+    // Constant across the ray, including its jittered sample positions.
+    float phaseOffset = .17 + .66*j;
     const int N = 12;
     for (int i = 1; i <= N; i++) {
       float f = float(i) / float(N);
       float t1 = tMax * f * f;
-      float tm = mix(t0,t1,.17+.66*j), dt = t1 - t0;
+      float tm = mix(t0,t1,phaseOffset), dt = t1 - t0;
       t0 = t1;
       vec3 p = uCam + rd * tm;
       vec2 uv = (p.xz - uLFBox.xy) * uLFBox.z;
       vec2 e = min(uv, 1.0 - uv);
       float inside = smoothstep(0.0, 0.12, min(e.x, e.y)) * uLFBox.w;
-      vec3 h = texture2D(uLF, vec2(uv.x,1.-uv.y)).rgb;
+      vec3 h = texture2D(uLF, vec2(uv.x,1.-uv.y)+uLFOffset).rgb;
       float sun = mix(.75, smoothstep(h.r - .3, h.r + 1.5, p.y), inside);
       // The same height sample excludes sheltered interiors and cools
       // the mist lying in narrow lanes. Street level follows the slope.
@@ -124,7 +126,7 @@ export class ShaftPass extends Pass {
       uniforms: {
         tDepth: { value: null }, uProjInv: { value: camera.projectionMatrixInverse }, uCamWorld: { value: camera.matrixWorld },
         uCam: { value: new THREE.Vector3() }, uNoise: shared.uNoise, uTime: shared.uTime,
-        uLF: shared.uLF, uLFBox: shared.uLFBox, uFogK: shared.uFogK, uFogBase: shared.uFogBase, uUnder: shared.uUnder,
+        uLF: shared.uLF, uLFBox: shared.uLFBox, uLFOffset: shared.uLFOffset, uFogK: shared.uFogK, uFogBase: shared.uFogBase, uUnder: shared.uUnder,
       },
       vertexShader: vs, fragmentShader: march, depthTest: false, depthWrite: false,
     }));

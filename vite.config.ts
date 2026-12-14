@@ -1,3 +1,4 @@
+import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -34,7 +35,7 @@ function residentBackup() {
 // The runtime can use any subset that finishes before its generation step.
 const packs = new Map<string, Buffer>();
 function compileWorld() {
-  const dir = mkdtempSync(join(process.cwd(), '.bene-world-'));
+  const dir = mkdtempSync(join(tmpdir(), 'bene-world-'));
   const manifest: Record<string, string> = {};
   try {
     execFileSync(process.execPath, ['--import', 'tsx', 'tools/compile-world.ts', dir], { stdio: 'inherit' });
@@ -44,7 +45,14 @@ function compileWorld() {
       packs.set('assets/' + key + '-' + hash + '.bin', data);
       manifest[key] = hash;
     }
-    return manifest;
+    // Bake after the main compiler exits so their peak heaps don't overlap.
+    execFileSync(process.execPath, ['--import', 'tsx', 'tools/compile-light.ts', dir, join(dir, 'surfaces.bin')], { stdio: 'inherit' });
+    const hash = createHash('sha256');
+    const tiles = readdirSync(dir).filter(name => name.startsWith('light-')).sort();
+    for (const tile of tiles) hash.update(tile).update(readFileSync(join(dir,tile)));
+    const root = 'assets/light-' + hash.digest('hex').slice(0,16);
+    for (const tile of tiles) packs.set(root + '/' + tile.slice(6),readFileSync(join(dir,tile)));
+    return { manifest, root };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -64,7 +72,8 @@ export default defineConfig({
       name: 'compiled-world',
       apply: 'build',
       config() {
-        return { define: { 'import.meta.env.WORLD_PACK': JSON.stringify(compileWorld()) } };
+        const {manifest, root} = compileWorld();
+        return { define: { 'import.meta.env.WORLD_PACK': JSON.stringify(manifest), 'import.meta.env.LIGHT_ROOT': JSON.stringify('./' + root) } };
       },
       generateBundle() {
         for (const [fileName, source] of packs) this.emitFile({ type: 'asset', fileName, source });
