@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Builder, DETAIL, rng } from '../builder';
+import { cookingHearth } from '../arch/hearth';
 import { bough } from '../arch/carve';
 import { candle } from '../lights';
 import type { MatName } from '../materials';
@@ -393,45 +394,12 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
     }
   }
   function hearth(x: number, z: number) {
-    const h = 0.094;
-    piece(
-      'limestone',
-      turn(
-        [
-          [0, 0],
-          [0.62, 0.02],
-          [0.57, 0.126],
-          [0.436, 0.142],
-          [0.397, 0.077],
-          [0, 0.069],
-        ],
-        13,
-      ).scale(1, 1, 0.86),
-      x,
-      0,
-      z,
-    );
-    coal(x, h, z, 0.401);
-    b.lamp('torch', p(x, h + 0.063, z), false, 'brazier', 0.48);
-    // Three poles, a hook, and the soot-black pot with its carrying bail.
-    for (let i = 0; i < 3; i++) {
-      const a = (i * 2 * pi) / 3;
-      rod([
-        [x + 0.714 * Math.cos(a), 0.02, z + 0.59 * Math.sin(a), 0.029],
-        [x + 0.301 * Math.cos(a), 0.84, z + 0.265 * Math.sin(a), 0.022],
-        [x - 0.075 * Math.cos(a), 1.46, z - 0.063 * Math.sin(a), 0.014],
-      ]);
-    }
-    rod(
-      [
-        [x, 1.36, z, 0.012],
-        [x, 0.83, z, 0.008],
-        [x - 0.05, 0.8, z, 0.01],
-      ],
-      'iron',
-    );
-    piece('iron', turn(crock).scale(0.202, 0.245, 0.202), x, 0.397, z);
-    piece('iron', new T.TorusGeometry(0.18, 0.012, 4, 12, pi), x, 0.625, z);
+    const axis = mirrored ? room.x.clone().negate() : room.x;
+    cookingHearth(acc, new Frame(p(x,0,z), axis, room.y, room.z), false, seed);
+    b.lamp('torch', p(x,.163,z), false, 'brazier', .48);
+    // The former coal scatter drew two samples per lump. Keep the other
+    // furnishings on their original random sequence.
+    for (let i=0; i<(near ? 30 : 12); i++) r();
     if (near)
       for (let i = 0; i < 5; i++) {
         const u = x + 0.59 + (i % 3) * 0.135;

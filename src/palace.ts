@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { Builder, rng, bothSides } from './builder';
+import { Builder, rng } from './builder';
 import type { MatName } from './materials';
 import { shared } from './materials';
 import { noiseGLSL, atmosGLSL } from './shaders';
 import { displace } from './displace';
 import { arcadeGeo, ruin, column, gable, leanTo, pyramidRoof, wellHead } from './shapes';
 import { torch, brazier, hangingLamp, bracketLantern, lucerna, candle } from './lights';
+import { cookingHearth } from './arch/hearth';
 import { ducalCourt } from './arch/court';
 import { Acc, Frame, box as ashlar, withStream, masonry, voussoirs } from './arch/kit';
 import { shelter, jar, stroke } from './arch/workshop';
@@ -574,12 +575,17 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
     if (rand() < 0.08 || x > 42.3 || Math.hypot(x - hearth.x, z - hearth.z) < 1.1) continue;
     b.box('slab', R(0.8, 1.3), 0.08, R(0.7, 1.2), x + 0.5, -0.06, z + 0.45, R(-0.06, 0.06), false);
   }
-  // Central hearth: a ring of stones round the embers, smoke going up to the roof.
-  if (!prop(b, 'stone_fire_pit', hearth.x, -0.06, hearth.z, 0.4, 1.25, false)) {
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2;
-      b.box('stone', R(0.3, 0.42), R(0.18, 0.26), 0.3, hearth.x + Math.sin(a) * 0.85, -0.05, hearth.z + Math.cos(a) * 0.72, a);
-    }
+  if (!b.bakedCells && b.mode !== 'collide') {
+    const fire = new Acc();
+    cookingHearth(fire, Frame.facade(hearth.x, hearth.z, 1, 0, 0, 1), true, 31337);
+    fire.flush(b);
+  }
+  if (b.mode !== 'collide') {
+    b.lamp('brazier', v(hearth.x, 0.195, hearth.z), false, 'brazier', 0.84);
+    // Keep the point source in the fire, below the hanging vessel.
+    const light = b.lamps.at(-1)!;
+    light.pos.y -= 0.14;
+    light.intensity *= 0.52;
   }
   // Firewood stacked by the hearth, a pot warming at its edge.
   prop(b, 'dead_tree_trunk', hearth.x - 1.6, 0, hearth.z + 0.9, 0.3, 0.38);
@@ -587,12 +593,6 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   prop(b, 'dead_tree_trunk', hearth.x - 1.65, 0.18, hearth.z + 0.95, 0.35, 0.34);
   prop(b, 'ceramic_pot', hearth.x + 1.15, 0, hearth.z - 0.5, 1.7, 1.1);
   prop(b, 'wooden_bucket_01', hearth.x + 1.5, 0, hearth.z + 0.7, 0.6, 0.95);
-  b.geo('ember', new THREE.CylinderGeometry(0.72, 0.78, 0.1, 16), hearth.x, 0.02, hearth.z, 0, false);
-  b.lamp('brazier', v(hearth.x, 0.1, hearth.z));
-  b.box('iron', 0.05, 1.0, 0.05, hearth.x - 0.7, 0, hearth.z, 0, false);
-  b.box('iron', 0.05, 1.0, 0.05, hearth.x + 0.7, 0, hearth.z, 0, false);
-  b.box('iron', 1.5, 0.05, 0.05, hearth.x, 0.98, hearth.z, 0, false);
-  b.geo('bronze', bothSides(new THREE.SphereGeometry(0.26, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), hearth.x + 0.05, 0.62, hearth.z, 0, false);
   ducalCourt(b, scene);
   // Benches along the long walls, shields and spears of the arimanni on pegs.
   bench(b, 37.5, -34.85, 4.2, 0.012);
