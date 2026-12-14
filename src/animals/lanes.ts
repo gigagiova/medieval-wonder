@@ -525,6 +525,13 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         a.check = .13;
       }
       let ds = a.speed * dt;
+      // The look-ahead can cross a narrow root or the edge of a fence.
+      // Verify the actual next position before advancing livestock.
+      if (confined && !mount && ds && !h.safe(p.x + dx * ds, p.z + dz * ds)) {
+        a.speed = a.run = ds = 0;
+        a.pause = .4;
+        a.heading = Math.atan2(home.x - p.x, home.z - p.z);
+      }
       if (mount) {
         if (Math.abs(ds) >= Math.abs(remaining) || Math.abs(remaining) < .001) {
           ds = a.goal - a.offset;
