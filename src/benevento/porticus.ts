@@ -2,7 +2,8 @@ import { BoxGeometry } from 'three';
 import { Acc, Frame, box, masonry, voussoirs, withStream } from '../arch/kit';
 import { fragment, collapse } from '../arch/remains';
 import { jar } from '../arch/workshop';
-import { shaft } from '../arch/carve';
+import { porticusTerrace } from './porticus-terrace';
+import { PORTICUS_FLOOR } from './sites';
 import { Builder, rng } from '../builder';
 import { lucerna, bracketLantern } from '../lights';
 import { markReadable } from './readables';
@@ -247,12 +248,7 @@ function spall(a: Acc, f: Frame, u: number, v: number, size: number, red: boolea
 // Two alignments flank the lane out to the Appia. The western pair
 // continues the line of the old gallery edge.
 const homes: Shell[] = [
-  { x: 38, z: -7.14, w: 8.4, d: 7.65, h: 3.5, ry: 0.04, roof: -0.7 },
-  { x: 46.1, z: -7.33, w: 7.8, d: 7.65, h: 4.3, ry: 0.01, roof: 0 },
-  { x: 55.6, z: -8.3, w: 6.8, d: 8.3, h: 3.65, ry: -0.14, roof: 0.48 },
   { x: 32.1, z: 11.4, w: 9.2, d: 6.2, h: 3.12, ry: Math.PI - 0.04, roof: 0 },
-  { x: 40.2, z: 11.8, w: 7.1, d: 6.1, h: 4.2, ry: Math.PI - 0.07, roof: 0.61 },
-  { x: 49.6, z: 13, w: 7, d: 7.7, h: 3.2, ry: Math.PI - 0.19, roof: 0 },
   { x: -40, z: 6.48, w: 9, d: 6.9, h: 3.95, ry: 0.029, roof: 0.42 },
   { x: -48.5, z: 6.68, w: 8.1, d: 6.86, h: 3.3, ry: 0.017, roof: 0 },
 ];
@@ -276,7 +272,7 @@ function houses(b: Builder, a: Acc) {
       window: i % 3 !== 1,
     });
     for (const sign of [-1, 1]) {
-      if (sign > 0 && [0, 4, 7].includes(i)) continue; // party wall
+      if (sign > 0 && i === 2) continue; // party wall
       fragment(b, a, {
         x: x + (sign * c * w) / 2,
         z: z - (sign * s * w) / 2,
@@ -309,9 +305,49 @@ function houses(b: Builder, a: Acc) {
   }
 }
 
+// Scattered remnants beyond the surviving span. Work in the terrain
+// frame so even the last half-buried courses follow the unmodified slope.
+function brokenEnds(b:Builder) {
+  withStream(9607,()=>{
+    const a=new Acc(), rand=rng(9039);
+    for(const sign of [-1,1]){
+      const end=sign<0?-30:41;
+      // Keep the junction with the Appia and the uphill stair open.
+      const stations=sign<0?[7,13,19,27,34,40,47]:[15,21,26,34,42,48,53];
+      for(const [i,d] of stations.entries()){
+        const x=end+sign*d;
+        const l=[4.6,3.68,3.22,3.1,2.42,1.47,.89][i];
+        const h=[3.44,3.31,2.82,1.81,1.04,.54,.28][i];
+        for(const side of [-1,1]){
+          if(i>=2 && (i+sign*side)%3===0)continue;
+          const z=side*2.14;
+          fragment(b,a,{x,z,L:l,h:h*(i<2?1:.72+.27*rand()),ry:0,
+            brick:i%2===0,open:0,profile:'return',end:h*.53},.87);
+          for(let k=0;k<7;k++)
+            spall(a,main,x+(rand()-.5)*(l+2.5),z+side*(rand()-.25),(.09+.2*rand())*(1-.08*i),k%2===0);
+        }
+        // The last full rib, then only the springings on either side.
+        if(i<2){
+          const f=Frame.facade(x,0,0,-1,1,0);
+          for(const s of [-1,1]){
+            box(a,'reticulate',f,s*2.16,1.53,0,.51,1.8,.57,0,true);
+            box(a,'brick',f,s*2.15,3.25,0,.61,.113,.655,0,true);
+          }
+          if(i===0)voussoirs(a,'limestone',f,0,3.3,R,R+.56,-.57,.57,0,Math.PI,.28);
+          else for(const [lo,hi] of [[0,.54],[Math.PI-.81,Math.PI]])
+            voussoirs(a,'limestone',f,0,3.3,R,R+.49,-.54,.54,lo,hi,.27);
+        }
+      }
+    }
+    a.flush(b);
+  });
+}
+
 export function quadragintaRuins(b: Builder) {
-  const a = new Acc();
-  withStream(128341, () => {
+  const previous = b.absY;
+  b.absY = PORTICUS_FLOOR;
+  try { withStream(128341, () => {
+    const a = new Acc();
     // Solid colliders from the same skins the player sees. Leave the
     // walkable terrain in place. No floor lip at either end or at a branch.
     half(a, main, 1, -30, 30, 3.3, R, windows);
@@ -321,7 +357,12 @@ export function quadragintaRuins(b: Builder) {
       for (const sign of [-1, 1]) half(a, f, sign, 2.55, reach, 2.16, 1.53, []);
       box(a, 'brick', f, reach, 1.95, 0, 0.42, 2.25, depth, 0.034, true);
     }
-    a.flush(b, true);
+    // Same axis up to the break at the Appia. Beyond it the road
+    // continues on the exposed natural grade.
+    for (const side of [-1,1])
+      half(a,main,side,29.94,41,3.3,R,side<0?[]:[34,38].map(x=>({x,r:.66,spring:3.3,sill:2.04})));
+    bracketLantern(b,32,1.8,-1.68,0);
+    a.flush(b,true);
     const rand = rng(1260);
     for (const o of windows)
       voussoirs(a, 'brick', main, o.x, o.spring, o.r - 0.017, o.r + 0.25, depth - 0.17, depth + 0.057, 0, Math.PI, 0.3);
@@ -340,48 +381,7 @@ export function quadragintaRuins(b: Builder) {
       for (const u of [-5.3, -10.54]) voussoirs(a, 'brick', f, side * u, 1.16, 1.65, 1.92, -0.2, 0.22, 0, Math.PI, 0.4);
       for (const u of [-2.74, -7.92, -13.1]) box(a, 'brick', f, u * side, 0.52, 0.01, 0.98, 0.73, 0.23, 0.04);
     }
-    // Ragged returns above the vault and both known column bases.
-    const top = new Acc(),
-      parapet = new Builder();
-    parapet.mode = 'render';
-    // Three ruined upper rooms with battered ends and door thresholds.
-    // Sink their foundations into the barrel. Leave both column bases
-    // exposed on the surviving stretch of the western upper floor.
-    for (const [x, w, h] of [
-      [-24, 8, 1.8],
-      [6.2, 6.5, 2.28],
-      [23, 8.1, 2.38],
-    ]) {
-      fragment(parapet, top, { x, z: -1.84, ry: 0, L: w + 0.23, h, brick: true, open: 0, profile: 'boundary' }, 0.72);
-      for (const side of [-1, 1])
-        fragment(
-          parapet,
-          top,
-          {
-            x: x + (side * w) / 2,
-            z: 0,
-            ry: -Math.PI / 2,
-            L: 3.91,
-            h,
-            brick: false,
-            open: 0,
-            profile: 'return',
-            end: side < 0 ? h * 0.68 : 0.61,
-          },
-          0.64,
-        );
-      fragment(
-        parapet,
-        top,
-        { x, z: 1.79, ry: 0, L: w + 0.23, h: h * 0.52, brick: true, open: 2.14, profile: 'front' },
-        0.66,
-      );
-    }
-    top.flush(parapet);
-    for (const [material, parts] of parapet.parts) for (const g of parts) b.addWorld(g.translate(0, 5.19, 0), material);
-    const balcony = Frame.facade(0, 0, 1, 0, 0, 1, 5.69);
-    shaft(a, balcony, -15.5, 1.56, 0.84, 0.35, 230, true);
-    shaft(a, balcony, -9.5, 1.56, 1.67, 0.35, 341, true);
+    porticusTerrace(b);
     // Vessels on the reported 30 cm return. Broader floor jars at its foot.
     b.collide(new BoxGeometry(0.36, 1.48, 3.9).translate(9.4, 0.55, -16.2));
     b.collide(new BoxGeometry(2.64, 1.48, 0.36).translate(8.12, 0.55, -18.02));
@@ -393,10 +393,13 @@ export function quadragintaRuins(b: Builder) {
     jar(a, main, 8.94, -17.28, 0.77, 0.271, rand);
     jar(a, main, 7.04, -17, 0.66, 0.211, rand);
     lucerna(b, 7.54, 1.3, -17.96, -0.22);
-    if (b.mode !== 'collide') markReadable('porticusOil', 7.63, 1.35, -17.85);
-    for (const x of [28, 13.1, -11.8, -27.9]) bracketLantern(b, x, 1.79, -1.68, 0);
+    if (b.mode !== 'collide') markReadable('porticusOil', 7.63, 1.35, -17.85, PORTICUS_FLOOR);
+    for (const x of [28, 13.1, .25, -11.8, -27.9]) bracketLantern(b, x, 1.79, -1.68, 0);
     bracketLantern(b, 27.59, 1.6, -8.75, -Math.PI / 2);
     bracketLantern(b, 6.41, 1.61, -6, Math.PI / 2);
+    a.flush(b);
+    // The street-side rooms stand downhill of the raised gallery floor.
+    b.absY=null;
     // Small ruined rooms lean directly against the gallery face. The
     // returns meet the piers between the lights. Reuse its outer wall as
     // the back of each room instead of building a second parallel skin.
@@ -456,9 +459,12 @@ export function quadragintaRuins(b: Builder) {
       [26, 1.48, 5, 0.29],
       [12, 1.48, 4, 0.3],
       [-12, -1.46, 8, 0.29],
-      [33, -1.86, 5, 0.48],
-      [-32, 1.97, 4, 0.68],
+
     ]) {
+      if(z<2 && b.absY===null){
+        a.flush(b);
+        b.absY=PORTICUS_FLOOR;
+      }
       for (let j = 0; j < l * 4; j++) {
         const t = rand() - 0.5,
           v = rand() ** 2;
@@ -471,7 +477,13 @@ export function quadragintaRuins(b: Builder) {
       const f = vaultFrame(x, 0, 0, -1, 1, 0);
       voussoirs(a, 'brick', f, 0, 3.3, R - 0.08, R + 0.17, -0.2, 0.2, 0, Math.PI, 0.34);
     }
-    houses(b, a);
+    a.flush(b);
+  }); } finally { b.absY = previous; }
+  brokenEnds(b);
+  // The detached shops still stand on their own ground.
+  withStream(81247, () => {
+    const a = new Acc();
+    houses(b,a);
     a.flush(b);
   });
 }

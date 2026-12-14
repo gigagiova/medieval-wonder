@@ -138,11 +138,14 @@ World coordinates in metres (x, z).
 - **Amphitheatre** (−593, −214): abandoned since the late antique ruralisation of the west; quarried
   for the walls (blocks in their footings) and burnt for lime ("Porta delle Calcare"): stumps of radial
   walls, a few standing bays, spoil heaps, a lime kiln.
-- **Santi Quaranta** (−548, −392): the great Roman complex (cryptoporticus) outside the walls;
-  shown as Roman ruins with accessible barrel-vaulted passages. The unsupported catacomb
-  labyrinth, ossuary and martyr shrine have been removed. Surviving bay lengths, vault
-  profile and AD 700 condition are reconstruction hypotheses, not a measured excavation plan.
-  The map and teleport now use Porticus Romanae, avoiding the later church name.
+- **[Santi Quaranta](PORTICUS.md)** (gallery centre −562.80, −373.30). One Roman gallery and side rooms
+  below a colonnaded terrace. Two brick columns and herringbone brick paving
+  are recorded on the upper level. The small church above the eastern return
+  in AD 700, the 6.5 m marble colonnade and the lower mosaic are
+  conjectural. The church is first securely documented on 31 May 1180.
+  The monk, the silver box and its contents in *XLI* are fictional. The
+  story of the guard replacing one of the Forty comes from the tradition
+  of Sebaste. No local martyrdom or burial labyrinth is implied.
 - **Torre della Catena** (−517, −27): the 7th-c. fort (today isolated by 1943 bombing); enterable.
 - **S. Ilario a Port'Aurea** (429, −285): the little church with two domes in line on the Via Traiana.
 - **Ponte Leproso** (axis from (−736.8, −143.4) to (−788.5, −61.4), OSM way 59431406, 97 m: the whole
@@ -1051,7 +1054,8 @@ to independently traced outlines. They carry no archaeological claim.
 See [the measured gallery, its neighbours and the gate](PORTICUS.md). This
 supersedes the earlier two parallel bays. Meomartini reports surviving traces
 toward Palazzo Pacca and measures a standing length of 60 metres. The model
-uses that axis with two transverse galleries. The approach on foot from the
+uses a single gallery at the foot of the bank with two transverse rooms.
+The approach on foot from the
 Via Appia outside Porta Sancti Laurentii is a hypothesis. A continuous roof
 to the gate in AD 700 is unproved. The lamp on the shelf evokes the parable
 in Matthew 25:8. The quoted words are from the Vulgate.

@@ -1,11 +1,15 @@
 // npx tsx tools/check-porticus.ts
 import { strict as assert } from 'node:assert';
 import * as T from 'three';
+import { acceleratedRaycast, MeshBVH } from 'three-mesh-bvh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { ChunkItems } from '../src/benevento/fabric';
 import { Builder } from '../src/builder';
-import { quadragintaRuins, getTeleports } from '../src/world';
-import { SITES, siteToWorld, ROADS, GATES } from '../src/benevento/sites';
-import { setSite, fastTerrain } from '../src/displace';
+import { quadragintaRuins, getTeleports, groundCollider } from '../src/world';
+import { SITES, PORTICUS_FLOOR, PORTICUS_DECK, siteToWorld, ROADS, GATES } from '../src/benevento/sites';
+import { baseHeight } from '../src/benevento/geo';
+import { porticusRooms } from '../src/benevento/sites';
+import { setSite, fastTerrain, worldTerrain } from '../src/displace';
 
 const b = new Builder(),
   site = SITES.quadraginta;
@@ -13,18 +17,78 @@ setSite(site);
 quadragintaRuins(b);
 // Local ground patch on the same elevation function. No other landmarks,
 // NPCs, road furniture or gate meshes are included in this test.
-b.collide(new T.PlaneGeometry(282, 76, 282, 76).rotateX(-Math.PI / 2).translate(75, 0, 0));
 setSite(null);
+// Use the same world-aligned metre grid as the game. A plane aligned
+// with the gallery would miss interpolation at the oblique rear wall.
+const chunks=new Map<number,ChunkItems>();
+for(let i=-21;i<=-12;i++)for(let j=-14;j<=-9;j++){
+  const holes=porticusRooms.filter(({pts})=>pts.some(([x])=>x>=32*i)&&pts.some(([x])=>x<=32*i+32)
+    &&pts.some(([,z])=>z>=32*j)&&pts.some(([,z])=>z<=32*j+32));
+  chunks.set(chunks.size,{i,j,holes} as ChunkItems);
+}
+groundCollider(b,chunks,[]);
 const mesh = new T.Mesh(mergeGeometries(b.colliders, false)!, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+Object.assign(mesh.geometry,{boundsTree:new MeshBVH(mesh.geometry)});
+mesh.raycast=acceleratedRaycast;
 mesh.updateMatrixWorld(true);
 const pt = (u: number, v: number, height = 1.8) => {
   const [x, z] = siteToWorld(site, u, v);
   return new T.Vector3(x, fastTerrain(x, z) + height, z);
 };
+// The porticus owns no terrain adjustment. Test both survey nodes and
+// intervening samples inside and outside the footprint of the vaults.
+let samples=0;
+for(let u=-80;u<=96;u+=.5)for(let v=-26;v<=14;v+=.5){
+  const p=siteToWorld(site,u,v);
+  assert.equal(worldTerrain(...p),baseHeight(...p),'altered hillside at '+[u,v]);
+  samples++;
+}
+// Both jambs and the entire passage must stand clear of the hill.
+const floorPt=(u:number,v:number,above=1.8)=>{
+  const p=pt(u,v,above);
+  if(Math.abs(v)<2.1&&u>=-35&&u<=45){
+    const ramp=Math.max(0,Math.min(1,(u-30)/11))*1.57;
+    const t=Math.min(1,Math.max(0,(-30-u)/5,(u-41)/4));
+    p.y=(PORTICUS_FLOOR+ramp+above)*(1-t)+(p.y-.05)*t;
+  }else if(v<0&&[8,26].some(x=>Math.abs(x-u)<1.6))p.y=PORTICUS_FLOOR+above;
+  return p;
+};
+let clearance=Infinity;
+for(let u=-30;u<=41;u+=.25)for(let v=-1.625;v<=1.625;v+=.125){
+  clearance=Math.min(clearance,floorPt(u,v,0).y-pt(u,v,0).y);
+  assert(clearance>0,'slope inside main gallery '+[u,v,clearance]);
+}
+const columns=b.parts.get('marble')!;
+assert(columns.some(g=>{
+  g.computeBoundingBox();
+  const box=g.boundingBox!;
+  return box.max.y>PORTICUS_FLOOR+PORTICUS_DECK+6.45 && box.max.x-box.min.x>50;
+}), 'tall marble colonnade');
+// The natural slope must enter the back wall and rise to the deck
+// before the end of the paving, while the outer face looks downhill.
+const top=PORTICUS_FLOOR+PORTICUS_DECK;
+for(let u=-30;u<=31;u+=.25){
+  assert(pt(u,-8,0).y>PORTICUS_FLOOR+.6,'bank misses ribs at '+u);
+  assert(pt(u,-19.8,0).y>top,'paving misses hillside at '+u);
+  assert(pt(u,2.73,0).y<PORTICUS_FLOOR+1.85,'buried windows at '+u);
+}
 const ray = new T.Raycaster();
+// Check the chapel at terrace height, independently of the gallery below.
+// The new furnishings block the aisles at their own footprints only.
+assert((b.parts.get('votive')?.length ?? 0)>=3, 'painted wall and psalter');
+for(const u of [24.4,25.6,26,26.4,27.6]){
+  const origin=pt(u,-10,0);
+  origin.y=PORTICUS_FLOOR+PORTICUS_DECK+.62;
+  const dir=pt(u,-11,0).sub(pt(u,-10,0));
+  dir.y=0;
+  ray.set(origin,dir.normalize());
+  ray.far=1.2;
+  assert.equal(ray.intersectObject(mesh).length>0,Math.abs(u-26)>1,'chancel at '+u);
+}
 let rays = 0;
 for (const [x, z, endX, endZ] of [
-  [-41, 0, 42, 0],
+  [-80, 0, 96, 0],
+  [-27,-.85,-7,-.85],
   [8, 0, 8, -17],
   [26, 0, 26, -12],
   // Pass through all three doorways below the windows.
@@ -39,9 +103,9 @@ for (const [x, z, endX, endZ] of [
       // The road rises outside both mouths. Follow the player's path
       // over the ground, since an 83 m chord intersects the hillside.
       const steps = Math.ceil(Math.hypot(endX-x,endZ-z));
-      let a = pt(x+dx,z+dz,height);
+      let a = floorPt(x+dx,z+dz,height);
       for(let k=1;k<=steps;k++){
-        const next = pt(x+dx+(endX-x)*k/steps,z+dz+(endZ-z)*k/steps,height);
+        const next = floorPt(x+dx+(endX-x)*k/steps,z+dz+(endZ-z)*k/steps,height);
         const d = next.clone().sub(a);
         ray.set(a,d.clone().normalize());
         ray.far=d.length();
@@ -59,14 +123,14 @@ for (const [x, z, dx, dz] of [
   [26, -10, 1, 0],
 ]) {
   ray.set(
-    pt(x, z),
-    pt(x + dx, z + dz)
-      .sub(pt(x, z))
+    floorPt(x, z),
+    floorPt(x + dx, z + dz)
+      .sub(floorPt(x, z))
       .normalize(),
   );
   ray.far = 2;
   assert.ok(ray.intersectObject(mesh).length, 'missing gallery flank at ' + [x, z]);
-  ray.set(pt(x, z), new T.Vector3(0, 1, 0));
+  ray.set(floorPt(x, z), new T.Vector3(0, 1, 0));
   ray.far = 3.6;
   assert.ok(ray.intersectObject(mesh).length, 'missing roof at ' + [x, z]);
 }
@@ -97,8 +161,26 @@ const destinations = [
   pt(8, 0),
   pt(8, -16.8),
   pt(8, 0),
-  pt(-41, 0),
-  pt(38, 0),
+  pt(-80, 0),
+  pt(48, 0),
+  pt(48,-4.65),
+  pt(30,-4.65),
+  pt(30,-26),
+  pt(30,-1.5),
+  pt(26,-1.5),
+  pt(26,-7.15),
+  pt(26,-1.5),
+  pt(-9,-1.5),
+  pt(-9,-26),
+  pt(-9,-1.5),
+  pt(-26,-1.5),
+  pt(-26,-26),
+  pt(-26,-1.5),
+  pt(30,-1.5),
+  pt(30,-4.65),
+  pt(48,-4.65),
+  pt(48,0),
+  pt(96,0),
 ];
 for (const goal of destinations) {
   player.keys.add('KeyW');
@@ -108,10 +190,12 @@ for (const goal of destinations) {
     if (Math.hypot(dx, dz) < 0.16) break;
     player.yaw = Math.atan2(-dx, -dz);
     player.update(1 / 60);
-    assert.ok(player.onGround, 'lost footing');
+    assert.ok(player.onGround, 'lost footing toward '+goal.toArray()+' at '+player.pos.toArray());
     metres += Math.hypot(player.vel.x, player.vel.z) / 60;
   }
-  assert.ok(Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 0.16, 'blocked walking to ' + goal.toArray());
+  if(goal.distanceTo(pt(26,-7.15))<.1 || goal.distanceTo(pt(-26,-1.5))<.1)
+    assert.ok(Math.abs(player.pos.y-PORTICUS_FLOOR-PORTICUS_DECK-1.65)<.1,'missed upper floor');
+  assert.ok(Math.hypot(goal.x - player.pos.x, goal.z - player.pos.z) < 0.16, 'blocked walking to ' + goal.toArray()+' at '+player.pos.toArray());
 }
 const tris = [...b.parts.values()].flat().reduce((n, g) => n + g.attributes.position.count / 3, 0);
 const teleports = getTeleports();
@@ -126,7 +210,7 @@ console.log(
       materials: b.parts.size,
       lamps: b.lamps.length,
       arrival,
-      rays,
+      samples, clearance, rays,
       walked: Math.round(metres),
       destinations: destinations.length,
     },

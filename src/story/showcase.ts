@@ -3,6 +3,7 @@ import { t } from './copy';
 import { model, type ObjectId } from './objects';
 
 function subject(id:string,key:string,line:number):ObjectId|undefined{
+  if(id==='xli'&&key!=='cold')return 'relics';
   if(id==='gold'&&key==='start'&&(line===1||line===2))return 'coin';
   if(id==='book'&&key==='start'&&line===2)return 'plan';
   if(id==='viper'&&key==='start'&&line===2)return 'chalice';
@@ -20,6 +21,7 @@ export function showcase(root:HTMLElement){
   const hint=document.createElement('span');
   canvas.tabIndex=0;
   box.append(canvas,hint);root.append(box);
+  let underside=false;
   let renderer:T.WebGLRenderer|undefined,current:ObjectId|undefined;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.1,10);
   camera.position.z=4.15;
@@ -78,7 +80,15 @@ export function showcase(root:HTMLElement){
   }
   function show(id:string,key:string,line:number){
     const next=subject(id,key,line);
-    if(current===next)return;
+    const flip=next==='relics' && (key==='cross'||line===4);
+    if(current===next){
+      if(current==='relics' && flip!==underside){
+        underside=flip;
+        pivot.rotation.set(flip?-1.28:.98,-.1,-.04,'YXZ');
+        render();
+      }
+      return;
+    }
     hide();
     if(!next)return;
     try{
@@ -89,8 +99,11 @@ export function showcase(root:HTMLElement){
       }
       current=next;
       pivot.add(model(next));
-      pivot.rotation.set(next==='chalice' ? .38:-.18,-.22,-.045,'YXZ');
+      underside=flip;
+      const tilt=next==='relics'?(flip?-1.28:.98):next==='chalice'?.38:-.18;
+      pivot.rotation.set(tilt,-.22,-.045,'YXZ');
       const names={
+        relics:t('Silver reliquary','Reliquiario d’argento'),
         coin:t('Gold coin','Moneta d’oro'),chalice:t('Chalice','Calice'),comb:t('Boxwood comb','Pettine di bosso'),
         lead:t('Lead tablet','Lamina di piombo'),plan:t('Plan','Pianta'),dove:t('Wooden dove','Colomba di legno')
       };

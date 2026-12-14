@@ -57,8 +57,8 @@ const sites: Record<string, [string, string, string?]> = {
     'Meomartini places baths between San Lorenzo and Port’Arsa. The cold hall, hypocaust and octopus mosaic illustrate a possible complex. Its original plan remains uncertain.',
   ],
   quadraginta: [
-    'Surviving galleries',
-    'Santi Quaranta preserves a long Roman vaulted gallery. Its northern returns and the slope shape the route here. The roofs, ruined rooms and path to the gate are reconstructed.',
+    'Surviving gallery',
+    'One Roman gallery with side rooms supports a terrace against the slope. Climb the stairs beside the eastern portal to find the small church. Its presence in 700, the mosaic and the surviving spans are conjectural.',
     'PORTICUS',
   ],
   episcopium: [

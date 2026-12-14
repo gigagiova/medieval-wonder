@@ -24,12 +24,9 @@ function separation(a: WestSite, b: WestSite) {
 }
 const hall = SITES.quadraginta;
 const oldShops = [
-  [38, -7.14, 8.4, 7.65, 0.04],
-  [46.1, -7.33, 7.8, 7.65, 0.01],
-  [55.6, -8.3, 6.8, 8.3, -0.14],
   [32.1, 11.4, 9.2, 6.2, -0.1],
-  [40.2, 11.8, 7.1, 6.05, 0.07],
-  [49.6, 13, 7, 7.7, -0.19],
+  [-40, 6.48, 9, 6.9, .029],
+  [-48.5, 6.68, 8.1, 6.86, .017],
 ].map(([u, v, w, d, theta]) => {
   const [x, z] = siteToWorld(hall, u, v);
   return { x, z, w, d, ry: hall.rot + theta, seed: 0, kind: 'house' } as WestSite;

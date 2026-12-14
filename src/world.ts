@@ -5,6 +5,7 @@ import { passages } from './benevento/trescene';
 import { cutGround } from './benevento/ground-cut';
 import { churchFooting } from './benevento/burial-aisle';
 import { FARMS } from './benevento/farmsteads';
+import { porticusRooms } from './benevento/sites';
 import { quadragintaRuins } from './benevento/porticus';
 export { quadragintaRuins };
 import { iseumFind } from './benevento/iseum-find';
@@ -162,7 +163,7 @@ export function getTeleports(): Teleport[] {
   }
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
-  at('Porticus Romanae', S.quadraginta, 38, 0, 26, 0);
+  at('Porticus Romanae', S.quadraginta, 48, 0, 35, 0);
   // These landings are inside the churches. The ordinary street
   // search would move the player out through a wall.
   for(const [name,site,plan,datum] of [
@@ -490,7 +491,7 @@ function holes(): Hole[] {
   const S = SITES;
   const rect = (s: SiteDef, x0: number, z0: number, x1: number, z1: number): Hole => ({ pts: [sw(s, x0, z0), sw(s, x1, z0), sw(s, x1, z1), sw(s, x0, z1)] });
   const c = M.CISTERN;
-  const list = [rect(S.hortusSophiae, -5.26,-6.24,5.26,5.5),
+  const list = [...porticusRooms,rect(S.hortusSophiae, -5.26,-6.24,5.26,5.5),
     { pts: churchFooting().map(([x, z]) => sw(S.triggioBurials, x, z)) },
     { pts: churchFooting().map(([x,z])=>sw(PACCA_SITE,x,z)) },
     { pts: MODESTO_FLOOR.map(([x,z])=>sw(S.sanctusModestus,x,z)) }];
@@ -934,7 +935,9 @@ function townTexture(L: Layout): THREE.DataTexture {
   clear(SITES.sanctusHilarius,0,0,20,11);
   clear(SITES.molendinum,0,0,10,10);
   clear(SITES.sanctusModestus,4,10,30,33);
-  clear(SITES.quadraginta,0,0,61,6);
+  clear(SITES.quadraginta,8,0,174,6);
+  clear(SITES.quadraginta,0,-10,62,20);
+  clear(SITES.quadraginta,39,-4.8,18,4);
   clear(SITES.quadraginta,8,-10,5,17);
   clear(SITES.quadraginta,26,-7,5,12);
   clear(SITES.thermae,-25,26,38,38);
