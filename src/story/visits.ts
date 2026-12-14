@@ -278,6 +278,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
   };
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||!active||blocked()||busy)return;
+    if(e.code==='Enter' && e.target instanceof HTMLButtonElement && e.target.classList.contains('replay'))return;
     const advance=e.code==='KeyE'||e.code==='Enter';
     let b:HTMLElement|undefined;
     if(root.hidden){

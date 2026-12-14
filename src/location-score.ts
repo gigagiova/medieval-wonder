@@ -40,9 +40,9 @@ export class ChurchChoir {
       }
     }
     if (!inside) return;
-    this.volume = (.18 + .14 * room) * (speech ? .14 : 1);
-    this.level?.gain.setTargetAtTime(this.volume, t, speech ? .08 : .46);
-    if (speech || this.request || this.source || t < this.ready || this.ctx.state !== 'running') return;
+    this.volume = (.18 + .14 * room) * (speech ? .56 : 1);
+    this.level?.gain.setTargetAtTime(this.volume, t, speech ? .26 : .64);
+    if (this.request || this.source || t < this.ready || this.ctx.state !== 'running') return;
     this.request = new AbortController();
     void this.play(this.request);
   }
