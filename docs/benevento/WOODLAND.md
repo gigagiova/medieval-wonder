@@ -60,3 +60,31 @@ batch with the canopy. At a distance, fewer blades and coarser curves
 represent the same rooted plants. The proportions of dry grasses, fern
 fronds and thorn cover are artistic estimates. The riverbank, roads and
 farm clearings have separate exclusions.
+
+## Reclaiming the western ruins
+
+The density of regrowth is an artistic hypothesis. The location of each
+plant is repeatable. A second pass fits young oaks around existing trees.
+Cellarulo and the low, roofless western ranges use their surviving masonry
+lines for ground cover. Trees retain the wider clearance. The central walk,
+shelter, kiln and finds have separate clearances. The outer curtain carries
+patches of ivy on its solid spans. Growth follows the wall profile and
+adds no collision geometry.
+
+The ground cover uses two depth-writing instanced draws. Within 8 m each
+spray costs 36 triangles. Outside that range four of its shoots continue
+as eight triangles and fade between 19 and 24 m. The two buffers have room
+for 384 and 2,688 roots and take 60 KiB together. Fine foliage within 5 m
+uses up to 10,500 additional triangles in the existing leaf draw. The cap
+for these three contributions is 45,828 triangles per visible forest.
+This excludes the canopy, tree ivy, wall growth and the separate verge.
+See the [Three.js instancing API](https://threejs.org/docs/#InstancedBufferGeometry)
+and [GPU Gems chapter 7](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass).
+
+Run the woodland check above for both phone orientations and Cellarulo.
+Use `npx tsx tools/check-west.ts` for building budgets and
+`npx tsx tools/check-river-trees.ts` for river clearance. In the debug
+console, inspect each forest with
+`__scene.children.filter(m => m.name === "forest").map(m => m.userData.stats())`.
+The `sprays` field counts submitted roots and `groundTris` counts the
+three ground-cover contributions.

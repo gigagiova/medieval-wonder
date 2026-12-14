@@ -3,8 +3,8 @@ import { stroke } from '../arch/workshop';
 import type { MatName } from '../materials';
 import { DETAIL, rng, type Builder } from '../builder';
 import { repairedBay } from './west-house';
-import { cellarulo, ruins, shelter } from './cellarulo-plan';
-import { overgrow } from './west-growth';
+import { cellarulo, ruins, shelter, cellaruloFinds } from './cellarulo-plan';
+import { overgrow, runners } from './west-growth';
 
 const tau = 2 * Math.PI;
 const f = Frame.facade(cellarulo.x, cellarulo.z, 0.6, -0.8, 0.8, 0.6);
@@ -489,6 +489,25 @@ export function buildCellarulo(b: Builder) {
         }
       }
   }
+  // Wind around the surviving courses, using their true thickness and
+  // taper. Keep off the roofed bay, the fire and the four finds.
+  const green=new Acc();
+  for(const [i,room] of ruins.entries())for(const [j,[x,z,X,Z,h,H]] of room.runs.entries()){
+    const dx=X-x,dz=Z-z,L=Math.hypot(dx,dz),seed=71932+i*97+j;
+    if(L<2.2 || i===2 && j>=3 && j<=5)continue;
+    const count=Math.ceil(L/4.5);
+    for(let k=0;k<count;k++){
+      const t=(k+.5)/count, u=x+t*dx, v=z+t*dz;
+      const rise=h+(H-h)*t-.32;
+      if(rise<.62 || cellaruloFinds.some(([,a,,b])=>(a-u)**2+(b-v)**2<3.24))continue;
+      const side=(seed+k)%2?1:-1;
+      runners(green,seed+k*311,L/count,rise,(a,y,d)=>{
+        const offset=side*((i<2?.585:.345)-y*.029+d);
+        return pt(u+(a*dx-offset*dz)/L,y,v+(a*dz+offset*dx)/L);
+      });
+    }
+  }
+  green.flush(b);
   detail.flush(b, false, true);
   for (const [i, [u, v, nx, nz, h, width]] of [
     [-9.84, 1.56, 0, 1, 2.08, 1.7],

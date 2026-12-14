@@ -568,7 +568,7 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
       return trees;
     }),
     groundKeepOut: (x,z) => {
-      const rv=riverAt(x,z,45);
+      const rv=nearby(x,z).water ? riverAt(x,z,45) : null;
       return !!(rv && (rv.d < rv.w/2+1 || (rv.river.name === 'Calor' && fastTerrain(x,z)<rv.level+.08))) || keepOut(x,z,true) || westUnderstory(x,z) || shelterClearance(x,z,.25);
     },
     density: woodDensity,
@@ -725,18 +725,34 @@ function distToPolyline(x: number, z: number, pts: P2[]) {
   }
   return best;
 }
+// Cache nearby obstacles, not the answer for the whole cell. Each grass
+// root still gets the exact distance checks at its own final coordinates.
+const clearances = new Map<number, ReturnType<typeof obstacles>>();
+function obstacles(i:number,j:number) {
+  const x=i*16+8, z=j*16+8;
+  const roads=ROADS.filter(r=>distToPolyline(x,z,r.pts)<r.w*.5+3.5+12);
+  const sites=Object.values(SITES).map(s=>({
+    x:s.x,z:s.z,r:s.flat ? s.flat[1]+4 : s.clear ? s.clear+6 : 14
+  })).filter(s=>Math.hypot(x-s.x,z-s.z)<s.r+12);
+  const towers=REGISTERED_WALL_TOWERS.filter(t=>t.visit && Math.hypot(x-t.visit[0],z-t.visit[1])<21);
+  return {roads,sites,towers,water:!!riverAt(x,z,57)};
+}
+function nearby(x:number,z:number){
+  const i=Math.floor(x/16), j=Math.floor(z/16), key=i*4096+j;
+  let result=clearances.get(key);
+  if(!result)clearances.set(key,result=obstacles(i,j));
+  return result;
+}
 function keepOut(x: number, z: number, low = false) {
   if (inModesto(x,z,low ? 1 : 4)) return true;
   for (const f of FARMS) if ((x-f.x)**2 + (z-f.z)**2 < 16*16) return true;
   // No trees against the outer face of the curtain (a defended wall keeps its foot clear),
   // nor on the view from a registered tower's visiting point.
   if (insideness(x, z) > 0.1) return true;
-  for (const t of REGISTERED_WALL_TOWERS) if (t.visit && Math.hypot(x - t.visit[0], z - t.visit[1]) < 9) return true;
-  for (const r of ROADS) if (distToPolyline(x, z, r.pts) < r.w / 2 + (low ? 1.15 : 3.5)) return true;
-  for (const s of Object.values(SITES)) {
-    const r = s.flat ? s.flat[1] + 4 : s.clear ? s.clear + 6 : 14;
-    if (Math.hypot(x - s.x, z - s.z) < r) return true;
-  }
+  const local=nearby(x,z);
+  for (const t of local.towers) if (t.visit && Math.hypot(x - t.visit[0], z - t.visit[1]) < 9) return true;
+  for (const r of local.roads) if (distToPolyline(x, z, r.pts) < r.w / 2 + (low ? 1.15 : 3.5)) return true;
+  for (const s of local.sites) if (Math.hypot(x - s.x, z - s.z) < s.r) return true;
   // The Ponte Leproso, its ramps and the meadow on the town bank upstream of it (the view from the road).
   {
     const [s, w] = PONS.axis(x, z);

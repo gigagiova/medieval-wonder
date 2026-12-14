@@ -54,11 +54,11 @@ interface Sp {
   breadth: number;
 }
 const SPECIES: Record<string, Sp> = {
-  large: { ids: ['oakL1','oakL2'], ends: [6,13,31], far: 125, scale: [.61,.77], room: 6, leafy: true, breadth:.68 },
-  big: { ids: ['oakB1','oakB3'], ends: [5,11,19,32], far:120, scale: [.69,.88], room:4.4, leafy:true, breadth:.66 },
-  medium: { ids: ['oakM1','oakM2','oakM3'], ends:[5,12,29], far:95, scale:[.91,1.22], room:2.5, leafy:true, breadth:.78 },
+  large: { ids: ['oakL1','oakL2'], ends: [5,10,24], far: 125, scale: [.61,.77], room: 6, leafy: true, breadth:.68 },
+  big: { ids: ['oakB1','oakB3'], ends: [4,9,16,25], far:120, scale: [.69,.88], room:4.4, leafy:true, breadth:.66 },
+  medium: { ids: ['oakM1','oakM2','oakM3'], ends:[4,9,22], far:95, scale:[.91,1.22], room:2.5, leafy:true, breadth:.78 },
   small: { ids:['oakS1','oakS2'], ends:[7,24], far:0, scale:[.84,1.36], room:1.6, leafy:true, breadth:.82 },
-  poplar: { ids:['poplar'], ends:[3.5,7,14,29], far:120, scale:[.8,1.16], room:3.8, leafy:true, breadth:.62 },
+  poplar: { ids:['poplar'], ends:[3,6,11,22], far:120, scale:[.8,1.16], room:3.8, leafy:true, breadth:.62 },
   willow: { ids:['willow'], ends:[13,47], far:0, scale:[.75,1.32], room:2, leafy:false, breadth:1 },
 };
 
@@ -100,7 +100,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     kinds[name] = sp.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: sp.ends, far: sp.far, breadth: sp.breadth }));
     for(const k of kinds[name]){
       const tree = pack.byId.get('ivy-'+trees.treeDef(k).id);
-      if(tree!==undefined) ivy.set(k,trees.addKind({tree,ends:[4.2,8,16],far:0,cover:true,breadth:sp.breadth}));
+      if(tree!==undefined) ivy.set(k,trees.addKind({tree,ends:[1.8,5.5,18],far:0,cover:true,breadth:sp.breadth}));
     }
   }
 
@@ -289,6 +289,21 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   // keeps its existing random sequence and trunk colliders.
   for (const { x, z } of opts.grove ?? []) {
     if (!plant('medium', x, z, false)) plant('small', x, z, false);
+  }
+  // Regeneration in the gaps between old trees. This pass cannot shift
+  // a mature trunk or its collider. Keep the old road and river tests.
+  const seedling=rng(81277);
+  const step=4.6;
+  for(let i=B.x0;i<B.x1;i+=step)for(let j=B.z0;j<B.z1;j+=step){
+    const x=i+seedling()*step,z=j+seedling()*step;
+    if(x>B.x1||z>B.z1)continue;
+    const grove=Math.max(0,.45+.38*Math.sin(.061*x+.027*z)+.28*Math.cos(.042*z-.019*x));
+    if(seedling()>.81*grove)continue;
+    const d=Math.max(opts.density(x,z),opts.verge?.(x,z)??0);
+    if(d<=.02 || seedling()>.16+.85*d || opts.inside(x,z) || opts.keepOut(x,z) ||
+       nearWall(x,z,9) || opts.reserve?.(x,z,1.1) || !roomy(x,z,2))continue;
+    if(seedling()<.32 && plant('medium',x,z,false))continue;
+    plant('small',x,z,false);
   }
   commitProps(scene);
   if (colPos.length) {

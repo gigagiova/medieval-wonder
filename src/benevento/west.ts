@@ -1,6 +1,7 @@
 import {cellaruloBeds} from './cellarulo-streets';
 import fringe from './fringe.json';
-import {cellarulo,atCellarulo,ruins} from './cellarulo-plan';
+import { fringeInk } from './fringe-plan';
+import {cellarulo,atCellarulo,ruins,cellaruloFinds} from './cellarulo-plan';
 import lowerCourts from './triggio-sites.json';
 import { mainLanes, courtPlan } from './triggio';
 import rows from './west-sites.json';
@@ -58,17 +59,60 @@ export function westClearance(x:number,z:number,pad=0){
   return inside(index,x,z,pad)||inside(tracks,x,z,pad)||inside(gaps,x,z,pad);
 }
 
+// Distances in the site's doorway frame. Cache the segment inverses only
+// for ruins reached by the moving cover window.
+function segment(x:number,z:number,X:number,Z:number,pad:number){
+  const dx=X-x,dz=Z-z;
+  return {x,z,dx,dz,inv:1/(dx*dx+dz*dz||1),r2:pad*pad};
+}
+type Edge=ReturnType<typeof segment>;
+const lostWalls=new Map<WestSite,Edge[]>();
+const gateWalls=ruins.flatMap((p,i)=>p.runs.map(([x,z,X,Z])=>segment(x,z,X,Z,i<2?.99:.75)));
+function hits(edges:Edge[],u:number,v:number){
+  for(const e of edges){
+    const x=u-e.x,z=v-e.z,t=Math.max(0,Math.min(1,(x*e.dx+z*e.dz)*e.inv));
+    if((x-t*e.dx)**2+(z-t*e.dz)**2<e.r2)return true;
+  }
+  return false;
+}
+const clearBeds=[[-12.8,13.6,5.9,6.2],[-8.5,16.8,2.7,2.7],[-5.6,-3.8,4,2.9],[8,13,4.7,4.8]];
+function yardBlocked(u:number,v:number){
+  if(Math.abs(u)<2.25 || hits(gateWalls,u,v))return true;
+  for(const [x,z,w,d] of clearBeds)if(Math.abs(u-x)<w*.5+.35 && Math.abs(v-z)<d*.5+.35)return true;
+  for(const [,x,,z] of cellaruloFinds)if((u-x)**2+(v-z)**2<2.25)return true;
+  return false;
+}
+
 // Scrub can take root in a ruined threshold but must clear the full
 // tread. Using the yard inset on both left thorn bushes in the street.
 export function westUnderstory(x:number,z:number){
-  return inside(index,x,z,-1.38)||inside(tracks,x,z,.07);
+  if(inside(tracks,x,z,.32))return true;
+  const plots=index.get(cell(x,z));
+  if(!plots)return false;
+  for(const p of plots){
+    const c=Math.cos(p.ry),s=Math.sin(p.ry);
+    const u=(x-p.x)*c-(z-p.z)*s, v=(x-p.x)*s+(z-p.z)*c;
+    if(Math.abs(u)>p.w*.5 || Math.abs(v)>p.d*.5)continue;
+    if(workshops.includes(p)){
+      if(yardBlocked((x-cellarulo.x)*.6-(z-cellarulo.z)*.8,(x-cellarulo.x)*.8+(z-cellarulo.z)*.6))return true;
+    }else if(p.fringe && !p.lots && p.kind!=='house'){
+      // Low, unroofed ranges. Use the same broken wall lines as the atlas.
+      let walls=lostWalls.get(p);
+      if(!walls){
+        walls=fringeInk(p).map(([a,b])=>segment(a[0],a[1],b[0],b[1],.8));
+        lostWalls.set(p,walls);
+      }
+      if(hits(walls,u,v))return true;
+    }else if(Math.abs(u)<p.w*.5-1.38 && Math.abs(v)<p.d*.5-1.38)return true;
+  }
+  return false;
 }
 
 // Existing winter scrub, now denser on the verges of the former yards.
 // Index lookups happen only when the nearby six-metre cover cells change.
 export function westVerge(x:number,z:number){
   if(!inside(index,x,z,4))return 0;
-  return .37+.14*Math.sin(.17*x-.26*z)+.09*Math.sin(.32*x+.21*z);
+  return .62+.19*Math.sin(.17*x-.26*z)+.09*Math.sin(.32*x+.21*z);
 }
 
 // Darken the earth in doorways. Keep grass in the hollows, worn patches

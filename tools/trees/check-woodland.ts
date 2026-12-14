@@ -62,3 +62,46 @@ assert(first.every(a=>a.z>=0 && Math.abs(a.x)>=2),'plants entered a road or town
 assert.equal(field.coverAt!(420,420).length,0);
 assert.deepEqual(field.coverAt!(0,30),first,'ground growth moved on return');
 console.log(first.length,'shrubs, ferns and clumps across the test plots, exclusions and return trip passed');
+
+// A dense path edge at phone height. Count the actual indices submitted
+// across a full turn, including the detailed fronds in the tree batch.
+const draws=field.commit();
+const sprays=draws.children.filter(m=>m.name.startsWith('Understory ')) as T.Mesh<T.InstancedBufferGeometry>[];
+assert.equal(sprays.length,2);
+let peak=0, cover=0;
+for(const aspect of [390/844,844/390]){
+  const camera=new T.PerspectiveCamera(72,aspect,.05,900);
+  camera.position.set(0,2.65,30);
+  for(let i=0;i<24;i++){
+    camera.rotation.set(-.12,Math.PI*i/12,0,'YXZ');
+    camera.updateMatrixWorld();
+    field.update(camera,true);
+    let roots=0, triangles=0;
+    for(const m of sprays){
+      const g=m.geometry;
+      assert(g.instanceCount<=g.attributes.root.count);
+      assert.equal(m.visible,g.instanceCount>0);
+      roots+=g.instanceCount;
+      triangles+=g.instanceCount*g.index!.count/3;
+    }
+    assert.equal(roots,field.stats.sprays);
+    assert(triangles<=field.stats.groundTris && field.stats.groundTris<=triangles+10500);
+    peak=Math.max(peak,field.stats.groundTris);
+    cover=Math.max(cover,roots);
+  }
+}
+assert(cover>1200 && peak<46000,'sparse or over-budget understory');
+console.log({peak,cover});
+const {westUnderstory}=await import('../../src/benevento/west');
+const {atCellarulo,cellaruloFinds,ruins}=await import('../../src/benevento/cellarulo-plan');
+const blocked=(u:number,v:number)=>westUnderstory(...atCellarulo(u,v));
+for(const [,u,,v] of cellaruloFinds)assert(blocked(u,v),'plant over a find');
+for(const [u,v] of [[8,13],[-12.8,13.6],[0,18],[0,0]])assert(blocked(u,v),'blocked kiln, shelter or track');
+for(const {runs,bounds:[x,z,X,Z]} of ruins){
+  for(const [a,b,c,d] of runs)for(let n=0;n<=10;n++)
+    assert(blocked(a+(c-a)*n/10,b+(d-b)*n/10),'plant inside masonry');
+  let free=0;
+  for(let u=x+.125;u<X;u+=.25)for(let v=z+.125;v<Z;v+=.25)if(!blocked(u,v))free++;
+  assert(free>3*(X-x)*(Z-z),'ruin excluded as a rectangle');
+}
+console.log('Cellarulo planting and clearances passed');

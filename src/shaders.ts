@@ -659,7 +659,10 @@ Surf surface(vec3 p, vec3 n){
     vec2 guv=p.xz*.32+nz.xy*.083;
     vec3 turf = texture2D(tGrass,guv).rgb * vec3(.69,.78,.61) * (.66+.6*nz.b);
     vec2 tufts = texture2D(tGrassN,guv).xy*2.-1.;
-    s.alb = mix(s.alb, turf, sward * tuft);
+    // Broken winter litter and dark roots remain visible beyond the blade LOD.
+    float litter = smoothstep(.37,.74,nz2.g*.58+nz.b*.42);
+    turf *= mix(vec3(.68,.71,.62),vec3(1.06,.97,.82),litter);
+    s.alb = mix(s.alb, turf, sward * (.26+.74*tuft));
     s.rough = mix(s.rough, 1.0, sward * tuft);
     s.nrm = normalize(mix(s.nrm, n+vec3(tufts.x,0.,tufts.y), sward * tuft));
   }

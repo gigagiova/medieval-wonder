@@ -50,10 +50,57 @@ function face(p: Wall, q: Anchor) {
   return { out, along, point };
 }
 
+// Secondary runners share the masonry draw. The spine follows the host
+// face, with hanging tips lifted away from it. Retain a broken silhouette
+// at the coarser city level without emitting hundreds of separate leaves.
+export function runners(a:Acc, seed:number, width:number, height:number,
+    facePoint:(t:number,y:number,depth:number)=>V) {
+  const r=rng(seed^0x5fc41);
+  const span=Math.min(2.8,width*.46), h=height*(.7+.26*r());
+  const bend=r()-.5, side=r()<.5?-1:1;
+  const n=DETAIL.mid?5:10;
+  const shoots=span>1.15?5:3;
+  for(let i=0;i<shoots;i++){
+    const dir=(i%2?1:-1)*side, reach=dir*Math.floor((i+1)/2)/((shoots-1)/2);
+    const start=i?.19+.32*r():0, top=i?.62+.34*r():1;
+    const droop=i>2?.34+r()*.32:.04;
+    const broad=(.12+.13*r())*Math.min(1,span*1.5);
+    let left:V,mid:V,right:V;
+    for(let j=0;j<=n;j++){
+      const f=j/n, t=start+(top-start)*f;
+      const x=span*(bend*t*.45+reach*.78*f+.065*Math.sin(11*t+i));
+      const y=h*(t-droop*f**5)-(i===0&&!j?.35:0);
+      const d=.06+.045*i+.04*Math.sin(19*t)+droop*.42*f**3;
+      const w=broad*(.71+.4*Math.sin(i+27*f))*(1-.88*f**5);
+      const l=facePoint(x-w,y+.073*Math.cos(41*t),d);
+      const m=facePoint(x,y,d+.087);
+      const q=facePoint(x+w,y+.067*Math.sin(34*t),d+.015);
+      if(j){
+        if(DETAIL.mid)a.quad('leaf',left!,right!,q,l);
+        else{
+          a.quad('leaf',left!,mid!,m,l);
+          a.quad('leaf',mid!,right!,q,m);
+          const sign=j%2?-1:1;
+          const bud=sign<0?l:q;
+          const tip=facePoint(x+sign*(w+.10),y-.14,d+.083);
+          a.tri('leaf',bud,tip,m);
+          a.tri('leaf',bud,facePoint(x+sign*(w+.145),y+.028,d+.025),tip);
+        }
+      }
+      left=l;mid=m;right=q;
+    }
+  }
+}
+
 function climb(a: Acc, p: Wall, q: Anchor, index:number) {
   const r = rng(p.seed ^ 0x665c0 ^ Math.imul(7919,index));
   const { along, out, point } = face(p, q);
-  const h = Math.min(q.h - .18, 2.48 + r() * .88);
+  const h = Math.min(q.h - .18, 3.45 + r() * .88);
+  if(!p.inhabited){
+    // A broad runner replaces the high-poly forks on secondary anchors.
+    runners(a,p.seed+index,q.width,h,point);
+    if(DETAIL.mid || index>0)return;
+  }
   const span = Math.min(1.13, q.width * .41) * (r() < .5 ? -1 : 1);
   const lean = .18 + r() * .49, flare = .42 + r() * .35;
   const lift = .09 + r() * .1;
@@ -113,9 +160,9 @@ function climb(a: Acc, p: Wall, q: Anchor, index:number) {
       ivyLeaf(a, bud, along, out, pitch, size, r()*2-1);
     }
   };
-  shoot(leader, 34, .043, false);
-  shoot(fork, 22, .021, false);
-  shoot(trail, 16, .016, true);
+  shoot(leader, 23, .043, false);
+  shoot(fork, 14, .021, false);
+  shoot(trail, 10, .016, true);
 }
 
 // Evergreen butcher's broom in the lee of the wall and a winter bramble
@@ -172,7 +219,7 @@ export function overgrow(b: Builder, p: Wall | WestSite) {
   const first = Math.floor(r()*anchors.length);
   // Colonies favour outside corners but also run a little way into
   // shelter. Let a few of the drier courts keep their exposed brick.
-  const count=Math.min(anchors.length, p.inhabited || r()<.28 ? 1 : 2);
+  const count=Math.min(anchors.length, p.inhabited ? 1 : 2);
   for(let i=0;i<count;i++)climb(a,p,anchors[(first+i)%anchors.length],i);
   if (!DETAIL.mid) {
     const foot = anchors[first] ?? { u: -.32*p.w, v: -.34*p.d, nx: 0, nz: 1, h: 1, width: 2 };
