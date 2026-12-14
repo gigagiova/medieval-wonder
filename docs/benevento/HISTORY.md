@@ -1504,3 +1504,28 @@ stored firewood are furnishings for the story. Their distribution is
 hypothetical and does not document a specific excavated room. Lucia, her son Luca, their neighbours Fausto and Marta, the leather trade in these bays,
 their lease, the mill key and the sounds
 from the empty seats belong to the fictional encounter.
+
+### Tre per tre · an errand for Naples (winter around 700)
+
+**Attested setting.** Gisulf I ruled Benevento. Naples still belonged to the
+Eastern Roman Empire. For the Italian setting see Paul the Deacon,
+*Historia Langobardorum* VI.1–2 and VI.27, and Paul Arthur, *Naples, from
+Roman Town to City-State* (2002). Paul VI.27 describes John VI sending priests with
+gifts to ransom Gisulf’s captives during his pontificate (701–705). That
+later event provides a parallel for this invented negotiation.
+Theophanes, *Chronographia*, on the closing years of Leontios (trans.
+Cyril Mango and Roger Scott, 1997), links the fall of Carthage in 698
+and the fleet’s revolt to the accession of Apsimar, Tiberius III.
+The Greek word εἰρήνη means peace and also serves as a personal name.
+
+**Inferred.** A Greek-speaking notary might carry terms from the duke of
+Naples, use Latin at the Lombard court and stay with a merchant. The
+Domus Graeca is the game's conjectural household. No permanent diplomatic
+residence or documented Greek quarter in Benevento in 700 is implied.
+
+**Fiction.** The notary and his namesake joke, the families arriving in
+Naples, the midwife, the mother and child, both lists, the proposed
+exchange, the guard’s instructions and all three decisions are inventions.
+The dove pendant, its inscription, costume and letter are artistic designs.
+The lettering on the prop is an abbreviated reading aid. None of these
+objects purports to reproduce an excavated local find.

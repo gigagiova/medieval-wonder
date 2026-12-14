@@ -22,6 +22,8 @@ const amber = 0xa56835,
 
 // Leo and the mother share their turned-up nose.
 const cast: Record<Exclude<Part, 'guard'>, Design> = {
+  envoy: { face: [-2, 1, 4, 2], features: [3, -2, 1, -1], hair: [7, 5, 4, -2], acting: [0.19, 0.08, -0.18, 0.78], eye: umber, streak: 32 },
+  midwife: { face: [3, 2, -2, 4], features: [-1, 0, 3, 1], hair: [-6, 3, 7, 0], acting: [0.24, 0.01, 0.2, 0.96], eye: hazel, flush: 0.42 },
   bride: { face: [2, -4, -3, 2], features: [-1, 3, 1, 3], hair: [6, 7, 4, 0], acting: [0.15, 0, -0.11, 0.89], eye: umber },
   physician: { face: [-1, -4, 5, 2], features: [4, -2, -4, 2], hair: [4, 6, 3, -1], acting: [0.23, 0, 0.12, 0.78], eye: hazel },
   kinswoman: { face: [4, 3, -1, 2], features: [4, -1, -1, 2], hair: [-6, 7, 5, 0], acting: [0.23, -0.11, -0.09, 0.87], eye: moss },

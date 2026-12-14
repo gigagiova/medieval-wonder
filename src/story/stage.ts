@@ -213,6 +213,8 @@ export class Stage {
         if (part === 'paulus' && target.name === 'Forum') this.props.push(roll(p, () => this.key !== 'roll'));
         if (part === 'bishop') this.props.push(cup(p));
         if (this.rite && n === 2) this.props.push(censer(p));
+        if (part === 'envoy' || (part === 'duke' && key === 'visit:naples'))
+          this.props.push(roll(p, undefined, ['†', 'GISVLFO DVCI', '', 'PRO TRIBVS', 'TRES', '', 'PETRVS', 'IOHANNES', 'MARIA']));
         if (part === 'duke' && pair) this.props.push(roll(p));
       }
     }
@@ -409,6 +411,11 @@ export class Stage {
       }
     }
     const studying = part === 'duke' && key === 'summons' && (waiting || beat === 0 || beat === 3);
+    if (key === 'visit:naples' && (part === 'envoy' || part === 'duke')) {
+      e.hand = e.grip = e.lift = 1;
+      e.reach = waiting ? .22 : .44 + .14 * accent;
+      e.open = 0;
+    }
     if (part === 'duke' && this.company.length === 2) {
       e.hand = e.grip = e.lift = 1;
       e.reach = beat === 3 ? 0.65 : studying ? 0.34 + 0.04 * sin(t * 1.45) : 0.19;

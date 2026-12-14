@@ -6,16 +6,29 @@ import { approach, centre, meeting } from '../src/story/marks';
 import { getTeleports, setLayoutForTools } from '../src/world';
 import { layoutTown } from '../src/benevento/layout';
 
-setLayoutForTools(layoutTown());
+import { inPoly, distPolyline, WALL700, type P2 } from '../src/benevento/geo';
+import { plotSolids, PLANNED } from '../src/benevento/plotfill';
+
+const layout=layoutTown();
+setLayoutForTools(layout);
+const solids=layout.lots.map(l=>l.c.map(p=>[p.x,p.y] as P2));
+for(const p of layout.plots)if(PLANNED.has(p.kind))solids.push(...plotSolids(p));
 const sites = new Map(getTeleports().map(p => [p.name,p]));
 Object.assign(globalThis,{document:{documentElement:{}}});
-assert.equal(new Set(encounters.map(q=>q.id)).size,12);
-assert.equal(new Set(encounters.map(q=>q.scenes.start.place)).size,12);
+assert.equal(new Set(encounters.map(q=>q.id)).size,13);
+assert.equal(new Set(encounters.map(q=>q.scenes.start.place)).size,13);
 assert.equal(entry(new URLSearchParams('chapter=grove')),'grove');
 for (const language of ['it','en'] as const) {
   selectLanguage(language);
   let ends=0, pages=0;
   for (const q of encounters) {
+    if(q.id==='naples'){
+      const {start,count,petition}=q.scenes;
+      assert.deepEqual([start.place,count.place,petition.place],['Domus Graeca','Horreum','Curtis Ducis']);
+      const endings=petition.replies!.map(({to})=>q.scenes[q.scenes[to].replies![0].to]);
+      assert.equal(new Set(endings.map(e=>read(e.revisit!))).size,3);
+      for(const end of endings)assert(end.place===start.place && !end.replies?.length && read(end.revisit!));
+    }
     const seen=new Set<string>();
     assert.equal(entry(new URLSearchParams({chapter:q.id})),q.id);
     assert(read(q.hook)&&read(q.title));
@@ -28,6 +41,15 @@ for (const language of ['it','en'] as const) {
       assert(site,here);
       const mark=meeting(site,q.id),goal=centre(mark),from=approach(mark);
       const range=Math.hypot(goal.x-from.x,goal.z-from.z);
+      if(q.id==='naples'){
+        assert(inPoly(goal.x,goal.z,WALL700),here);
+        if(key==='start'||key==='count'){
+          for(let step=0;step<=24;step++){
+            const x=goal.x+(from.x-goal.x)*step/24,z=goal.z+(from.z-goal.z)*step/24;
+            assert(!solids.some(b=>inPoly(x,z,b)||distPolyline(x,z,b,true)<.45),here+' blocked approach');
+          }
+        }
+      }
       assert(range>5 && range<16 && Number.isFinite(from.y),here);
       assert(scene.cast.length>0 && scene.cast.length<=(q.id==='horses'?5:q.id==='theatre'?4:3),here);
       for(const l of scene.lines){

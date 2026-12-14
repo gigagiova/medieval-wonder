@@ -4,6 +4,7 @@ import { t } from './copy';
 import { model, type ObjectId } from './objects';
 
 function subject(id:string,key:string,line:number):ObjectId|undefined{
+  if(id==='naples' && ((key==='start' && (line===1 || line===2)) || (key==='count' && line===3)))return 'pendant';
   if(id==='xli'&&key!=='cold')return 'relics';
   if(id==='theatre'&&key==='mill')return 'key';
   if(id==='gold'&&key==='start'&&(line===1||line===2))return 'coin';
@@ -98,6 +99,7 @@ export function showcase(root:HTMLElement){
       const tilt=next==='relics'?(flip?-1.28:.98):next==='chalice'?.38:-.18;
       pivot.rotation.set(tilt,-.22,-.045,'YXZ');
       const names={
+        pendant:t('Bronze pendant','Pendaglio di bronzo'),
         relics:t('Silver reliquary','Reliquiario d’argento'),
         key:t('Mill key','Chiave del frantoio'),coin:t('Gold coin','Moneta d’oro'),chalice:t('Chalice','Calice'),comb:t('Boxwood comb','Pettine di bosso'),
         lead:t('Lead tablet','Lamina di piombo'),plan:t('Plan','Pianta'),dove:t('Wooden dove','Colomba di legno')

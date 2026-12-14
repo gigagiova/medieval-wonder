@@ -1,6 +1,8 @@
 import type { Line } from './tale';
 
 export type Part =
+  | 'envoy'
+  | 'midwife'
   | 'bride'
   | 'physician'
   | 'kinswoman'

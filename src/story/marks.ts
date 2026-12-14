@@ -20,6 +20,14 @@ export function meeting(place: Teleport, key: string): StoryMark {
   switch (name) {
     // The household pins are on narrow lanes. Meet beside the door,
     // with the approach running along the lane rather than across a wall.
+    case 'Domus Graeca':
+    case 'Horreum': {
+      // Leave both doorways free. The open lane runs in opposite
+      // directions at the two houses.
+      const yaw = place.yaw + (name==='Domus Graeca' ? -1 : 1)*Math.PI/2;
+      const dx = Math.sin(yaw), dz = Math.cos(yaw);
+      return mark(place.x+dx, place.z+dz, place.x+2*dx, place.z+2*dz);
+    }
     case 'Synagoga':
     case 'Medicus': {
       const yaw = place.yaw + Math.PI / 2;
@@ -82,6 +90,8 @@ export function centre(at: Teleport) {
 const approaches: Record<string, [metres: number, degrees: number]> = {
   'Porticus Romanae': [8, 0],
   'Curtis Ducis': [9, 0],
+  'Domus Graeca': [6, 0],
+  'Horreum': [6, 0],
   'Synagoga': [10, -60],
   'Medicus': [7, 0],
   'Coemeterium Langobardorum': [8, 0],
