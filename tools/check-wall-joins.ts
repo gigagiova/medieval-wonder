@@ -16,7 +16,8 @@ for(const parity of [0,1]){
     const walk={...w.walk!,flight:undefined,elbow:undefined};
     wallWalk(b,{...w,walk});
     const bottom=Math.min(walk.start.level,walk.end.level)-.5;
-    for(const mat of ['slab','limestone','curtain','rubble','plaster'] as const)for(const g of b.parts.get(mat)??[]){
+    assert(!b.parts.has('slab'),'Street basalt on wall section '+i);
+    for(const mat of ['limestone','curtain','rubble','plaster'] as const)for(const g of b.parts.get(mat)??[]){
       const a=g.attributes.position.array;
       for(let k=0;k<a.length;k+=3){
         const j=k%9===6?k-6:k+3;
@@ -52,6 +53,7 @@ for(const t of towers){
   assert(distPolyline(p.x,p.z,t.gallery!.path)>1.4,t.id);
   const b=new Builder();b.mode='render';
   buildChunk(b,{i:0,j:0,key:0,walls:[],gates:[],towers:[t],holes:[],plots:[],wells:[],lots:[],bridges:[]});
+  assert(!b.parts.has('slab'),'Street basalt in gallery '+t.id);
   const mat=new T.MeshBasicMaterial({side:T.DoubleSide});
   const meshes=[...b.parts.values()].flat().map(g=>new T.Mesh(g,mat));
   function cast(y:number,dir:T.Vector3){

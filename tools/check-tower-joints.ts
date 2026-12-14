@@ -82,7 +82,7 @@ for(const mid of [false,true]){
   for(const [x,y] of [[330,350],[371,420],[429,510]])for(let i=x-12;i<=x+12;i++){
     ray.setFromCamera(new T.Vector2(i/440-1,1-y/275),camera);
     const hit=ray.intersectObjects(meshes)[0];
-    assert(hit?.object.name==='slab' && hit.face && hit.face.normal.y>.95,
+    assert(hit?.object.name==='curtain' && hit.face && hit.face.normal.y>.95,
       'Exposed threshold at '+[i,y,mid,hit?.object.name,hit?.face?.normal.y].join(' '));
   }
   console.log('Continuous Panaro paving, mid',mid);
