@@ -1,0 +1,281 @@
+body:has(#domus[open]) > :not(#world, #domus) {
+  visibility: hidden !important;
+}
+dialog#domus[open] {
+  display: block;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  box-sizing: border-box;
+  position: fixed;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  color: #fff1d7;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  text-shadow:
+    0 2px 7px #080300,
+    0 1px 4px #120907;
+}
+#domus .rim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #130f0dd6, transparent 23%, transparent 69%, #0e0906ed),
+    radial-gradient(ellipse, transparent 52%, #0d07045e);
+  pointer-events: none;
+}
+#domus button {
+  color: inherit;
+  text-shadow: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+}
+#domus button:hover,
+#domus button:focus-visible {
+  color: #fada96;
+}
+#domus header {
+  position: absolute;
+  left: 5%;
+  top: max(22px, env(safe-area-inset-top));
+  text-align: left;
+  pointer-events: none;
+}
+#domus h2,
+#domus h3 {
+  margin: 0.13em 0;
+  font-weight: 400;
+  font-size: clamp(25px, 3vw, 39px);
+  line-height: 1.07;
+}
+#domus header span,
+#domus article small {
+  font:
+    13px Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: #ffda99;
+}
+#domus .leave {
+  position: absolute;
+  right: 4%;
+  top: max(14px, env(safe-area-inset-top));
+  font-style: italic;
+  font-size: 18px;
+}
+#domus .leave:before {
+  content: '↶';
+  margin-right: 0.34em;
+  color: #f7ce8c;
+}
+#domus.looking header {
+  display: none;
+}
+#domus .marks button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#domus .marks button:before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  transform: rotate(45deg);
+  border: 1.4px solid #fff4c6;
+  box-shadow:
+    0 0 0 2px #30140594,
+    0 0 9px #ffc466,
+    inset 0 0 0 2px #683708;
+  background: #ffdb84;
+}
+#domus .marks .seen:before {
+  background: #291505a8;
+  box-shadow: 0 0 7px #150803;
+}
+#domus .marks button:hover:before,
+#domus .marks button:focus-visible:before {
+  background: white;
+}
+#domus footer {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+#domus nav {
+  display: inline-flex;
+  align-items: center;
+  pointer-events: auto;
+  gap: 4px;
+}
+#domus nav .select {
+  font:
+    16px Cinzel,
+    Georgia,
+    serif;
+  min-width: 165px;
+  letter-spacing: 0.06em;
+}
+#domus .prev,
+#domus .next {
+  font: 34px/1 Georgia;
+  color: #f8d293;
+}
+#domus .advice {
+  font:
+    italic clamp(14px, 1.8vw, 17px) 'IM Fell English',
+    Georgia,
+    serif;
+  color: #f6dfbc;
+}
+#domus .step {
+  position: absolute;
+  bottom: max(88px, env(safe-area-inset-bottom));
+  right: max(15px, env(safe-area-inset-right));
+  display: grid;
+  gap: 6px;
+}
+#domus .step button {
+  font: 26px Georgia;
+  background: #1c120c80;
+  border: 1px solid #d1ac7473;
+  border-radius: 50%;
+}
+#domus section,
+#domus article {
+  position: absolute;
+  overscroll-behavior: contain;
+  overflow: auto;
+  touch-action: pan-y;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 590px);
+}
+#domus article {
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 84px);
+  max-height: 36%;
+  padding: 5px 0;
+}
+#domus article p {
+  margin: 0.43em auto 0;
+  max-width: 34em;
+  font-size: clamp(18px, 2vw, 22px);
+  line-height: 1.3;
+}
+#domus article h3 {
+  font-size: clamp(25px, 2.8vw, 33px);
+}
+#domus section {
+  top: max(22px, env(safe-area-inset-top));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+  box-sizing: border-box;
+  width: min(93%, 400px);
+  padding: 0 20px 22px;
+  background: #140f0af7;
+  border: 1px solid #c99e6a7d;
+  box-shadow: 0 0 44px #080302aa;
+}
+#domus section button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: 18px;
+  padding: 0 12px;
+}
+#domus section .shut {
+  position: sticky;
+  top: 0;
+  text-align: right;
+  background: #140f0a;
+  color: #ecc791;
+  font-style: italic;
+}
+#domus section .place {
+  margin-top: 7px;
+  border-bottom: 1px solid #c99e6a69;
+  color: #edc189;
+  font:
+    17px Cinzel,
+    Georgia,
+    serif;
+}
+#domus section .seen:after {
+  content: '✓';
+  float: right;
+  color: #dab67f;
+}
+@media (max-height: 520px) {
+  #domus header {
+    top: 8px;
+  }
+  #domus header span,
+  #domus article small,
+  #domus.looking .advice {
+    display: none;
+  }
+  #domus article {
+    bottom: 50px;
+    width: 86%;
+    max-height: 35%;
+  }
+  #domus article p {
+    font-size: 16px;
+    line-height: 1.12;
+    margin-top: 5px;
+  }
+  #domus article h3 {
+    font-size: 21px;
+  }
+  #domus footer {
+    bottom: 3px;
+  }
+  #domus .leave {
+    top: 4px;
+  }
+}
+
+#domus[open] {
+  outline: none;
+}
+#domus .marks button {
+  z-index: 1;
+}
+#domus .step,
+#domus section {
+  z-index: 2;
+}
+#domus .marks button.seen:hover:before {
+  background: #ffd991;
+}
+@media (max-width: 520px) {
+  #domus .leave {
+    right: 3%;
+    font-size: 16px;
+  }
+  #domus header span {
+    font-size: 10px;
+  }
+  #domus header {
+    top: max(13px, env(safe-area-inset-top));
+  }
+  #domus h2 {
+    font-size: 22px;
+  }
+  #domus .step {
+    bottom: 122px;
+  }
+}

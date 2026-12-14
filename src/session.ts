@@ -1,3 +1,5 @@
+import { atHome } from './home/site';
+import { t } from './story/copy';
 import type { Player } from './player';
 import { isReading } from './codex';
 import { isReadingSecret } from './benevento/secrets';
@@ -12,7 +14,12 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   const map = element('mapov');
   const loading = element('passage');
   const story = element('story');
-  const paused = () => !loading.hidden || !map.hidden || isReading() || isReadingSecret();
+  const door = document.createElement('button');
+  door.id='homebtn';door.hidden=true;
+  const house=document.createElement('dialog');
+  house.id='domus';
+  document.body.append(door,house);
+  const paused = () => house.open || !loading.hidden || !map.hidden || isReading() || isReadingSecret();
   const active = () => title.classList.contains('hidden') && !paused();
   // Preserve the player's choice across the map, books and travel. Escape
   // (including the browser's own unlock gesture) cancels until a scene click.
@@ -94,12 +101,17 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   // A player can press a movement key before the next animation frame.
   window.addEventListener('keydown', suspended, true);
   const observer = new MutationObserver(sync);
-  for (const node of [map, title, loading, story]) observer.observe(node,{attributes:true,attributeFilter:['class','hidden','open']});
+  for (const node of [house,map, title, loading, story]) observer.observe(node,{attributes:true,attributeFilter:['class','hidden','open']});
   sync();
   let action: HTMLButtonElement | null = null;
   function prompts() {
     const buttons = ['readbtn','lorebtn','talkbtn'].map(id=>element(id) as HTMLButtonElement|null);
     if (element('speech')?.classList.contains('open')) buttons.reverse();
+    door.hidden=!story.hidden || !!element('speech')?.classList.contains('open') || !atHome(player.pos.x,player.pos.z);
+    if(!door.hidden){
+      door.textContent=t('Enter my home','Entra in casa');
+      buttons.unshift(door);
+    }
     const trail=element('trail') as HTMLButtonElement;
     if(trail.classList.contains('near')) buttons.unshift(trail);
     action = buttons.find(b=>b && !b.hidden) ?? null;
@@ -107,7 +119,7 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   }
   window.addEventListener('keydown', e => {
     if (e.altKey || e.metaKey || e.ctrlKey || e.repeat || isReading() || isReadingSecret() || !loading.hidden) return;
-    if (!map.hidden) return;
+    if (!map.hidden || house.open) return;
     if (!active()) {
       if (e.code==='Enter' && !(e.target instanceof HTMLButtonElement)) start.click();
       return;
@@ -124,5 +136,5 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
     }
     e.preventDefault();
   });
-  return { suspended, prompts, loading, enter };
+  return { suspended, prompts, loading, enter, door, house };
 }
