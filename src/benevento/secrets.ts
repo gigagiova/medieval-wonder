@@ -1,6 +1,6 @@
 import { openBook } from '../book';
 import { inscription } from '../inscription';
-import { t as tr, local as gloss } from '../story/copy';
+import { t as tr } from '../story/copy';
 import { cellaruloFinds } from './cellarulo-plan';
 import * as THREE from 'three';
 import { PLACED } from './readables';
@@ -38,7 +38,7 @@ function ui() {
   document.head.appendChild(style);
   btn = document.createElement('button');
   btn.id = 'lorebtn'; btn.type = 'button'; btn.hidden = true;
-  btn.innerHTML = '<span>Read</span><small></small>';
+  btn.innerHTML = '<span></span><small lang="it"></small>';
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (target) show(target); });
   document.body.appendChild(btn);
@@ -53,29 +53,24 @@ export function reread(id:string) {
 function show(l: Lore) {
   hide();
   if (!found.has(l.id)) { found.add(l.id); save(); }
-  const title = gloss(l.title);
-  const translation = gloss(l.english);
+  // The facing page belongs to the book, regardless of the menu language.
+  const { title, italian } = l;
   let trail = '';
   if (VIPER_TRAIL.includes(l.id)) {
     const n = VIPER_TRAIL.filter(id=>found.has(id)).length;
-    trail = tr('The golden viper','La vipera d’oro') + ' · ' +
-      (n===5 ? tr('All five accounts found.','Hai trovato tutte e cinque le testimonianze.') : n+tr(' of 5 found',' su 5'));
+    trail = 'La vipera d’oro · ' + (n===5 ? 'Hai trovato tutte e cinque le testimonianze.' : n+' su 5');
   }
   if (cellaruloFinds.some(([id])=>l.id===id)) {
     const n = cellaruloFinds.filter(([id])=>found.has(id)).length;
-    if (n===4) trail = tr(
-      '“Beneventum, given a more fortunate name, was once called Maleventum.”\nPliny, Natural History III.105\n',
-      '«Beneventum, che ebbe un nome più fausto, si chiamava un tempo Maleventum.»\nPlinio, Storia naturale III.105\n'
-    );
-    trail += tr('Between the rivers','Tra i fiumi') + ' · ' +
-      (n===4 ? tr('All four objects found.','Hai trovato tutti e quattro i reperti.') : n+tr(' of 4 found',' su 4'));
+    if (n===4) trail = '«Beneventum, che ebbe un nome più fausto, si chiamava un tempo Maleventum.»\nPlinio, Storia naturale III.105\n';
+    trail += 'Tra i fiumi · ' + (n===4 ? 'Hai trovato tutti e quattro i reperti.' : n+' su 4');
   }
   dismiss = openBook({
     title, first: 0, count: 2, close: hide,
     original: { text:l.latin, lang:l.language ?? (l.greek ? 'el' : 'la') },
-    description: [translation,trail].join(' '),
+    description: [italian,trail].filter(Boolean).join(' '),
     coin: l.id==='malies', scroll: l.kind==='scroll',
-    paint: (index,ctx,face) => inscription(ctx,l,index,title,translation,trail,face),
+    paint: (index,ctx,face) => inscription(ctx,l,index,title,italian,trail,face),
   });
 }
 
@@ -106,7 +101,7 @@ export function updateSecrets(camera: THREE.Camera) {
   btn!.hidden = !target;
   if (target) {
     btn!.querySelector('span')!.textContent=target.kind==='relic'?tr('Examine','Esamina'):tr('Read','Leggi');
-    btn!.querySelector('small')!.textContent = (found.has(target.id) ? '✓ ' : '') + gloss(target.title);
-    btn!.setAttribute('aria-label', (target.kind==='relic'?tr('Examine ','Esamina '):tr('Read ','Leggi ')) + gloss(target.title));
+    btn!.querySelector('small')!.textContent = (found.has(target.id) ? '✓ ' : '') + target.title;
+    btn!.setAttribute('aria-label', (target.kind==='relic'?tr('Examine ','Esamina '):tr('Read ','Leggi ')) + target.title);
   }
 }

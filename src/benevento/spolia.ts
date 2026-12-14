@@ -13,7 +13,6 @@ import { SITES, GATES, siteToWorld, type SiteDef } from './sites';
 import { wallPlan } from './fabric';
 import type { Layout } from './layout';
 import { markReadableWorld } from './readables';
-import { LORE } from './lore';
 import { ponsAt } from './pontefratto';
 import META from './spolia.models.json';
 import repairs from './spolia-backs.json';
@@ -171,28 +170,6 @@ function spotNear(occ: Occupancy, s: SiteDef, r0: number, r1: number, clear: num
   }
   return null;
 }
-
-// ---------------------------------------------------------------- the readables
-Object.assign(LORE, {
-  spoliaTitulus: {
-    id: 'spoliaTitulus', title: 'A gravestone in the wall', kind: 'inscription', status: 'style', range: 5,
-    latin: 'D · M\n[...]AE · CONIVGI\nB · M · F',
-    english: '"To the spirits of the dead. [...] to his wife, well deserving, made this." A Roman tombstone from the cemeteries along the roads, set into the town wall upside down among river stones. Many of Benevento\'s walls are built like this.',
-    source: 'Formula of Roman epitaphs (Dis Manibus, bene merenti fecit); this text is illustrative. Spolia in the walls: Bertelli Buquicchio (1992), Rotili (1986).',
-  },
-  spoliaImperator: {
-    id: 'spoliaImperator', title: 'The iron man', kind: 'note', status: 'style', range: 4,
-    latin: 'ferreus homo',
-    english: 'A headless emperor in a breastplate still stands on his base at the edge of the market. Nobody remembers who he was. The children call him the iron man and say that at night he walks to the river to look for his head.',
-    source: 'Invented. Cuirassed statues of emperors stood in every Roman forum; their heads were often taken away or reused first.',
-  },
-  spoliaSphinx: {
-    id: 'spoliaSphinx', title: 'The stone lion with a face', kind: 'note', status: 'style', range: 5,
-    latin: 'leo cum facie hominis',
-    english: 'A lion with a man\'s face, of dark Egyptian stone, laid in the wall like any other block. Domitian brought such beasts from Egypt for the temple of Isis; now they are building stone. In later centuries sphinxes and an Apis bull from the Iseum will be dug out of Benevento\'s walls.',
-    source: 'Egyptian sculpture of the Iseum found reused in Benevento (Museo del Sannio): Treccani EAA "Benevento"; H. W. Müller, Il culto di Iside nell\'antica Benevento (1971).',
-  },
-});
 
 // ---------------------------------------------------------------- the plan
 const WALL_KINDS: SpoliaId[] = ['relief_couple', 'relief_funerary', 'tondo', 'lion', 'sarcophagus_seasons', 'altar_grave', 'head_priestess', 'bust_man', 'bust_aurelius', 'torso_dionysus', 'torso_woman', 'capital'];
