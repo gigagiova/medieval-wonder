@@ -186,14 +186,14 @@ export const clergy: Tales = {
     {
       ask: 'The cobbler’s daughter brings oil?',
       needs: 'clergy-oil',
-      la: 'Pro patre suo, qui mortuus est. Vitalis presbyter ad Caballum nomen eius in missa recitat.',
+      la: 'Ita, pro patre suo, qui mortuus est. Roga Vitalem ad Sanctum Petrum ad Caballum. Nomen sutoris in missa recitat.',
       en: 'Yes, in memory of her father. Ask Vitalis at Saint Peter’s at the Horse. He reads the cobbler’s name at Mass.',
       gives: 'clergy-memory',
     },
   ],
 
   'modestoPorter.0': [
-    { ask: 'Who comes here to learn?', la: 'Filia figuli. Ante lucem venit. Hodie tabulam suam apud Maurum reliquit.',
+    { ask: 'Who comes here to learn?', la: 'Filia figuli ante lucem venit. Hodie tabulam ceratam apud fratrem Maurum reliquit. Quaere eum ad mensas scribentium.',
       en: 'The potter’s daughter comes before dawn. She left her wax tablet with Brother Maurus today. Look for him at the writing desks.', gives: 'wax-tablet' },
     { ask: 'May I come in with muddy shoes?', la: 'Vide vestigia mea. Ego quoque modo ex horto veni.',
       en: 'Look at my footprints. I’ve just come in from the garden myself.' },
@@ -208,7 +208,7 @@ export const clergy: Tales = {
     { ask: 'Why sit here in winter?', la: 'Hic sol hieme usque ad mensam venit. Ecce ubi cera mollis est.',
       en: 'The winter sun reaches all the way to the desk here. Feel where the wax is soft.' },
     { ask: 'Audo mentioned the little girl’s tablet.', needs: 'wax-tablet', gives: 'wax-verse',
-      la: 'Ecce. Scripsit «Cantate» et sub litteris puncta posuit. Petrus in ecclesia scit cur.',
+      la: 'Ecce. Scripsit «Cantate» et sub litteris puncta posuit. Roga fratrem Petrum in ecclesia cur hoc fecerit.',
       en: 'Here. She wrote “Sing” and made dots under the letters. Ask Brother Petrus in the church why.' },
   ],
   'modestoCantor.0': [
@@ -217,7 +217,7 @@ export const clergy: Tales = {
     { ask: 'May I sit and listen?', la: 'Sede. Ubi spiritum traho, tu pro me cane.',
       en: 'Sit down. When I draw breath, sing for me.', bless: true },
     { ask: 'Why the dots under “Sing”?', needs: 'wax-verse', gives: 'wax-song',
-      la: 'Patri suo puella cantum docet. Digito puncta tangit et ille cum ea canit. Dic hoc Audoni.',
+      la: 'Patri suo puella cantum docet. Digito puncta tangit et ille cum ea canit. Dic hoc Audoni ad ostium.',
       en: 'She’s teaching her father the tune. She taps the dots with one finger and he sings along. Tell Audo at the door.' },
   ],
   'modestoGarden.0': [
@@ -236,7 +236,7 @@ export const clergy: Tales = {
   ],
 
   'petrusGuest.0': [
-    { ask:'Who founded the convent?',la:'Theuderada, uxor Romualdi ducis. Rodelinda eam vidit. Quaere ab ea quid in manibus teneret.',
+    { ask:'Who founded the convent?',la:'Theuderada ducissa. Rodelinda abbatissa eam vidit. Ad finem porticus eam quaere. Roga quid ducissa in manibus teneret.',
       en:'Duchess Theuderada. Abbess Rodelinda saw her. Find her at the far end of the cloister and ask what the duchess carried.',gives:'red-cloth' },
     { ask:'Is there a place for travellers?',la:'Ad mensam nostram saepe duo loca vacua sunt. Hodie unum.',
       en:'We usually keep two places free at table. Today there’s one.' },
@@ -245,13 +245,13 @@ export const clergy: Tales = {
     { ask:'Why settle outside the walls?',la:'Hic sorores cantantes audio. In urbe rotas tantum audiebam.',
       en:'Here I can hear the sisters singing. In town all I could hear were wheels.' },
     { ask:'Who watches the church?',la:'Iusta. Etiam nocte pedes eius super lapides audio.',en:'Iusta. Even at night I hear her footsteps on the stone floor.' },
-    { ask:'What did Theuderada bring?',la:'Linum rubrum puellae aegrae attulit. Lea nunc eundem colorem quaerit.',
+    { ask:'What did Theuderada bring?',la:'Linum rubrum puellae aegrae attulit. Lea nunc eundem colorem quaerit. Roga eam ad puteum quomodo procedat.',
       en:'Red linen for a sick girl. Lea’s been trying to match that red. Ask her at the well how it’s going.',needs:'red-cloth',gives:'red-linen' },
   ],
   'petrusWell.0': [
     { ask:'How do you get the red?',la:'Radicem rubiae tero. Vide ungues meos.',en:'I pound madder root. Look at my fingernails.' },
     { ask:'May I draw water?',la:'Funem ambabus manibus tene. Urceus plenus gravis est.',en:'Hold the rope with both hands. The full jar is heavy.' },
-    { ask:'Did you match the red of the old linen?',la:'Vix. Puella illa nunc abbatissa nostra est. Cras ei pannum dabo.',
+    { ask:'Did you match the red of the old linen?',la:'Paene. Scis quae fuerit illa puella aegra? Rodelinda, abbatissa nostra. Cras ei pannum dabo.',
       en:'Almost. Do you know who that sick little girl was? Rodelinda, our abbess. Tomorrow I’ll give her the cloth.',needs:'red-linen' },
   ],
   'petrusVigil.0': [
@@ -262,7 +262,7 @@ export const clergy: Tales = {
   'nux.0': [
     {
       ask:'Who lights the lamp by the walnut stump?',
-      la:'Ego. Mater mea oleum huc ferebat, et mater eius ante eam. Faustinus dicit unam lucernam deesse. Quaere cui.',
+      la:'Ego. Mater mea oleum huc ferebat, et mater eius ante eam. Faustinus dicit unam lucernam in oratorio deesse. Quaere cui.',
       en:'I do. Mother brought oil here, and her mother before her. Faustinus says there’s a lamp missing in the chapel. Go ask him who it’s for.',
       gives:'votum-oil',
       next:[{ask:'Why leave the oil outside?',
@@ -280,7 +280,7 @@ export const clergy: Tales = {
     {
       ask:'Faustinus needs your sister’s name.',
       needs:'votum-name',
-      la:'Bona. Dic ei: Bona, filia Agnetis. Ego hic cantabo. Si de intus responderit, audiam.',
+      la:'Bona. Dic ei, Bona, filia Agnetis. Ego hic nomen eius cantabo. Roga eum ut de oratorio respondeat. Audiam.',
       en:'Bona. Tell him, “Bona, daughter of Agnes.” I’ll sing her name out here. Ask him to answer from the chapel. I’ll hear him.',
       gives:'votum-bona',
     },
@@ -302,7 +302,7 @@ export const clergy: Tales = {
     {
       ask:'Ermena says a lamp is missing. Who is it for?',
       needs:'votum-oil', gives:'votum-name',
-      la:'Soror eius in flumine Sabato periit. Lucernam illi paravi. Ermena nomen dicere noluit. Visne tu rogare?',
+      la:'Soror Ermenae in flumine Sabato periit. Lucernam illi servavi. Rogabis Ermenam ad truncum nomen sororis, ut pro ea orem?',
       en:'Ermena’s sister drowned in the Sabato. I kept a lamp for her. Will you ask Ermena by the stump for her sister’s name so I can pray for her?',
     },
     {

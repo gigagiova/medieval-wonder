@@ -5,7 +5,7 @@ import { encounters, read, returnLine, type Encounter } from './encounters';
 import { approach, meeting } from './marks';
 import { Vector3 } from 'three';
 import { byDoor, inTheatre } from '../benevento/theatre-homes';
-import { audience, prepareAudience, score, silenceScene } from './sound';
+import { audience, prepareAudience, score, silenceScene, speakCaption } from './sound';
 import type { Stage } from './stage';
 
 import { Household, type Progress } from './household';
@@ -100,6 +100,9 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
   function show(q:Encounter){
     const house=location(q), stage=house.stage;
     active=q;
+    silenceScene();
+    sound();
+    lost=0;
     const done=status(q)==='done';
     if(aside||done){
       const greeting=done?returnLine(q.id,house.scene,resident):read(house.neighbours.find(g=>g.index===resident)!.words);
@@ -116,6 +119,8 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       },true);
       trail.hidden=true;root.hidden=false;
       document.body.classList.add('in-story');
+      words.scrollTop=0;
+      void speakCaption(root,house.episode.cast[resident].name[0],stage.speaker);
       return;
     }
     const p=saves[q.id]??={scene:'start',line:0};
@@ -123,9 +128,6 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     save();
     house.direct();
     const s=scene(q), l=s.lines[p.line], a=l.actor===undefined?undefined:s.cast[l.actor];
-    silenceScene();
-    sound();
-    lost=0;
     if(q.id==='theatre'&&!l.sound)prepareAudience();
     stage.engaged=true;
     stage.listen();
@@ -143,6 +145,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       const [x,z]=inTheatre(...byDoor(34,-1.5));
       listening=audience(new Vector3(x,0,z));
     }else{
+      if(a)void speakCaption(root,a.name[0],stage.speaker,l.latin);
       if(l.sound)score('visit',p.line,stage.speaker,l.sound);
       choices(q);
     }
@@ -178,11 +181,6 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     if(state==='loading')return;
     if(state==='ended'||state==='unavailable'){
       listening=undefined;
-      if(state==='ended' && progress(q).line+1<scene(q).lines.length){
-        progress(q).line++;
-        show(q);
-        return;
-      }
       caption.textContent=state==='ended'?t('Silence.','Silenzio.'):
         t('A cough. A crowd settles into the empty tiers. Then silence.',
           'Un colpo di tosse. Una folla prende posto sulle gradinate vuote. Poi silenzio.');

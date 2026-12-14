@@ -38,6 +38,13 @@ URL flags:
 
 The `*-test.html` pages at the root are isolated test scenes (npc, props, palace, forest and others). Open them with `npx vite`.
 
+## Caption and speech rules
+
+- Each spoken caption owns exactly one recording of its current speaker, with the same meaning in Italian and English. Check every branch, reply, greeting and return visit. Keep actor directions and pronunciation guides out of the subtitles.
+- Render the actor and full caption before calling `speakCaption`. Only a player action may advance to another spoken line. Never queue the next turn, auto-advance on a timer or audio end, or play a random fallback. Choices, narration and silent actions stay unvoiced.
+- Replacing or hiding a caption, leaving, opening the map or suspending play must immediately cancel both pending and active speech. Ignore late downloads and decodes. Leave subtitles usable on failure. Keep effects and music separate.
+- Follow `docs/benevento/VOICES.md` for Mezza voce recordings. Review the actual take against the caption. Run `npm run check:voices` after every dialogue change. Update the audio, bindings and source together. Never put provider keys in the game, logs or repository.
+
 ## Hard rules from the owner
 
 - **Follow the urban plan exactly.** It is `docs/benevento/urban-plan-reference.webp`, registered in `src/benevento/geo.json` and `layout.ts`:

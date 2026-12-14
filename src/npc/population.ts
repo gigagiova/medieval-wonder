@@ -416,6 +416,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: { 
   const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
   const p = makePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face });
   p.group.userData.station = o.stationKey;
+  p.group.userData.lineRole = story ? o.stationKey : id;
   castSpeaker(p, id, o.stationKey);
   return { person: p, speed: g.speed ?? (role === 'soldier' ? 1.3 : 1.15) };
 }

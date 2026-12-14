@@ -8,6 +8,7 @@ import { households } from './households';
 
 export const tales: Tales = { ...court, ...clergy, ...forum, ...crafts, ...households };
 const speakers = new WeakMap<object, Question[]>();
+export const replyRole = new WeakMap<object, string>();
 const key = 'beneventum-conversations-v1';
 const heard = new Set<string>();
 try {
@@ -17,6 +18,7 @@ try {
 
 export function castSpeaker(person: object, group: GroupId, station?: string) {
   const specific = station && tales[station as keyof Tales];
+  replyRole.set(person, specific && station ? station : group);
   speakers.set(person, specific || tales[group] || []);
 }
 

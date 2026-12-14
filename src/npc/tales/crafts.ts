@@ -118,7 +118,7 @@ export const crafts: Tales = {
     },
     {
       ask: 'Which path leads to the walnut?',
-      la: 'Secundum ripam Sabati contra aquam ascende. Si corrigias videris, iam satis prope es.',
+      la: 'Secundum ripam Sabati a parte civitatis contra aquam ascende. Si corrigias videris, iam satis prope es.',
       en: 'Follow the Sabato upstream on the town bank. If you see strips of leather, you’re quite close enough.',
     },
   ],
@@ -153,7 +153,7 @@ export const crafts: Tales = {
     },
     {
       ask: 'What did your mother teach you first?',
-      la: 'Duos ictus celeres, unum lentum. Ad eos cantabat. Verba oblitus sum. Paulam in textrino roga.',
+      la: 'Duos ictus celeres, unum lentum. Ad eos mater cantabat. Verba oblitus sum. Paulam roga. Cum Lucia texit.',
       en: 'Two quick taps, one slow. Mother sang to that beat. I’ve forgotten the words. Ask Paula. She weaves with Lucia.',
       gives: 'forge-beat',
     },
@@ -172,7 +172,7 @@ export const crafts: Tales = {
     {
       needs: 'forge-beat',
       ask: 'Two quick taps, one slow. Know the song?',
-      la: '“Surge, ferrum, sol iam surgit!” Mater Radoaldi cantabat. Cetera Lucia novit.',
+      la: '“Surge, ferrum, sol iam surgit!” Mater Radoaldi cantabat. Ultimum versum a sorore mea Lucia pete.',
       en: '“Wake, iron, the sun is rising!” Radoald’s mother sang it. Ask my sister Lucia for the last line.',
       gives: 'forge-verse',
     },
@@ -196,7 +196,7 @@ export const crafts: Tales = {
     {
       needs: 'forge-verse',
       ask: 'What follows “Wake, iron”?',
-      la: '“Da panem puero.” Haec Radoaldo ad Portam Auream refer. Quaere quis fuerit puer.',
+      la: '“Da panem puero.” Haec Radoaldo fabro ad Portam Auream canta. Quaere quis fuerit puer.',
       en: '“Give the boy his bread.” Sing that to Radoald, the smith by the Golden Gate. Ask him who the boy was.',
       gives: 'forge-bread',
     },

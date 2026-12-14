@@ -2,7 +2,7 @@
 // branching state in both languages, with the shrine outside the quest graph.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { voiceHash } from '../src/story/sound';
+import { voiceKey } from '../src/story/voice-key';
 import bank from '../src/story/voice-index.json';
 import { getTeleports, setLayoutForTools } from '../src/world';
 import { layoutTown } from '../src/benevento/layout';
@@ -82,7 +82,7 @@ for (const language of ['en', 'it'] as const) {
       for (const [i, l] of stop.lines.entries()) {
         assert(l.text.length > 0);
         if (l.who && !voiced.has(l.text)) {
-          const file = clips[voiceHash(l.text)];
+          const file = clips[voiceKey(l.who,l.text)];
           assert(file && existsSync('public/speech/' + file + '.mp3'), key + ' / ' + l.text);
           voiced.add(l.text);
         }

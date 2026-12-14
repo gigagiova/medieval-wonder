@@ -44,7 +44,7 @@ The [neck and jaw study](docs/benevento/neck/README.md) compares the current res
 
 At court you can take Gisulf’s seal or leave it behind. The vigil ends while the watch is questioned. You can reach the church in time to hear a witness or start in the Forum. Some decisions let you intervene at the theatre. Walking away pauses a conversation, and the travel control takes you to the next encounter.
 
-Choose English or Italian on the title screen. Both use the same [Latin voice performances](docs/benevento/VOICES.md). Voices load a line at a time. Test individual encounters with `?chapter=bishop&lang=en`, `?chapter=crown&lang=it`, `?chapter=theatre` or `?chapter=truce`. Theatre testing supplies a sealed warrant and a signed copy. The truce shortcut assumes the witness has come forward.
+Choose English or Italian on the title screen. Both use the same [Latin voice performances](docs/benevento/VOICES.md). Voices load a line at a time. Players advance each caption themselves. Test individual encounters with `?chapter=sara&lang=en`, `?chapter=gold&lang=it`, `?chapter=theatre` or `?chapter=horses`. Run `npm run check:voices` to check bilingual audio coverage and interruptions.
 
 ## Checks
 

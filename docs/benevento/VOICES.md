@@ -1,24 +1,37 @@
 # Latin speech in Beneventum
 
-A player hears the same voice and words with either subtitle language. The dialogue in `tools/voice-latin.json` is an original Latin adaptation of the English story, including alternative lines and conversations after the ending. The streets use the existing `la` field, including question replies, the few Greek greetings and a Hebrew greeting. Stage directions, player choices and narrative captions remain unvoiced.
+Every spoken turn has one dry, mono recording shared by both subtitle languages. ElevenLabs generated these performances offline. The game fetches a single static file when its caption is shown. It sends no data to a speech provider.
 
 ## Historical choices
 
 The characters speak an imagined, fairly intelligible Latin of southern Italy around 700. The chancery, clerics and ordinary residents share a comprehensible register. The dialogue uses constructions such as *dicit quod*, *de* and *ad* with nouns, and the vocabulary of *brevis*, *curtis* and *domnus*. Inflections, especially final consonants, are deliberately clearer than some speakers' everyday speech would have been. A scribe's written Latin is only indirect evidence for what people said. See the sources for the town dialogue in [People](PEOPLE.md).
 
-The performance merges *ae* and *oe* toward *e*, drops *h*, palatalizes *c* and *g* before front vowels and affricates many instances of *ti* before another vowel. Word stress is estimated from syllable weight, endings and an exception list. For background on Latin variation, stress and sound change see József Herman, *Vulgar Latin*, translated by Roger Wright (2000), and Martin Maiden, *A Linguistic History of Italian* (1995). The dates, geographic spread and social distribution of these developments are uncertain. The five neural voices retain traces of their modern training languages. Their accents are casting choices and make no claim about the sound of Lombard or a speaker's ancestry.
+The Mezza voce direction uses ElevenLabs dialogue v4 in Italian at stability 0.36. The aim is a quiet conversation with an audible melodic contour, connected words and gently reduced unstressed endings. The original bridge audition is split into three separate turns. Its phonetic Latin and the son's looser Romance phrasing are performance choices. Other lines use a respelling guide. Neither the pronunciation nor the modern synthetic voices are historical evidence. For background see József Herman, *Vulgar Latin*, translated by Roger Wright (2000), and Martin Maiden, *A Linguistic History of Italian* (1995).
 
-## Audio pipeline
+## One take per caption
 
-`tools/voice-lines.ts` enumerates the two subtitle languages and conditional variants. The English and Italian strings both index one performance. A changed story line needs an adaptation in `tools/voice-latin.json`. `tools/voice-bake.py` supplies phoneme sequences directly to Piper, with adjustments per voice, then processes the waveform with FFmpeg. See [voice credits](../../public/licenses/voices.txt) for the model cards and dataset licenses.
+- `tools/voice-lines.ts` visits the campaign graph, end states, street questions including nested replies, encounters, neighbours and return visits in both languages. Street lines and encounters carry their own Latin. The other adaptations live in `tools/voice-latin.json` and `tools/greeting-latin.json`.
+- A fingerprint of the speaker, Latin, localized captions and playback keys identifies a reviewed turn. `tools/voice-recordings.json` maps it to the first 16 hex digits of the MP3's SHA-256. `src/story/voice-index.json` holds the small browser lookup. Any missing translation, changed fingerprint, key collision, missing file, changed bytes or unused recording fails `npm run check:voices`.
+- The production takes were made in batches. Check alignment, input order, speaker IDs and quiet boundaries before separating a dialogue. Use solo retakes where boundaries are uncertain. Keep only the individual takes in `public/speech/`. The browser positions the audio at the actor, drives jaw movement from the signal and caches at most six decoded clips.
+- Only the visible caption may play. The player can interrupt a take or wait as long as they like. A missing recording means silence. The theatre crowd has timed sound descriptions and a manual continuation, separate from the actor's dialogue.
 
-For a local bake, use the project's installed npm dependencies, Python with `piper-tts==1.9.1`, ONNX Runtime, NumPy, and FFmpeg on PATH. Put the five pairs of files in a local directory outside the game. For each letter and path in the script's `VOICES` table download both `.onnx` and `.onnx.json` from `https://huggingface.co/rhasspy/piper-voices/resolve/main/<path>` plus that suffix. Save them as the letter plus the same suffix, e.g. `m.onnx` and `m.onnx.json`. From the repository root run
+## Updating a performance
+
+Run `node --import tsx tools/voice-lines.ts` for the full inventory. Add any new role to `tools/voice-cast.json`. Use Python 3.10+, NumPy, SciPy and FFmpeg. The following command only lists outstanding takes.
 
 ```sh
-python tools/voice-bake.py /path/to/local/voices
-node_modules/.bin/tsx tools/check-story.ts
+python tools/voice-bake.py
 ```
 
-The bake reuses existing files for unchanged text, casting and tempo. Use `--refresh` if pronunciation, processing or model versions change. Inference includes noise, so regenerated bytes may differ. The generated files are `public/speech/*.mp3` and `src/story/voice-index.json`. Keep them together when deploying.
+For authorized paid synthesis set `ELEVENLABS_API_KEY` privately in the shell. Use a review folder outside the repository. The offline tool generates each missing turn separately, preserving the provider alignment in that folder. Check the beginning and end of each recording, voice, delivery and meaning against both captions. The hash checks cannot assess the actor's pronunciation or translation quality.
 
-The browser requests a single mono clip when a character begins a line and retains at most six decoded clips. It uses the actor's in-world position for stereo, distance and filtering. The jaw follows the voice amplitude, including pauses. Individual phonemes do not have hand-authored lip poses. Skipping a line aborts a pending fetch or fades the current voice. If a clip fails, the subtitles and ordinary silent animation continue. A development line without a recording uses a short fallback fragment.
+```sh
+python tools/voice-bake.py --record /path/to/review
+# After listening and approving the new takes
+python tools/voice-bake.py --approve /path/to/review
+# Retire only files the indexer flags as unused, then regenerate
+node --import tsx tools/voice-lines.ts --index
+npm run check:voices
+```
+
+Commit the reviewed MP3s and both indexes together. Never ship the key, raw sessions, directions or a full dialogue mix as a playable turn.

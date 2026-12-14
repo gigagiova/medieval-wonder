@@ -1,7 +1,7 @@
 import { recollection } from './story/aftermath';
 import { t, local } from './story/copy';
-import { murmur, hush, voiceMouth } from './story/sound';
-import { questions } from './npc/tales';
+import { speakCaption, hush, voiceMouth } from './story/sound';
+import { questions, replyRole } from './npc/tales';
 import { dialogueChoices } from './npc/tales/choices';
 import type { Question } from './npc/tales/types';
 import { Navigation, advance, depart, stride, walkerClearance, type Journey, type WalkMap } from './npc/navigation';
@@ -1809,7 +1809,7 @@ class Town {
     if (a.partner) { a.partner.mode = 'walk'; a.partner.partner = null; a.partner = null; }
     const p = a.p;
     const memory = recollection(p.name,p);
-    const line = memory ? {en: memory, la: memory} : p.lines[p.line++ % p.lines.length];
+    const line = memory ? {en: memory, la: ''} : p.lines[p.line++ % p.lines.length];
     this.speak(a, line);
   }
 
@@ -1820,8 +1820,9 @@ class Town {
     a.talkCycle = 0;
     this.blessing = !!line.bless;
     p.startGesture(this.blessing ? 'bless' : 'talk');
-    murmur(p.name, line.la, p.outfit.sex==='woman', p.pos);
-    this.ui.say(`${p.name} · ${p.title}`, line, questions(p, reply), q => this.speak(a, q, q));
+    const speaker = !line.la ? p.name : reply ? replyRole.get(p) : p.group.userData.lineRole;
+    const panel = this.ui.say(`${p.name} · ${p.title}`, line, questions(p, reply), q => this.speak(a, q, q));
+    void speakCaption(panel, speaker ?? p.role, p.pos, line.la);
   }
 
   private endTalk() {
@@ -1888,6 +1889,7 @@ function makeUI() {
         panel.classList.add('open');
       }
       words.scrollTop = 0;
+      return panel;
     },
     close() {
       hush();
@@ -1898,7 +1900,7 @@ function makeUI() {
       btn.hidden = true;
       panel.before(btn);
     },
-    dispose() { choices.dispose(); btn.remove(); panel.remove(); },
+    dispose() { if (!panel.hidden) hush(); choices.dispose(); btn.remove(); panel.remove(); },
   };
   const go = (e: Event) => { e.stopPropagation(); ui.onActivate(); };
   btn.addEventListener('click', go);

@@ -33,7 +33,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
   ],
   gastaldius: [
     { la: 'Gastaldius sum curtis ducalis. Omnis modius qui in horreum intrat, ego numero.', en: 'I’m the duke’s steward. Every measure of grain that goes into his granary, I count.' },
-    { la: 'Aldii de Cerreto tertiam partem vini non dederunt. Cras sculdahis eos videbit.', en: 'The men who work the duke’s land at Cerreto owe him a third of their wine. We’ve seen none of it. The judge will visit them tomorrow.' },
+    { la: 'Aldii de Cerreto tertiam partem vini duci debent. Nihil accepimus. Cras sculdahis eos videbit.', en: 'The men who work the duke’s land at Cerreto owe him a third of their wine. We’ve seen none of it. The judge will visit them tomorrow.' },
     { la: 'Tremissis aureus, tertia pars solidi. In moneta ducis nomen imperatoris scribitur — sic semper fuit.', en: 'Three of these little gold coins make one solidus. See whose name the duke still stamps on them? The emperor’s.' },
     { la: 'Virgam istam a duce accepi. Qui eam contemnit, ducem contemnit.', en: 'This rod I had from the duke. Whoever scorns it scorns the duke.' },
     { la: 'Nebula ascendit de Sabato et Calore et sedet super civitatem. Mane nemo videt portam suam.', en: 'The fog rises from the Sabato and the Calore and sits on the town. In the morning no one can see his own door.' },
@@ -206,7 +206,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Benedicat te omnipotens Deus, Pater, et Filius, et Spiritus Sanctus.', en: 'May almighty God bless you: Father, Son and Holy Spirit.', bless: true },
     { la: 'Casinum desertum est ex quo Langobardi illud destruxerunt. Corpus sancti Benedicti sub ruinis iacet, aiunt.', en: 'Monte Cassino has lain empty since the Lombards destroyed it. St Benedict’s body lies under the ruins, they say.' },
     { la: 'Extra muros porticus antiquae adhuc stant. Caute ambula: lapides cadunt.', en: 'Outside the walls, ancient galleries still stand. Walk carefully: stones fall.' },
-    { la: 'Otiositas inimica est animae.', en: 'As Saint Benedict told his monks, idleness is the enemy of the soul.' },
+    { la: 'Ut sanctus Benedictus monachis dixit, otiositas inimica est animae.', en: 'As Saint Benedict told his monks, idleness is the enemy of the soul.' },
   ],
   sanctimonialis: [
     { la: 'Ancilla Dei sum in monasterio Sancti Petri. Domna Theuderada nos hic posuit.', en: 'I’m a nun at Saint Peter’s. Lady Theuderada founded our house.' },

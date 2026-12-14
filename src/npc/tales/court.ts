@@ -10,12 +10,12 @@ export const court: Tales = {
     {ask:'Who owns the room over the lane?',
      la:'Frater meus. Dux illi super viam aedificare concessit. Nunc et viam sibi vindicat.',
      en:'My brother. The duke let him build over the lane. Now he thinks the lane is his as well.',
-     next:[{ask:'What did your brother do?',la:'Heri funem nostrum incidit. Vera textrix vidit. Apud duas telas ad occidentem quaere eam.',
+     next:[{ask:'What did your brother do?',la:'Heri funem nostrum incidit. Vera textrix vidit. Ad occidentem duo textrina sunt. In australi eam quaere.',
        en:'Yesterday he cut our washing line. Vera saw it. Go west to the two weaving rooms. She’s in the southern one.',gives:'trescene-line'}]},
     {ask:'Why is the stone by the well so smooth?',la:'Hic mater mea urnam ponebat. Hic et ego. Manum tuam impone.',
      en:'My mother used to set her jug down here. I set mine in the same spot. Feel it.'},
     {ask:'Vera says the mule was choking.',needs:'trescene-mule',
-     la:'O me stultam. Dic ei ut funem altius tendat. Immo ego ipsa veniam.',
+     la:'Misera. Dic Verae ut funem altius tendat. Da mihi urceum. Ego ipsa veniam.',
      en:'Poor thing. Tell Vera to hang the line higher. Here, give me my jug. I’ll go myself.'},
   ],
   'tresceneLoom.0': [
@@ -26,13 +26,13 @@ export const court: Tales = {
     {ask:'Why did Gisa’s brother cut the washing line?',needs:'trescene-line',
      la:'Funis collo mulae haerebat. Ferrum petivi, sed ille iam funem inciderat.',
      en:'It was caught round a mule’s neck. I went for a knife. He’d already cut her free by the time I got back.',
-     next:[{ask:'Who put the line across the lane?',la:'Ego. Pannum siccabam. Vix spirabat mula. Dic hoc Gisae, quaeso.',
+     next:[{ask:'Who put the line across the lane?',la:'Ego. Sub arcu pannum siccabam. Vix spirabat mula. Dic hoc Gisae ad puteum, quaeso.',
        en:'I did. I was drying cloth under the arch. The mule could barely breathe. Please tell Gisa at the well.',gives:'trescene-mule'}]},
   ],
   'aquaePorter.0': [
     { ask:'What did this place hold?',la:'Aquam. Romani eam per arcus ducebant, deinde per fistulas dividebant.',
       en:'Water. The Romans brought it over the arches and divided it among pipes.' },
-    { ask:'Who keeps watch above?',la:'Sigo. Quaere ab eo cur lapidem in sinu teneat.',
+    { ask:'Who keeps watch above?',la:'Sigo, in tecto. Quaere ab eo cur lapidem in sinu teneat.',
       en:'Sigo, up on the roof. Ask him why he keeps a stone in his tunic.',gives:'wall-stone' },
   ],
   'aquaeWatch.0': [
@@ -43,7 +43,7 @@ export const court: Tales = {
       en:'It’s a piece of broken pottery. My son drew a ship on it. See the sail?' },
   ],
   'orchardKeeper.0': [
-    { ask:'Where do the steps under the apple trees go?',la:'Duae testudines. In sinistra pariete signum serpentis quaere.',
+    { ask:'Where do the steps under the apple trees go?',la:'Duae camerae sub terra. In sinistram intra. In pariete signum serpentis quaere.',
       en:'Two rooms underground. Take the one on the left. Look for a snake on the wall.' },
     { ask:'Where are the old waterworks?',la:'Iuxta portam Summam. Ibi milites nunc excubant.',
       en:'By Porta Summa. Soldiers stand watch there now.' },
@@ -102,11 +102,11 @@ export const court: Tales = {
     {
       ask: 'The guard at the Golden Gate asked about the Hare.',
       needs: 'court-hare',
-      la: 'Audivi Sesualdum clamantem regem adesse. Puella iam per lutum ad curtem currebat.',
+      la: 'In obsidione audivi Sesualdum clamantem Grimoaldum regem adesse. Lepus iam per lutum currebat ut duci nuntiaret.',
       en: 'During the siege I heard Sesuald shout that King Grimoald was near. The Hare was already running through the mud to tell the duke.',
       next: [{
         ask: 'Did she reach the duke?',
-        la: 'Prima omnium! Quaere a Gisulfo quid pater eius de illa puella narrare soleret.',
+        la: 'Prima omnium! In curte quaere a Gisulfo duce quid pater eius de illa puella narrare soleret.',
         en: 'She beat us all there! Ask Duke Gisulf at court what his father told him about the girl.',
         gives: 'court-runner',
       }],
@@ -140,7 +140,7 @@ export const court: Tales = {
       en: 'Galla, the baker’s daughter. My father said she gave him the news twice.',
       next: [{
         ask: 'Why twice?',
-        la: 'Romualdus prae gaudio iterum audire voluit. Dic hoc Ansprando ad Portam Auream.',
+        la: 'Pater meus Romualdus prae gaudio iterum audire voluit. Dic Ansprando ad Portam Auream quae fuerit Lepus.',
         en: 'My father Romuald was so glad he asked her to say it again. Tell Ansprand at the Golden Gate who the Hare was.',
         gives: 'court-galla',
       }],
