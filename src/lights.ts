@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Builder } from './builder';
+import { Acc, Frame } from './arch/kit';
+import { watchFire } from './arch/hearth';
 import { suspendedOil } from './arch/oil-lamp';
 import { field, fastTerrain, toWorldXZ } from './displace';
 
@@ -22,27 +24,26 @@ export function brazier(b: Builder, x: number, z: number, y = 0) {
   const world = toWorldXZ(anchor.x, anchor.z, [0, 0]);
   const previousHeight = b.absY;
   b.absY = previousHeight ?? fastTerrain(world[0], world[1]);
-  const add = (g: THREE.BufferGeometry, material: 'iron' | 'ember' | 'charcoal', collide = false) => {
-    g.translate(anchor.x, anchor.y, anchor.z);
-    b.add(g, material, undefined, collide, true, true);
-    g.dispose();
-  };
   try {
-    for (let i = 0; i < 3; i++) {
-      const a = i * Math.PI * 2 / 3;
-      const foot = v(Math.sin(a) * 0.31, 0.025, Math.cos(a) * 0.31);
-      const top = v(Math.sin(a) * 0.19, 1.0, Math.cos(a) * 0.19);
-      const g = new THREE.BoxGeometry(0.045, foot.distanceTo(top), 0.045);
-      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0, 1, 0), top.clone().sub(foot).normalize()));
-      g.translate(...foot.add(top).multiplyScalar(0.5).toArray());
-      add(g, 'iron', true);
+    // Collision stays on simple supports and a closed bowl. No snagging on
+    // the lifting loops, fasteners or the hoop between the feet.
+    if (b.mode !== 'render') {
+      for (let i = 0; i < 3; i++) {
+        const a = i * Math.PI * 2 / 3;
+        const foot = v(Math.sin(a) * .31, .025, Math.cos(a) * .31);
+        const top = v(Math.sin(a) * .19, 1, Math.cos(a) * .19);
+        const g = new THREE.BoxGeometry(.045, foot.distanceTo(top), .045);
+        g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(v(0,1,0), top.clone().sub(foot).normalize()));
+        b.collide(g.translate(...foot.add(top).multiplyScalar(.5).add(anchor).toArray()));
+      }
+      b.collide(new THREE.CylinderGeometry(.44,.24,.34,12).translate(anchor.x,anchor.y+1.09,anchor.z));
     }
-    const profile = [[0.001, 0], [0.24, 0], [0.42, 0.3], [0.44, 0.31], [0.4, 0.3], [0.22, 0.03], [0.001, 0.03]];
-    add(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), 24).translate(0, 0.95, 0), 'iron', true);
-    // A low recessed fuel surface. The generated texture carries charcoal detail;
-    // individual low-poly blocks were more distracting than this simple bed.
-    // Both radii fit inside the sloping inner bowl, not merely its rim.
-    add(new THREE.CylinderGeometry(0.337, 0.20, 0.19, 32).translate(0, 1.09, 0), 'charcoal');
+    if (b.mode === 'collide') return;
+    if (!b.bakedCells) {
+      const parts = new Acc();
+      watchFire(parts, Frame.facade(anchor.x, anchor.z, 1, 0, 0, 1, anchor.y));
+      parts.flush(b, false, true);
+    }
     // Reuse lamp/fire configuration, then align its independently sampled
     // position to this one rigid base. Preserve the lamp's configured lift.
     const lampStart = b.lamps.length, flameStart = b.flames.length;

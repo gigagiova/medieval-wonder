@@ -94,6 +94,14 @@ World coordinates in metres (x, z).
 - **Curtis Ducis** (506, −140) — Piano di Corte, the plan's shaded circle 5. Nothing of the Lombard
   residence survives. Shown with the old gastald's-palace module (a walled court, hall with hearth,
   frescoes, stables), as the dukes' residence before Arechis' Sacrum Palatium.
+- **Hearths and watch fires** (inferred use, hypothetical fittings). Brogiolo's
+  Brescia comparison below attests hearths in an early medieval Italian house.
+  A parallel for metal cauldrons and suspension hardware is R. Bruce-Mitford,
+  *The Sutton Hoo Ship-Burial*, vol. 3 (British Museum, 1983). That seventh-century
+  English burial provides no evidence for the furnishings of Benevento itself.
+  The oval stone settings, the domestic pole tripod, the larger pot on an iron
+  crossbar in the ducal hall and the braced fire bowls at the gates are artistic
+  reconstructions. Their dimensions and metal finishes are conjectural.
 - **[Trescene](TRESCENE.md)** around the ducal court uses the traditional northeastern district
   name as a locator. The two vaulted street crossings and the distribution of weaving, stores and
   tack rooms on reused Roman footings are conjectural. Local sources attest the building types
