@@ -11,7 +11,7 @@ import { fillTexture } from './ktx2';
 import { bankGLSL, riverUniforms, basinUniforms } from './waterline';
 
 // ---------------------------------------------------------------- textures
-// Photo-scanned CC0 PBR sets from Poly Haven (see public/textures/CREDITS.md
+// Baked basoli and CC0 PBR scans from Poly Haven (see public/textures/CREDITS.md
 // and tools/fetch-textures.ts). Each set: _a albedo (sRGB), _n normal
 // (OpenGL), _m packed (R ao, G roughness, B height). Loading starts at import.
 
@@ -117,7 +117,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   4: { set: 'coppi', tile: 1.5, alb: 0.9, moss: 0.0 },
   5: { set: 'tuff', tile: 1.8, alb: 0.95, moss: 0.0, tint: [1.06, 1.0, 0.86] },
   9: { set: 'bigstone', tile: 3.0, alb: 0.85, moss: 0.8 },
-  10: { set: 'basoli', tile: 1.8, alb: 0.95, moss: 0.2 },
+  10: { set: 'basoli', tile: 2.88, alb: .72, nrm: 1.85, moss: 0.12 },
   33: { set: 'rubble', tile: 2.48, alb: .96, moss: .52 },
   13: { set: 'rubble', tile: 2.7, alb: 1.0, moss: 0.6 },
   41: { set: 'block', tile: .76, alb: .93, nrm: .67, moss: 0, tint: [1.36, .38, .21] },
@@ -170,6 +170,8 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
       Object.assign(uniforms, { tA2: { value: u.a }, tN2: { value: u.n }, tM2: { value: u.m } });
     }
     if (id === MAT.ground) {
+      defines.BASOLI_TILE = f(CFG[MAT.slab]!.tile);
+      defines.BASOLI_ALB = f(CFG[MAT.slab]!.alb!);
       const b2 = textureSet('basoli'), b3 = textureSet('mud');
       Object.assign(uniforms, { tA2: { value: b2.a }, tN2: { value: b2.n }, tM2: { value: b2.m }, tGrass: { value: grass }, tEarth: { value: earth }, tA3: { value: b3.a }, tN3: { value: b3.n }, tM3: { value: b3.m } });
     }

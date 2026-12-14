@@ -150,7 +150,7 @@ ${basinGLSL}
 #if MAT == 1
 varying vec2 vBank;
 #endif
-struct Surf { vec3 alb; float rough; float ao; vec3 nrm; vec3 emi; float h; float wet; };
+struct Surf { vec3 alb; float rough; float ao; vec3 nrm; vec3 emi; float h; float wet; float polish; };
 
 uniform sampler2D uTown; // R Roman paving, G street, B gutter on the street / sward off it, A terrain height
 uniform vec4 uTownBox;   // x0, z0, 1/width, 1/depth (metres)
@@ -165,6 +165,9 @@ float underAt(vec3 p){ return step(p.y, terrainY(p.xz) - 2.5); }
 // plastic, so keep only a trace of specular (metals and glazes keep theirs).
 #if MAT == 7 || MAT == 8 || MAT == 16 || MAT == 18 || MAT == 15
   #define SPEC_K 1.0
+#elif MAT == 1 || MAT == 10
+  // Traffic polishes the crowns. Keep the surrounding grit diffuse.
+  #define SPEC_K mix(.065, 1., S.polish)
 #elif MAT == 20
   #define SPEC_K ((abs(vMat - 6.0) < 0.5 || abs(vMat - 11.0) < 0.5 || abs(vMat - 17.0) < 0.5 || abs(vMat - 23.0) < 0.5 || abs(vMat - 24.0) < 0.5 || vMat>26.5) ? 0.045 : 1.0)
 #else
@@ -233,7 +236,13 @@ vec2 projectAxis(vec3 p, int axis){
   return axis == 0 ? p.zy : axis == 1 ? p.xz : p.xy;
 }
 NT projectedTile(vec3 p, vec3 dx, vec3 dy, int axis){
-  return ntSetupGrad(projectAxis(p,axis), projectAxis(dx,axis), projectAxis(dy,axis));
+  #if MAT == 10
+    // One continuous bed. Crossfading offset copies would draw joints
+    // through solid stones. The world warp and weather break the repeat.
+    return NT(projectAxis(p,axis), vec2(0.), vec2(0.), 0., projectAxis(dx,axis), projectAxis(dy,axis));
+  #else
+    return ntSetupGrad(projectAxis(p,axis), projectAxis(dx,axis), projectAxis(dy,axis));
+  #endif
 }
 // Biplanar mapping (two strongest axes, sharpened weights): no seams on
 // curved surfaces, a third cheaper than triplanar. Normals are reoriented
@@ -265,7 +274,7 @@ Smp biplanar(vec3 p, vec3 n){
   // avoids a swimming silhouette at a grazing angle and across bevels.
   NT primary = projectedTile(tiled,dx,dy,ma.x);
   float blend = smoothstep(.30,.70,primary.f);
-  #if MAT == 0 || MAT == 9 || MAT == 33 || MAT == 13 || MAT == 19
+  #if MAT == 0 || MAT == 9 || MAT == 33 || MAT == 13 || MAT == 19 || MAT == 10
     vec3 eye = cameraPosition-p;
     float nearWall = (1.-smoothstep(3.,8.,length(eye)))*smoothstep(.66,.98,w.x);
     if(nearWall>.01) {
@@ -479,8 +488,17 @@ uniform sampler2D uSigns;
 varying vec2 vSignsUv;
 #endif
 ${masonryGLSL}
+// The baked height includes shallow bevels. Light reaches both lips of a
+// joint, so skip the deep cavity boost used for rubble on these stones.
+void basaltFinish(inout Surf s, float amount){
+  float worn = smoothstep(.18,.53,s.h) * (1. - .48 * smoothstep(.5,.94,s.rough));
+  s.polish = amount * worn;
+  s.rough = max(.34,s.rough - .15 * s.polish);
+  s.ao = mix(s.ao,1.,.4 * amount);
+  s.h = mix(s.h,.29+.71*s.h,amount);
+}
 Surf surface(vec3 p, vec3 n){
-  Surf s; s.emi = vec3(0.); s.rough = 0.9; s.ao = 1.0; s.nrm = n; s.alb = vec3(0.2); s.h = 0.5; s.wet = 0.0;
+  Surf s; s.emi = vec3(0.); s.rough = 0.9; s.ao = 1.0; s.nrm = n; s.alb = vec3(0.2); s.h = 0.5; s.wet = 0.0; s.polish = 0.;
 #if MAT == 36
   // Metric coordinates baked along the curved coat. Derive the tangent
   // frame here to avoid another per-vertex stream for the roof.
@@ -530,7 +548,10 @@ Surf surface(vec3 p, vec3 n){
   s.rough = POROUS(t.m.g * ROUGH_K);
   s.nrm = normalize(n + t.n * NRM_K);
   s.h = t.m.b;
-  #if MAT == 35 || MAT == 40
+  #if MAT == 10
+    s.rough = t.m.g;
+    basaltFinish(s, 1.);
+  #elif MAT == 35 || MAT == 40
     // Mineral colours abraded in the same relief as the lime beneath.
     vec2 wash = texture2D(uNoise, vSignsUv*vec2(1.21,.86)).rg;
     float wear = smoothstep(.45,.68, .45*wash.x + .22*wash.y + .33*(1.-t.m.b));
@@ -647,13 +668,16 @@ Surf surface(vec3 p, vec3 n){
   weather(s, p, n, MOSS);
 #elif MAT == 1
   // Ground: river cobbles in the alleys, Roman basoli surviving on the main
-  // lane, trodden mud everywhere else; height-blended where they meet.
+  // lane. Only earth can cover the selected pavement.
   vec4 tw = townAt(p.xz);
   float under = underAt(p);
   vec4 nz = texture2D(uNoise, p.xz*0.03);
   float street = smoothstep(0.18, 0.8, tw.g+(nz.b-.5)*.27) * (1.0 - under);
-  float bas = street * smoothstep(0.3, 0.6, tw.r) * smoothstep(0.35, 0.55, nz.r);
-  float cob = street - bas;
+  // R selects a single bed even where the filtered route mask changes.
+  // Wear exposes a narrow earthen seam, never a second stone pattern.
+  float boundary = tw.r - .23 + .12*(nz.r-.5);
+  bool basalt = boundary > 0. && under < .5;
+  street *= smoothstep(.018,.105,abs(boundary));
   float mud = 1.0 - street;
   // Preserve broad forms, separate the finer layer by height and wear.
   vec2 warp = p.xz + .22*(nz.rb-.5);
@@ -709,46 +733,43 @@ Surf surface(vec3 p, vec3 n){
   float near = 1.0 - smoothstep(4.0, 9.0, length(cameraPosition - p));
   // Differential settlement bows the borders of paving patches.
   vec2 uv = p.xz + .126*(nz.rb-.5)+.039*(texture2D(uNoise,p.xz*.13).xy-.5);
-  vec3 a = vec3(0.0), nn = vec3(0.0), m = vec3(0.0);
-  float wsum = 0.0;
-  if (cob > 0.01) {
-    // Height and visible stones must use the same anti-tiling transforms.
-    // Keep the region/weight and mip gradients fixed while offsetting UVs:
-    // parallax shifts the stone surface without changing its random tile selection.
-    NT ct = ntSetup(uv / TILE);
-    float cw = smoothstep(0.3, 0.7, ct.f);
-    float hc = ntGet(tM, ct, cw).b;
-    vec2 off = -vd.xz / max(vd.y, 0.3) * (hc - 0.5) * 0.03 * near;
-    ct.uv += off / TILE;
-    Smp c = sampleSetNT(tA, tN, tM, ct, cw);
-    // The scan's stones are warm; pull them towards grey river limestone.
-    vec3 g = vec3(dot(c.a, vec3(0.3, 0.55, 0.15)));
-    c.a = mix(c.a, g * vec3(1.02, 1.0, 0.95), 0.55);
-    float w = cob * (0.6 + c.m.b);
-    a += c.a*w; nn += c.n*w; m += c.m*w; wsum += w;
-  }
-  if (bas > 0.01) {
-    Smp c = sampleSet(tA2, tN2, tM2, uv / 3.0);
-    float w = bas * (0.6 + c.m.b);
-    a += c.a*w*vec3(0.85, 0.85, 0.9); nn += c.n*w; m += c.m*w; wsum += w;
-  }
+  // Branch before sampling. A single projection owns colour, relief and
+  // roughness together. Derivatives come from the continuous coordinates.
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  Smp paving;
   if (under > .5) {
-    Smp c = sampleSet(tA3, tN3, tM3, uv / 3.15);
-    float w = mud * (0.4 + c.m.b * 0.6);
-    a += c.a*w; nn += c.n*w; m += c.m*w; wsum += w;
+    paving = sampleSet(tA3, tN3, tM3, uv / 3.15);
+  } else if (basalt) {
+    NT flags = NT(uv/BASOLI_TILE,vec2(0.),vec2(0.),0.,dx/BASOLI_TILE,dy/BASOLI_TILE);
+    if (near > .01) {
+      float height = ntGet(tM2,flags,0.).b;
+      flags.uv += vd.xz * (height-.5) * (.036/BASOLI_TILE) * near;
+    }
+    paving = sampleSetNT(tA2,tN2,tM2,flags,0.);
+    paving.a *= BASOLI_ALB;
+  } else {
+    NT ct = NT(uv/TILE,vec2(0.),vec2(0.),0.,dx/TILE,dy/TILE);
+    float hc = ntGet(tM,ct,0.).b;
+    ct.uv -= vd.xz / max(vd.y, .3) * (hc - .5) * (.03/TILE) * near;
+    paving = sampleSetNT(tA,tN,tM,ct,0.);
+    vec3 grey = vec3(dot(paving.a,vec3(.3,.55,.15)));
+    paving.a = mix(paving.a,grey*vec3(1.02,1.,.95),.55);
   }
-  a /= wsum; nn /= wsum; m /= wsum;
+  vec3 a = paving.a, nn = paving.n, m = paving.m;
+  float bas = basalt ? 1. : 0.;
   // Dark damp umber between the patches of exposed stone. Break up the
   // broad blue sky reflection in places where the mud has dried.
   float soil=smoothstep(.24,.66,nz.b*.57+nz.a*.43);
-  s.alb=a*mix(vec3(.51,.36,.31),vec3(1.03,.92,.77),soil);
+  vec3 soilTint=mix(vec3(.51,.36,.31),vec3(1.03,.92,.77),soil);
+  s.alb=a*mix(soilTint,vec3(.79+.21*soil),bas*smoothstep(.25,.62,m.b));
   s.ao = m.r;
   s.h = m.b;
-  s.rough = POROUS(m.g);
-  s.nrm = normalize(n + vec3(nn.x, 0.0, nn.y) * 1.4);
+  s.rough = mix(POROUS(m.g),m.g,bas);
+  s.nrm = normalize(n + vec3(nn.x, 0.0, nn.y) * mix(1.4,2.15,bas));
   // Earth, dung and water lie in the gaps between the stones.
   float gap = (1.-smoothstep(.12,.42,m.b));
-  s.alb *= 1.0 - 0.4 * gap;
+  s.alb *= 1.0 - 0.4 * gap * (1.-bas);
+  basaltFinish(s, bas);
   s.rough = mix(s.rough, 0.8, gap * 0.5);
   float wash = vBank.y * (1.-under) * smoothstep(-.41,-.025,
     vBank.x + .21*(nz.b-.5) + .14*(.5-m.b));
@@ -772,6 +793,7 @@ Surf surface(vec3 p, vec3 n){
     float coverage = smoothstep(.02,.99,street + (s.h-soilSurface.h)*street*mud);
     s.alb = mix(soilSurface.alb,s.alb,coverage);
     s.nrm = normalize(mix(soilSurface.nrm,s.nrm,coverage));
+    s.polish *= coverage;
     s.rough = mix(soilSurface.rough,s.rough,coverage);
     s.ao = mix(soilSurface.ao,s.ao,coverage);
     s.h = mix(soilSurface.h,s.h,coverage);
