@@ -214,10 +214,11 @@ export function porticusTerrace(b:Builder) {
       mass(x-2.14,x+2.14,-end-.15,-1.97,-.18,0,'slab');
       mass(x-2.69,x+2.69,-end-.4,-2.74,4.03,deck-.28);
     }
-    // Short stair from the existing bank to the eastern landing.
+    // Bed the treads into the irregular gallery flank (nominally z=-2.73).
+    // Carry the same edge out to the side of the approach paving at the foot.
     for(let i=0;i<24;i++){
       const edge=43-i*.5;
-      mass(edge-.5,edge,-6.55,-3.08,.48,deck-(23-i)*.18,'limestone');
+      mass(edge-.5,edge,-6.55,-2.3,.48,deck-(23-i)*.18,'limestone');
     }
     mass(-2.16,2.16,-1.32,1.32,-.09,.046,'slab');
     a.flush(b,true,true);
@@ -241,7 +242,7 @@ export function porticusTerrace(b:Builder) {
       b.collide(new BoxGeometry(2*w,h,.54).translate(x,deck+h/2,2.31));
     }
     a.flush(b);
-    bracketLantern(b,39.8,4.22,-3.11,Math.PI);
+    bracketLantern(b,39.8,4.84,-2.73,Math.PI);
     pavements(b);
     chapel(b);
   });

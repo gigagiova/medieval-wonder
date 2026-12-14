@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // An open silver pyxis. The forty stamped crosses encircle the mouth.
 // The much later scratch is cut into the back of the very same object.
@@ -62,36 +61,57 @@ export function reliquary() {
   for(const [r,h] of [[.96,-.17],[.955,.1],[.81,.187],[.835,-.292]]){
     mesh(new T.TorusGeometry(r,.016,7,96).rotateX(Math.PI/2),trim).position.y=h;
   }
-  const lining=new T.CircleGeometry(.79,88,0,tau);
-  const linen=new T.MeshStandardMaterial({color:0xb09a78,roughness:1,side:T.DoubleSide});
-  mesh(lining.rotateX(-Math.PI/2),linen).position.y=-.081;
-  // Turn the linen back on itself, with a gathered hem around the ashes.
-  const folds=new T.RingGeometry(.23,.79,96,23);
-  const p=folds.attributes.position;
+  // A shallow drift of ash. One continuous surface settles below the lip,
+  // with fine soot and flakes baked into a single map for the close-up.
+  const dust=document.createElement('canvas');
+  const size=dust.width=dust.height=384;
+  const c=dust.getContext('2d')!;
+  const image=c.createImageData(size,size);
+  const field=Float32Array.from({length:128*128},()=>rand()-.5);
+  const sample=(x:number,z:number)=>field[(x&127)+((z&127)<<7)];
+  function noise(x:number,z:number){
+    const i=Math.floor(x),j=Math.floor(z);
+    const u=T.MathUtils.smootherstep(x-i,0,1),v=T.MathUtils.smootherstep(z-j,0,1);
+    return T.MathUtils.lerp(
+      T.MathUtils.lerp(sample(i,j),sample(i+1,j),u),
+      T.MathUtils.lerp(sample(i,j+1),sample(i+1,j+1),u),v);
+  }
+  const radius=.805;
+  for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+    const x=(2*i/size-1)*radius,z=(2*j/size-1)*radius;
+    const r=Math.hypot(x,z);
+    const grain=36*noise(9*x,9*z)+54*noise(29*x,29*z)+61*noise(74*x,74*z)+65*(rand()-.5);
+    const shade=1-.62*T.MathUtils.smoothstep(r,.47,radius);
+    const gray=(107+grain)*shade;
+    const k=4*(i+j*size);
+    image.data[k]=gray;
+    image.data[k+1]=gray*1.01;
+    image.data[k+2]=gray*1.04;
+    image.data[k+3]=255;
+  }
+  c.putImageData(image,0,0);
+  for(let i=0;i<950;i++){
+    const a=rand()*tau,r=Math.sqrt(rand())*.44*size,s=.5+rand()**4*3.1;
+    c.save();
+    c.translate(size/2+r*Math.cos(a),size/2+r*Math.sin(a));
+    c.rotate(rand()*tau);
+    c.fillStyle=rand()<.68?'#211f1edb':'#b8b6b09c';
+    c.beginPath();c.moveTo(-s,0);c.lineTo(-s*.46,-s*.52);
+    c.lineTo(s,-s*.2);c.lineTo(s*.35,s*.37);c.fill();
+    c.restore();
+  }
+  const ashMap=new T.CanvasTexture(dust);
+  ashMap.colorSpace=T.SRGBColorSpace;
+  const mound=new T.RingGeometry(0,radius,96,32).rotateX(-Math.PI/2);
+  const p=mound.attributes.position;
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),z=p.getY(i),a=Math.atan2(z,x),r=Math.hypot(x,z);
-    const k=(r-.23)/.56,wave=.07*Math.sin(a*7+k*4)+.046*Math.sin(a*13-3*k);
-    const lift=.24*k+wave*k+.045*Math.sin(k*17+4*a)*k;
-    p.setXYZ(i,x*(1-.085*k*k),-.08+lift,z*(1-.085*k*k));
+    const x=p.getX(i),z=p.getZ(i);
+    const drift=Math.hypot(x+.072,(z-.041)*1.12)+.098*noise(x*5,z*5);
+    const height=.182*(1-T.MathUtils.smoothstep(drift,0,.71));
+    const ripple=.042*noise(7*x,7*z)+.021*noise(20*x,20*z);
+    p.setY(i,-.112+height+ripple);
   }
-  folds.computeVertexNormals();
-  mesh(folds,linen);
-  const ashes:T.BufferGeometry[]=[],bone:T.BufferGeometry[]=[];
-  for(let i=0;i<360;i++){
-    const a=rand()*tau,r=Math.sqrt(rand())*.5,s=.025+.04*rand();
-    ashes.push(new T.IcosahedronGeometry(s).scale(1,.63,1)
-      .translate(r*Math.cos(a),.078-.39*r*r+rand()*.025,r*Math.sin(a)));
-  }
-  for(const [x,z,l,w,yaw] of [[-.17,.03,.21,.065,-.32],[.18,.14,.147,.055,1.21],[.08,-.18,.098,.071,.44]]){
-    const shard=new T.IcosahedronGeometry(1,1);
-    const q=shard.attributes.position;
-    for(let i=0;i<q.count;i++){
-      const a=q.getX(i),b=q.getY(i),c=q.getZ(i);
-      q.setXYZ(i,a*l,b*.034+.022*a*a,c*w+.036*Math.sin(a*4));
-    }
-    shard.computeVertexNormals(); bone.push(shard.rotateY(yaw).translate(x,.133,z));
-  }
-  mesh(mergeGeometries(ashes)!,new T.MeshStandardMaterial({color:0x514e4a,roughness:1}));
-  mesh(mergeGeometries(bone)!,new T.MeshStandardMaterial({color:0xd6c3a2,roughness:.9}));
+  mound.computeVertexNormals();
+  mesh(mound,new T.MeshStandardMaterial({map:ashMap,bumpMap:ashMap,bumpScale:.044,roughness:1}));
   return root;
 }
