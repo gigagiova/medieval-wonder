@@ -519,6 +519,23 @@ export function layoutTown(seed = 700, tracedOnly = false, withFrontages = true)
   // Fit the shared walls only after doors, heights, bridges and wells are fixed.
   // Update occupancy for walkers and dressing, leaving all yards and precincts alone.
   const { changed, vacated } = fitPartyWalls(lay.lots, lay.streets);
+  // At Rufina the end of the long house reached across the gate axis.
+  // Leave a small forecourt and a passage behind the house, retaining
+  // the street frontage and the far end of the same traced parcel.
+  const house = lay.lots.find(l => parcels[l.parcel-1]?.src === 1809 && l.front && !l.explore);
+  if (house?.front) {
+    const gate = V(...GATES.find(g => g.id === 'rufina')!.at);
+    const { k, p } = onWall(145,62);
+    const along = V(...WALL700[(k+1)%WALL700.length]).sub(V(...WALL700[k])).normalize();
+    const town = V(along.y,-along.x);
+    vacated.push({ parcel:house.parcel, pts:house.c.map(q => [q.x,q.y]) });
+    const end = gate.addScaledVector(along,-5.4);
+    const rear = V(...p).addScaledVector(town,3.35);
+    house.c = clipBeyond(clipBeyond(house.c,end,along.negate()),rear,town);
+    house.front.a.copy(house.c[0]);
+    house.front.b.copy(house.c[1]);
+    changed.add(house);
+  }
   for (const { parcel, pts } of vacated) r.fill(pts, k => {
     if (r.parcel[k] === parcel && r.grid[k] === HOUSE && !precinct[k]) r.grid[k] = STREET;
   });

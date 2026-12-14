@@ -102,6 +102,44 @@ east gate at the end of the decumanus (**Porta Summa**, in its older position). 
 line of the east side before the 926 annex, and the old
 position of Porta Rufina.
 
+### Porta Rufina · what the images show
+
+**Attested in later sources.** [Treccani, *Benevento*, Urbanistica e architettura](https://www.treccani.it/enciclopedia/benevento_(Enciclopedia-dell%27-Arte-Medievale)/)
+describes the early circuit reaching Rufina from the Arch of Sacramento and
+the subsequent displacement of the gate. Liborio Pizzella's [plan drawn in 1763,
+published in Stefano Borgia, *Memorie istoriche*, II, 1764, p. xxvi](https://commons.wikimedia.org/wiki/File:Mappa_di_Benevento,_Pizzella_1764.jpg)
+labels **Porta Rufina antica** separately from the more southerly, ornamented
+gate. In the older gate vignette a single round arch abuts a taller, roofed
+building on the viewer's right. The lower building beyond it blends into
+the street. Compare [Piperno's 1717 view](https://commons.wikimedia.org/wiki/File:Mappa_di_Benevento,_Piperno_1717.jpg),
+which labels only one Rufina. Neither image establishes the date of the buildings
+in Pizzella's vignette or identifies the exact site of the seventh-century gate.
+
+**Reconstruction for AD 700.** Retain the registered lane end and the southern
+curtain. Borrow the asymmetric silhouette and paired openings from the old
+gate vignette. Interpreting the adjoining building as a covered watch station
+is conjectural. Its lower shutters, through passage on the wall walk, tile roof,
+lamp and door hardware are artistic choices. The 3.12 m opening, 4.60 m nominal
+crown and 10.65 m eaves are game dimensions. The engraving supplies no scale for these elevations. The rounded
+corners, uneven beds, settled jambs and worn openings are inferred details. The arch uses the local [masonry comparisons](MASONRY.md).
+The jambs continue the courses of the southern curtain. The wall above
+the arch runs up to the parapet without a separate projecting front.
+The profile and wear of the stones are inferred. The end of the house on
+traced parcel 1809 is set back 5.4 m from the gate axis, with its rear face
+3.35 m from the wall centreline. This local adjustment keeps the passage
+and the turn into the lane open. The distances are design choices.
+
+**Port’Arsa is a separate question.** The [photograph by Decan](https://commons.wikimedia.org/wiki/File:Benevento-Port%27Arsa.jpg)
+shows the pale dressed arch and adjoining rubble. The [overview of the walls](https://it.wikipedia.org/wiki/Mura_di_Benevento)
+suggests a late Roman origin for this entrance. Treccani associates it with
+Porta de Hiscardi of the Civitas Nova and suggests the present gate is modern.
+The game retains the [Triggio routes](TRIGGIO.md) outside the early circuit.
+The photograph provides a local comparison for the stonework only.
+
+Run `node --import tsx tools/check-rufina.ts` to probe the passage, both piers
+and the asymmetric skyline in collision and at three viewing distances.
+`node --import tsx tools/check-wall-walk.ts` traverses the walkway overhead.
+
 ## 5. Places (position; what survives; how it is shown in 700)
 
 World coordinates in metres (x, z).

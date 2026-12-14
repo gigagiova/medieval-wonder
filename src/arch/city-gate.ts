@@ -6,7 +6,8 @@ import { Acc, Frame, box, planks } from './kit';
 
 // Ground-relative dimensions. Keep the underground footing in the collision
 // shape, but never subtract its depth twice from the arch or its dressings.
-export function gateSize(main: boolean) {
+export function gateSize({ main, id }: Pick<GateSpec, 'main' | 'id'>) {
+  if (id === 'rufina') return { half: 3.45, radius: 1.56, spring: 3.04, top: 6.92 };
   return main ? { half: 3.5, radius: 1.7, spring: 2.6, top: 9.2 }
               : { half: 2.9, radius: 1.2, spring: 1.7, top: 6.7 };
 }
@@ -17,7 +18,7 @@ type Quad = (m: MatName, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d
 // The intrados, worn arrises, projecting blocks and spandrels share every edge.
 // The same contour gives the distant wall its opening and crown.
 export function gateSkin(g: GateSpec, far: boolean, quad: Quad) {
-  const { half, radius, spring, top } = gateSize(g.main);
+  const { half, radius, spring, top } = gateSize(g);
   const f = Frame.facade(g.x, g.z, g.dx, g.dz, -g.dz, g.dx);
   const phase = g.seed % 31;
   const fine = !far && !DETAIL.mid;
@@ -76,15 +77,17 @@ export function gateSkin(g: GateSpec, far: boolean, quad: Quad) {
 
 export function dressGate(b: Builder, g: GateSpec) {
   const a = new Acc();
-  gateSkin(g,false,(m,p,q,r,s)=>a.quad(m,p,q,r,s));
-  const { radius, spring } = gateSize(g.main);
+  // The curtain itself carries Rufina's arch. Only the leaves and
+  // fittings are separate from that continuous surface.
+  if (g.id !== 'rufina') gateSkin(g,false,(m,p,q,r,s)=>a.quad(m,p,q,r,s));
+  const { radius, spring } = gateSize(g);
   const f = Frame.facade(g.x, g.z, g.dx, g.dz, -g.dz, g.dx);
   // Split oak leaves fold back inside the passage. The hinge bands face
   // the traveller on both sides, right up against the jambs.
   for (const side of [-1,1]) {
-    const leaf = new Frame(f.p(side*(radius-.075),0,1.3),f.z.clone().negate(),f.y,f.x.clone().multiplyScalar(-side));
+    const leaf = new Frame(f.p(side*(radius-.075),0,g.id === 'rufina' ? .51 : 1.3),f.z.clone().negate(),f.y,f.x.clone().multiplyScalar(-side));
     planks(a,'wood',leaf,0,radius,-.09,u=>spring-.06+.23*Math.sin(u/radius*1.55),.058,.052,.225);
-    if (!DETAIL.mid) for (const y of [.44,spring-.24]) {
+    if (!DETAIL.mid) for (const y of g.id === 'rufina' ? [.44,1.54,spring-.24] : [.44,spring-.24]) {
       box(a,'iron',leaf,radius*.44,y,.071,radius*.47,.053,.026,.007);
       for(const u of [.13,.45,.81]) box(a,'iron',leaf,u*radius,y,.102,.031,.029,.024,.006);
     }
