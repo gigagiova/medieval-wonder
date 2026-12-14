@@ -44,29 +44,11 @@ dialog#domus[open] {
 #domus button:focus-visible {
   color: #fada96;
 }
-#domus header {
-  position: absolute;
-  left: 5%;
-  top: max(22px, env(safe-area-inset-top));
-  text-align: left;
-  pointer-events: none;
-}
-#domus h2,
 #domus h3 {
   margin: 0.13em 0;
   font-weight: 400;
   font-size: clamp(25px, 3vw, 39px);
   line-height: 1.07;
-}
-#domus header span,
-#domus article small {
-  font:
-    13px Cinzel,
-    Georgia,
-    serif;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-  color: #ffda99;
 }
 #domus .leave {
   position: absolute;
@@ -80,83 +62,18 @@ dialog#domus[open] {
   margin-right: 0.34em;
   color: #f7ce8c;
 }
-#domus.looking header {
-  display: none;
-}
-#domus .marks button {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  padding: 0;
-}
-#domus .marks button:before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  transform: rotate(45deg);
-  border: 1.4px solid #fff4c6;
-  box-shadow:
-    0 0 0 2px #30140594,
-    0 0 9px #ffc466,
-    inset 0 0 0 2px #683708;
-  background: #ffdb84;
-}
-#domus .marks .seen:before {
-  background: #291505a8;
-  box-shadow: 0 0 7px #150803;
-}
-#domus .marks button:hover:before,
-#domus .marks button:focus-visible:before {
-  background: white;
-}
 #domus footer {
   position: absolute;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(30px, env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   pointer-events: none;
-}
-#domus nav {
-  display: inline-flex;
-  align-items: center;
-  pointer-events: auto;
-  gap: 4px;
-}
-#domus nav .select {
-  font:
-    16px Cinzel,
-    Georgia,
-    serif;
-  min-width: 165px;
-  letter-spacing: 0.06em;
-}
-#domus .prev,
-#domus .next {
-  font: 34px/1 Georgia;
-  color: #f8d293;
-}
-#domus .advice {
   font:
     italic clamp(14px, 1.8vw, 17px) 'IM Fell English',
     Georgia,
     serif;
   color: #f6dfbc;
 }
-#domus .step {
-  position: absolute;
-  bottom: max(88px, env(safe-area-inset-bottom));
-  right: max(15px, env(safe-area-inset-right));
-  display: grid;
-  gap: 6px;
-}
-#domus .step button {
-  font: 26px Georgia;
-  background: #1c120c80;
-  border: 1px solid #d1ac7473;
-  border-radius: 50%;
-}
-#domus section,
 #domus article {
   position: absolute;
   overscroll-behavior: contain;
@@ -165,9 +82,7 @@ dialog#domus[open] {
   left: 50%;
   transform: translateX(-50%);
   width: min(92%, 590px);
-}
-#domus article {
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 84px);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 58px);
   max-height: 36%;
   padding: 5px 0;
 }
@@ -180,58 +95,18 @@ dialog#domus[open] {
 #domus article h3 {
   font-size: clamp(25px, 2.8vw, 33px);
 }
-#domus section {
-  top: max(22px, env(safe-area-inset-top));
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
-  box-sizing: border-box;
-  width: min(93%, 400px);
-  padding: 0 20px 22px;
-  background: #140f0af7;
-  border: 1px solid #c99e6a7d;
-  box-shadow: 0 0 44px #080302aa;
-}
-#domus section button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  font-size: 18px;
-  padding: 0 12px;
-}
-#domus section .shut {
-  position: sticky;
-  top: 0;
-  text-align: right;
-  background: #140f0a;
-  color: #ecc791;
-  font-style: italic;
-}
-#domus section .place {
-  margin-top: 7px;
-  border-bottom: 1px solid #c99e6a69;
-  color: #edc189;
-  font:
-    17px Cinzel,
-    Georgia,
-    serif;
-}
-#domus section .seen:after {
-  content: '✓';
-  float: right;
-  color: #dab67f;
+
+#domus[open] {
+  outline: none;
 }
 @media (max-height: 520px) {
-  #domus header {
-    top: 8px;
-  }
-  #domus header span,
-  #domus article small,
-  #domus.looking .advice {
+  #domus footer {
     display: none;
   }
   #domus article {
-    bottom: 50px;
+    bottom: 14px;
     width: 86%;
-    max-height: 35%;
+    max-height: 39%;
   }
   #domus article p {
     font-size: 16px;
@@ -241,42 +116,13 @@ dialog#domus[open] {
   #domus article h3 {
     font-size: 21px;
   }
-  #domus footer {
-    bottom: 3px;
-  }
   #domus .leave {
     top: 4px;
   }
-}
-
-#domus[open] {
-  outline: none;
-}
-#domus .marks button {
-  z-index: 1;
-}
-#domus .step,
-#domus section {
-  z-index: 2;
-}
-#domus .marks button.seen:hover:before {
-  background: #ffd991;
 }
 @media (max-width: 520px) {
   #domus .leave {
     right: 3%;
     font-size: 16px;
-  }
-  #domus header span {
-    font-size: 10px;
-  }
-  #domus header {
-    top: max(13px, env(safe-area-inset-top));
-  }
-  #domus h2 {
-    font-size: 22px;
-  }
-  #domus .step {
-    bottom: 122px;
   }
 }

@@ -106,12 +106,14 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   let action: HTMLButtonElement | null = null;
   function prompts() {
     const buttons = ['readbtn','lorebtn','talkbtn'].map(id=>element(id) as HTMLButtonElement|null);
-    if (element('speech')?.classList.contains('open')) buttons.reverse();
-    door.hidden=!story.hidden || !!element('speech')?.classList.contains('open') || !atHome(player.pos.x,player.pos.z);
-    if(!door.hidden){
-      door.textContent=t('Enter my home','Entra in casa');
-      buttons.unshift(door);
+    const speaking = element('speech')?.classList.contains('open');
+    if (speaking) buttons.reverse();
+    const showDoor = story.hidden && !speaking && atHome(player.pos.x, player.pos.z);
+    if (door.hidden === showDoor) {
+      door.hidden = !showDoor;
+      if (showDoor) door.textContent = t('Enter my home', 'Entra in casa');
     }
+    if (showDoor) buttons.unshift(door);
     const trail=element('trail') as HTMLButtonElement;
     if(trail.classList.contains('near')) buttons.unshift(trail);
     action = buttons.find(b=>b && !b.hidden) ?? null;

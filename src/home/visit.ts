@@ -2,9 +2,9 @@ import { openBook } from '../book';
 import { inscription } from '../inscription';
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { buildHome, views, type Relic } from './rooms';
+import { buildHome, type Relic } from './rooms';
 import { t } from '../story/copy';
-import type { Station } from './collection';
+import { Thumbstick } from '../joystick';
 import './visit.css';
 
 export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRenderer) {
@@ -23,31 +23,30 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     if (!pending && !events.signal.aborted) pending = requestAnimationFrame(render);
   }
   const { scene, shell, objects, solids } = buildHome(refresh, figure);
-  const stations = Object.keys(views) as Station[];
-  const label = (o: Relic) => t(o.entry[1], o.entry[2]);
-  let station: Station = 'hall',
-    held: Relic | undefined,
+
+  // Just inside the entrance. Inspection never changes the player's pose.
+  camera.position.set(-2.02, 1.62, 3.4);
+  camera.lookAt(-1.82, 1.16, 0.1);
+  let held: Relic | undefined,
     zoom = 1;
-  const known = new Set<string>();
-  const key = 'beneventum.domus.1';
-  try {
-    for (const id of JSON.parse(localStorage.getItem(key) ?? '[]')) known.add(id);
-  } catch {}
   dialog.innerHTML = `
     <div class="rim"></div>
-    <header><span>Domus mea</span><h2></h2></header>
     <button class="leave"></button>
-    <div class="marks"></div>
-    <article hidden><small></small><h3></h3><p></p></article>
-    <div class="step"><button>⌃</button><button>⌄</button></div>
-    <footer><div class="advice"></div><nav><button class="prev">‹</button><button class="select"></button><button class="next">›</button></nav></footer>
-    <section hidden></section>`;
+    <div class="house-stick"><div class="house-knob"></div></div>
+    <article hidden><h3></h3><p></p></article>
+    <footer hidden></footer>`;
   const el = (s: string) => dialog.querySelector<HTMLElement>(s)!;
   const leave = el('.leave'),
     info = el('article'),
-    list = el('section'),
-    marks = el('.marks'),
-    select = el('.select');
+    base = el('.house-stick');
+  const stick = new Thumbstick(base, el('.house-knob'), refresh, events.signal);
+  const keys = new Set<string>();
+  const clear = () => {
+    keys.clear();
+    stick.reset();
+  };
+  el('footer').textContent = t('Drag to turn', 'Trascina per girare l’oggetto');
+  if (standalone && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
   const stage = new T.Scene(),
     turn = new T.Group(),
     lens = new T.PerspectiveCamera(32, 1, 0.01, 12);
@@ -69,65 +68,30 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
   shade.position.z = -2;
   shade.renderOrder = -1;
   stage.add(shade);
-  const dots = objects.map((o) => {
-    const b = document.createElement('button');
-    b.title = label(o);
-    b.setAttribute('aria-label', b.title);
-    b.hidden = true;
-    b.onclick = () => inspect(o);
-    marks.append(b);
-    return b;
-  });
-  const closeList = () => {
-    list.hidden = true;
-    select.setAttribute('aria-expanded', 'false');
-  };
+
   function status() {
-    const [en, it] = views[station];
-    el('header h2').textContent = t(en, it);
-    leave.textContent = held
-      ? t('Put back', 'Riponi')
-      : standalone
-        ? t('Start over', 'Ricomincia')
-        : t('To the street', 'Esci di casa');
-    select.textContent = held
-      ? t('All objects', 'Tutti gli oggetti')
-      : t('Explore', 'Esplora') +
-        '  ·  ' +
-        objects.filter((o) => known.has(o.entry[0])).length +
-        ' / ' +
-        objects.length;
-    el('.prev').title = held ? t('Previous object', 'Oggetto precedente') : t('Previous view', 'Vista precedente');
-    el('.next').title = held ? t('Next object', 'Oggetto successivo') : t('Next view', 'Vista successiva');
-    for (const s of ['.prev', '.next']) el(s).setAttribute('aria-label', el(s).title);
-    el('.advice').textContent = held
-      ? t('Drag to turn', 'Trascina per girare l’oggetto')
-      : t('Drag to look  ·  Touch a diamond to examine', 'Trascina per guardarti intorno  ·  Tocca un rombo');
-    info.hidden = !held;
-    marks.hidden = !!held;
-    el('.step').hidden = !!held;
+    clear();
+    leave.hidden = standalone && !held;
+    leave.textContent = held ? t('Put back', 'Riponi') : t('To the street', 'Esci di casa');
+    base.hidden = !!held;
+    info.hidden = el('footer').hidden = !held;
     dialog.classList.toggle('looking', !!held);
     if (held) {
-      el('article small').textContent = t(en, it);
-      el('h3').textContent = label(held);
-      el('article p').textContent = t(held.entry[3], held.entry[4]);
+      const [, en, it, story, memoria] = held.entry;
+      el('h3').textContent = t(en, it);
+      el('p').textContent = t(story, memoria);
       info.scrollTop = 0;
     }
-    closeList();
     refresh();
   }
-  function go(k: Station) {
-    turn.clear();
-    held = undefined;
-    station = k;
-    const [, , position, target] = views[k];
-    camera.position.set(...position);
-    camera.lookAt(...target);
-    status();
-  }
+  const label = (o: Relic) => t(o.entry[1], o.entry[2]);
+  const known = new Set<string>();
+  const key = 'beneventum.domus.1';
+  try {
+    for (const id of JSON.parse(localStorage.getItem(key) ?? '[]')) known.add(id);
+  } catch {}
   let closeReading: (() => void) | undefined;
   function inspect(o: Relic) {
-    if (station !== o.station) go(o.station);
     held = o;
     zoom = 1;
     known.add(o.entry[0]);
@@ -161,6 +125,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     copy.scale.multiplyScalar(factor);
     copy.position.multiplyScalar(factor);
     turn.add(copy);
+    o.body.visible = false;
     const id = o.entry[0];
     turn.rotation.set(
       id === 'statuette' ? -0.045 : id === 'bread' ? 0.85 : id === 'mortar' ? 0.31 : 0.14,
@@ -170,62 +135,72 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     );
     status();
   }
-  function change(sign: number) {
-    if (held) inspect(objects[(objects.indexOf(held) + sign + objects.length) % objects.length]);
-    else go(stations[(stations.indexOf(station) + sign + stations.length) % stations.length]);
-  }
+
   function back() {
-    if (!list.hidden) {
-      closeList();
-      select.focus();
-      return;
-    }
     if (held) {
+      held.body.visible = true;
       held = undefined;
       turn.clear();
       status();
-      return;
-    }
-    if (standalone) go('hall');
-    else dialog.close();
+    } else if (!standalone) dialog.close();
   }
-  leave.onclick = back;
+  leave.addEventListener('click', back, options);
   dialog.oncancel = (e) => {
     e.preventDefault();
     back();
   };
-  el('.prev').onclick = () => change(-1);
-  el('.next').onclick = () => change(1);
-  select.onclick = () => {
-    if (!list.hidden) {
-      closeList();
+  // Raycast only on selection. The broad phase also gives tiny items such
+  // as the coin a finger-sized target. Solid furnishings block the pick.
+  const ray = new T.Raycaster(),
+    pointer = new T.Vector2(),
+    centre = new T.Vector3();
+  const door = new T.Box3(new T.Vector3(-2.87, 0, 3.81), new T.Vector3(-1.59, 2.16, 4.01));
+  function pick(x: number, y: number, touch: boolean) {
+    const w = dialog.clientWidth,
+      h = dialog.clientHeight;
+    camera.updateMatrixWorld();
+    ray.setFromCamera(pointer.set((2 * x) / w - 1, 1 - (2 * y) / h), camera);
+    ray.far = camera.far;
+    let target: Relic | undefined;
+    let nearest = Infinity;
+    for (const o of objects) {
+      if (!ray.ray.intersectsBox(o.bounds)) continue;
+      const hit = ray.intersectObject(o.body)[0];
+      if (hit && hit.distance < nearest) {
+        nearest = hit.distance;
+        target = o;
+      }
+    }
+    if (!target) {
+      let radius = touch ? 22 : 9;
+      for (const o of objects) {
+        o.bounds.getCenter(centre).project(camera);
+        if (Math.abs(centre.z) > 1) continue;
+        const distance = Math.hypot(((1 + centre.x) * w) / 2 - x, ((1 - centre.y) * h) / 2 - y);
+        if (distance < radius) {
+          radius = distance;
+          target = o;
+        }
+      }
+      if (target) {
+        target.bounds.getCenter(centre);
+        nearest = camera.position.distanceTo(centre);
+        ray.set(camera.position, centre.sub(camera.position).normalize());
+      }
+    }
+    const exit = !target && !standalone && ray.ray.intersectBox(door, centre);
+    if (!target && !exit) return;
+    if (exit) nearest = exit.distanceTo(camera.position);
+    ray.far = nearest - 0.01;
+    if (
+      ray
+        .intersectObject(shell)
+        .some((hit) => !(hit.object as T.Mesh<T.BufferGeometry, T.Material>).material.transparent)
+    )
       return;
-    }
-    list.replaceChildren();
-    const row = (text: string, action: () => void, cls: string) => {
-      const b = document.createElement('button');
-      b.textContent = text;
-      b.className = cls;
-      b.onclick = () => {
-        action();
-        select.focus({ preventScroll: true });
-      };
-      list.append(b);
-    };
-    row(t('Close', 'Chiudi') + '  ×', closeList, 'shut');
-    for (const k of stations) {
-      const [en, it] = views[k];
-      row(t(en, it) + '  ›', () => go(k), 'place');
-      for (const o of objects)
-        if (o.station === k) row(label(o), () => inspect(o), known.has(o.entry[0]) ? 'seen' : '');
-    }
-    list.hidden = false;
-    list.scrollTop = 0;
-    select.setAttribute('aria-expanded', 'true');
-    el('.shut').focus();
-  };
-  const keys = new Set<string>();
-  const clear = () => keys.clear();
+    if (target) inspect(target);
+    else back();
+  }
   window.addEventListener('blur', clear, options);
   window.addEventListener(
     'keydown',
@@ -235,17 +210,16 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
       if (e.key === 'Escape') {
         e.preventDefault();
         if (!e.repeat) back();
-        return;
-      }
-      if (!list.hidden) return;
-      if (e.key.startsWith('Arrow')) {
+      } else if (e.code === 'KeyE' && !e.repeat) {
+        if (held) back();
+        else pick(dialog.clientWidth / 2, dialog.clientHeight / 2, false);
+      } else if (held && e.key.startsWith('Arrow')) {
         e.preventDefault();
         const sign = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1;
-        if (held) {
-          const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown';
-          rotate(vertical ? 0 : sign * 0.18, vertical ? sign * 0.18 : 0);
-        } else if (!e.repeat) change(sign);
-      } else if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') rotate(0, sign * 0.18);
+        else rotate(sign * 0.18, 0);
+      } else if (!held && /^(Key[WASD]|Arrow(Up|Left|Right|Down))$/.test(e.code)) {
+        e.preventDefault();
         keys.add(e.code);
         refresh();
       }
@@ -253,53 +227,56 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     { ...options, capture: true },
   );
   window.addEventListener('keyup', (e) => keys.delete(e.code), options);
-  dialog.querySelectorAll<HTMLButtonElement>('.step button').forEach((b, i) => {
-    b.setAttribute('aria-label', i ? t('Step back', 'Indietro') : t('Step forward', 'Avanti'));
-    b.onpointerdown = (e) => {
-      b.setPointerCapture(e.pointerId);
-      keys.add(i ? 'KeyS' : 'KeyW');
-      refresh();
-    };
-    b.onlostpointercapture = clear;
-    b.onclick = (e) => {
-      if (e.detail === 0) {
-        walk(i ? -0.26 : 0.26, 0);
-        refresh();
-      }
-    };
-  });
   function rotate(x: number, y: number) {
     const r = held ? turn.rotation : camera.rotation;
     r.y += x;
     r.x = T.MathUtils.clamp(r.x + y, -1.48, 1.48);
     refresh();
   }
+
   let drag = -1,
     x = 0,
-    y = 0;
+    y = 0,
+    moved = false;
   dialog.onpointerdown = (e) => {
-    if (!(e.target instanceof Element) || e.target.closest('button,article,section') || drag !== -1) return;
-    if (!list.hidden) {
-      closeList();
+    if (
+      !(e.target instanceof Element) ||
+      e.target.closest('button,article,.house-stick') ||
+      drag !== -1 ||
+      e.button !== 0
+    )
       return;
-    }
     drag = e.pointerId;
     x = e.clientX;
     y = e.clientY;
+    moved = false;
     dialog.setPointerCapture(drag);
   };
   dialog.onpointermove = (e) => {
-    if (drag !== e.pointerId) return;
-    const k = (held ? 4.2 : 1.8) / Math.min(dialog.clientWidth, dialog.clientHeight);
-    rotate((e.clientX - x) * k, (e.clientY - y) * k);
+    if (e.pointerId !== drag) return;
+    const dx = e.clientX - x,
+      dy = e.clientY - y;
+    if (!moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 7 : 3)) return;
+    moved = true;
+    const k = held
+      ? 4.2 / Math.min(dialog.clientWidth, dialog.clientHeight)
+      : e.pointerType === 'touch'
+        ? -0.00352
+        : -0.003;
+    rotate(dx * k, dy * k);
     x = e.clientX;
     y = e.clientY;
   };
+  dialog.onpointerup = (e) => {
+    if (e.pointerId !== drag) return;
+    drag = -1;
+    if (!moved && !held) pick(e.clientX, e.clientY, e.pointerType === 'touch');
+  };
   dialog.onlostpointercapture = (e) => {
-    if (drag === e.pointerId) drag = -1;
+    if (e.pointerId === drag) drag = -1;
   };
   dialog.onwheel = (e) => {
-    if (!list.hidden || !held) return;
+    if (!held) return;
     zoom = T.MathUtils.clamp(zoom - e.deltaY * 0.001, 0.7, 1.7);
     refresh();
   };
@@ -314,52 +291,20 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     if (free(x, p.z)) p.x = x;
     if (free(p.x, z)) p.z = z;
   }
-  const ray = new T.Raycaster(),
-    point = new T.Vector3(),
-    direction = new T.Vector3();
-  function project(w: number, h: number) {
-    const used: number[][] = [];
-    objects.forEach((o, i) => {
-      const b = dots[i];
-      b.hidden = true;
-      const distance = direction.subVectors(o.centre, camera.position).length();
-      if (distance > (o.station === 'hall' ? 8 : o.station === station ? 3.95 : 2.78)) return;
-      point.copy(o.centre).project(camera);
-      const x = ((1 + point.x) * w) / 2,
-        y = ((1 - point.y) * h) / 2;
-      if (
-        Math.abs(point.z) > 1 ||
-        x < 22 ||
-        x > w - 22 ||
-        y < 54 ||
-        y > h - 72 ||
-        used.some(([u, v]) => Math.hypot(x - u, y - v) < 38)
-      )
-        return;
-      ray.set(camera.position, direction.normalize());
-      ray.far = distance - 0.075;
-      if (
-        ray
-          .intersectObject(shell)
-          .some((hit) => !(hit.object as T.Mesh<T.BufferGeometry, T.Material>).material.transparent)
-      )
-        return;
-      b.style.left = x + 'px';
-      b.style.top = y + 'px';
-      b.hidden = false;
-      b.classList.toggle('seen', known.has(o.entry[0]));
-      used.push([x, y]);
-    });
-  }
+
+  const debug = new URLSearchParams(location.search).has('debug');
   function render(now: number) {
     pending = 0;
     if (!dialog.open) return;
     const w = dialog.clientWidth,
       h = dialog.clientHeight;
     if (!w || !h) return;
-    if (keys.size && !held && list.hidden) {
-      const k = Math.min(0.05, (now - last) / 1000) * 1.62;
-      walk(k * (+keys.has('KeyW') - +keys.has('KeyS')), k * (+keys.has('KeyD') - +keys.has('KeyA')));
+    if (!held && (keys.size || stick.x || stick.y)) {
+      const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+      const f = axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown') + stick.y;
+      const r = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft') + stick.x;
+      const step = (Math.min(0.05, (now - last) / 1000) * 2.15) / Math.max(1, Math.hypot(f, r));
+      walk(step * f, step * r);
       refresh();
     }
     last = now;
@@ -379,8 +324,8 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
       renderer.clearDepth();
       renderer.render(stage, lens);
       renderer.autoClear = true;
-    } else project(w, h);
-    if (new URLSearchParams(location.search).has('debug')) {
+    }
+    if (debug) {
       dialog.dataset.draws = String(renderer.info.render.calls);
       dialog.dataset.triangles = String(renderer.info.render.triangles);
     }
@@ -406,6 +351,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     for (const mat of materials) mat.dispose();
     for (const map of textures) map.dispose();
     dialog.onpointerdown =
+      dialog.onpointerup =
       dialog.onpointermove =
       dialog.onlostpointercapture =
       dialog.onwheel =
@@ -415,5 +361,5 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     dialog.replaceChildren();
     dialog.classList.remove('looking');
   };
-  go('hall');
+  status();
 }

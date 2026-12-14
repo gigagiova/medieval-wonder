@@ -6,33 +6,15 @@ const RADIUS = 40; // px the knob may travel from the centre
 const DEADZONE = 0.12;
 const RUN_AT = 0.9;
 
-export class Joystick {
+export class Thumbstick {
   /** Analog move vector: x = strafe right, y = forward. Length <= 1. */
   x = 0;
   y = 0;
   run = false;
   /** True while a pointer is holding the stick. */
   active = false;
-  /** Look deltas in px accumulated since the last take(). */
-  private lookX = 0;
-  private lookY = 0;
   private stickId: number | null = null;
-  private lookId: number | null = null;
-  private lastLook = { x: 0, y: 0 };
-  private base: HTMLElement;
-  private knob: HTMLElement;
-
-  constructor(canvas: HTMLElement) {
-    this.base = document.getElementById('joy')!;
-    this.knob = document.getElementById('joy-knob')!;
-
-    if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
-    const markTouch = (e: PointerEvent) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); };
-    addEventListener('pointerdown', markTouch, { capture: true });
-    document.addEventListener('pointerlockchange', () => {
-      document.body.classList.toggle('locked', !!document.pointerLockElement);
-    });
-
+  constructor(private base: HTMLElement, private knob: HTMLElement, private wake?: () => void, signal?: AbortSignal) {
     this.base.addEventListener('pointerdown', (e) => {
       if (this.stickId !== null) return;
       e.preventDefault();
@@ -42,8 +24,8 @@ export class Joystick {
       this.base.setPointerCapture(e.pointerId);
       this.base.classList.add('held');
       this.moveStick(e);
-    });
-    this.base.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) this.moveStick(e); });
+    }, { signal });
+    this.base.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) this.moveStick(e); }, { signal });
     const release = (e: PointerEvent) => {
       if (e.pointerId !== this.stickId) return;
       this.stickId = null;
@@ -53,9 +35,50 @@ export class Joystick {
       this.base.classList.remove('held');
       this.knob.style.transform = 'translate(-50%, -50%)';
     };
-    this.base.addEventListener('pointerup', release);
-    this.base.addEventListener('pointercancel', release);
-    this.base.addEventListener('lostpointercapture', release);
+    this.base.addEventListener('pointerup', release, { signal });
+    this.base.addEventListener('pointercancel', release, { signal });
+    this.base.addEventListener('lostpointercapture', release, { signal });
+  }
+
+  reset() {
+    this.active = this.run = false;
+    this.x = this.y = 0;
+    this.stickId = null;
+    this.base.classList.remove('held');
+    this.knob.style.transform = 'translate(-50%, -50%)';
+  }
+
+  private moveStick(e: PointerEvent) {
+    const r = this.base.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const len = Math.hypot(dx, dy);
+    if (len > RADIUS) { dx *= RADIUS / len; dy *= RADIUS / len; }
+    this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    const v = stickToVector(dx / RADIUS, -dy / RADIUS, DEADZONE);
+    this.x = v.x;
+    this.y = v.y;
+    this.run = v.m >= RUN_AT;
+    this.wake?.();
+  }
+
+}
+
+export class Joystick extends Thumbstick {
+  /** Look deltas in px accumulated since the last take(). */
+  private lookX = 0;
+  private lookY = 0;
+  private lookId: number | null = null;
+  private lastLook = { x: 0, y: 0 };
+
+  constructor(canvas: HTMLElement) {
+    super(document.getElementById('joy')!, document.getElementById('joy-knob')!);
+    if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+    const markTouch = (e: PointerEvent) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); };
+    addEventListener('pointerdown', markTouch, { capture: true });
+    document.addEventListener('pointerlockchange', () => {
+      document.body.classList.toggle('locked', !!document.pointerLockElement);
+    });
 
     // Touch look: any finger that lands on the canvas. The stick and the
     // buttons are separate elements, so their touches never reach it.
@@ -77,25 +100,10 @@ export class Joystick {
     canvas.addEventListener('lostpointercapture', endLook);
   }
 
-  reset() {
-    this.active = this.run = false;
-    this.x = this.y = this.lookX = this.lookY = 0;
-    this.stickId = this.lookId = null;
-    this.base.classList.remove('held');
-    this.knob.style.transform = 'translate(-50%, -50%)';
-  }
-
-  private moveStick(e: PointerEvent) {
-    const r = this.base.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const len = Math.hypot(dx, dy);
-    if (len > RADIUS) { dx *= RADIUS / len; dy *= RADIUS / len; }
-    this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    const v = stickToVector(dx / RADIUS, -dy / RADIUS, DEADZONE);
-    this.x = v.x;
-    this.y = v.y;
-    this.run = v.m >= RUN_AT;
+  override reset() {
+    super.reset();
+    this.lookX = this.lookY = 0;
+    this.lookId = null;
   }
 
   /** Returns and clears the touch-look deltas (px). */
