@@ -71,12 +71,18 @@ shelter, kiln and finds have separate clearances. The outer curtain carries
 patches of ivy on its solid spans. Growth follows the wall profile and
 adds no collision geometry.
 
+Trees keep one silhouette through at least the first 10 m. A leading zero
+in the distance table skips that model, including its GPU allocation.
+The middle ivy mesh includes every bud in the distant mesh. The four
+persistent grass shoots use identical geometry in both draws and the
+extra five shrink away before the switch at 8 m.
+
 The ground cover uses two depth-writing instanced draws. Within 8 m each
-spray costs 36 triangles. Outside that range four of its shoots continue
+spray costs 28 triangles. Outside that range four of its shoots continue
 as eight triangles and fade between 19 and 24 m. The two buffers have room
 for 384 and 2,688 roots and take 60 KiB together. Fine foliage within 5 m
 uses up to 10,500 additional triangles in the existing leaf draw. The cap
-for these three contributions is 45,828 triangles per visible forest.
+for these three contributions is 42,756 triangles per visible forest.
 This excludes the canopy, tree ivy, wall growth and the separate verge.
 See the [Three.js instancing API](https://threejs.org/docs/#InstancedBufferGeometry)
 and [GPU Gems chapter 7](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass).

@@ -213,7 +213,8 @@ function climber(bark:T.BufferGeometry, radius:number, seed:number) {
       const tone=(.52+.55*r())*(side>0?1:.86);
       plant.ivyLeaf(bud,axis,tangent,size,tone,false);
       // The same buds carry progressively broader leaves in the distance.
-      if((i+j)%3!==1) middle.ivyLeaf(bud,axis,tangent,size*1.14,tone,true);
+      // Every second leaf stays on the same bud in the distant mesh.
+      if((i+3*j)%5<2) middle.ivyLeaf(bud,axis,tangent,size*1.32,tone,true);
       if((i+3*j)%5===0) distant.ivyLeaf(bud,axis,tangent,size*1.56,tone,true);
     }
   }
