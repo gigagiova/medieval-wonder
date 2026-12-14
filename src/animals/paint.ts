@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { withAtmos } from '../npc/rig';
-import { portraitPaint } from '../people/portrait-light';
 
 // Warm ochre and burnt umber, ivory bibs. Give the dark coats a
 // cooler violet half-tone in the same way as the cast's painted hair.
@@ -57,24 +56,18 @@ varying vec2 vDetail;
 varying vec3 vRest;
 uniform sampler2D uFibres;
 uniform vec3 uMantle, uMilk, uSable, uIris;
-uniform vec2 uGaze;
-uniform float uLid;
 
-${portraitPaint}
-vec3 glassEye(){
-  vec3 iris=paintEye(vDetail*4.72,uGaze*4.72,uIris,vec3(.082,.041,.029),FELINE==1?1.6:1.,.31);
-  float level=vDetail.y+1.78*uLid;
-  return mix(iris,uSable*.26,smoothstep(.83,.97,level));
+
+float spot(vec2 d,vec2 r){
+  vec2 p=d/r;
+  return exp(-dot(p,p));
 }
-
-vec3 velvetNose(){
-  vec2 p=vec2(abs(vDetail.x),vDetail.y);
-  float hollow=spot(vec2(p.x-.64,p.y-.09+.62*(p.x-.64)),vec2(.35,.28));
-  float cleft=(1.-smoothstep(0.,.085,p.x))*(1.-smoothstep(-.77,-.1,p.y));
-  vec3 leather=FELINE==1?vec3(.29,.068,.057):vec3(.044,.022,.025);
-  leather*=.65+.43*smoothstep(-1.,.5,p.y);
-  leather+=vec3(.033,.024,.02)*spot(p-vec2(.31,.44),vec2(.73,.43));
-  return mix(leather,vec3(.006,.003,.008),max(hollow,cleft));
+vec3 cornea(vec3 n){
+  // Pupil, limbus and iris are separate contours on the convex cap.
+  vec3 iris=mix(vec3(.007,.004,.009),uIris,vInk.z*(.39-.32*vDetail.y));
+  vec3 sky=reflect(vec3(0.,0.,-1.),n);
+  float glint=smoothstep(.981,.999,dot(sky,normalize(vec3(-.19,.46,.88))));
+  return iris+(.004+.024*smoothstep(.15,.72,sky.y)+.48*glint)*vec3(.88,.94,1.);
 }
 
 // Surface-gradient bump mapping (Mikkelsen, 2010). The groom controls
@@ -94,6 +87,10 @@ vec3 coatPigment(float marking){
   float a=abs(p.x);
 
   float paint=marking*2.-1.;
+  #if STOCK == 0 && FELINE == 0
+  // Keep the saddle's dark pigment out of the hound's short muzzle hair.
+  paint=mix(paint,max(-.14,paint),smoothstep(450.,520.,p.z));
+  #endif
   vec3 base=mix(uMantle,uSable,smoothstep(-.04,1.,-paint));
   base=mix(base,uMilk,smoothstep(.06,.95,paint));
   #if HORSE == 1
@@ -131,9 +128,9 @@ vec3 litCoat(vec3 pigment,vec3 n,ReflectedLight light){
 }
 `;
 
-// Relief changes how the fibres catch diffuse light. Only the eye paint
+// Relief changes how the fibres catch diffuse light. Only the curved eye
 // contains a catchlight. No skin, nose or mane has a specular term.
-const reliefByKind = { horse: .24, pig: .21, sheep: .92, boar: .65, cat: .13, dog: .26 };
+const reliefByKind = { horse: .42, pig: .35, sheep: 1.1, boar: .92, cat: .58, dog: .65 };
 
 export function coatMaterial(kind: Species, variant: number, map: T.Texture) {
   const cat = kind === 'cat';
@@ -146,10 +143,9 @@ export function coatMaterial(kind: Species, variant: number, map: T.Texture) {
     kind === 'sheep' ? .81 : kind === 'pig' ? .78 : kind === 'boar' ? .24 : .36,
     reliefByKind[kind],
   );
-  const gaze = new T.Vector2();
-  const lid = { value: 0 };
+
   const init = mat.onBeforeCompile;
-  mat.customProgramCacheKey = () => (kind === 'horse' ? 'coat-horse' : stock ? 'coat-stock' : cat ? 'coat-cat' : 'coat-dog');
+  mat.customProgramCacheKey = () => (kind === 'horse' ? 'fur-horse' : stock ? 'fur-stock' : cat ? 'fur-cat' : 'fur-dog');
   mat.onBeforeCompile = (sh, r) => {
     init.call(mat, sh, r);
     Object.assign(sh.uniforms, {
@@ -161,8 +157,6 @@ export function coatMaterial(kind: Species, variant: number, map: T.Texture) {
       uMilk: { value: milk },
       uSable: { value: dark },
       uIris: { value: iris },
-      uGaze: { value: gaze },
-      uLid: lid,
     });
     sh.vertexShader = sh.vertexShader
       .replace(
@@ -195,7 +189,8 @@ export function coatMaterial(kind: Species, variant: number, map: T.Texture) {
         `#include <normal_fragment_maps>
         vec3 fibres=vDetail.x<0.?vec3(.5,.5,vDetail.y*.5+.5):texture2D(uFibres,vDetail).rgb;
         float grain=mix(pile(vRest),pile(vComb.xyz),vComb.w);
-        float relief=grain+.48*(fibres.g-.5)*(1.-vComb.w);
+        float napShade=dot(fibres.rg-.5,vec2(.72,.68))*(1.-vComb.w);
+        float relief=grain+napShade;
         vec3 planeN=normal;
         vec3 coatN=coatNormal(normal,-vViewPosition,relief*.00063*uPile.z);
         if(vInk.y<.5)normal=coatN;`,
@@ -203,25 +198,33 @@ export function coatMaterial(kind: Species, variant: number, map: T.Texture) {
       .replace(
         '#include <opaque_fragment>',
         `
-      if(vInk.y<.5){
-        outgoingLight=litCoat(coatPigment(fibres.b),planeN,reflectedLight);
+      if(vInk.y<.5 || vInk.y>7.5){
+        float fur=1.+uPile.z*clamp(.5*napShade+.2*grain,-.19,.18);
+        outgoingLight=litCoat(coatPigment(fibres.b)*fur,planeN,reflectedLight);
       }else{
         float occlusion=vInk.x;
         vec3 colour;
-        if(vInk.y<1.5) colour=mix(vec3(.016,.005,.01),uMantle,vInk.z);
-        else if(vInk.y<2.5) colour=glassEye();
-        else if(vInk.y<3.5) colour=velvetNose();
+        if(vInk.y<1.5){
+          vec3 skin=mix(uMantle,uSable,STOCK==1?.45:.62);
+          colour=mix(vec3(.011,.004,.006),skin,vInk.z);
+        }
+        else if(vInk.y<2.5) colour=vec3(0.);
+        else if(vInk.y<3.5) colour=(FELINE==1?vec3(.29,.068,.057):vec3(.043,.022,.025))*(.53+vInk.z);
+        else if(vInk.y>6.5) colour=mix(vec3(.009,.003,.004),STOCK==1?mix(uMantle,uSable,.7):mix(uMantle,uMilk,FELINE==1?.62:.02),vInk.z);
         else if(vInk.y>5.5){
           vec2 threads=fibres.rg-.5;
           vec3 locks=uSable*1.34*(.98+dot(threads,vec2(.81,.61)))*(1.-.78*occlusion);
           float edge=1.-smoothstep(-.14,.72,vInk.z+.39*threads.x+.18*threads.y);
           colour=mix(locks,uMantle*vec3(.38,.141,.070),.64*edge);
         }
-        else colour=vInk.y<4.5?vec3(.037,.009,.014):uMilk*.64;
-        outgoingLight=litCoat(colour,planeN,reflectedLight);
+        else if(vInk.y<4.5){
+          vec3 leather=STOCK==1?mix(uMantle,uSable,.58):(FELINE==1?vec3(.29,.068,.057):vec3(.043,.022,.025));
+          colour=mix(vec3(.009,.003,.006),leather,vInk.z);
+        }else colour=uMilk*.64;
+        outgoingLight=vInk.y>1.5 && vInk.y<2.5 ? cornea(planeN) : litCoat(colour,planeN,reflectedLight);
       }
       #include <opaque_fragment>`,
       );
   };
-  return { mat, gaze, lid, comb };
+  return { mat, comb };
 }

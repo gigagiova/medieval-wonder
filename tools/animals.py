@@ -91,18 +91,18 @@ class Wax:
         else:
             # Short, forward-breaking ear. Sweep a tapered leaf down
             # over the temple from a high curved fold to a rounded point.
-            t = np.clip((706 - y) / (107 + 10 * side), 0, 1)
+            t = np.clip((722 - y) / (136 + 10 * side), 0, 1)
             v = z - (354 + 65 * t - 16 * np.sin(3 * t))
             span = 48 * np.sqrt(1 - t**1.46) + 4
             u = np.clip(v / span, -1, 1)
             arc = 106 + 3 * t + 21 * np.sin(t * 3.08) + side * 4 * t
             depth = x - arc + v * 0.37 + 14 * u * u * (1 - t)
             sdf = np.maximum.reduce(
-                np.broadcast_arrays(abs(v) - span, abs(depth) - (12 - 6 * t), 599 - 10 * side - y, y - 706)
+                np.broadcast_arrays(abs(v) - span, abs(depth) - (12 - 6 * t), 586 - 10 * side - y, y - 722)
             )
             blend = 11
             self.sweep(
-                [(side * 65, 687, 352, 34), (side * 91, 704, 356, 24), (side * 109, 696, 360, 18)],
+                [(side * 65, 687, 352, 34), (side * 91, 720, 356, 26), (side * 112, 712, 360, 19)],
                 14,
                 (1, 0.86, 1.52),
             )
@@ -222,15 +222,32 @@ class Wax:
             for j in range(4):
                 s([(d*(78-j*4),638-j*16,402,32-j),
                    (d*(105-j*4),622-j*19,359,17),
-                   (d*(131-j*7),603-j*22,322-j*3,3)], 10, (1,.76,1.26))
+                   (d*(113-j*6),591-j*19,325-j*3,6)], 17, (1,.76,1.26))
                 s([(d*(20+j*9),498-j*21,289,31-j*2),
                    (d*(23+j*11),442-j*22,305-j*4,13),
                    (d*(21+j*12),410-j*23,302-j*4,2)], 12)
             s([(d*54,511,98,24),(d*82,455,156,33),(d*85,378,204,28)],29)
             s([(d*84,430,-246,33),(d*91,368,-197,34),(d*72,298,-148,23)],21)
             self.pinna(d, cat)
-            # Recess the eye before the raised lid is fitted.
-            m(d * 54, 645, 464, 25, 19, 13, 11, True)
+            # Malar arch and supraorbital pad close around the globe.
+            m(d*73,622,428,34,34,37,15)
+            s([(d*32,664,457,11),(d*54,672,450,17),(d*79,665,438,15),
+               (d*89,647,413,10)],10)
+            m(d*55,645,464,24 if cat else 21,18,19,8,True)
+            # Weight in the paired whisker pads and a softer lower jaw.
+            if cat:
+                m(d*25,590,497,32,26,35,11)
+                m(d*14,558,473,23,22,29,14)
+            else:
+                m(d*32,590,544,33,34,35,21)
+                m(d*19,555,519,26,22,42,19)
+            # Guard locks break the outline at the jaw and throat.
+            for j in range(6):
+                x = 90-4*j
+                y = 614-11*j
+                s([(d*x,y,383,17),(d*(x+14),y-15,365,14),
+                   (d*(x+17+j%3*2),y-42,342-j%2*8,4)],11)
+        m(0,582 if cat else 581,528 if cat else 587,3,16,9,4,True)
         self.field = ndimage.gaussian_filter(self.field, 0.91)
 
     def extract(self):
@@ -473,59 +490,170 @@ class Portrait:
         np.add.at(normals, faces.ravel(), np.repeat(unit(np.cross(b - a, c - a)), 3, axis=0))
         self.n.extend(unit(normals).tolist())
 
-    def eye(self, side):
-        cat = self.cat
-        cx = 54 if cat else 57
-        cy = 646 if cat else 648
-        hw = 18 if cat else 14
-        hh = 11.0 if cat else 8.9
-        count = 32 if self.near else 14
+    def feather(self, name):
+        # Sparse guard hairs in the silhouette. Root each small tapered
+        # wedge on the welded skin and borrow its colour, UV and shading.
+        if not self.near:
+            return
+        count, length, width = {
+            'cat': (180,15,1.9), 'dog': (240,15,2.1),
+            'horse': (115,6,.8), 'sheep': (550,14,3.7),
+            'pig': (160,7,.65), 'boar': (630,18,1.45),
+        }[name]
+        points, normals = np.asarray(self.v), np.asarray(self.n)
+        x,y,z = points.T
+        face = z > (300 if name in ('horse','sheep','pig','boar') else 346)
+        if name in ('cat','dog'):
+            mask = (face & (abs(x)>77) & (y<638) & (z<430)) | ((z>238)&(z<333)&(y>278)&(y<534))
+        elif name == 'horse':
+            mask = (y>588)&(z>301)&(z<380)&(y<712)
+        elif name == 'sheep':
+            mask = (y>203)&(z<300)
+        else:
+            mask = (y>255)&(z<381)&((y>357)|(abs(x)>75))
+        valid = np.flatnonzero(mask & (np.asarray(self.ink)[:,1]==0))
+        rng = np.random.default_rng(173)
+        for i in rng.choice(valid, count):
+            n, p = normals[i], points[i]
+            comb = np.array([0.,-.83,-.53]) + rng.normal(0,.22,3)
+            if name == 'boar' and n[1]>.55:
+                comb[1] = .12
+            tangent = unit(comb-n*np.dot(comb,n))
+            cross = unit(np.cross(tangent,n))
+            size = length*rng.uniform(.5,1.24)
+            if name in ('pig','boar') and face[i]:
+                size *= .45
+            root = p-n*size*.11
+            tip = p+size*(tangent+n*rng.uniform(.25,.61))
+            base = root+size*.33*(tangent+n*.95)
+            start = len(self.v)
+            for q in [root-width*cross,root+width*cross,base,tip]:
+                self.v.append(q.tolist())
+                self.n.append(n.tolist())
+                self.ink.append([self.ink[i][0],8,0])
+                self.uv.append(self.uv[i])
+            for a,b,c in [(0,1,2),(0,2,3),(2,1,3)]:
+                self.f.append([start+a,start+b,start+c])
+
+    def orbit(self, side, cy, cz, w, h, base, slope, tilt, pupil):
+        # Tangent frame on the front of a pet's skull or the side of a
+        # grazer's. Parameterize from tear duct to temple on both sides.
+        lateral = hasattr(self, "kind")
+        def point(u, v, d):
+            if lateral:
+                return [side*d, cy+v, cz-u]
+            return [side*(cz+u), cy+v, d]
+
+        def surface(u, v):
+            if lateral:
+                return self.project(side, cy+v, cz-u)
+            return self.skin(side*(cz+u), cy+v)
+
+        def dome(u, v):
+            return base + slope*u - .12*v + h*(.44-.54*(u/w)**2-.24*(v/h)**2)
+
+        # Columns along a curved palpebral fissure. The upper lid is a
+        # hood, the lower a shallow shelf. They join at two narrow canthi.
+        steps = 22 if self.near else 8
+        span = np.linspace(-1,1,steps+1)
+        if self.near:
+            span[1:-1] = np.linspace(-.94,.94,steps-1)
+        def opening(a):
+            width = max(.004,1-abs(a)**1.94)**.68
+            seam = tilt*w*a - h*.17*width
+            return seam, width*h*(.94-.09*a), width*h*(.54+.1*a)
+
+        # The pupil boundary is a contour in the mesh. Vary its aspect
+        # ratio across species without distorting the eyelids or eyeball.
+        cornea = [[] for _ in range(9)]
+        for a in span:
+            u = w*a
+            seam, up, down = opening(a)
+            bottom, top = seam-down, seam+up
+            radius = h*pupil[1]*np.sqrt(max(0,1-(a/pupil[0])**2))
+            centre = np.clip(-.02*h,bottom+.07*down,top-.07*up)
+            lo = max(bottom+.06*down,centre-radius)
+            hi = min(top-.06*up,centre+radius)
+            black = 0 if radius else .82
+            for row,(v,tone) in zip(cornea,[
+                (bottom,.06),(.74*bottom+.26*lo,.84),(.88*lo+.12*bottom,1.),
+                (lo,black),(centre,black),(hi,black),
+                (.88*hi+.12*top,.75),(.74*top+.26*hi,.37),(top,0)]):
+                row.append((point(u,v,dome(u,v)),[side*a,v/h],tone*(1-.98*abs(a)**4)))
+        start = len(self.v)
+        self.strip(cornea if self.near else cornea[::2],2,side<0,False)
+        # Give even the narrow pupil edges the analytic corneal normal.
+        for i in range(start,len(self.v)):
+            a,b = self.uv[i]
+            x = 1.08*h/w*a - side*slope
+            y = .48*b + .12
+            self.n[i] = unit(np.array([side,y,-side*x] if lateral else [x,y,1.])).tolist()
+
+        for upper in [True,False]:
+            folds = []
+            # Static folds follow the globe and merge into the brow.
+            for j,(k,tone) in enumerate([(0,.025),(.07,.08),(.26,.35),(.56,.58),(1,.79)]):
+                if not self.near and j in (1,3):
+                    continue
+                ring = []
+                for a in span:
+                    seam, up, down = opening(a)
+                    sign = 1 if upper else -1
+                    u = a*w*(1+.56*k)
+                    v = seam + (up if upper else -down)
+                    taper = (1-a**4)**.5
+                    v += sign*k*h*(.89 if upper else .76)*taper + tilt*(u-a*w)
+                    skin = surface(u,v)
+                    lift = (.018,.095,.115,.046,-.16)[j]*h*taper
+                    # Gradually lay the outer skin back on the skull.
+                    d = skin + max(0,dome(u,v)-skin)*(1-k**1.45) + lift
+                    # Bury the corners where the two folds narrow into
+                    # the canthi. The outer edge blends into the skull.
+                    d -= k*(1-taper)*h
+                    if j==4:
+                        d = skin+lift
+                    ring.append((point(u,v,d),[0,0],tone))
+                folds.append(ring)
+            self.strip(folds,1,(side<0)==upper,False)
+
+    def nares(self, side, cy, cz, w, h, surface, lateral=False):
+        # Flaring alar cartilage turns inward into a recessed dark cup.
         rings = []
-        # Construct a recessed socket, lid fold, dark waterline and the
-        # convex eye itself. UV on the eye is a local iris coordinate.
-        for j, (r, h, tone) in enumerate(
-            [
-                (1.59, 0, 0.3),
-                (1.37, 2, 0.48),
-                (1.22, 5, 0.32),
-                (1.105, 4, 0.05),
-                (1.016, 3.5, 0),
-                (0.987, 3.4, 0),
-                (0.77, 7, 0),
-                (0.44, 10, 0),
-                (0.02, 11.4, 0),
-            ]
-        ):
-            if not self.near and j in (1, 3, 6):
+        for j,(r,rise,tone) in enumerate([(1.52,-.24,.82),(1.25,.22,.7),
+                                           (1.04,.38,.38),(.9,.31,.05),(.68,.14,0),(.01,.08,0)]):
+            if not self.near and j in (1,4):
                 continue
             ring = []
-            for t in np.linspace(0, 2 * np.pi, count, endpoint=False):
-                c, s = np.cos(t), np.sin(t)
-                dx = r * hw * c
-                dy = (
-                    r * hh * s * (1 - 0.26 * abs(c)) * (1 + 0.11 * s)
-                    + dx * (0.22 if cat else 0.055)
-                    + side * 0.05 * dx
-                )
-                x = side * (cx + dx)
-                y = cy + dy
-                support = self.skin(x, y)
-                cap = 465 - 0.35 * dx - 0.065 * dy + h
-                if j == 0:
-                    z = support - 3
-                elif j == 1:
-                    z = max(support + 0.5, cap - 6)
-                elif j == 2:
-                    z = max(support + 1.1, cap)
-                elif j < 5:
-                    z = max(support + 1, cap)
-                else:
-                    z = max(support + 1, cap)
-                ring.append(([x, y, z], [side * dx / hh, dy / hh], tone * (1 - 0.34 * s)))
+            for t in np.linspace(0,2*np.pi,16 if self.near else 8,endpoint=False):
+                a,b = np.cos(t)*r, np.sin(t)*r
+                u = w*a*(1-.11*b)
+                v = h*(b-.28*a)
+                d = surface(u,v) + rise*h
+                p = [side*d,cy+v,cz-u] if lateral else [side*(cz+u),cy+v,d]
+                ring.append((p,[0,0],tone))
             rings.append(ring)
-        split = 5 if self.near else 3
-        self.strip(rings[: split + 1], 1, side < 0)
-        self.strip(rings[split:], 2, side < 0)
+        self.strip(rings,4,side<0)
+
+    def lips(self, side, curve, size, lateral=False):
+        # Open section through two soft lip rolls and their contact crease.
+        rings = []
+        for j,(height,depth,tone) in enumerate([(1,-.27,1),(.59,.18,.88),(.21,.23,.73),
+                                               (0,.085,.02),(-.18,.18,.5),(-.54,.19,.73),(-1,-.2,.9)]):
+            if not self.near and j in (2,4):
+                continue
+            row = []
+            for i,(y,z) in enumerate(curve):
+                scale = size*(1-.97*(i/(len(curve)-1))**2)
+                yy = y + height*scale
+                if lateral:
+                    d = self.project(side,yy,z)
+                    p = [side*(d+depth*scale),yy,z]
+                else:
+                    d = self.skin(side*z,yy)
+                    p = [side*z,yy,d+depth*scale]
+                row.append((p,[0,0],tone))
+            rings.append(row)
+        self.strip(rings,7,side>0,False)
 
     def nose(self):
         cat = self.cat
@@ -546,9 +674,15 @@ class Portrait:
                     z = 539 + 64 * np.sqrt(max(0, 1 - (k / 1.21) ** 2)) - hollow * 5
                     if k > 1.2:
                         z = min(z, self.skin(x, y) - 4)
-                ring.append(([x, y, z], [a, b], 0))
+                z -= 2.8*np.exp(-a*a*83)*max(0,-b)
+                ring.append(([x, y, z], [a, b], .52+.29*b))
             rings.append(ring)
         self.strip(rings, 3)
+        front = Front(np.array(self.v), np.array(self.f))
+        x = 10 if cat else 19
+        for side in (-1,1):
+            self.nares(side,cy+1,x,4.1 if cat else 7,2.3 if cat else 4.2,
+                       lambda u,v: front(side*(x+u), cy+1+v))
 
     def stroke(self, pts, width, region, tone):
         rings = []
@@ -571,15 +705,11 @@ class Portrait:
         cat = self.cat
         chin = 570 if cat else 565
 
-        def points(x, y):
-            return np.column_stack([x, y, [self.skin(a, b) + 0.46 for a, b in zip(x, y)]])
-
-        self.stroke(points([0] * 6, np.linspace(chin, 600, 6)), 1.15 if cat else 1.45, 4, 0)
         for side in (-1, 1):
-            t = np.linspace(0, 1, 22 if self.near else 8)
-            x = side * (40 if cat else 63) * t
-            y = chin - (3 if cat else 6) * np.sin(t * np.pi) - (3 if cat else 8) * t**2 + side * t
-            self.stroke(points(x, y), 1.05 if cat else 1.35, 4, 0)
+            t = np.linspace(0, 1, 15 if self.near else 6)
+            x = (42 if cat else 44) * t
+            y = chin - (4 if cat else 6)*np.sin(t*np.pi) - (4 if cat else 7)*t**2
+            self.lips(side, list(zip(y,x)), 3.6 if cat else 4.5)
             if not self.near:
                 continue
             for j in range(4 if cat else 1):
@@ -599,8 +729,12 @@ class Portrait:
                 self.stroke(np.array(line), 0.55 if cat else 0.39, 5, 0.68)
 
     def build(self):
+        self.feather("cat" if self.cat else "dog")
         for side in (-1, 1):
-            self.eye(side)
+            if self.cat:
+                self.orbit(side,646,54,18,13.5,463,-.35,.16,(.28,.74))
+            else:
+                self.orbit(side,648,57,15,10.3,465,-.4,.04,(.49,.69))
         self.nose()
         self.muzzle()
         return self
@@ -660,7 +794,7 @@ def bake(cat):
     wax.extract()
     levels = []
     for near in [True, False]:
-        v, f, n = wax.reduce(11500 if near else 2300)
+        v, f, n = wax.reduce(10400 if near else 2050)
         atlas = fabric(name, v, f, n, cat) if near else None
         figure = Portrait(v, f, n, ambient(wax, v, n), cat, atlas).build()
         v = np.array(figure.v)
