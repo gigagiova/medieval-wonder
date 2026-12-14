@@ -43,7 +43,7 @@ export const forum: Tales = {
       la: 'Tinctor de foro. Graece legit, ego Latine scribo. Nuper atramentum eius manibus adhaesit.',
       en: 'A dyer from the Forum. He reads the Greek, I write it down in Latin. Last time the ink stuck to his hands.',
       next: [{
-        ask: 'Did he mind?',
+        ask: 'Did the dyer mind the ink stains?',
         la: 'Risum tenere non potuit. Dixit se tandem colorem invenisse qui lavari non posset.',
         en: 'He laughed till he shook. Said he’d finally found a colour that wouldn’t wash out.',
       }],
@@ -131,7 +131,7 @@ export const forum: Tales = {
       next: [{
         ask: 'Does she weave your name too?',
         la: 'Nomen meum? Illa texuit, ego tantum portavi.',
-        en: 'My name? She wove it. All I did was carry it.',
+        en: 'My name? My sister made the cloth. All I did was carry it.',
       }],
     },
     {
@@ -141,7 +141,7 @@ export const forum: Tales = {
       gives: 'forum.blueThreads',
     },
     {
-      ask: 'Natan’s girl saved your strip.',
+      ask: 'Natan’s daughter has your strip of linen. She wants to know who wove it.',
       needs: 'forum.savedStrip',
       la: 'Ad synagogam ibo. Dicam puellae sororem meam Theclam vocari. Scribat illud in cera.',
       en: 'I’ll go to the synagogue. I’ll tell the girl my sister’s name, Thecla. Let her write it in the wax.',
@@ -172,7 +172,7 @@ export const forum: Tales = {
       ask: 'Did Menas leave a strip of linen?',
       needs: 'forum.blueThreads', gives: 'forum.dyer',
       la: 'Duo fila caerulea? Natan tinctor eam sustulit antequam rota transiret. Quaere eum hic in foro.',
-      en: 'Two blue threads? Natan the dyer snatched it up before a wheel went over it. Look for him here in the Forum.',
+      en: 'Two blue threads? Natan the dyer picked it up just before a wheel went over it. Look for him here in the Forum.',
     },
   ],
   'forumTalk.0': [
@@ -192,7 +192,7 @@ export const forum: Tales = {
       en: 'The names of the people who bring us wool. She knows most of them by their marks on the sacks.',
     },
     {
-      ask: 'The merchant saw you save the linen.',
+      ask: 'The merchant saw you save Menas’s strip of linen.',
       needs: 'forum.dyer', gives: 'forum.tablet',
       la: 'Filia mea ea fascia tabulas suas ligavit. Ad synagogam abiit. Roga eum qui ad ostium stat.',
       en: 'My daughter tied her writing tablets with that strip. She went to the synagogue. Ask the man by the door.',
@@ -218,7 +218,7 @@ export const forum: Tales = {
       ask: 'Has Natan’s daughter been here?',
       needs: 'forum.tablet', gives: 'forum.savedStrip',
       la: 'Ecce fascia circa tabulas. Puella nomen eius quae linum texuit scribere vult. Dic hoc Menae ad Portam Auream.',
-      en: 'There’s the strip round her tablets. She wants to write the weaver’s name. Tell Menas at Porta Aurea.',
+      en: 'See the strip round her tablets? She wants to write the weaver’s name. Tell Menas at the Golden Gate.',
     },
   ],
 };
