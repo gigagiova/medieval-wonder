@@ -49,11 +49,34 @@ DEUSDEDIT_OPENING = {
 }
 
 
+# The keeper of the Forty speaks to one visitor at arm's length.
+# Italian spellings guide the connected reading, never the subtitles.
+PORTICUS = {
+    "Rectam tene. Uno flatu cinis avolat.":
+        "Rècta tene, uno flàtu cìnis àvolat.",
+    "Hi sunt quadraginta Sebasteni. Nudos in lacu gelato reliquerunt.":
+        "I sunt quadragìnta Sebastèni. Nùdos in làcu gelàto reliquèrunt.",
+    "In ripa balneum calidum erat. Satis erat Christum negare.":
+        "In ripa bàlneu càlidu èrat. Sàtis erat Cristu negàre.",
+    "Unus intravit. Unus ex custodibus vestes deposuit et locum eius tenuit. Iterum quadraginta.":
+        "Unus intràvit. Unus ex custòdibus vèstes depòsuit et locu èius tènuit. Ìteru quadragìnta.",
+    "Hanc ego feci.": "Anc ego fèci.",
+    "Oportet aliquem pro illo orare.": "Opòrtet àliquem pro illo oràre.",
+    "Tu umquam totam noctem in frigore egisti?": "Tu unquam tota nòtte in frìgore egìsti?",
+    "Manus ad lucernam admove.": "Mànus ad lucèrna admòve.",
+}
+
+
 def direction(row):
     """Italian pronunciation guide for the actor only. Leave the source Latin intact."""
     text = row["la"]
     if row["role"] == "Frate Deusdedit" and text in DEUSDEDIT_OPENING:
         return {"voice_id": CAST[row["role"]], "text": DEUSDEDIT_OPENING[text]}
+    if row["role"] == "Il vecchio monaco" and text in PORTICUS:
+        tone = "voce anziana, bassa e un po’ roca, a mezza voce, tutto legato"
+        if text in ("Hanc ego feci.", "Oportet aliquem pro illo orare."):
+            tone = "voce anziana e grave, in confidenza, con tenerezza"
+        return {"voice_id": CAST[row["role"]], "text": f"[{tone}] " + PORTICUS[text]}
     for a, b in GREETINGS.items():
         text = text.replace(a, b)
     h = sum(map(ord, text))
@@ -81,6 +104,8 @@ def direction(row):
     ]:
         text = text.replace(a, b)
     delivery = DIRECTIONS[mood]
+    if row["role"] in ("Il vecchio monaco", "quadraginta.0"):
+        delivery = "voce anziana, bassa e un po’ roca, in confidenza, tutto legato"
     if row["role"] == "Frate Deusdedit":
         # Keep the elder's register across replies and return greetings.
         delivery = "voce anziana, bassa e grave, a mezza voce, tutto legato"

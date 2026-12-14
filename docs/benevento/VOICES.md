@@ -10,6 +10,8 @@ The Mezza voce direction uses ElevenLabs dialogue v4 in Italian at stability 0.3
 
 Deusdedit’s three opening lines at Sant’Ilario use the approved Romance adaptation. The guide in `tools/voice-bake.py` preserves those spoken variants alongside the literary Latin used to identify each turn. The performance is an artistic interpretation of conversational speech.
 
+At Santi Quaranta, the chapel keeper and gallery monk use the older Bill voice. The keeper speaks quietly to the visitor, especially at the admission about the cross. The eight Italian pronunciation guides in `tools/voice-bake.py` include the return visit. The four gallery replies use the same low register with the general Latin reading rules.
+
 ## In-world playback
 
 Story characters, encounters and residents share the same Web Audio path. The voice moves with its speaker. Turning away and stepping back soften the upper frequencies. The player’s surroundings control a short reflection and the same interior filter used for ambient sound. Only the current line feeds the reflection. During conversation the church choir keeps 56% of its usual level and can begin while someone is speaking. The native media fallback bypasses these effects if Web Audio cannot play a take.
