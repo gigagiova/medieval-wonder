@@ -162,8 +162,20 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
   .turned{animation:none}
 }
 #trail{display:flex;align-items:center;gap:8px}
-body:has(#waypoint:not([hidden])) #trail{visibility:hidden}
+body:has(#waypoint:not([hidden])) #trail:not(.near){visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
   #overlay:not(.hidden) .coin img{animation:candle 5s infinite alternate ease-in-out}
   @keyframes candle{0%{filter:drop-shadow(0 0 4px #f5b45c24)}100%{filter:drop-shadow(0 0 15px #f5b45c63)}}
 }
+body:not(.touch) #trail.near:before{content:"E"}
+body:not(.touch) #trail.follow:before{display:none}
+#trail.follow{pointer-events:none;color:#ffe2a0;opacity:1}
+#trail.near{left:50%;transform:translateX(-50%);top:auto;bottom:calc(var(--bottom) + 18px);width:max-content;max-width:85vw;background:#151310ed;min-height:48px;border:var(--edge);z-index:6}
+body.touch #trail.near{bottom:calc(var(--bottom) + 138px)}
+@media(orientation:landscape) and (max-height:540px){body.touch #trail.near{bottom:var(--bottom);max-width:50vw}}
+.showcase{position:fixed;inset:0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:26dvh;background:radial-gradient(ellipse at 50% 38%,#20150cca,#0c0a08b3 42%,#08060477 74%,transparent);z-index:-1;pointer-events:none}
+.showcase canvas{width:min(78vw,47dvh,510px);aspect-ratio:1;pointer-events:auto;cursor:grab;filter:drop-shadow(2px 14px 12px #000b)}
+.showcase canvas:active{cursor:grabbing}
+.showcase canvas:focus-visible{outline:1px solid var(--gold)}
+.showcase span{font:italic 16px 'IM Fell English',serif;color:#f6deb1;text-shadow:0 1px 4px black}
+@media(max-height:580px){.showcase{padding-bottom:45dvh}.showcase canvas{width:40dvh}.showcase span{font-size:14px}}

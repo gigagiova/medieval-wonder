@@ -1,5 +1,5 @@
 import { gild, illustrate, landmark } from './map-landmarks';
-import { minimap } from './minimap';
+import { minimap, type Interests } from './minimap';
 import { mapGestures } from './map-gestures';
 import { local, t as tr } from './story/copy';
 import { attrition } from './benevento/fringe-wear';
@@ -757,7 +757,7 @@ const describe = (name:string) => places[name] ?? (/^Sepulcra/.test(name) ? 'Und
 
 const clamp = THREE.MathUtils.clamp;
 
-export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = getMapData(), stories?: StoryMap) {
+export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = getMapData(), stories?: StoryMap, interests?: Interests) {
   const root=document.getElementById('mapov')!;
   const trigger=document.getElementById('mapbtn')!;
   root.hidden=true;
@@ -791,7 +791,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   beacon.title='Clear bearing';
   document.body.appendChild(beacon);
   const disc = document.querySelector<HTMLCanvasElement>('#minimap');
-  const drawMini = disc && minimap(disc, d);
+  const drawMini = disc && minimap(disc, d, interests);
   let paperReady = false;
   let selected:Teleport|undefined, goal:Teleport|undefined;
   let x=0,z=0,k=1,w=0,h=0;

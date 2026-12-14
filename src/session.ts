@@ -100,6 +100,8 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   function prompts() {
     const buttons = ['readbtn','lorebtn','talkbtn'].map(id=>element(id) as HTMLButtonElement|null);
     if (element('speech')?.classList.contains('open')) buttons.reverse();
+    const trail=element('trail') as HTMLButtonElement;
+    if(trail.classList.contains('near')) buttons.unshift(trail);
     action = buttons.find(b=>b && !b.hidden) ?? null;
     for (const b of buttons) if (b && !b.hidden && b!==action) b.hidden = true;
   }

@@ -700,7 +700,10 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       if (live.get(st.id) !== l || l.people.length > i) return;
       const id = st.who[i];
       const { person, speed } = timed(() => makeOfGroup(scene, id, stationSeed(st.id, i), {
-        stationKey: st.id + '.' + i,
+        // Natan lives by the synagogue and Menas trades at the Forum.
+        // Keep the other groups populated without creating their doubles.
+        stationKey: (st.id==='forumTalk'&&i===0 || st.id==='aureaPilgrims'&&i===2)
+          ? undefined : st.id + '.' + i,
         name: st.names?.[i],
         ansprand: st.id === 'aureaGuard' && i === 1,
         outfit: st.floor !== undefined ? 0 : undefined,

@@ -25,12 +25,12 @@ const at = (place:string,...cast:Person[]) => (lines: Beat[], ...replies: NonNul
 
 const field = at('Coemeterium Langobardorum', person('mother','f','Gundelinda','Gundelinda'));
 const seats = at('Theatrum', person('spinner','s','Lucia'));
-const wedding = at('Synagoga', person('bride','s','Sara','Sarah'),person('natan','b','Natan','Nathan'));
+const wedding = at('Synagoga', person('bride','s','Sara','Sarah'),person('natan','b','Natan','Nathan'),person('wido','m','Lo sposo','The groom'));
 const sickroom = at('Medicus', person('physician','d','Cosma','Cosmas'),person('kinswoman','f','Elena','Helena'));
 const bridge = at('Pons Leprosus', person('leper','m','Orso','Ursus'));
 const market = at('Forum', person('menas','d','Menas'),person('smith','b','L’orafo','The goldsmith'));
 const library = at('Sanctus Modestus',person('maurus','b','Frate Teodoro','Brother Theodore'));
-const gate = at('Porta Aurea',person('rider','m','Il mercante di cavalli','The horse dealer'));
+const gate = at('Porta Aurea',person('rider','m','Il mercante di cavalli','The horse dealer'),person('son','m','Il figlio','The dealer’s son'));
 const cup = at('Sancta Maria',person('sesuald','m','Zio Agilulfo','Uncle Agilulf'),person('bishop','b','Il vescovo','The bishop'));
 const quarry = at('Iseum',person('burner','d','Pietro','Peter'));
 const chapel = at('Sanctus Hilarius',person('deusdedit','m','Frate Deusdedit','Brother Deusdedit'));
@@ -133,8 +133,14 @@ export const encounters: Encounter[] = [
       mare:wedding([v(1,'Aspetta, Sara. Tua madre ti ha cucito le monete nell’orlo. Se ti bagni, non dare il vestito a nessuno da asciugare.',
         'Wait, Sarah. Your mother sewed the coins into the hem. If you get wet, don’t let anyone take your dress to dry.',
         'Exspecta, Sara. Mater nummos in ora vestis consuit. Si madueris, nemini vestem siccandam da.')]),
-      tell:wedding([n('Natan mi prese sottobraccio. Prima d’entrare mi pregò di lasciar parlare lui. Giunti sulla soglia mi strinse il braccio con tanta forza che dovetti cominciare io.',
-        'Nathan took my arm. Before going in he begged me to let him do the talking. At the threshold his grasp grew so exceedingly tight that I had to begin myself.')]),
+      tell:wedding([
+        v(2,'I ragazzi sono ancora alla stalla. Li mando a casa?','My boys are still at the stable. Shall I send them home?',
+          'Pueri adhuc in stabulo sunt. Domum eos mittam?'),
+        v(1,'Sì. E di’ a tua madre che vengo io a parlarle.','Yes. Tell your mother I’ll come and speak to her.',
+          'Ita. Dic matri tuae me ad eam venturum esse.'),
+        n('Per tutta la strada Natan s’era preparato un discorso. Ora si chinò a slacciarsi un sandalo. Dovetti dire io allo sposo che Sara non lo voleva.',
+          'All the way there Nathan had been rehearsing a speech. Now he bent down to unfasten a sandal. It fell to me to tell the bridegroom that Sarah would not have him.'),
+      ]),
     },
   },
   {
@@ -273,14 +279,16 @@ export const encounters: Encounter[] = [
           'Sedecim tum habebam. Mane omnes ad eundem angulum conversos inveni.'),
         v(0,'Per tirarli fuori abbiamo dovuto bendarli tutti.',
           'We had to blindfold them to get them out.','Oculos eorum tegere debuimus ut eos educeremus.'),
+        v(0,'Vieni. Mio figlio li tiene di là dall’arco.','Come. My son’s got them beyond the arch.',
+          'Veni. Filius meus eos trans arcum tenet.'),
       ],reply('wall','C’è ancora la pittura sul muro?','Is the painting still on the wall?')),
       wall:gate([
         v(0,'Quella con gli uomini che scendono a quattro zampe? C’era già ai tempi di Alzeco. Mio padre se la ricorda.',
           'The one with the men going down on all fours? It was there in Alzeco’s day. My father remembers it.',
           'Illa ubi homines quadrupedes descendunt? Iam tempore Alzeconis ibi erat. Pater meus meminit.'),
-        v(0,'L’intonaco sopra le teste è venuto via quest’inverno. S’è scoperto il resto.',
+        v(1,'L’intonaco sopra le teste è venuto via quest’inverno. S’è scoperto il resto.',
           'The plaster above their heads came off this winter. Now you can see the rest.',
-          'Hac hieme tectorium super capita cecidit. Nunc cetera patent.'),
+          'Hac hieme tectorium super capita cecidit. Nunc cetera patent.','tack'),
       ],reply('out','Lasciali fuori. A far la guardia mando i miei.','Leave them out. My men will keep watch.'),
         reply('picture','E che cosa c’è sopra le teste?','What’s above their heads?')),
       out:gate([v(0,'Basta un uomo. I miei figli si danno il cambio con lui. Digli di portarsi da coprire.',
@@ -412,4 +420,37 @@ export function entry(params: URLSearchParams) {
   const id = params.get('chapter')?.toLowerCase();
   if (id === 'grove') return id;
   return encounters.find(q => q.id === id)?.id;
+}
+
+// Short greetings when the player comes back, without replaying the choice.
+export function returnLine(id:string,scene:string,index:number){
+  switch(id){
+    case 'sara':
+      if(scene==='mare'){
+        if(index===2)return t('Where’s Nathan?','Dov’è Natan?');
+        return index===0?t('I’ll write to you from Naples.','Ti scrivo appena arrivo a Napoli.')
+          :t('Her aunt lives by the harbour.','Sua zia abita vicino al porto.');
+      }
+      return index===2?t('I’ll fetch my sons.','Vado a prendere i ragazzi.')
+        :index===1?t('I owe you an apology. I meant to tell him myself.','Scusami. Volevo dirglielo io.')
+          :t('I heard what you told him. Thank you.','Ho sentito cosa gli hai detto. Grazie.');
+    case 'horses':return index===1?t('I’ve got the first watch.','Il primo turno lo faccio io.')
+      :t('Listen. They’re eating again.','Senti. Hanno ripreso a mangiare.');
+    case 'bridge':return scene==='mill'?t('Will they come before noon?','Passano prima di mezzogiorno?')
+      :t('Tell her she can bring the children.','Dille che può portare anche i bambini.');
+    case 'doves':return scene==='wait'?t('I’ll wait here a little longer.','Resto qui ancora un po’.')
+      :t('Leave her just as she is.','Lasciala così com’è.');
+    case 'theatre':return t('Speak softly. The little one’s asleep.','Parla piano. Il piccolo dorme.');
+    case 'theodora':return index?t('She’s asleep. Come back in the morning.','Dorme. Torna domattina.')
+      :t('I’ll stay till dawn.','Resto fino all’alba.');
+    case 'gold':return index?t('I’ll weigh the next one for you.','La prossima te la peso io.')
+      :scene==='deal'?t('Give your mother my regards.','Salutami tua madre.')
+        :t('I’ve put the silk aside.','Ti ho messo da parte la seta.');
+    case 'book':return scene==='keep'?t('Keep it out of the damp.','Tienilo all’asciutto.')
+      :t('Let me speak to the abbot first.','Lascia che parli io per primo con l’abate.');
+    case 'viper':return index?t('Stay with your uncle.','Resta con tuo zio.'):t('Sit with me a while.','Siediti qui un po’.');
+    case 'lime':return scene==='bury'?t('We’ll take turns tonight.','Stanotte facciamo a turno.')
+      :t('It’ll take all night.','Ci vorrà tutta la notte.');
+    default:return t('Pray for them both.','Prega per tutti e due.');
+  }
 }

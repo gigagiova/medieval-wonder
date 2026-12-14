@@ -13,10 +13,10 @@ import { cup, roll, censer } from './props';
 const { sin, cos, exp } = Math;
 const { smoothstep } = T.MathUtils;
 type Floor = (x: number, y: number, z: number, depth: number) => number | null;
-type PlayerMark = { p: Resident; part: Part; mark: T.Vector3; entry: number };
+type PlayerMark = { p: Resident; part: Part; mark: T.Vector3; entry: number; heading?: number };
 const vec = () => new T.Vector3();
 
-// Actors live at fixed world marks. The player owns the camera, even while
+// Actors move between world marks. The player owns the camera, even while
 // listening, making a decision or inspecting a piece of evidence.
 export class Stage {
   private company: PlayerMark[] = [];
@@ -71,6 +71,20 @@ export class Stage {
   }
   get occupied() {
     return !!this.company.length;
+  }
+  at(index:number) { return this.company[index]?.p.pos; }
+  floorAt(x:number,z:number,y:number) {
+    return this.below(x,y+.55,z,1.4) ?? y;
+  }
+  place(index:number, pos:{x:number;z:number}, floor:number, heading?:number) {
+    const c=this.company[index];
+    c.mark.set(pos.x,floor,pos.z);
+    c.heading=heading;
+    if(!this.time){
+      c.p.pos.copy(c.mark);
+      c.p.group.position.copy(c.mark);
+      if(heading!==undefined)c.p.yaw=heading;
+    }
   }
   get speakerActor() {
     return this.company[this.take.focus].p;
@@ -132,7 +146,7 @@ export class Stage {
       this.floor = this.centre.y = this.rite ? this.floor : this.ground(this.centre.x, this.centre.z);
       // The men face across the roll. The women flank the carving
       // at head, back and tail. Keep the bowls and entrance clear.
-      const pair = take.roles.length === 2,
+      const pair = take.roles.length === 2 || key === 'visit:sara',
         theatre = key === 'theatre';
       for (const [n, part] of take.roles.entries()) {
         const side = this.rite
@@ -292,7 +306,8 @@ export class Stage {
                                   ? 0.16
                                   : -0.18
                                 : -0.57;
-    const delta = this.yaw + turn - p.yaw;
+    const nearby = !this.rite && key.startsWith('visit:') && player.pos.distanceToSquared(p.pos)<25;
+    const delta = (c.heading ?? (nearby ? angle : this.yaw + turn)) - p.yaw;
     p.yaw += Math.atan2(sin(delta), cos(delta)) * (1 - exp(-dt * 3.5));
     const kneel =
       (part === 'leo' && key === 'isis' && beat === 0) ||
@@ -400,7 +415,10 @@ export class Stage {
 
     const partner = key === 'theatre' || argument || reunion ? 1 - n : focus;
     const eye = this.scratch;
-    if (leaving && exit > 0) {
+    if (c.heading!==undefined || (nearby && waiting)) {
+      if(nearby && p.speed<.1)eye.copy(player.pos);
+      else eye.set(p.pos.x+sin(p.yaw)*3,p.pos.y+1.5,p.pos.z+cos(p.yaw)*3);
+    } else if (leaving && exit > 0) {
       eye.copy(p.pos).addScaledVector(front, -3);
       eye.y += 1.5;
     } else if (this.rite && !addresses) {
@@ -428,6 +446,7 @@ export class Stage {
     // lines removes their expression keys and freezes the eyes mid-glance.
     p.dist = player.pos.distanceTo(p.pos);
     p.simulate = p.dist < 6 && (solo || this.rite);
+    this.floor=mark.y;
     p.animate(dt, p.dist > 10 ? 3 : 1, eye, this.rite ? undefined : this.ground);
     p.carry(dt);
   }
