@@ -36,18 +36,23 @@ function hall(b:Builder) {
       b.box('brick',.74,4,2*gap,x,3.1,0);
     }
   } else {
-    brickBay(b,west,0,0,-.4,10.8,7.5,.74,2.56,3.16,'brick');
-    brickBay(b,east,0,0,-.4,10.8,7.5,.74,5.76,3.55,'brick');
+    brickBay(b,west,0,0,-.4,10.8,7.5,.74,2.56,3.16,'brick','returns');
+    brickBay(b,east,0,0,-.4,10.8,7.5,.74,5.76,3.55,'brick','returns');
   }
   if(!solid)for(const wall of [west,east])
     box(detail,'brick',wall,0,7.133,0,5.39,.146,.362,0,true);
   for(const side of [-1,1]) {
     const wall=Frame.facade(-1,5.03*side,1,0,0,side);
-    box(shell,'brick',wall,0,1.99,0,10.31,2.46,.37,0,true);
+    // Retain the rigid walking proxy. Each visible bay now runs all
+    // the way to the footing and beds into the gable wall at the ends.
+    if(solid) box(shell,'brick',wall,0,1.99,0,10.31,2.46,.37,0,true);
+    else if(b.mode==='full') b.collide(new BoxGeometry(20.62,4.92,.74).translate(-1,1.99,5.03*side));
     if(solid)continue;
     for(let j=-2;j<=2;j++) {
       const u=j*4.12;
-      brickBay(b,wall,u,0,4.43,4.12,2.67,.74,1.13,1.32,'brick');
+      brickBay(b,wall,u,0,4.43,4.12,2.67,.74,1.13,1.32,'brick',{
+        foot:-.47, left:j===-2?.32:0, right:j===2?.32:0
+      });
       box(detail,'limestone',wall,u,4.43,0,.71,.073,.46,.016);
       for(const x of [-.22,.22])box(detail,'wood',wall,u+x,5.27,0,.032,.88,.044,.006);
       box(detail,'wood',wall,u,5.51,0,.58,.035,.043);
@@ -106,6 +111,21 @@ function hall(b:Builder) {
     detail.tri('roof',v(10,7.56,0),arc(i,3.75,6.1),arc(i+1,3.75,6.1),inside);
     detail.tri('wood',v(10,7.43,0),arc(i,3.75,6),arc(i+1,3.75,6),v(10,9,0));
     detail.quad('wood',arc(i,3.75,6),arc(i+1,3.75,6),arc(i+1,3.75,6.11),arc(i,3.75,6.11),inside);
+  }
+  // The apse follows the rigid floor circle while the arch leans.
+  // Turn both skins into the core of the jamb so the seam stays closed
+  // along its full height, even looking along the face of the arch.
+  if(!solid){
+    const returns=new Acc();
+    for(const side of [-1,1]){
+      const core=v(9.82,2,3.2*side);
+      for(const r of [2.88,3.5]){
+        const z=side*r, inset=side*(r<3?3.18:3.48);
+        returns.quad(r<3?'plaster':'brick',v(10,-.45,z),v(10,6.18,z),
+          v(9.58,6.18,inset),v(9.58,-.45,inset),core);
+      }
+    }
+    returns.flush(b,false,true);
   }
   // Continuous basalt bed, low presbytery and the codex at x=8.41.
   if(solid) box(shell,'slab',floor,-1,-.105,0,11,.185,5.05,0,true);
