@@ -99,7 +99,7 @@ class Page {
     };
     const o = this.bufs, oc = this.cap;
     const bufs = { pos: mk(cap * 12, o?.pos ?? null, oc * 12), nor: mk(cap * 3, o?.nor ?? null, oc * 3), ids: this.ids ? mk(cap, o?.ids ?? null, oc) : null,
-      uv:this.m==='thatch' ? mk(cap*8,o?.uv??null,oc*8) : null };
+      uv:this.m==='thatch' || this.m==='synagoguePaint' ? mk(cap*8,o?.uv??null,oc*8) : null };
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.GLBufferAttribute(bufs.pos, g.FLOAT, 3, 4, cap) as unknown as THREE.BufferAttribute);
     geo.setAttribute('normal', new THREE.GLBufferAttribute(bufs.nor, g.BYTE, 3, 1, cap, true) as unknown as THREE.BufferAttribute);

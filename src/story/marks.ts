@@ -29,6 +29,8 @@ export function meeting(place: Teleport, key: string): StoryMark {
       return mark(place.x+dx, place.z+dz, place.x+2*dx, place.z+2*dz);
     }
     case 'Synagoga':
+      // At the fork beyond the door, leaving room for the resident and visitors.
+      return mark(372, -72, 373, -70);
     case 'Medicus': {
       const yaw = place.yaw + Math.PI / 2;
       return { ...place, yaw, x: place.x + 2.35 * Math.sin(yaw), z: place.z + 2.35 * Math.cos(yaw) };
@@ -92,7 +94,7 @@ const approaches: Record<string, [metres: number, degrees: number]> = {
   'Curtis Ducis': [9, 0],
   'Domus Graeca': [6, 0],
   'Horreum': [6, 0],
-  'Synagoga': [10, -60],
+  'Synagoga': [8, 0],
   'Medicus': [7, 0],
   'Coemeterium Langobardorum': [8, 0],
   'Forum': [13, -60], // Stay off the planted beds behind Menas.

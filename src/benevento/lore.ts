@@ -121,6 +121,18 @@ const L: Lore[] = [
     source: 'Matthew 16:19, Vulgate phrase. Church placement uses the San Pietro delle Monache/Piazza Cardinal Pacca area; AD 700 predecessor, ad Forum identification and this compact plan are reconstruction hypotheses, not a measured excavated basilica. See MISSING-CHURCHES.md.',
   },
   {
+    id: 'synagogaWax', title: 'Il nome sotto la fascia', kind: 'note', status: 'style', range: 1.95,
+    latin: 'ΘΕΚΛΑ · THECLA',
+    italian: 'Due alfabeti, lo stesso nome. Sotto la fascia tinta di rosso, la bambina ha rifatto tre volte la prima lettera greca. L’ultima è incisa tanto a fondo che si sente il legno sotto la cera.',
+    source: 'Fictional exercise. Thecla is the weaver named in the Forum conversations. See JEWISH-PRESENCE.md and HISTORY.md.',
+  },
+  {
+    id: 'synagogaLetter', title: 'La prima panca di Benevento', kind: 'note', status: 'style', range: 1.95,
+    latin: 'Iosef fratri suo salutem.\nCum Venusia Beneventum venimus, sabbato apud matrem legebamus. Unum subsellium erat. Qui postremus veniebat, suum ferebat. Nunc pueri nostri filios suos hic legere docent.',
+    italian: '«Iosef saluta suo fratello. Quando da Venosa arrivammo a Benevento, il sabato leggevamo a casa di nostra madre. C’era una panca sola. Chi arrivava per ultimo si portava la sua. Ora i nostri figli insegnano qui a leggere ai loro bambini.»',
+    source: 'Invented family letter, inspired by the Jewish inscriptions of Venosa. No migration or date of foundation is attested here. See JEWISH-PRESENCE.md.',
+  },
+  {
     id: 'synagoga', place: 'Synagoga', title: 'Le parole sulla pergamena', kind: 'scroll', status: 'attested', language: 'he',
     latin: 'שמע ישראל יהוה אלהינו יהוה אחד',
     italian: '«Ascolta, Israele: il Signore è il nostro Dio, il Signore è uno solo.» La pergamena è distesa fra due rulli di legno. L’uso ha levigato le panche dove la comunità si raccoglie per ascoltare.',

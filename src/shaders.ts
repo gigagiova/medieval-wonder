@@ -471,7 +471,7 @@ varying vec2 vSignsUv;
 uniform sampler2D uCulm;
 uniform sampler2D uCulmNormal;
 varying vec2 vSignsUv;
-#elif MAT == 35
+#elif MAT == 35 || MAT == 40
 uniform sampler2D uPaint;
 varying vec2 vSignsUv;
 #elif MAT == 30
@@ -530,7 +530,7 @@ Surf surface(vec3 p, vec3 n){
   s.rough = POROUS(t.m.g * ROUGH_K);
   s.nrm = normalize(n + t.n * NRM_K);
   s.h = t.m.b;
-  #if MAT == 35
+  #if MAT == 35 || MAT == 40
     // Mineral colours abraded in the same relief as the lime beneath.
     vec2 wash = texture2D(uNoise, vSignsUv*vec2(1.21,.86)).rg;
     float wear = smoothstep(.45,.68, .45*wash.x + .22*wash.y + .33*(1.-t.m.b));

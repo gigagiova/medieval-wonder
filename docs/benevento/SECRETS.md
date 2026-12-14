@@ -61,7 +61,9 @@ Each is a small culled zone with simple box collision.
 | domusSculdahis | house of the *sculdahis* (local judge) | -260, -275 | A law of King Rothari (Ed. Roth. 376, on the *masca*, the witch) | attested |
 | domusVidua | widow's house | 252, -155 | A psalm line (Ps. 145, 9) | attested |
 | domusFabri | carpenter's house | -43, -230 | A pilgrim's scratch | style |
-| synagoga | small synagogue | near Piano di Corte / Santa Sofia, selected existing lot | Deuteronomy 6:4, Hebrew and English | attested text; reconstructed setting |
+| synagoga | small synagogue | near Vico Santo Stefano, selected existing lot | Deuteronomy 6:4, Hebrew | attested text in a reconstructed setting |
+| synagogaWax | writing tablet | left bench | Thecla in two alphabets | fictional exercise |
+| synagogaLetter | family letter | right bench or ask Iosef | first gatherings in Benevento | fictional memory |
 
 Underground and high places:
 - **Sepulcra**: a small Lombard burial chamber inspired by the Triggio lower necropolis, with a stair entrance and a readable grave slab. Its placement, access, and chamber layout are reconstruction choices; see HISTORY.md.

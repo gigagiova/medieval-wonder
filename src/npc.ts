@@ -2,7 +2,8 @@ import { recollection } from './story/aftermath';
 import { t, local } from './story/copy';
 import { speakCaption, hush, voiceMouth } from './story/sound';
 import { questions, replyRole } from './npc/tales';
-import { dialogueChoices } from './npc/tales/choices';
+import { receiveReading } from './benevento/secrets';
+import { dialogueChoices, type DialogueChoice } from './npc/tales/choices';
 import type { Question } from './npc/tales/types';
 import { Navigation, advance, depart, stride, walkerClearance, type Journey, type WalkMap } from './npc/navigation';
 import type { MeshBVH } from 'three-mesh-bvh';
@@ -1840,7 +1841,15 @@ class Town {
     this.blessing = !!line.bless;
     p.startGesture(this.blessing ? 'bless' : 'talk');
     const speaker = !line.la ? p.name : reply ? replyRole.get(p) : p.group.userData.lineRole;
-    const panel = this.ui.say(`${p.name} · ${p.title}`, line, questions(p, reply), q => this.speak(a, q, q));
+    const items: DialogueChoice[] = questions(p, reply);
+    if (p.group.userData.station === 'rabbi.0')
+      items.push({ ask: 'Read Iosef’s letter about the first bench', read: 'synagogaLetter' });
+    const panel = this.ui.say(`${p.name} · ${p.title}`, line, items, q => {
+      if ('read' in q) {
+        this.endTalk();
+        receiveReading(q.read);
+      } else this.speak(a, q, q);
+    });
     void speakCaption(panel, speaker ?? p.role, p.pos, line.la);
   }
 
@@ -1895,7 +1904,7 @@ function makeUI() {
       small.textContent = who;
       btn.setAttribute('aria-label', who ? text+' · '+who : text);
     },
-    say(who: string, l: Line, items: Question[], answer: (q: Question) => void) {
+    say(who: string, l: Line, items: DialogueChoice[], answer: (q: DialogueChoice) => void) {
       choices.set(items, answer);
       panel.querySelector('.actor')!.textContent = who;
       panel.querySelector('.caption')!.textContent = local(l.en);

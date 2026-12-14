@@ -1,4 +1,5 @@
 import { SUN } from './light-grid';
+import { synagoguePaint } from './benevento/synagogue-paint';
 import { votumPaint } from './benevento/votum-paint';
 import { obeliskSigns } from './benevento/iseum-signs';
 import { stock, paperGLSL } from './people/paper';
@@ -96,7 +97,7 @@ export const MAT = {
   soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
-  thatch: 36, linen: 37, madder: 38, packedEarth: 39,
+  thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41,
 } as const;
 export type MatName = keyof typeof MAT;
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
@@ -119,6 +120,8 @@ const CFG: Partial<Record<number, MatCfg>> = {
   10: { set: 'basoli', tile: 1.8, alb: 0.95, moss: 0.2 },
   33: { set: 'rubble', tile: 2.48, alb: .96, moss: .52 },
   13: { set: 'rubble', tile: 2.7, alb: 1.0, moss: 0.6 },
+  41: { set: 'block', tile: .76, alb: .93, nrm: .67, moss: 0, tint: [1.36, .38, .21] },
+  40: { set: 'plaster', tile: 1.33, nrm: .49, rough: 1.15, moss: 0 },
   35: { set: 'plaster', tile: 1.85, nrm: .65, rough: 1.14, moss: .04 },
   34: { set: 'marble', tile: 1.34, alb: .87, nrm: .91, moss: .38, rough: 1.14 },
   14: { set: 'marble', tile: 1.8, alb: 0.75, moss: 0.5 },
@@ -156,6 +159,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     Object.assign(defines, { TILE: f(cfg.tile), ALB_K: f(cfg.alb ?? 0.75), ROUGH_K: f(cfg.rough ?? 1), NRM_K: f(cfg.nrm ?? 1.5), MOSS: f(cfg.moss ?? 0.5) });
     if (cfg.tint) defines.TINT = `vec3(${cfg.tint.map(f).join(',')})`;
     Object.assign(uniforms, { tA: { value: t.a }, tN: { value: t.n }, tM: { value: t.m } });
+    if (id === MAT.synagoguePaint) uniforms.uPaint = { value: synagoguePaint() };
     if (id === MAT.votive) uniforms.uPaint = { value: votumPaint() };
     if (id === MAT.granite) {
       uniforms.uSigns = { value: obeliskSigns() };
@@ -182,7 +186,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
         .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBank = bankDepth(vWPos.xz);');
     }
     const misc = id === MAT.misc;
-    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.thatch || id === MAT.packedEarth;
+    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.synagoguePaint || id === MAT.thatch || id === MAT.packedEarth;
     const courses = id === MAT.reticulate;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (mapped ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))

@@ -1,3 +1,5 @@
+> Archived views of an earlier build. See [the present location](../JEWISH-PRESENCE.md) and run `node --import tsx tools/check-synagoga.ts` for current checks.
+
 # Synagogue geometry review
 
 `prayer-room.png` and `exterior.png` show the implemented prayer room on actual

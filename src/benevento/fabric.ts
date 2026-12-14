@@ -495,7 +495,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
 export interface Baked { refs?: import('../vertex-index').Indices; m: MatName; pos: Float32Array; nor: Int8Array;
   /** For 'misc': each vertex's own material (see SMALL in materials.ts). */
   ids?: Uint8Array;
-  /** Only thatch needs a surface chart in the streamed town. */
+  /** Surface chart for thatch and the prayer room paintings. */
   uv?: Float32Array;
   /** Triangles sorted by cluster of the chunk (see clusters.ts): each cluster's first vertex, vertex count and box. */
   start: Uint32Array; count: Uint32Array; box: Float32Array }
@@ -505,14 +505,15 @@ export function bake(b: Builder, it: { i: number; j: number }): Baked[] {
   const small: { pos: Float32Array; nor: Int8Array; id: number }[] = [];
   for (const [m, geos] of b.parts) {
     if (!geos.length) continue;
-    const g = geos.length === 1 ? geos[0] : mergeGeometries(geos.map((x) => { for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal' && !(m==='thatch'&&k==='uv')) x.deleteAttribute(k); return x; }), false)!;
+    const mapped = m==='thatch' || m==='synagoguePaint';
+    const g = geos.length === 1 ? geos[0] : mergeGeometries(geos.map((x) => { for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal' && !(mapped&&k==='uv')) x.deleteAttribute(k); return x; }), false)!;
     const P = g.attributes.position.array as Float32Array, N = g.attributes.normal.array as Float32Array;
     const nor = new Int8Array(N.length);
     for (let i = 0; i < N.length; i++) nor[i] = Math.max(-127, Math.min(127, Math.round(N[i] * 127)));
     const pos = P instanceof Float32Array ? P : new Float32Array(P);
     // The small untextured materials share one draw.
     if (SMALL[m]) { small.push({ pos, nor, id: MAT[m] }); continue; }
-    const uv = m==='thatch' ? g.attributes.uv.array as Float32Array : undefined;
+    const uv = mapped ? g.attributes.uv.array as Float32Array : undefined;
     const s = sortByCluster(pos, nor, it.i * CHUNK, it.j * CHUNK, CHUNK, undefined, uv);
     out.push({ m, uv:s.uv, pos: s.pos, nor: s.nor as Int8Array, start: s.start, count: s.count, box: s.box });
   }

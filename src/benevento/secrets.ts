@@ -50,6 +50,11 @@ export function reread(id:string) {
   show(LORE[id]);
 }
 
+// A character can also hand over a text before the player finds its resting place.
+export function receiveReading(id: string) {
+  if (LORE[id] && !dismiss) show(LORE[id]);
+}
+
 function show(l: Lore) {
   hide();
   if (!found.has(l.id)) { found.add(l.id); save(); }

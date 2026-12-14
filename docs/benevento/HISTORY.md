@@ -609,10 +609,10 @@ experience. This supersedes the earlier decision to omit every undated local
 interior; it does not turn the resulting architecture into archaeological fact.
 
 - **Synagoga (hypothesis):** a modest prayer room selected within an existing built
-  lot near Piano di Corte and Santa Sofia, using the later quarter as a location
-  guide. Furnishings draw on the late-antique Ostia synagogue's documented reading
-  space, scroll storage and benches, scaled to a small congregation. The lot is
-  appended to the explorable selection so established interiors keep their sites.
+  lot near Vico Santo Stefano, using a [later proposed site](JEWISH-PRESENCE.md)
+  as a location guide. Furnishings draw on the late-antique Ostia synagogue's documented reading
+  space, scroll storage and benches, scaled to a small congregation. The room uses
+  a fixed target after the established households have been assigned.
 - **Sepulcra Langobardorum (hypothesis):** a small reused vaulted burial chamber
   with individual slab graves, inspired by the lower necropolis described at the
   Living Museum. The modern museum pin lies outside the game's AD 700 wall mask
@@ -1578,3 +1578,19 @@ Mémoires authentiques* (1995), on the apparatus described in those texts.
 the burial, the fraudulent gift, the painter's intervention and the
 behaviour of the tears are inventions. They make no historical claim
 about the Beneventan clergy, the cathedral or a local cult.
+
+### Synagoga, the reader and the first bench
+
+**Regional evidence.** The Jewish funerary inscriptions at Venosa use Greek,
+Latin and Hebrew. See [Lacerenza](https://unora.unior.it/handle/11574/187698).
+The seven-branched lamp is a regional late antique motif. For an Italian
+synagogue parallel see the [carved support at Ostia](https://ostiaantica.cultura.gov.it/pannelli-didattici-e-mappe/larea-centrale-e-i-complessi-di-rappresentanza/mensola-della-sinagoga/).
+Deuteronomy 6:4 supplies the scroll text and 6:9 inspires the doorpost case.
+
+**Reconstruction.** The [review of local evidence](JEWISH-PRESENCE.md)
+dates the Benevento episode in the eleventh-century Chronicle of Ahimaaz
+to a remembered ninth-century community. For the game’s earlier setting,
+Iosef, his family’s journey, their Sabbath gathering and the teaching bench
+are fiction. The child’s tablet recalls the existing Forum errand. The
+cupboard, painted arch, table cloth and lamps are artistic choices
+within the existing lot. No room plan or foundation date is claimed.
