@@ -51,3 +51,29 @@ for (const hz of [24, 30, 60, 120]) {
   if (!(stanceMean < 0.025 && stancePeak < 0.3 && topSpeed < 4.6 && rest < 0.001))
     throw Error('Contact regression at ' + hz + ' Hz');
 }
+
+// A swinging leg used to hit full extension just before contact and force
+// the pelvis down. Check a steady walk at both street and guide speeds.
+for (const hz of [24, 30, 60, 120]) {
+  for (const [female, scale] of [[false, 0.99], [true, 0.93]]) {
+    for (const speed of [1.15, 1.52]) {
+      const rig = new Rig(female, 1);
+      const move = new Movement(rig, 0.32, 'none', false, true);
+      const pos = vec(), pose = { ...neutral(), idle: 0, walk: 1 };
+      let low = Infinity, high = -Infinity, peak = 0;
+      for (let i = 0; i < 4 * hz; i++) {
+        const before = rig.bones.Hips.position.y;
+        pos.z += speed / hz;
+        move.tick(1 / hz, pose, speed, scale, pos, 0, 0, null, () => 0);
+        if (i < hz) continue; // Allow the transition from idle to settle.
+        const y = rig.bones.Hips.position.y;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+        peak = Math.max(peak, Math.abs(y - before) * hz);
+      }
+      const rise = high - low;
+      if (!(rise > 0.015 && rise < 0.038 && peak < 0.35))
+        throw Error('Walking hip motion ' + JSON.stringify({ hz, scale, speed, rise, peak }));
+    }
+  }
+}

@@ -94,17 +94,21 @@ export class Rig {
   }
 }
 
-// Contact lasts a little over half a cycle. A planted sole travels backwards
-// in body space at walking speed. The other foot swings past on a cubic arc.
+// Ground contact is measured at the flat sole. Roll the ankle around the
+// heel and toe separately, so the planted footprint stays in world space.
 function step(phase: number, length: number) {
-  const stance = 0.568,
+  const stance = 0.525,
     t = clamp((phase - stance) / (1 - stance), 0, 1);
-  // The ankle peaks soon after toe-off, then reaches for the ground.
-  const lift = sin(t * PI) ** 2 * (1.0 + 0.54 * cos(PI * t));
+  const lift = sin(t * PI) ** 2;
+  const push = smooth((phase - 0.343) / 0.217) * (1 - smooth(t * 1.56));
+  // Heel contact spans the wrap from the end of swing into stance.
+  const land = smooth((t - 0.48) / 0.44) + 1 - smooth(phase / 0.045);
+  // Keep touchdown closer to the hips than toe-off. A symmetric reach
+  // straightens the knee before landing, pulling the pelvis down.
   return {
-    z: length * (stance * 0.5 - phase + smooth(t)),
+    z: length * (0.223 - phase + smooth(t)),
     lift,
-    pitch: 0.39 * smooth((phase - 0.39) / 0.21) * (1 - smooth(t * 1.53)) - 0.14 * sin(t * PI) ** 2,
+    pitch: 0.5 * push - 0.3 * land,
   };
 }
 
@@ -221,7 +225,8 @@ export class Movement {
     const pace = speed / scale;
     const load = this.balanced ? 0.49 : 1;
     const style = this.carriage;
-    const travel = clamp(pace * (0.95 + 0.15 * style), 0, 1.12);
+    // Lengthen brisk steps before increasing cadence on a guided walk.
+    const travel = clamp(Math.min(pace * (0.95 + 0.15 * style), 0.66 + 0.42 * pace), 0, 1.3);
     this.stride = mix(this.stride, travel, 1 - exp(-10 * dt));
     // Take the remaining step on a stop. A stopped clock can strand
     // the recovering shoe above the ground or twist both soles together.
@@ -342,16 +347,19 @@ export class Movement {
       this.heights[i] = mix(this.heights[i], height, 1 - exp(-dt * 19));
       const effort = Math.max(walk, 0.45 * smooth(recovery * 2));
       const roll = stepAt.pitch * effort;
+      // Pivot distances from the ankle in shoe.ts, in metres.
+      const pivot = roll > 0 ? 0.18 : -0.06;
+      const arc = 1 - cos(roll), tilt = sin(roll);
       return {
         x,
-        z,
+        z: z + 0.082 * tilt + pivot * arc,
         angle,
         lift: stepAt.lift,
-        y: 0.082 + this.heights[i] + effort * stepAt.lift * 0.074 + Math.max(0, sin(roll) * 0.165),
+        y: 0.082 + this.heights[i] + effort * stepAt.lift * 0.062 + pivot * tilt - 0.082 * arc,
         roll,
       };
     });
-    let pelvis = 0.903 + 0.0016 * breath + gaitWeight * (sample('rise') * 0.76 - 0.006) - 0.009 * emphasis;
+    let pelvis = 0.903 + 0.0016 * breath + gaitWeight * (sample('rise') * 0.76 - 0.012) - 0.009 * emphasis;
     // Measure the hip joints in the turned pelvis before solving the legs.
     const twist = sample('hipYaw') * gaitWeight + 0.054 * rest * settle - 0.052 * emphasis * lead + 0.38 * move(4);
     const roll = sample('hipRoll') * 0.46 * gaitWeight - 0.84 * shift;
