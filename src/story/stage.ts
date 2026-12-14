@@ -213,9 +213,10 @@ export class Stage {
         if (part === 'paulus' && target.name === 'Forum') this.props.push(roll(p, () => this.key !== 'roll'));
         if (part === 'bishop') this.props.push(cup(p));
         if (this.rite && n === 2) this.props.push(censer(p));
-        if (part === 'envoy' || (part === 'duke' && key === 'visit:naples'))
-          this.props.push(roll(p, undefined, ['†', 'GISVLFO DVCI', '', 'PRO TRIBVS', 'TRES', '', 'PETRVS', 'IOHANNES', 'MARIA']));
-        if (part === 'duke' && pair) this.props.push(roll(p));
+        if (part === 'envoy' || (part === 'duke' && key === 'visit:naples')) {
+          const names = ['†', 'GISVLFO DVCI', '', 'PRO TRIBVS', 'TRES', '', 'PETRVS', 'IOHANNES', 'MARIA'];
+          this.props.push(roll(p, undefined, names, part === 'envoy'));
+        } else if (part === 'duke' && pair) this.props.push(roll(p));
       }
     }
   }
@@ -393,11 +394,6 @@ export class Stage {
       e.reach = accent * (part === 'natan' ? 0.83 : 0.42);
       e.open = accent * (this.line.choices ? 0.8 : 0.4);
     }
-    if (part === 'paulus' && (key === 'roll' || key === 'kin' || key === 'wages')) {
-      e.hand = e.grip = e.lift = 1;
-      e.reach = 0.38 + (solo ? 0.22 * accent : 0);
-      e.open = 0;
-    }
     if (solo && this.line.task) {
       e.hand = 1;
       if (this.line.task === 'wax') {
@@ -410,16 +406,16 @@ export class Stage {
         e.open = 0.58 * accent;
       }
     }
-    const studying = part === 'duke' && key === 'summons' && (waiting || beat === 0 || beat === 3);
-    if (key === 'visit:naples' && (part === 'envoy' || part === 'duke')) {
-      e.hand = e.grip = e.lift = 1;
-      e.reach = waiting ? .22 : .44 + .14 * accent;
+    let studying = false;
+    if (e.parchment) {
+      const showing = !waiting && (part === 'envoy' ? beat === 4 || beat === 5 : key === 'summons' && beat === 2);
+      const reading = !waiting && (part === 'paulus' || (part === 'duke' && (key !== 'summons' || beat === 0 || beat === 3)));
+      // Look up from the register to address Natan. Keep the paper steady.
+      studying = reading && (part !== 'paulus' || (argument && beat < 2 && u < 1.6));
+      e.hand = e.grip = 1;
       e.open = 0;
-    }
-    if (part === 'duke' && this.company.length === 2) {
-      e.hand = e.grip = e.lift = 1;
-      e.reach = beat === 3 ? 0.65 : studying ? 0.34 + 0.04 * sin(t * 1.45) : 0.19;
-      e.open = 0;
+      e.lift = reading ? 1 : showing ? 0.87 : waiting ? 0 : 0.16;
+      e.reach = showing ? 0.8 + 0.2 * accent : 0;
       if (studying) e.bow = 0.17;
     }
     if (part === 'natan' && argument && beat === 0 && !waiting) {
@@ -442,7 +438,7 @@ export class Stage {
     } else if (this.rite && !addresses) {
       eye.copy(this.centre);
       eye.y += 0.81 + 0.33 * draw;
-    } else if (studying || (part === 'paulus' && argument && (waiting || (beat < 2 && u < 1.6)))) {
+    } else if (studying) {
       eye.copy(p.pos);
       eye.y += 1.01;
       eye.x += sin(p.yaw) * 0.5;

@@ -123,6 +123,7 @@ export class Movement {
     hand: number;
     grip: number;
     tension?: number;
+    parchment?: boolean;
   };
   weights = neutral();
   phase: number;
@@ -589,20 +590,33 @@ export class Movement {
         a += perform(channel) * 0.13;
         flex += 0.08 * perform(channel + 2);
       }
-      if (directed) {
+      const paper = directed && cue.parchment;
+      if (paper) {
+        // Keep the metacarpals in line with the forearm. Raise the
+        // page at the elbow, then extend from the shoulder to offer it.
+        const { lift, reach } = cue;
+        a = -0.19 - 0.21 * lift - 0.36 * reach + 0.018 * quiet;
+        spread = 0.15 - 0.04 * lift;
+        spin = -0.04 - 0.19 * lift + 0.09 * reach;
+        flex = 1.12 + 0.48 * lift - 0.44 * reach + 0.019 * quiet;
+        wrist = -0.075 + 0.205 * lift;
+        palm = -0.36 + 0.4 * lift;
+      } else if (directed) {
         a -= 0.53 * cue.reach + 0.24 * cue.lift;
         spread += 0.45 * cue.open;
         flex = mix(flex, 1.56, cue.lift);
         spin = mix(spin, -0.26 * s, cue.lift);
         palm += 0.72 * cue.open;
       }
+      // Give the weighted arm time to settle between dialogue cues.
+      const armDt = paper ? dt * 0.43 : dt;
       const base = 4 + 8 * i;
-      a = this.follow.get(base, a, 38, dt);
-      spread = this.follow.get(base + 1, spread, 36, dt);
-      flex = this.follow.get(base + 2, flex, 30, dt);
-      spin = this.follow.get(base + 3, spin, 31, dt);
-      palm = this.follow.get(base + 4, palm, 26, dt);
-      wrist = this.follow.get(base + 5, wrist, 23, dt);
+      a = this.follow.get(base, a, 38, armDt);
+      spread = this.follow.get(base + 1, spread, 36, armDt);
+      flex = this.follow.get(base + 2, flex, 30, armDt);
+      spin = this.follow.get(base + 3, spin, 31, armDt);
+      palm = this.follow.get(base + 4, palm, 26, armDt);
+      wrist = this.follow.get(base + 5, wrist, 23, armDt);
       curl = this.follow.get(base + 6, curl, 22, dt);
       // Let the shoulder translate with the clavicle but only turn a
       // fraction as far as the humerus. The hanging edge follows the arm.
@@ -615,7 +629,13 @@ export class Movement {
       // beneath the shoulder cloth even when the palm turns upwards.
       arm.rotation.set(a, spin * 0.25, s * spread, 'ZXY');
       elbow.rotation.set(-Math.max(0.078, flex), spin * 0.75, 0, 'YXZ');
-      hand.rotation.set(wrist, s * palm, s * (0.028 + 0.17 * open + 0.059 * quiet), 'YXZ');
+      if (paper) {
+        // Pronation belongs above the cuff, not at the wrist joint.
+        elbow.rotateY(s * palm);
+        hand.rotation.set(wrist, 0, 0.045 * s);
+      } else {
+        hand.rotation.set(wrist, s * palm, s * (0.028 + 0.17 * open + 0.059 * quiet), 'YXZ');
+      }
     }
   }
 }
