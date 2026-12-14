@@ -26,6 +26,17 @@ theatrum(b);
 setSite(null);
 // The rear rooms are physically below the seating. Trace the visible vault,
 // seating ramp and the clear eye-level passage through the retaining wall.
+const floors=b.parts.get('packedEarth')??[];
+assert.equal(floors.length,theatreHomes.length);
+for(const floor of floors){
+  const {position,normal,uv}=floor.attributes;
+  assert(uv && uv.count===position.count);
+  for(let i=0;i<position.count;i++){
+    const y=position.getY(i)-fastTerrain(position.getX(i),position.getZ(i));
+    assert(y>=-.031 && y<.03 && normal.getY(i)>.8,'bad floor relief');
+    assert(uv.getX(i)>0 && uv.getX(i)<=1 && uv.getY(i)>=0 && uv.getY(i)<=1);
+  }
+}
 const skin = new MeshBVH(mergeGeometries([...b.parts.values()].flat()));
 const solid = new MeshBVH(mergeGeometries(b.colliders));
 for(const {angle,front,back} of theatreHomes) {
@@ -33,6 +44,13 @@ for(const {angle,front,back} of theatreHomes) {
     const [x,z]=inTheatre(...byDoor(r,0,angle));
     return new T.Vector3(x,fastTerrain(x,z)+1.6,z);
   };
+  // The player stays above ground even in the vaulted sleeping chamber.
+  for(const [kind,r] of [['torch',front+1.4],['oil',41.02],['oil',back+2.16]] as const) {
+    const centre=point(r);
+    const fire=b.flames.find(f=>f.kind===kind && !f.under && f.pos.distanceTo(centre)<2.65);
+    assert(fire,kind+' missing in bay '+angle);
+    assert(b.lamps.some(l=>!l.under && l.pos.distanceTo(fire.pos)<.3));
+  }
   const bed=point(back+2.13);
   // Sample between the lamp beam and the inner arch.
   const up=new T.Ray(point(back+2.8),new T.Vector3(0,1,0));
@@ -55,7 +73,7 @@ for(const {angle,back} of theatreHomes) {
   const [x,z]=inTheatre(...byDoor(back,0,angle));
   const [u,v]=inTheatre(...byDoor(back+1,0,angle));
   const bed:number[]=[];
-  for(const group of ['wood','straw','cloth'] as const)for(const g of b.parts.get(group)??[]){
+  for(const group of ['wood','linen','madder'] as const)for(const g of b.parts.get(group)??[]){
     const pos=g.attributes.position.array;
     for(let i=0;i<pos.length;i+=9){
       const dx=pos[i]-x, dz=pos[i+2]-z;
@@ -70,7 +88,7 @@ for(const {angle,back} of theatreHomes) {
   console.log('Bed',angle,bed.length/9,'triangles, masonry clearance',gap);
   assert(bed.length/9>240 && gap>.10);
 }
-for(const material of ['clay','cloth'] as const) {
+for(const material of ['clay','cloth','linen','madder'] as const) {
   const gap=wallGap(mergeGeometries(b.parts.get(material)!));
   console.log(material,'masonry clearance',gap);
   assert(gap>.015,material+' intersects masonry');
