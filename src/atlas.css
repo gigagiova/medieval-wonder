@@ -25,7 +25,7 @@
 #storylist .entries button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:11px 6px;border-top:1px solid #ffffff1c;min-height:46px;font-size:18px}
 #storylist .entries p{padding:0 6px;font-style:italic;color:#e5d8c1;line-height:1.35;margin:4px 0 14px}
 #storylist .entries [aria-current]{color:var(--gold)}
-#storylist small{display:block;max-width:44%;text-align:right;line-height:1.1;overflow-wrap:anywhere;font-size:15px;color:#cbbfae;font-style:italic;margin-top:3px}
+#storylist small{display:block;max-width:44%;text-align:right;line-height:1.1;overflow-wrap:break-word;font-size:15px;color:#cbbfae;font-style:italic;margin-top:3px}
 #storylist .entries button:enabled:hover{background:#b4976326;color:var(--gold)}
 #mapov footer{bottom:max(18px,var(--mb));width:430px;padding:14px 18px 6px;overflow:auto}
 #mapov h3{font:18px Cinzel,serif;color:var(--gold);margin:0 30px 0 0}
@@ -47,6 +47,10 @@
  #storylist .entries{padding-inline:10px}
  #storylist h2{margin-left:16px}
  #storylist .entries button{font-size:17px}
+}
+@media(max-width:360px){
+ #storylist .entries button{display:block}
+ #storylist small{max-width:none;text-align:left}
 }
 @media(max-height:520px){
  #mapov footer{right:var(--panel-right);max-width:calc(100% - var(--ml) - var(--panel-right))}
