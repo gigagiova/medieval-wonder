@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { BoxGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { cueFor } from '../src/location-score';
-import { GATES, SITES, PORTICUS_FLOOR, PORTICUS_DECK, siteToWorld } from '../src/benevento/sites';
+import { PACCA_SITE } from '../src/benevento/pacca-burials';
+import { ambienceFor } from '../src/location-score';
+import { GATES, modestoFrame, type Frame2, SITES, PORTICUS_FLOOR, PORTICUS_DECK, siteToWorld } from '../src/benevento/sites';
 import { Acoustics } from '../src/acoustics';
 import { DATUM, RIVERS } from '../src/benevento/geo';
 
@@ -41,26 +42,40 @@ room.update(new Vector3(30,0,0), 0, 1.2);
 assert.equal(room.room,0);
 console.log('Both rivers, room transitions, altitude, turning, and probe caching passed.');
 
-for (const key of ['episcopium', 'sanctusHilarius', 'sanctusPetrus', 'sanctusModestus'])
-  assert.equal(cueFor(SITES[key].name, 0, 0), 'vespers', key);
-for (const key of ['theatrum', 'quadraginta', 'amphitheatrum', 'thermae', 'iseum'])
-  assert.equal(cueFor(SITES[key].name, 0, .9), 'vestiges', key);
-for (const gate of GATES)
-  assert.equal(cueFor(gate.name, 0, 0), gate.id === 'sacramenti' ? 'vestiges' : 'threshold');
-const gallery = new Acoustics(open);
-const [cx, cz] = siteToWorld(SITES.quadraginta, 26, -9);
-for (const [floor, expected] of [[0, 'vestiges'], [PORTICUS_DECK, 'vespers']] as const) {
-  gallery.update(new Vector3(cx, PORTICUS_FLOOR + floor + 1.65, cz), 0, floor);
-  assert.equal(cueFor(SITES.quadraginta.name, 0, 0, gallery.chapel), expected);
+// Inside, outside and directly below. A named precinct alone never starts music.
+const probe = new Acoustics(open);
+let clock = 0;
+function at(site: Frame2, x: number, z: number, region: string, under = 0, y = 1.65) {
+  const [wx, wz] = siteToWorld(site, x, z);
+  probe.update(new Vector3(wx, y, wz), 0, ++clock);
+  return ambienceFor(region, under, probe.chapel);
 }
-const [ox, oz] = siteToWorld(SITES.triggioBurials, 0, 0);
-gallery.update(new Vector3(ox, 0, oz), 0, 10);
-assert.equal(cueFor('Triggio', 0, 0, gallery.chapel), 'vespers');
-assert.equal(cueFor('Triggio', 1, 0, gallery.chapel), 'below');
-assert.equal(cueFor('Sancta Maria de Voto', 0, 0), 'vespers');
-assert.equal(cueFor('Sanctus Petrus ad Forum', 1, 0), 'below');
-assert.equal(cueFor(SITES.necropolis.name, 0, 0), 'below');
-assert.equal(cueFor(SITES.pontesLeprosus.name, 0, 0), 'crossing');
-assert.equal(cueFor('Extra Muros', 0, .82), 'crossing');
-assert.equal(cueFor('Beneventum', 0, 0), undefined);
-console.log('Churches, ruins, gates, crypts, bridges and unscored streets passed.');
+for (const site of [SITES.episcopium, SITES.sanctusPetrus]) {
+  assert.equal(at(site, -17, -53, site.name), 'church');
+  assert.equal(at(site, -17, -41.15, site.name), 'church');
+  assert.equal(at(site, -17, -40.85, site.name), undefined, 'short step through door');
+  assert.equal(at(site, -15, -31, site.name), undefined, 'atrium');
+  assert.equal(at(site, -7, -50, site.name), undefined, 'library');
+}
+for (const site of [SITES.triggioBurials, PACCA_SITE]) {
+  assert.equal(at(site, 0, 0, 'Triggio'), 'church');
+  assert.equal(at(site, 0, 0, 'Triggio', 1), 'crypt');
+  assert.equal(at(site, 0, 0, site.name), 'crypt');
+}
+for (const [site,x,z] of [[modestoFrame,4,0],[SITES.sanctusHilarius,0,0],
+  [SITES.caballus,7,3],[SITES.nux,4,-9]] as const)
+  assert.equal(at(site, x, z, 'Beneventum'), 'church');
+assert.equal(at(modestoFrame, 4, 10, 'Sanctus Modestus'), undefined);
+assert.equal(at(SITES.caballus, -4, -2, 'Ad Caballum'), undefined);
+const gallery = SITES.quadraginta;
+assert.equal(at(gallery, 26, -9, gallery.name, 0, PORTICUS_FLOOR + 1.65), 'ruins');
+assert.equal(at(gallery, 26, -9, gallery.name, 0, PORTICUS_FLOOR + PORTICUS_DECK + 1.65), 'church');
+for (const key of ['theatrum', 'quadraginta', 'amphitheatrum', 'thermae', 'iseum'])
+  assert.equal(ambienceFor(SITES[key].name, 0, false), 'ruins', key);
+for (const gate of GATES)
+  assert.equal(ambienceFor(gate.name, 0, false), gate.id === 'sacramenti' ? 'ruins' : undefined);
+for (const key of ['forum', 'curtis', 'molendinum', 'necropolis', 'pontesLeprosus', 'pontesOnuphrii'])
+  assert.equal(ambienceFor(SITES[key].name, 0, false), undefined, key);
+assert.equal(ambienceFor('Ripa Sabbati', 0, false), undefined);
+assert.equal(ambienceFor('Cisterna', 0, false), 'crypt');
+console.log('Church interiors, doorways, clergy yards, galleries and crypts passed.');

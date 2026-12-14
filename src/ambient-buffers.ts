@@ -54,3 +54,26 @@ export function timber(ctx: BaseAudioContext) {
   }
   return buffer;
 }
+
+// A short splash or scattered chips of stone. Each impact has a noise
+// attack, with a brief rising bubble only when water hits a puddle.
+export function impact(ctx: BaseAudioContext, drip: boolean) {
+  const buffer = ctx.createBuffer(1, rate * .48, rate);
+  const data = buffer.getChannelData(0);
+  let at = 0;
+  const count = drip ? 3 : 8;
+  for (let n = 0; n < count; n++) {
+    const strength = (n ? .13 + Math.random() * .18 : .68) * (1 - n / count);
+    const bubble = drip ? (900 + Math.random() * 1200) * 2 * Math.PI : 0;
+    let low = 0;
+    for (let i = 0; i < 1280; i++) {
+      const t = i / rate;
+      const white = Math.random() * 2 - 1;
+      low += (white - low) * .37;
+      const splash = drip ? .58 * Math.sin(bubble * t * (1 + 6 * t)) : 0;
+      data[at + i] += strength * (low + .22 * white + splash) * Math.exp(-t * (drip ? 105 : 83));
+    }
+    at += Math.floor(rate * (.008 + .038 * Math.random()));
+  }
+  return buffer;
+}

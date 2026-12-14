@@ -1,5 +1,5 @@
-"""Render the original location score. Run from the project root with NumPy, SciPy and ffmpeg.
-The piano is non-diegetic. The vocal harmonies are an artistic interpretation.
+"""Render the church choir. Run from the project root with NumPy, SciPy and ffmpeg.
+The vocal harmonies are an artistic interpretation.
 No recordings, soundfonts or other downloaded samples are used.
 """
 from pathlib import Path
@@ -8,7 +8,14 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 24000
+# Preserve the singers' original pitch variations and staggered breaths
+# from the point where the choir was rendered in the first recording.
 rng = np.random.default_rng(700)
+rng.bit_generator.state = {
+    'bit_generator': 'PCG64', 'has_uint32': 0, 'uinteger': 0,
+    'state': {'state': 17477287813178232480536360670636605809,
+              'inc': 37644305512240845085226798758789395289},
+}
 tau = 2 * np.pi
 folder = Path('public/sound')
 time = lambda seconds: np.arange(round(seconds * RATE)) / RATE
@@ -30,22 +37,6 @@ def place(at, wave, pan):
     dest += wave[:len(dest), None] * np.sqrt([1 - pan, 1 + pan])
 
 
-def piano(at, note, volume, pan=0, reverse=False):
-    # Paired strings with inharmonic upper partials, soundboard and felt attack.
-    t = time(6.8)
-    f = hz(note)
-    tone = np.zeros(len(t))
-    for k, weight in enumerate([1, .66, .37, .19, .17, .09, .052, .035, .02, .012], 1):
-        freq = k * f * np.sqrt(1 + .00019 * k * k)
-        phase = tau * freq * t
-        strings = .56 * np.sin(phase) + .44 * np.sin(phase * 1.00094 + .15)
-        fall = .44 + k * .14 + f * .0007
-        tone += weight * strings * (.68 * np.exp(-fall * t) + .32 * np.exp(-fall * .48 * t))
-    tone += noise(t, 3600) * np.exp(-70 * t) * .16 + noise(t, 330) * np.exp(-22 * t) * .35
-    tone *= envelope(t, .005, .85)
-    place(at, (tone[::-1] if reverse else tone) * volume, pan)
-
-
 def choir(at, length, note, weight, vowel):
     # A small ensemble with staggered breathing, drifting pitch and vowel formants.
     t = time(length)
@@ -63,18 +54,6 @@ def choir(at, length, note, weight, vowel):
         voice += .042 * noise(t, 2700)
         voice *= envelope(t, min(1.1, length * .37), min(1.32, length * .39))
         place(at + rng.uniform(0, .17), voice * weight * .23, (singer-2) * .34)
-
-
-def bow(at, length, pitch, interval, volume, pan):
-    # Uneven glass-like resonances. Partial pairs beat as the note bends.
-    t = time(length)
-    f = hz(pitch) * 2 ** ((interval * (t/length)**2 + .035*np.sin(t*4.7))/12)
-    phase = tau * np.cumsum(f) / RATE
-    wave = np.zeros(len(t))
-    for ratio, amp in [(1,1), (1.012,.53), (2.001,.56), (3.035,.17), (5.47,.13), (8.01,.06)]:
-        wave += amp * np.sin(phase*ratio + rng.uniform(0,tau))
-    wave *= .78 + .22 * np.sin(t*2.3) + .19 * noise(t, 25)
-    place(at, wave * volume * envelope(t, length*.36, length*.55), pan)
 
 
 def finish(name, seconds, decay, wet):
@@ -98,27 +77,6 @@ def finish(name, seconds, decay, wet):
 
 
 mix = np.zeros((16*RATE, 2))
-# A shared D–A motif in five different spaces.
-for event in [(.11,50,.54,-.22),(.22,57,.31,.17),(.87,65,.36,.1),(2.63,64,.38,-.14),
-              (4.73,57,.34,-.24),(4.85,62,.46,.23),(6.1,69,.13,.37)]:
-    piano(*event)
-finish('threshold', 11, 3.4, .56)
-
-for event in [(.09,62,.4,-.32),(.71,69,.33,.32),(1.83,76,.24,.1),(3.77,74,.34,-.14),
-              (4.12,57,.27,-.28),(6.21,65,.24,.18),(7.02,64,.22,.38)]:
-    piano(*event)
-bow(.02, 9, 50, 0, .047, -.2)
-finish('crossing', 12, 4.1, .74)
-
-bow(.05, 10.4, 38, -.52, .32, -.15)
-bow(.23, 7.8, 57, .33, .105, .43)
-bow(2.6, 7.2, 63, -1.3, .073, -.47)
-piano(.2, 74, .17, .24, True)
-piano(1.35, 50, .65, -.24)
-piano(3.51, 75, .23, -.5)
-piano(7.02, 62, .33, .18)
-finish('vestiges', 13, 5.1, .88)
-
 choir(.01, 8.4, 50, .68, 382)
 choir(.31, 5.4, 57, .52, 470)
 choir(.87, 3.15, 62, .44, 603)
@@ -130,11 +88,3 @@ choir(8.02, 3.3, 57, .37, 417)
 choir(8.71, 3.23, 62, .47, 478)
 choir(8.44, 3.71, 50, .63, 365)
 finish('vespers', 15, 4.7, 1.12)
-
-bow(.02, 8.7, 33, -.9, .35, .12)
-bow(.21, 9.3, 46, -1, .19, -.32)
-choir(1.7, 5.5, 57, .25, 364)
-piano(.33, 51, .37, -.2, True)
-piano(2.6, 81, .14, .55)
-piano(6.99, 38, .55, -.16)
-finish('below', 13, 5.7, .96)
