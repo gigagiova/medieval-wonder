@@ -20,7 +20,7 @@ import { LightField } from './lightfield';
 import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
-import { riverAt } from './benevento/geo';
+import { Acoustics } from './acoustics';
 import { OX_SITE, SITES } from './benevento/sites';
 import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
@@ -130,7 +130,7 @@ gpuUpload(cells.flatMap((c) => c.meshes as THREE.Mesh[]));
 // The key light: the bright, low part of the overcast in the west (~19°),
 // shadowed by the town through the light field (lightfield.ts) rather than
 // a shadow map, so it costs two texture fetches and no extra pass.
-const moon = new THREE.DirectionalLight(0xffd49a, 1.6);
+const moon = new THREE.DirectionalLight(0xb5dded, 1.6);
 moon.castShadow = false;
 scene.add(moon, moon.target);
 // Image-based lighting from a real overcast sky over a medieval street (Poly
@@ -789,10 +789,10 @@ function adaptResolution(frameDt: number) {
 }
 
 // Light levels (also tweakable from the console / screenshot tools via __look).
-const look = { key: 1.63, env: 0.083, hemi: 0.66 };
+const look = { key: 1.32, env: 0.083, hemi: 0.68 };
 const clock = new THREE.Clock();
-const lastWaterSample = new THREE.Vector3(Infinity,0,Infinity);
-let water = 0;
+const acoustics = new Acoustics(bvh);
+if (params.has('debug')) Object.assign(window, { __acoustics: acoustics });
 document.addEventListener('visibilitychange',()=>{
   if (!audio) return;
   if (document.hidden) audio.ctx.suspend();
@@ -919,15 +919,11 @@ function frame() {
   input.prompts();
   atlas.update(campaign.objective);
   if(audio){
-    if(lastWaterSample.distanceToSquared(player.pos)>2){
-      lastWaterSample.copy(player.pos);
-      const river=riverAt(player.pos.x,player.pos.z);
-      water=river?1-THREE.MathUtils.smoothstep(river.d-river.w*.5,0,29):0;
-    }
+    acoustics.update(player.pos, player.yaw, audio.ctx.currentTime);
     let heat=0;
     for(const {l,d} of cand) if(l.intensity>.46)
       heat=Math.max(heat,(1-THREE.MathUtils.smoothstep(Math.sqrt(d),1.3,8))*Math.min(1,l.intensity*1.55));
-    audio.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z),water,heat);
+    audio.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z),acoustics,heat);
   }
   perfAdd('misc', pt); pt = perfT();
   if (holesView) holesView.render(); else composer.render(dt);

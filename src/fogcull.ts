@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 // Conservative lower bound for the two layers plus the distant fade in
 // applyAtmos. Use the highest point on any ray for the entire integral.
 const HIDDEN = 4.2;
-export const FOG = { haze: .0085, dens: .012, b: .143, sky: 38 };
+export const FOG = { haze: .009, dens: .015, b: .155, sky: 34 };
 export function minFogDepth(box: THREE.Box3, eye: THREE.Vector3, fogBase: number) {
   const L = box.distanceToPoint(eye);
   const t = Math.min(1, Math.max(0, (L-68)/48));

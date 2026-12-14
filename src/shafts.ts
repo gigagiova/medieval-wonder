@@ -56,8 +56,8 @@ const march = /* glsl */ `
       vec2 q = wind * .0087 + p.y * vec2(.018,-.024) + breeze*height;
       vec3 n = textureLod(uNoise,q,0.).rgb;
       float roll = smoothstep(.414,.606,dot(n,vec3(.56,.29,.15)));
-      float pool = exp(-.58*max(0.,height - 1.8*roll));
-      float bank = openSky * pool * (.002 + .039*roll) * smoothstep(2.,9.,tm);
+      float pool = exp(-.58*max(0.,height - 2.05*roll));
+      float bank = openSky * pool * (.0025 + .051*roll) * smoothstep(2.,9.,tm);
       float sig = uFogK.x + uFogK.y * exp(-uFogK.z * (p.y - uFogBase));
       // Exact transmittance over each constant-density segment keeps a
       // thick pocket from emitting more light than reaches it.
@@ -106,7 +106,7 @@ const composite = /* glsl */ `
     // Henyey-Greenstein, g = 0.55, plus an isotropic floor.
     float g = 0.55, hg = (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*md, 1.5) / 12.566;
     float phase = 0.03 + hg;
-    vec3 mist = uMist * mix(vec3(1.72,1.31,1.08),vec3(4.8,1.25,.73),pow(max(md,0.),4.));
+    vec3 mist = uMist * mix(vec3(1.72,1.31,1.08),vec3(1.61,1.97,1.48),pow(max(md,0.),4.));
     c.rgb = c.rgb * (1.-air.g) + mist * air.b + uKey * phase * air.r;
     gl_FragColor = vec4(c.rgb, c.a);
   }`;
@@ -116,7 +116,7 @@ export class ShaftPass extends Pass {
   private mq: FullScreenQuad;
   private cq: FullScreenQuad;
   /** Strength of the scattered key light (multiplies the light's colour × intensity). */
-  strength = 0.07;
+  strength = 0.045;
   constructor(private camera: THREE.PerspectiveCamera, private depth: () => THREE.Texture, private key: THREE.DirectionalLight) {
     super();
     const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';

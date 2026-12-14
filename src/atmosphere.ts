@@ -1,26 +1,46 @@
-// Shared HDR sky radiance. The reflected view from the rivers and the dome
-// use the same sunset, including the same drifting cloud deck.
+// Shared HDR night sky for the dome and both rivers. Use the same direction
+// for the moon, its reflection and the key light on the masonry.
 export const eveningSky = /* glsl */`
 vec3 evening(vec3 rd) {
   float y = max(rd.y,0.);
-  float sun = max(0.,dot(rd,uMoonDir));
-  float west = pow(sun,3.);
+  float facing = max(0.,dot(rd,uMoonDir));
+  float d2 = 2.*(1.-facing);
+  float halo = 1./(1.+10.*d2);
   float belt = exp(-y*5.);
-  vec3 air = mix(vec3(.016,.039,.135),vec3(.16,.265,.395),belt);
-  // A wedge of last light against a high, wind-sheared cloud bank.
-  float horizon=exp(-abs(y-.135)*4.25);
-  air+=vec3(2.15,.39,.039)*west*horizon;
-  vec2 p=rd.xz/(y+.18)*vec2(.093,.146)+vec2(.00065,.00018)*uTime;
-  vec2 flow=texture2D(uNoise,p*.75).rg-.5;
-  vec2 q=p+.22*vec2(flow.y,-flow.x);
-  vec3 cloud=texture2D(uNoise,q).rgb;
-  float detail=texture2D(uNoise,q*3.7-vec2(uTime*.00037,0)).b;
-  float cover=.49*cloud.r+.32*cloud.g+.12*cloud.b+.07*detail;
-  float thickness=smoothstep(.382,.568,cover)*smoothstep(.012,.14,y);
-  vec3 shadow=mix(vec3(.019,.033,.092),vec3(.133,.043,.109),west);
-  vec3 silver=mix(vec3(.054,.211,.34),vec3(1.47,.38,.046),west);
-  float curl=exp(-abs(cover-.446)*24.);
-  vec3 light=vec3(1.,.53,.15)*(1.9*pow(sun,33.)+5.0*pow(sun,380.));
-  return mix(air*.54+light*.32,shadow*.32,thickness*.97)+silver*curl*(.1+.36*horizon);
+  vec3 air = mix(vec3(.009,.013,.064),vec3(.025,.145,.185),belt);
+  air += vec3(.095,.39,.32)*halo + vec3(.27,.46,.29)*exp(-d2*21.);
+
+  // Stereographic projection preserves local angles all the way down to
+  // the horizon. No grazing-angle plane stretch or radial domain warp.
+  // https://mathworld.wolfram.com/StereographicProjection.html
+  vec2 p = rd.xz * (.86 / (1. + y)) + vec2(.00073,.00031)*uTime;
+  vec3 deck = texture2D(uNoise,p).rgb-.5;
+  vec2 q = mat2(.8,.6,-.6,.8)*p;
+  vec3 billow = texture2D(uNoise,2.61*q+vec2(.27,.39)).rgb-.5;
+  vec3 wisp = texture2D(uNoise,7.27*p-vec2(uTime*.00084,.21)).rgb-.5;
+  float lumps = dot(billow,vec3(.21,.115,.065)) + dot(wisp,vec3(.078,.041,.023));
+  float cover = .5 + dot(deck,vec3(.46,.255,.135)) + lumps;
+  // Leave a break in the bank, with wisps crossing the lower limb.
+  cover -= .173*exp(-d2*10.)*smoothstep(.15,.36,y);
+  float horizon = smoothstep(.01,.16,y);
+  float thickness = smoothstep(.34,.525,cover)*horizon;
+  float fold = smoothstep(-.14,.19,.46*deck.g+.24*deck.b+.34*deck.r+1.45*lumps);
+  vec3 base = mix(vec3(.034,.036,.11),vec3(.003,.005,.023),fold);
+  base += vec3(.008,.026,.047)*belt;
+  vec3 rim = vec3(.013,.039,.079)+vec3(.12,.37,.28)*halo;
+  float edge = exp(-abs(cover-.405)*27.)*horizon;
+
+  // A deliberately oversized moon. Sample the lunar markings in a fixed
+  // tangent frame only on the disc, independent of cloud movement.
+  float disc = 1.-smoothstep(.0162,.0176,d2);
+  if (disc > 0.) {
+    vec3 side = normalize(cross(uMoonDir,vec3(0.,1.,0.)));
+    vec2 uv = vec2(dot(rd,side),dot(rd,cross(side,uMoonDir))) * 7.7;
+    vec3 rock = textureLod(uNoise,uv*.31+.46,0.).rgb;
+    float sea = smoothstep(.445,.595,dot(rock,vec3(.56,.30,.14)));
+    vec3 moon = vec3(2.5,2.68,1.49) * (1.-.51*sea) * (1.-.24*dot(uv,uv));
+    air = mix(air,moon,disc);
+  }
+  return mix(air,base,thickness) + rim*edge;
 }
 `;
