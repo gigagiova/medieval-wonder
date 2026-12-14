@@ -27,6 +27,7 @@ import { OX_SITE } from './benevento/sites';
 import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
 import { Player } from './player';
+import { WALK_FOV } from './first-person';
 import { Soundscape } from './audio';
 import { initMap } from './map';
 import { loadProps } from './props';
@@ -70,7 +71,7 @@ setKtx2Renderer(renderer);
 const scene = new THREE.Scene();
 let animals: ReturnType<typeof laneAnimals> | undefined;
 setPoolTarget(renderer, scene);
-const camera = new THREE.PerspectiveCamera(72, viewWidth / viewHeight, 0.05, 900);
+const camera = new THREE.PerspectiveCamera(WALK_FOV, viewWidth / viewHeight, 0.05, 900);
 const sky = makeSky();
 scene.add(sky);
 
@@ -603,7 +604,7 @@ input.door.onclick=async()=>{
   input.suspended();
   try{
     const {enterHouse}=await import('./home/visit');
-    if(input.house.open)await enterHouse(input.house,renderer);
+    if(input.house.open)await enterHouse(input.house, renderer, run => audio?.step(run, false));
   }catch(error){
     console.error(error);
     input.house.close();
