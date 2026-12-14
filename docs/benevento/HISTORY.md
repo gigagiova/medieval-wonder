@@ -141,9 +141,19 @@ World coordinates in metres (x, z).
   in Rome for the architectural type and Vitruvius, *De architectura* V.10
   for the suspended heated floor. The octopus panel is an invented marine
   mosaic. Its story comes from Pliny, *Natural History* IX.92.
-- **Amphitheatre** (−593, −214): abandoned since the late antique ruralisation of the west; quarried
-  for the walls (blocks in their footings) and burnt for lime ("Porta delle Calcare"): stumps of radial
-  walls, a few standing bays, spoil heaps, a lime kiln.
+- **Amphitheatre** (−593, −214). **Attested context** — the western district
+  lay outside the early Lombard circuit and returned to rural use. Stone
+  from the arena was reused in the walls. See [the western survey](WEST.md#what-survived-in-benevento)
+  and Bertelli Buquicchio, *Benevento* (1992). **Inferred form** — an oval
+  cavea divided by stairs and a circulation walk above the arena podium.
+  Compare the [amphitheatre at Pompeii](https://pompeiisites.org/en/archaeological-site/amphitheater/)
+  for the seating divisions. **Reconstruction hypothesis** — by 700
+  quarrying has opened wide breaches, exposing radial walls and leaving
+  about half the seating structure and arcades in place. The two banks
+  of nine and ten rows, four vaulted passages, eight surviving stair
+  runs, brick-faced outer arcade with 32 lower and 16 upper arches, and
+  continuous four-metre flagstone walk with a limestone kerb are artistic
+  choices. The extent of stone removal in 700 is unknown.
 - **[Santi Quaranta](PORTICUS.md)** (gallery centre −562.80, −373.30). One Roman gallery and side rooms
   below a colonnaded terrace. Two brick columns and herringbone brick paving
   are recorded on the upper level. The small church above the eastern return
