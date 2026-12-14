@@ -21,7 +21,6 @@ import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
 import { riverAt } from './benevento/geo';
-import { meeting } from './story/marks';
 import { OX_SITE, SITES } from './benevento/sites';
 import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
@@ -30,11 +29,11 @@ import { Soundscape } from './audio';
 import { initMap } from './map';
 import { loadProps } from './props';
 import { loadForest } from './forest';
-import { updateLibrary, pushOutOfSecretDoor } from './library';
+import { bookLocations, updateLibrary, pushOutOfSecretDoor } from './library';
 import { isReading } from './codex';
 import { residentAssets } from './people/assets';
 import { laneAnimals, loadAnimals } from './animals/lanes';
-import { preparePerformers, loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
+import { streetPeople, preparePerformers, loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
 import { registerPopulationOutfits, populationDirector, popDebug } from './npc/population';
 Object.assign(window, { __npc: npcDebug });
 import type { Lamp, Cell, PropKind } from './builder';
@@ -612,21 +611,8 @@ function startSound() {
 }
 const stage=new Stage(scene,floorBelow);
 let companyReady:Promise<void>|undefined;
-// The unmarked rite can also be seen outside the optional conversation.
-const shrine = new Stage(scene, floorBelow);
-const hut = getTeleports().find(p=>p.name===OX_SITE.name)!;
-let performersReady = false;
 function prepareCast() {
-  return companyReady ??= castLoaded.then(preparePerformers).then(()=>{ performersReady=true; });
-}
-function updateShrine(dt:number) {
-  if (campaign.performingRite) { shrine.clear(); return; }
-  const d = Math.hypot(player.pos.x - OX_SITE.x,player.pos.z - OX_SITE.z);
-  if (d > 27) { shrine.clear(); return; }
-  if (!performersReady) { void prepareCast(); return; }
-  if (d < 21 && !shrine.occupied)
-    shrine.direct('grove', 0, {who:'',text:''}, new Set(), meeting(hut,'grove'));
-  shrine.frame(dt,player);
+  return companyReady ??= castLoaded.then(preparePerformers);
 }
 async function storyTravel(target:Teleport){
   atlas.clearBearing();
@@ -638,7 +624,10 @@ async function storyTravel(target:Teleport){
   player.pitch = target.name === 'Tugurium' ? -.19 : -.135;
 }
 const campaign = visits(player,getTeleports(),storyTravel,startSound,stage,prepareCast);
-const atlas = initMap(camera, campaign.travelTo, cityPlan, campaign);
+const atlas = initMap(camera, campaign.travelTo, cityPlan, campaign, {
+  people: streetPeople,
+  books: siteGroups.episcopium?bookLocations(siteGroups.episcopium.matrixWorld):[],
+});
 const chapter = entry(params);
 start.addEventListener('click', () => {
   startSound();
@@ -837,7 +826,6 @@ function frame() {
   updateLibrary(libCam());
   perfAdd('player', pt); pt = perfT();
   campaign.frame(dt);
-  updateShrine(dt);
   updateTownsfolk(dt, camera, player);
   animals?.update(dt,camera);
   followSound(player);
@@ -866,7 +854,7 @@ function frame() {
   const isUnder = below >= .5;
   const cand: { l: Lamp; d: number; rank: number }[] = [];
   camera.getWorldDirection(tmpDir);
-  const handLight = shrine.lamp ?? campaign.lamp;
+  const handLight = campaign.lamp;
   if (handLight) {
     handLight.intensity = .115;
     cand.push({l:handLight, d:handLight.pos.distanceToSquared(camera.position), rank:0});
@@ -927,8 +915,8 @@ function frame() {
   cull(isUnder, camLocal);
   perfAdd('cull', pt); pt = perfT();
   updateSecrets(camera);
-  input.prompts();
   campaign.update(rawDt);
+  input.prompts();
   atlas.update(campaign.objective);
   if(audio){
     if(lastWaterSample.distanceToSquared(player.pos)>2){

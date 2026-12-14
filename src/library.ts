@@ -1046,3 +1046,7 @@ export function setSecretDoor(open: boolean, instant = false) {
     updateSecretBox();
   }
 }
+
+export function bookLocations(frame: THREE.Matrix4) {
+  return readables.map(r=>r.pos.clone().applyMatrix4(frame));
+}

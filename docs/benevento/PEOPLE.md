@@ -132,6 +132,18 @@ and Isernia (HL V 29, **A**). In Benevento selling horses (**H**). Dressed as a 
 felt cap, seax and sword. Says Paul's own facts: they speak Latin but keep their tongue; Alzeco is called
 gastald, not duke.
 
+**The Horses of Sepino** — Paul the Deacon, *Historia Langobardorum* V.29, places
+Alzeco’s people in the duchy and mentions Sepino. The cemeteries at Campochiaro
+(Vicenne and Morrione, Molise) give regional parallels for horse burials and
+metal belt fittings. Assigning a particular burial to a named people is uncertain.
+Baian, Martin and Severus, their business at Porta Aurea and their negotiations
+with the household are fictional. Their riding coats combine knee-length wool,
+an overlapping front and contrasting edging with the belted dress of local
+residents. One wears a felt cap, another a travelling cloak. The overlap is a
+comparative reconstruction (see the early medieval North Caucasian caftan,
+Metropolitan Museum of Art, 1983.494.6). The cut, colours and individual names
+are hypotheses rather than an attested Sepino costume or roster.
+
 ### Townsfolk and country people (mostly Latin)
 
 **Aldius** (`aldius`) — half-free, bound to a lord's land, with his own wergild (**A**). Homespun undyed

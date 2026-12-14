@@ -1430,3 +1430,15 @@ hypothetical. Their placement follows the dry town bank in the
 Neither the exact site of a mill in AD 700 nor the water height for that
 year is established by these modern data. Only the house and sill receive
 a level foundation. The watercourse and the survey grid remain unchanged.
+
+### The objects in the short encounters
+
+The gold piece in the silk merchant's hand is an artistic reconstruction. Its
+frontal, crowned bust and cross on steps borrow the conventions of Byzantine
+gold and Lombard imitations. The lettering, wear and weight dispute are
+invented. It cannot be used to identify a die, mint or specific issue.
+The Greek names and prayer on the folded lead, the stair drawn on the monk's
+leaf, Orso's decorated boxwood comb, the dove carving and the chalice profile
+were designed for these fictional conversations. They do not reproduce finds
+from the sites. The dealer's son, the meeting with the groom and the routes
+walked by these households are fictional too.

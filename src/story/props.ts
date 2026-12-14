@@ -2,10 +2,7 @@ import * as T from 'three';
 import type { Resident } from '../people/resident';
 import { levelGrip, localGrip, localGripAxis } from '../people/grip';
 
-export function cup(bishop: Resident) {
-  // Radius and height in mm from the grip. Leave the full width of the
-  // curled fingers and thumb between the foot and the bowl.
-  const profile = [
+export const cupProfile = [
     [0, -68],
     [45, -68],
     [49, -65],
@@ -26,9 +23,13 @@ export function cup(bishop: Resident) {
     [31, 73],
     [0, 71],
   ];
+
+export function cup(bishop: Resident) {
+  // Radius and height in mm from the grip. Leave the full width of the
+  // curled fingers and thumb between the foot and the bowl.
   const bowl = new T.Mesh(
     new T.LatheGeometry(
-      profile.map(([x, y]) => new T.Vector2(x * 0.001, y * 0.001)),
+      cupProfile.map(([x, y]) => new T.Vector2(x * 0.001, y * 0.001)),
       28,
     ),
     new T.MeshStandardMaterial({ color: 0xe6ad56, roughness: 0.43, metalness: 0.42 }),

@@ -69,9 +69,11 @@ kbd{position:absolute;bottom:-4px;right:-2px}
 #hint{bottom:24%;font-style:italic}
 #capture-hint{position:fixed;inset-inline:0;bottom:32%;margin:auto;width:fit-content;max-width:80%;padding:6px 12px;border-radius:5px;background:#141312de;color:var(--ivory);font-size:16px;text-align:center;pointer-events:none;z-index:3}
 #region.show,#hint.show{opacity:1}
-body > :is(#talkbtn,#readbtn,#lorebtn){border:var(--edge);background:#151310ed;bottom:calc(var(--bottom) + 18px);min-height:48px;box-sizing:border-box}
+/* Keep prompts and replies on the same baseline, including while a guide walks. */
+body{--dialogue-bottom:calc(var(--bottom) + 18px)}
+body.touch{--dialogue-bottom:calc(var(--bottom) + 138px)}
+body > :is(#trail,#talkbtn,#readbtn,#lorebtn){position:fixed;z-index:6;left:50%;transform:translateX(-50%);border:var(--edge);background:#151310ed;bottom:var(--dialogue-bottom);min-height:48px;box-sizing:border-box}
 body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
-body.touch > :is(#talkbtn,#readbtn,#lorebtn){bottom:calc(var(--bottom) + 138px)}
 body #lorecard .sheet{box-sizing:border-box;max-height:85dvh}
 body #lorecard h2{padding-right:28px}
 body #lorecard .eng{font-size:18px}
@@ -86,7 +88,6 @@ body #lorecard .eng{font-size:18px}
 @media(max-height:540px){
   .front{padding:10px 0}.coin{margin-bottom:8px}.coin img{width:36px;height:36px}
   h1{margin:2px 0}.enter{min-height:44px;padding:9px}
-  body.touch > :is(#talkbtn,#readbtn,#lorebtn){bottom:var(--bottom);max-width:50vw}
 }
 
 /* Night office */
@@ -97,8 +98,8 @@ body #lorecard .eng{font-size:18px}
 .languages [aria-pressed=true]{color:#ffda98;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
 body.in-story :is(#talkbtn,#speech,#region,#hint,#readbtn,#lorebtn,#waypoint){display:none}
 body:has(#hud[inert]) .dialogue{display:none}
-.dialogue{position:fixed;inset:auto 0 0;z-index:6;pointer-events:none;padding:40px 5vw var(--bottom);background:linear-gradient(0deg,#090806dc,#09080680 62%,transparent)}
-.dialogue .words{width:min(740px,90vw);max-height:55dvh;margin:0 auto;text-align:center;text-shadow:0 2px 4px #000,0 1px 10px #000}
+.dialogue{position:fixed;inset:auto 0 0;z-index:6;pointer-events:none;padding:40px 5vw var(--dialogue-bottom);background:linear-gradient(0deg,#090806dc,#09080680 62%,transparent)}
+.dialogue .words{width:min(740px,100%);max-height:55dvh;margin:0 auto;text-align:center;text-shadow:0 2px 4px #000,0 1px 10px #000}
 .dialogue :is(button,input){pointer-events:auto}
 .dialogue .words.scroll{overflow-y:auto;pointer-events:auto;overscroll-behavior:contain}
 .actor{color:var(--gold);letter-spacing:.12em;font:clamp(14px,1.12vw,18px) Cinzel,serif;text-wrap:balance}
@@ -114,11 +115,14 @@ body:not(.touch) #trail:before{content:"R";margin:0}
 body:has(#speech.open) :is(#hint,#region){visibility:hidden}
 body.locked .questions [aria-current],.answers button:hover,.trial button:hover{color:white;text-shadow:0 0 13px #fbad51}
 .answers .further{font:14px Cinzel,serif;letter-spacing:.1em}
-#trail{position:fixed;left:max(18px,env(safe-area-inset-left));top:var(--top);min-height:44px;font:italic 17px 'IM Fell English',serif;padding:8px 13px;background:#0e0b0ac9;color:#f6dcb1;border:1px solid #c49a6070;border-radius:24px;z-index:5;max-width:calc(100vw - var(--disc) - 70px - max(18px,env(safe-area-inset-right)) - max(18px,env(safe-area-inset-left)))}
-#trail.near{border-color:var(--gold)}
-body:has(#hud[inert],#speech.open) #trail{visibility:hidden}
+#trail{display:flex;align-items:center;gap:8px;width:max-content;max-width:85vw;font:italic 17px 'IM Fell English',serif;padding:8px 13px;color:#f6dcb1;border-radius:24px}
 #trail:hover{border-color:var(--gold)}
-.touch .dialogue{padding-bottom:calc(var(--bottom) + 125px)}
+body:not(.touch) #trail.near:before{content:"E"}
+body:not(.touch) #trail.follow:before{display:none}
+#trail.follow{pointer-events:none;color:#ffe2a0;opacity:1}
+body:has(#hud[inert],#speech.open) #trail{visibility:hidden}
+/* A local interaction takes precedence over travel and follow directions. */
+body:has(> :is(#waypoint,#talkbtn,#readbtn,#lorebtn):not([hidden])) #trail:not(.near){visibility:hidden}
 .touch .dialogue .words{max-height:45dvh}
 .trial:not(:empty){padding-bottom:6px;counter-reset:reply}
 body:not(.touch) .trial.wax:after{content:'E';display:block;color:var(--gold);font:14px Georgia}
@@ -144,26 +148,32 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
   .answers button{padding:8px}
 
 }
-@media(min-aspect-ratio: 5/4) and (min-width:710px){
-  .touch .dialogue{padding:32px 152px var(--bottom)}
-  .touch .dialogue .words{width:min(720px,100%)}
+/* In landscape reserve the joystick clearance on both sides to stay centered. */
+@media(min-aspect-ratio:5/4) and (min-width:550px){
+  body.touch{--dialogue-bottom:var(--bottom);--gutter:calc(130px + max(22px,env(safe-area-inset-right)))}
+  .touch .dialogue{padding-inline:var(--gutter);padding-top:32px}
+  body.touch > :is(#trail,#talkbtn,#readbtn,#lorebtn){max-width:calc(100vw - 2 * var(--gutter))}
 }
 @media(max-height:550px){
   .languages{margin:0}
-  body .dialogue,.touch .dialogue{padding:22px 155px 8px 18px}
+  body:not(.touch){--dialogue-bottom:max(8px,env(safe-area-inset-bottom))}
+  body .dialogue,.touch .dialogue{padding-top:22px}
   .caption{font-size:18px;margin:6px 0;line-height:1.24}
   .actor{font-size:14px}
   .answers button,.trial button{min-height:34px;font-size:16px;padding:6px}
-  .dialogue .words{width:46vw}
 }
 @media(prefers-reduced-motion:reduce){
   .run i{animation:none;left:50%}
 
   .turned{animation:none}
 }
-#trail{display:flex;align-items:center;gap:8px}
-body:has(#waypoint:not([hidden])) #trail{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
   #overlay:not(.hidden) .coin img{animation:candle 5s infinite alternate ease-in-out}
   @keyframes candle{0%{filter:drop-shadow(0 0 4px #f5b45c24)}100%{filter:drop-shadow(0 0 15px #f5b45c63)}}
 }
+.showcase{position:fixed;inset:0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:26dvh;background:radial-gradient(ellipse at 50% 38%,#20150cca,#0c0a08b3 42%,#08060477 74%,transparent);z-index:-1;pointer-events:none}
+.showcase canvas{width:min(78vw,47dvh,510px);aspect-ratio:1;pointer-events:auto;cursor:grab;filter:drop-shadow(2px 14px 12px #000b)}
+.showcase canvas:active{cursor:grabbing}
+.showcase canvas:focus-visible{outline:1px solid var(--gold)}
+.showcase span{font:italic 16px 'IM Fell English',serif;color:#f6deb1;text-shadow:0 1px 4px black}
+@media(max-height:580px){.showcase{padding-bottom:45dvh}.showcase canvas{width:40dvh}.showcase span{font-size:14px}}

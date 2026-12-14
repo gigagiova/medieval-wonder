@@ -1,12 +1,13 @@
 import type { Player } from '../player';
 import type { Teleport } from '../world';
 import { t } from './copy';
-import { encounters, read, type Encounter } from './encounters';
-import { approach, centre, meeting } from './marks';
+import { encounters, read, returnLine, type Encounter } from './encounters';
+import { approach, meeting } from './marks';
 import { audible, score, silenceScene } from './sound';
 import type { Stage } from './stage';
 
-type Progress = { scene: string; line: number; done?: boolean };
+import { Household, type Progress } from './household';
+import { showcase } from './showcase';
 export type StoryMap = {
   destination(q: Encounter): Teleport;
   status(q: Encounter): 'new' | 'done' | 'started';
@@ -30,8 +31,10 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     const data=JSON.parse(localStorage.getItem(storage) || '{}');
     for (const q of encounters) {
       const p=data[q.id];
-      if (p && Object.hasOwn(q.scenes,p.scene) && Number.isInteger(p.line) && q.scenes[p.scene].lines[p.line])
+      if (p && Object.hasOwn(q.scenes,p.scene) && Number.isInteger(p.line) && q.scenes[p.scene].lines[p.line]){
+        if(!Number.isFinite(p.metres)||p.metres<0||p.done)delete p.metres;
         saves[q.id]=p;
+      }
     }
   } catch { /* in-memory progress still works */ }
   function save(){
@@ -40,28 +43,34 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
   const progress=(q:Encounter)=>saves[q.id];
   const scene=(q:Encounter)=>q.scenes[progress(q)?.scene??'start'];
   const site=(name:string)=>places.find(p=>p.name===name)!;
-  // The same meeting may be used by several branches. Resolve it once,
-  // outside the proximity loop that runs every frame during exploration.
+  const exhibit=showcase(root);
+  const homes:Household[]=[];
   const locations=new Map(encounters.map(q=>{
-    const sites=new Map<string,{mark:Teleport; target:ReturnType<typeof centre>}>();
-    for(const {place} of Object.values(q.scenes)){
+    const sites=new Map<string,Household>();
+    for(const [key,{place}] of Object.entries(q.scenes)){
       if(sites.has(place))continue;
-      const mark=meeting(site(place),q.id);
-      sites.set(place,{mark,target:centre(mark)});
+      const house=new Household(q,homes.length?stage.neighbours():stage,meeting(site(place),q.id),key,()=>progress(q));
+      sites.set(place,house);
+      homes.push(house);
     }
     return [q,sites] as const;
   }));
   const location=(q:Encounter)=>locations.get(q)!.get(scene(q).place)!;
-  const destination=(q:Encounter)=>location(q).mark;
+  const destination=(q:Encounter)=>location(q).destination();
+  addEventListener('pagehide',save);
   const status=(q:Encounter)=>saves[q.id]?.done?'done':saves[q.id]?'started':'new';
-  const blocked=()=>hud.inert || document.hidden || !document.getElementById('mapov')!.hidden || !!document.querySelector('#speech.open');
-  const empty=new Set<string>();
+  const map=document.getElementById('mapov')!;
+  const blocked=()=>hud.inert || document.hidden || !map.hidden || !!document.querySelector('#speech.open');
   let active:Encounter|undefined, tracked:Encounter|undefined;
-  let busy=false, available=false, ready=false, lost=0, elapsed=0;
-  let mark:Teleport, target:ReturnType<typeof centre>;
+  let resident=0;
+  let busy=false, available=false, ready=false, lost=0, elapsed=0, aside=false;
+  let preparing:Promise<void>|undefined;
+  const ensure=()=>preparing??=prepare().then(()=>{available=true});
   function pause(){
     if(!root.hidden) silenceScene();
-    stage.engaged=false;
+    if(active)location(active).stage.engaged=false;
+    exhibit.hide();
+    aside=false;
     root.hidden=true;
     document.body.classList.remove('in-story');
     trail.hidden=true;
@@ -69,17 +78,8 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     lost=0;
   }
   function stop(){
-    pause();stage.clear();
+    pause();save();
     active=tracked=undefined;
-  }
-  function set(q:Encounter){
-    active=q;
-    ({mark,target}=location(q));
-  }
-  function direct(q:Encounter){
-    const line=progress(q)?.line??0, s=scene(q), l=s.lines[line], who=l.actor===undefined?'':read(s.cast[l.actor].name);
-    stage.direct(progress(q)?.scene==='rite'?'recant':'visit:'+q.id,line,{who,text:read(l.words)},empty,mark,
-      {roles:s.cast.map(a=>a.part), focus:l.actor??0, wide:!who});
   }
   const button=(label:string,fn:()=>void,next=false)=>{
     const b=document.createElement('button');
@@ -94,10 +94,30 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     if(map)document.getElementById('mapbtn')!.click();
   }
   function show(q:Encounter){
+    const house=location(q), stage=house.stage;
+    active=q;
+    const done=status(q)==='done';
+    if(aside||done){
+      const greeting=done?returnLine(q.id,house.scene,resident):read(house.neighbours.find(g=>g.index===resident)!.words);
+      house.direct({index:resident,text:greeting});
+      stage.engaged=true;stage.listen();
+      actor.textContent=read(house.episode.cast[resident].name);
+      caption.textContent=greeting;
+      caption.classList.remove('narrated');
+      answers.replaceChildren();
+      button(t('Go on','Prosegui'),()=>{
+        if(!done)tracked=q;
+        else if(tracked===q)tracked=undefined;
+        pause();
+      },true);
+      trail.hidden=true;root.hidden=false;
+      document.body.classList.add('in-story');
+      return;
+    }
     const p=saves[q.id]??={scene:'start',line:0};
     tracked=q;
     save();
-    direct(q);
+    house.direct();
     const s=scene(q), l=s.lines[p.line], a=l.actor===undefined?undefined:s.cast[l.actor];
     silenceScene();
     sound();
@@ -111,6 +131,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     caption.textContent=read(l.words);
     caption.classList.toggle('narrated',!a);
     answers.replaceChildren();
+    exhibit.show(q.id,p.scene,p.line);
     if(l.sound)score('visit',p.line,stage.speaker,l.sound);
     if(l.sound==='audience'){
       actor.textContent='';
@@ -120,9 +141,14 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       button(t('Continue','Continua')+'  ›',()=>{p.line++;show(q)},true);
     }else if(s.replies?.length){
       for(const r of s.replies)button(read(r.label),()=>{
-        p.line=0;p.scene=r.to;save();
-        if(scene(q).place===s.place)show(q);
-        else {pause();stage.clear();set(q);update(0)}
+        const old=house.route;
+        pause();
+        p.line=0;p.scene=r.to;
+        const next=location(q);
+        if(next.route!==old)p.metres=next.route?0:undefined;
+        save();
+        if(next===house&&!next.walking)show(q);
+        else update(0);
       });
     }else{
       button(t('Stay here','Resta qui'),()=>finish(q,false));
@@ -135,54 +161,36 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     'Un colpo di tosse. Il brusio di una folla che prende posto sulle gradinate vuote. Poi più nulla.');
   async function go(){
     if(!active||busy)return;
-    busy=true;pause();stage.clear();
+    busy=true;pause();
+    const house=location(active),mark=house.mark;
     const name=mark.name==='Tugurium'?t('Woodland path','Sentiero nel bosco'):mark.name;
-    try {await travel({...approach(mark),name});available=true}
+    try {await Promise.all([travel({...house.arrival(),name}),ensure()])}
     finally {busy=false}
     update(0);
   }
   function select(q:Encounter,ride:boolean){
     if(busy)return;
     stop();
-    if(status(q)==='done'){delete saves[q.id];save()}
-    tracked=q;set(q);
+    // Only the map's explicit Replay command resets a completed encounter.
+    if(ride&&status(q)==='done'){
+      location(q).stage.clear();
+      delete saves[q.id];save();
+    }
+    tracked=active=q;
     if(ride)void go();
-    else void prepare().then(()=>{available=true});
+    else void ensure();
   }
-  // Walking into a neighbourhood is sufficient to meet the locals. Only
-  // a player action takes us into dialogue, so walking past remains possible.
   function update(dt:number){
     if(busy||blocked())return;
-    if(!available){
-      if(!preparing) preparing=prepare().then(()=>{available=true});
-      return;
-    }
-    if(!active){
-      let nearest=17, found:Encounter|undefined;
-      for(const q of encounters){
-        if(status(q)==='done')continue;
-        const pos=location(q).target, d=Math.hypot(player.pos.x-pos.x,player.pos.z-pos.z);
-        if(d<nearest){nearest=d;found=q}
-      }
-      if(!found)return;
-      set(found);
-    }
-    const q=active!, d=Math.hypot(player.pos.x-target.x,player.pos.z-target.z);
-    if(d>22){
-      if(!tracked){stop();return}
-      if(stage.occupied){pause();stage.clear()}
-    }
-    if(d<19&&!stage.occupied)direct(q);
-    const range=stage.occupied?stage.proximity(player):Infinity;
-    const inside=!stage.performingRite || player.pos.z<stage.anchor.z+3.2;
-    const visible=inside&&range<7&&stage.inSight(player);
-    if(!root.hidden){
-      lost=visible?0:lost+Math.min(dt,.25);
+    if(!available){void ensure();return}
+    if(!root.hidden&&active){
+      const house=location(active), stage=house.stage;
+      const range=aside||status(active)==='done'?house.range(player,resident):stage.proximity(player);
+      lost=range<7&&stage.inSight(player)?0:lost+Math.min(dt,.25);
       if(range>6.3||lost>1.1)pause();
       else {
-        const p=progress(q), beat=scene(q).lines[p.line];
-        if(beat.sound==='audience'){
-          // Audio plays in real time, even when a rendered frame takes longer than a physics step.
+        const p=progress(active);
+        if(!aside&&scene(active).lines[p.line].sound==='audience'){
           elapsed+=dt;
           if(elapsed>4.6&&!caption.textContent)caption.textContent=audienceDescription();
           if(elapsed>9)answers.querySelector<HTMLButtonElement>('.further')?.click();
@@ -190,19 +198,48 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
         return;
       }
     }
-    ready=visible&&range<4.8;
-    const ride=!!tracked&&d>16;
-    trail.hidden=!ready&&!ride;
-    if(trail.hidden)return;
-    const text=ready?(saves[q.id]?t('Resume','Riprendi'):t('Speak','Parla'))+' · '+read(q.title)
-      :t('Travel','Vai')+' · '+(mark.name==='Tugurium'?t('Woodland path','Sentiero nel bosco'):read(q.title))+' · '+Math.round(d)+' m';
+    ready=false;aside=false;
+    active=tracked;
+    let nearest=Infinity, name='';
+    for(const q of encounters){
+      const house=location(q),stage=house.stage;
+      if(!stage.occupied || stage.performingRite&&player.pos.z>stage.anchor.z+3.2)continue;
+      const enRoute=house.walking;
+      if(enRoute && tracked===q)continue;
+      for(let i=0;i<house.episode.cast.length;i++){
+        const guest=house.neighbours.some(g=>g.index===i) && (!house.route || progress(q)?.scene==='mare' || enRoute);
+        if(enRoute && i!==house.guide && !guest)continue;
+        const d=house.range(player,i);
+        if(d>=4.8)continue;
+        const pos=stage.at(i);
+        const alignment=((player.pos.x-pos.x)*Math.sin(player.yaw)+(player.pos.z-pos.z)*Math.cos(player.yaw))/Math.max(.1,d);
+        const priority=d-3*alignment;
+        if(priority>=nearest)continue;
+        nearest=priority;resident=i;active=q;ready=true;aside=guest;
+        name=read(house.episode.cast[i].name);
+      }
+    }
+    trail.hidden=true;
+    if(!active)return;
+    const q=active,house=location(q),target=house.target;
+    const d=Math.hypot(player.pos.x-target.x,player.pos.z-target.z);
+    const follow=house.walking&&!ready&&d<=16;
+    if(!ready&&!follow&&d<=16)return;
+    const resume=status(q)==='started'&&!aside;
+    const person=read(house.episode.cast[house.guide].name);
+    const text=ready?(resume?t('Resume','Riprendi'):t('Speak','Parla'))+' · '+name
+      :follow?(house.waiting?t('Waiting','Ti aspetta'):t('Follow','Segui'))+' · '+person+' · '+Math.round(d)+' m'
+      :t('Travel','Vai')+' · '+(target.name==='Tugurium'?t('Woodland path','Sentiero nel bosco'):read(q.title))+' · '+Math.round(d)+' m';
     if(trail.textContent!==text)trail.textContent=text;
     trail.classList.toggle('near',ready);
+    trail.classList.toggle('follow',follow);
+    trail.disabled=follow;
+    trail.hidden=false;
   }
-  let preparing:Promise<void>|undefined;
   trail.onclick=()=>{
-    if(!active||busy||blocked()||trail.hidden)return;
-    if(ready)show(active);
+    if(!active||busy||blocked()||trail.hidden||trail.disabled)return;
+    if(ready&&!aside&&location(active).walking){tracked=active;update(0)}
+    else if(ready)show(active);
     else void go();
   };
   addEventListener('keydown',e=>{
@@ -218,17 +255,23 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
   return {
     select,stop,status,destination,
     get selected(){return tracked},
-    get performingRite(){return stage.performingRite},
-    get objective(){return tracked&&!busy&&root.hidden?target:undefined},
-    get lamp(){return stage.lamp},
+
+    get objective(){return tracked&&!busy&&root.hidden?location(tracked).target:undefined},
+    get lamp(){return homes.find(h=>h.stage.performingRite)?.stage.lamp},
     update,
-    frame(dt:number){stage.frame(dt,player)},
+    frame(dt:number){
+      if(!available||busy)return;
+      for(const house of homes){
+        house.tick(player,dt,tracked===house.q&&root.hidden&&!blocked(),save);
+        if(house.stage.occupied)house.stage.frame(dt,player);
+      }
+    },
     begin(id:string){
       if(id==='grove')void travel(approach(meeting(site('Tugurium'),id)));
       else {const q=encounters.find(q=>q.id===id);if(q)select(q,true)}
     },
     travelTo(place:Teleport){
-      if(tracked&&mark.name===place.name)return go();
+      if(tracked&&location(tracked).mark.name===place.name){active=tracked;return go()}
       stop();return travel(place);
     },
   };

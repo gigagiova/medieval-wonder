@@ -269,6 +269,7 @@ export interface Look {
   /** Skin: 0-1 along the existing tan and olive axes, and a lightness factor. */
   skin?: { tan: number; olive: number; light?: number };
   apron?: number;
+  coatFacing?: number;
   brooch?: 'right' | 'throat';
   gown?: 'plain' | 'work' | 'braid' | 'court';
   hair?: number; grey?: number; beard?: number;
@@ -1382,6 +1383,12 @@ function onStage(person: Person) {
   }
   return false;
 }
+export function streetPeople(){
+  const points:THREE.Vector3[]=[];
+  for(const actor of sceneCast)points.push(actor.pos);
+  if(town)for(const a of town.agents)if(!onStage(a.p))points.push(a.p.pos);
+  return points;
+}
 export function updateTownsfolk(dt: number, camera: THREE.Camera, player: { pos: THREE.Vector3 }) {
   town?.update(Math.min(dt, 0.1), camera, player.pos);
 }
@@ -1676,6 +1683,7 @@ class Town {
     this.nav.beginFrame();
     this.bodies.length = 0;
     this.bodies.push(player);
+    for(const actor of sceneCast)this.bodies.push(actor.pos);
     for (const a of this.agents) this.bodies.push(a.p.pos);
     for (const a of this.agents) {
       const p = a.p;
@@ -1736,7 +1744,9 @@ class Town {
     }
     this.interact(camera, player);
     sim.sort((x, y) => x.p.dist - y.p.dist);
-    const simSet = new Set(sim.slice(0, Math.max(1, npcDebug.maxSim - sceneCast.size)));
+    let performing=0;
+    for(const actor of sceneCast)if(actor.simulate)performing++;
+    const simSet = new Set(sim.slice(0, Math.max(1, npcDebug.maxSim - performing)));
     for (const a of this.agents) {
       const p = a.p;
       this.wants(a);

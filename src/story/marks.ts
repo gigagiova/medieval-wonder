@@ -38,7 +38,7 @@ export function meeting(place: Teleport, key: string): Teleport {
     case 'Sanctus Hilarius':
       return mark(431.45, -286.43, 428.04, -284.87, datum(SITES.sanctusHilarius) + 0.426);
     case 'Sanctus Modestus':
-      return inside(modestoFrame, 3.2, 19.6, 5.55, 19.53, modestoDatum());
+      return inside(modestoFrame, 3.2, 19.6, 5.55, 19.53, modestoDatum()-4.86);
     case 'Theatrum':
       return inside(SITES.theatrum, -6.8, 0.25, -4.45, 0.17, datum(SITES.theatrum) + 1);
     case 'Sanctus Petrus':
@@ -78,7 +78,7 @@ const approaches: Record<string, [metres: number, degrees: number]> = {
   'Forum': [13, -60], // Stay off the planted beds behind Menas.
   'Aurifices': [13, -15],
   'Sanctus Hilarius': [13, -15],
-  'Sanctus Modestus': [11, 0],
+  'Sanctus Modestus': [8.3, 3],
   'Theatrum': [9, 90],
   'Iseum': [13, 60],
   'Nux Sacra': [13, -15],

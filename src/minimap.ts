@@ -3,11 +3,12 @@ import type { getMapData } from './world';
 import { PONS } from './benevento/pons';
 
 type Point = { x: number; z: number };
+export type Interests = { people:()=>Point[]; books:Point[] };
 type Plan = ReturnType<typeof getMapData>;
 
 // Keep one local patch of the survey. Turning only rotates this small bitmap.
 // The full parchment, including its labels and hit targets, stays lazy.
-export function minimap(canvas: HTMLCanvasElement, plan: Plan) {
+export function minimap(canvas: HTMLCanvasElement, plan: Plan, interests?: Interests) {
   const ink = document.createElement('canvas');
   ink.width = ink.height = 320;
   const paper = ink.getContext('2d')!;
@@ -55,12 +56,16 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan) {
       paper.fill();
     }
   }
+  const objects=[...plan.readables,...plan.explorables,...interests?.books??[]];
+  let last=-Infinity;
   let px = Infinity, pz = Infinity, angle = Infinity;
   let gx: number | undefined, gz: number | undefined, site: string | undefined;
-  return (pos: Point, heading: number, goal?: Point & {name:string}) => {
+  return (pos: Point, heading: number, goal?: Point & {name:string;follow?:boolean}) => {
     const { x, z } = pos;
-    if (Math.hypot(x - px, z - pz) < .12 && Math.abs(heading - angle) < .005 &&
+    const now=performance.now();
+    if (now-last<100 && Math.hypot(x - px, z - pz) < .12 && Math.abs(heading - angle) < .005 &&
         gx === goal?.x && gz === goal?.z && site === goal?.name) return;
+    last=now;
     px = x; pz = z; angle = heading;
     gx = goal?.x; gz = goal?.z; site = goal?.name;
     if (Math.max(Math.abs(x - cx), Math.abs(z - cz)) > 24) redraw(x, z);
@@ -72,6 +77,31 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan) {
     c.drawImage(ink, (cx - x) - 80, (cz - z) - 80, 160, 160);
     c.restore();
     c.lineJoin = 'round';
+    // Reserve a little room for each neighbour on the small disc. Separate
+    // family groups and adjacent manuscripts without burying the player.
+    const used:number[][]=[];
+    function dot(p:Point,person:boolean){
+      const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz)*scale;
+      if(d>52)return;
+      const a=Math.atan2(dx,-dz)-heading;
+      const r=Math.max(11,d);
+      const u=r*Math.sin(a),v=-r*Math.cos(a);
+      for(let i=0;i<28;i++){
+        const radius=4*Math.sqrt(i);
+        const X=u+Math.sin(i*2.4)*radius,Y=v+Math.cos(i*2.4)*radius;
+        const rr=X*X+Y*Y;
+        if(rr<95||rr>2750||used.some(([b,h])=>(X-b)**2+(Y-h)**2<41))continue;
+        used.push([X,Y]);
+        c.beginPath();
+        c.arc(X,Y,person?3.05:2.8,0,2*Math.PI);
+        c.fillStyle=person?'#ffdb35':'#e32a17';
+        c.strokeStyle='#291309';c.lineWidth=1.15;
+        c.fill();c.stroke();
+        break;
+      }
+    }
+    for(const p of interests?.people()??[])dot(p,true);
+    for(const p of objects)dot(p,false);
     c.lineWidth = 1.8;
     c.strokeStyle = '#211812';
     c.fillStyle = '#fff6de';
@@ -92,6 +122,15 @@ export function minimap(canvas: HTMLCanvasElement, plan: Plan) {
     const offset = Math.min(33, Math.max(23, distance));
     c.save();
     c.rotate(bearing);
+    if(goal.follow||distance<40){
+      const at=Math.max(11,Math.min(42,distance));
+      c.beginPath();
+      c.moveTo(-5,-at-9);c.lineTo(0,-at-5);c.lineTo(5,-at-9);
+      c.strokeStyle='#281207';c.lineWidth=4;c.stroke();
+      c.strokeStyle='#fff3b9';c.lineWidth=2;c.stroke();
+      c.restore();
+      return;
+    }
     if(distance > 43) {
       c.beginPath();
       c.moveTo(0,-52); c.lineTo(7,-42); c.lineTo(0,-45); c.lineTo(-7,-42);
