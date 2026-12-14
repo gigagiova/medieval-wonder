@@ -180,6 +180,7 @@ export class Resident {
       brooch: persona.brooch,
       beltStyle: persona.belt ?? (monk ? 'cord' : female ? 'sash' : 'leather'),
       apron: persona.apron,
+      coatFacing: persona.coatFacing,
       kind: c?.kinds?.[0] ?? (monk ? 'tabby' : 'twill'),
     });
     this.updateDetail = updateDetail;
@@ -263,7 +264,7 @@ export class Resident {
         Props.makeShield(new T.Color(0x594434)),
         Props.placeAt(vec(0, 1.22, -0.22), new T.Quaternion().setFromEuler(new T.Euler(0.11, Math.PI, 0.04))),
       );
-    if (gear.arms && !persona.equip) on('Hips', Props.makeBeltFittings(belt, seed * 10), new T.Matrix4());
+    if ((gear.arms || persona.coatFacing !== undefined) && !persona.equip) on('Hips', Props.makeBeltFittings(belt, seed * 10), new T.Matrix4());
     persona.equip?.({ person: this, m: measure, belt, fastening, rnd, on });
     if (gear.jar && goods.jar) {
       this.jar = Props.makeHeadJar(goods.jar);

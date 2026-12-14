@@ -98,7 +98,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     active=q;
     const done=status(q)==='done';
     if(aside||done){
-      const greeting=done?returnLine(q.id,house.scene,resident):read(house.other.words);
+      const greeting=done?returnLine(q.id,house.scene,resident):read(house.neighbours.find(g=>g.index===resident)!.words);
       house.direct({index:resident,text:greeting});
       stage.engaged=true;stage.listen();
       actor.textContent=read(house.episode.cast[resident].name);
@@ -185,7 +185,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     if(!available){void ensure();return}
     if(!root.hidden&&active){
       const house=location(active), stage=house.stage;
-      const range=aside?house.range(player,house.other.index):stage.proximity(player);
+      const range=aside||status(active)==='done'?house.range(player,resident):stage.proximity(player);
       lost=range<7&&stage.inSight(player)?0:lost+Math.min(dt,.25);
       if(range>6.3||lost>1.1)pause();
       else {
@@ -207,7 +207,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       const enRoute=house.walking;
       if(enRoute && tracked===q)continue;
       for(let i=0;i<house.episode.cast.length;i++){
-        const guest=house.other?.index===i && (!house.route || progress(q)?.scene==='mare' || enRoute);
+        const guest=house.neighbours.some(g=>g.index===i) && (!house.route || progress(q)?.scene==='mare' || enRoute);
         if(enRoute && i!==house.guide && !guest)continue;
         const d=house.range(player,i);
         if(d>=4.8)continue;

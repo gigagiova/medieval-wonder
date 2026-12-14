@@ -307,7 +307,14 @@ export class Stage {
                                   : -0.18
                                 : -0.57;
     const nearby = !this.rite && key.startsWith('visit:') && player.pos.distanceToSquared(p.pos)<25;
-    const delta = (c.heading ?? (nearby ? angle : this.yaw + turn)) - p.yaw;
+    const gathering = key === 'visit:horses' && (n > 0 || p.pos.distanceToSquared(this.centre) > 30 * 30);
+    // The traders turn to the current speaker. Keep the loose semicircle
+    // while waiting instead of tracking the player in unison.
+    const partnerAt = gathering && !waiting && !solo ? this.speaker : undefined;
+    const facing = partnerAt && p.pos.distanceToSquared(partnerAt) < 30
+      ? Math.atan2(partnerAt.x - p.pos.x, partnerAt.z - p.pos.z)
+      : gathering && addresses ? angle : c.heading ?? (nearby ? angle : this.yaw + turn);
+    const delta = facing - p.yaw;
     p.yaw += Math.atan2(sin(delta), cos(delta)) * (1 - exp(-dt * 3.5));
     const kneel =
       (part === 'leo' && key === 'isis' && beat === 0) ||
@@ -415,7 +422,10 @@ export class Stage {
 
     const partner = key === 'theatre' || argument || reunion ? 1 - n : focus;
     const eye = this.scratch;
-    if (c.heading!==undefined || (nearby && waiting)) {
+    if (partnerAt && p.pos.distanceToSquared(partnerAt) < 30) {
+      eye.copy(partnerAt);
+      eye.y += this.speakerActor.scale * 1.5;
+    } else if (c.heading!==undefined || (nearby && waiting)) {
       if(nearby && p.speed<.1)eye.copy(player.pos);
       else eye.set(p.pos.x+sin(p.yaw)*3,p.pos.y+1.5,p.pos.z+cos(p.yaw)*3);
     } else if (leaving && exit > 0) {

@@ -269,6 +269,7 @@ export interface Look {
   /** Skin: 0-1 along the existing tan and olive axes, and a lightness factor. */
   skin?: { tan: number; olive: number; light?: number };
   apron?: number;
+  coatFacing?: number;
   brooch?: 'right' | 'throat';
   gown?: 'plain' | 'work' | 'braid' | 'court';
   hair?: number; grey?: number; beard?: number;

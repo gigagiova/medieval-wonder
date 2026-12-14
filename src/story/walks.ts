@@ -31,7 +31,11 @@ export function walks(id:string, mark:Teleport) {
     route(['mare'],[[506.5,-79.5],[489,-78],[481,-70]]);
     route(['tell'],[[503,-91],[492,-104]],1);
   }
-  if(id==='horses')route(['wall','out','picture'],[[402,-238.5],[404,-240.5],[406,-246]]);
+  // The dealer steps aside to his son for the last two metres so the
+  // three speakers are visible straight ahead through the arch.
+  if(id==='horses')route(['wall','out','picture','yard'],[
+    [402,-238.5],[404,-240.5],[405.3,-244.65],[405.95,-245.46],[407.25,-245.84],
+  ]);
   if(id==='bridge')route(['wish','mill','alone'],[PONS.at(49,.9),PONS.at(38,1.4)]);
   if(id==='book'){
     const aisle=(u:number,v:number):Point=>siteToWorld(modestoFrame,u,v);
@@ -41,9 +45,19 @@ export function walks(id:string, mark:Teleport) {
   return routes;
 }
 
-export const neighbours:Record<string,{index:number;x:number;z:number;yaw:number;words:readonly [string,string]}> = {
-  horses:{index:1,x:407,z:-247.5,yaw:-.6,words:['Mio padre è dall’altra parte dell’arco. Ha ancora la briglia in mano.',
-    'My father’s on the far side of the arch. He’s still got the bridle in his hand.']},
-  sara:{index:2,x:490.8,z:-104.8,yaw:1,words:['Aspetto Natan. Mi aveva detto di venire qui da solo.',
-    'I’m waiting for Nathan. He asked me to come alone.']},
+type Neighbour = {index:number;x:number;z:number;yaw:number;words:readonly [string,string]};
+export const neighbours:Partial<Record<string,Neighbour[]>> = {
+  // Leave the dealer's line through the gate and the player's approach clear.
+  horses:[
+    {index:1,x:408.12,z:-247.12,yaw:-1.35,words:['Mio padre è dall’altra parte dell’arco. Ha ancora la briglia in mano.',
+      'My father’s on the far side of the arch. He’s still got the bridle in his hand.']},
+    {index:2,x:405.93,z:-248.52,yaw:-.14,words:['Siamo partiti da Sepino col buio. Hai visto il nostro socio? Doveva trovarci una stalla.',
+      'We left Sepino before dawn. Have you seen our partner? He went to find us a stable.']},
+    {index:3,x:404.79,z:-248.04,yaw:.83,words:['Piano. La grigia si spaventa se le passi dietro.',
+      'Easy. The grey shies if you walk behind her.']},
+    {index:4,x:407.04,z:-247.82,yaw:-.95,words:['Ho già pagato la paglia. Ora mi dicono che si paga anche il cortile.',
+      'I’ve paid for the straw. Now they want money for the yard too.']},
+  ],
+  sara:[{index:2,x:490.8,z:-104.8,yaw:1,words:['Aspetto Natan. Mi aveva detto di venire qui da solo.',
+    'I’m waiting for Nathan. He asked me to come alone.']}],
 };

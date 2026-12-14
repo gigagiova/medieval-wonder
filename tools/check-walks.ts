@@ -11,7 +11,7 @@ import { getTeleports, setLayoutForTools } from '../src/world';
 setLayoutForTools(layoutTown());
 Object.assign(globalThis,{document:{documentElement:{}}});
 const sites=getTeleports();
-for(const [id,key] of [['sara','tell'],['sara','mare'],['bridge','wish'],['horses','wall'],['book','keep'],['book','abbot']]){
+for(const [id,key] of [['sara','tell'],['sara','mare'],['bridge','wish'],['horses','wall'],['horses','out'],['horses','yard'],['horses','picture'],['book','keep'],['book','abbot']]){
   const q=encounters.find(e=>e.id===id)!;
   const mark=meeting(sites.find(s=>s.name===q.scenes.start.place)!,id);
   const start=centre(mark);
@@ -61,6 +61,18 @@ for(const [id,key] of [['sara','tell'],['sara','mare'],['bridge','wish'],['horse
   p.done=true;
   tick(false);
   assert(stage.occupied&&end.distanceTo(actors[home.guide])<.01);
-  if(home.other&&key!=='mare')assert(end.distanceTo(actors[home.other.index])<2);
+  if(home.neighbours.length&&key!=='mare')assert(end.distanceTo(actors[home.neighbours[0].index])<2);
+  if(id==='horses'){
+    assert.equal(actors.length,5);
+    for(const guest of home.neighbours){
+      const a=actors[guest.index];
+      assert.equal(a.x,guest.x);
+      assert.equal(a.z,guest.z);
+      for(const b of actors)if(a!==b)assert(a.distanceTo(b)>1);
+    }
+    const speakers=q.scenes.wall.lines.map(l=>l.actor);
+    assert.deepEqual(speakers,[2,3,4]);
+    assert.deepEqual(q.scenes.wall.replies!.map(r=>r.to),['out','yard','picture']);
+  }
   console.log(id,key,home.distance.toFixed(1)+'m',id==='sara'?'spacing '+closest.toFixed(2):'');
 }

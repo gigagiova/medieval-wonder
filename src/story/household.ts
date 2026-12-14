@@ -14,7 +14,7 @@ const empty=new Set<string>();
 export class Household {
   private readonly origin;
   private readonly routes;
-  readonly other;
+  readonly neighbours;
   private speed=0;
   waiting=false;
   private floors:number[]=[];
@@ -22,7 +22,7 @@ export class Household {
     readonly home:string, private progress:()=>Progress|undefined) {
     this.origin=centre(mark);
     this.routes=walks(q.id,mark);
-    this.other=neighbours[q.id];
+    this.neighbours=neighbours[q.id] ?? [];
   }
   get scene(){
     const key=this.progress()?.scene ?? 'start';
@@ -51,7 +51,7 @@ export class Household {
       yaw:Math.atan2(at.x-ahead.x,at.z-ahead.z)};
   }
   private height(x:number,z:number){
-    const y=this.other?fastTerrain(x,z):this.mark.y-1.65;
+    const y=this.neighbours.length?fastTerrain(x,z):this.mark.y-1.65;
     return this.stage.floorAt(x,z,y);
   }
   direct(aside?:{index:number;text:string}){
@@ -67,9 +67,11 @@ export class Household {
     return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);
   }
   tick(player:Player,dt:number,follow:boolean,save:()=>void){
-    const {stage,other,route}=this, target=this.target;
+    const {stage,neighbours,route}=this, target=this.target;
     const dist=(p:{x:number;z:number})=>Math.hypot(player.pos.x-p.x,player.pos.z-p.z);
-    const d=dist(target), near=Math.min(d,other?dist(other):Infinity);
+    const d=dist(target);
+    let near=d;
+    for(const guest of neighbours)near=Math.min(near,dist(guest));
     if(near>(stage.occupied?52:42)){
       if(!stage.engaged)stage.clear();
       return;
@@ -77,7 +79,7 @@ export class Household {
     if(!stage.occupied){
       this.direct();
       this.floors=[];
-      if(other)stage.place(other.index,other,this.height(other.x,other.z),other.yaw);
+      for(const guest of neighbours)stage.place(guest.index,guest,this.height(guest.x,guest.z),guest.yaw);
     }
     if(!route)return;
     const p=this.progress()!;

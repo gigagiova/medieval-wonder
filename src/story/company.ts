@@ -9,6 +9,9 @@ const costumes: Record<Part, Costume> = {
   physician: ['robeCloak', 0, 0x433d48, 0x78594b, { grey: 0.43, beard: 0.64, manner: 'measured' }],
   kinswoman: ['womanShawl', 2, 0x534632, 0x394d4a, { grey: 0.35, gown: 'work' }],
   leper: ['peasantHood', 2, 0x9a7437, 0x5d4c3d, { grey: 0.52, beard: 0.83, manner: 'warm' }],
+  baian: ['peasantHood', 2, 0x903e31, 0x553223, { coatFacing: 0xc59455, grey: .76, beard: .82, scale: 1.015, manner: 'measured', gown: 'braid' }],
+  martin: ['peasantHood', 0, 0x396369, 0x3c342a, { coatFacing: 0xb98956, hair: 0x362320, beard: .32, scale: .966, manner: 'bright', gown: 'work' }],
+  severus: ['peasantCloak', 1, 0xb08041, 0x49344b, { coatFacing: 0x623327, grey: .19, beard: .57, scale: 1.03, brooch: 'right', manner: 'dry', gown: 'braid' }],
   rider: ['robeCloak', 1, 0x47432f, 0x644234, { grey: 0.68, beard: 0.8, belt: 'leather' }],
   burner: ['peasantHood', 0, 0x80705a, 0x67533d, { apron: 0x48382c, beard: 0.39 }],
   duke: ['soldierCloak', 1, 0, 0, { brooch: 'right', belt: 'leather', scale: 1.04 }, 'gisulf.0'],
@@ -50,6 +53,7 @@ export function castPart(scene: Scene, part: Part) {
     {
       lantern: part === 'lamp' || part === 'attendant' || part === 'priest' || part === 'abbess',
       helmet: part === 'escort',
+      cap: part === 'martin',
     },
     {
       name: part,

@@ -30,7 +30,8 @@ const sickroom = at('Medicus', person('physician','d','Cosma','Cosmas'),person('
 const bridge = at('Pons Leprosus', person('leper','m','Orso','Ursus'));
 const market = at('Forum', person('menas','d','Menas'),person('smith','b','L’orafo','The goldsmith'));
 const library = at('Sanctus Modestus',person('maurus','b','Frate Teodoro','Brother Theodore'));
-const gate = at('Porta Aurea',person('rider','m','Il mercante di cavalli','The horse dealer'),person('son','m','Il figlio','The dealer’s son'));
+const gate = at('Porta Aurea',person('rider','m','Il mercante di cavalli','The horse dealer'),person('son','m','Il figlio','The dealer’s son'),
+  person('baian','m','Baian'),person('martin','b','Martino','Martin'),person('severus','m','Severo','Severus'));
 const cup = at('Sancta Maria',person('sesuald','m','Zio Agilulfo','Uncle Agilulf'),person('bishop','b','Il vescovo','The bishop'));
 const quarry = at('Iseum',person('burner','d','Pietro','Peter'));
 const chapel = at('Sanctus Hilarius',person('deusdedit','m','Frate Deusdedit','Brother Deusdedit'));
@@ -279,23 +280,32 @@ export const encounters: Encounter[] = [
           'Sedecim tum habebam. Mane omnes ad eundem angulum conversos inveni.'),
         v(0,'Per tirarli fuori abbiamo dovuto bendarli tutti.',
           'We had to blindfold them to get them out.','Oculos eorum tegere debuimus ut eos educeremus.'),
-        v(0,'Vieni. Mio figlio li tiene di là dall’arco.','Come. My son’s got them beyond the arch.',
-          'Veni. Filius meus eos trans arcum tenet.'),
+        v(0,'Vieni. Mio figlio è con Baian e gli altri, di là dall’arco.','Come on. My son’s with Baian and the others, just past the arch.',
+          'Veni. Filius meus cum Baiano et ceteris trans arcum est.'),
       ],reply('wall','C’è ancora la pittura sul muro?','Is the painting still on the wall?')),
       wall:gate([
-        v(0,'Quella con gli uomini che scendono a quattro zampe? C’era già ai tempi di Alzeco. Mio padre se la ricorda.',
-          'The one with the men going down on all fours? It was there in Alzeco’s day. My father remembers it.',
-          'Illa ubi homines quadrupedes descendunt? Iam tempore Alzeconis ibi erat. Pater meus meminit.'),
-        v(1,'L’intonaco sopra le teste è venuto via quest’inverno. S’è scoperto il resto.',
-          'The plaster above their heads came off this winter. Now you can see the rest.',
-          'Hac hieme tectorium super capita cecidit. Nunc cetera patent.','tack'),
-      ],reply('out','Lasciali fuori. A far la guardia mando i miei.','Leave them out. My men will keep watch.'),
-        reply('picture','E che cosa c’è sopra le teste?','What’s above their heads?')),
-      out:gate([v(0,'Basta un uomo. I miei figli si danno il cambio con lui. Digli di portarsi da coprire.',
-        'One man will do. My boys will take turns with him. Tell him to bring a cloak.',
-        'Unus sufficit. Filii mei cum eo vigilabunt. Dic ei ut pallium ferat.')]),
-      picture:gate([n('Il bulgaro cercò a lungo la parola latina. Infine mi domandò se avessi mai guardato, dalla parte del ventre, una zecca gonfia di sangue. Gli concessi il pascolo fuori le mura.',
-        'The Bulgar cast about for a Latin word and finally asked if I had ever seen, from beneath, the belly of a gorged tick. I gave him the pasture outside the walls.')]),
+        v(2,'Quella con gli uomini a quattro zampe? C’era già ai tempi di Alzeco.',
+          'The one with the men on all fours? It was there in Alzeco’s day.',
+          'Illa ubi homines quadrupedes sunt? Iam tempore Alzeconis ibi erat.'),
+        v(3,'È caduto un pezzo d’intonaco. Adesso si vede anche cosa hanno sulla schiena.',
+          'Some plaster fell off. Now you can see what’s on their backs.',
+          'Pars tectorii cecidit. Nunc videtur quid in tergo ferant.','tack'),
+        v(4,'Baian, si fa buio. Dove li mettiamo stanotte?',
+          'Baian, it’s getting dark. Where do we put them for the night?',
+          'Baiane, advesperascit. Ubi equos hac nocte ponimus?'),
+      ],reply('out','Restate qui. Vi mando un uomo per la notte.','Stay here. I’ll send a man to keep watch.'),
+        reply('yard','Prendete il cortile. Pagate solo la paglia.','Use the yard. Just pay for the straw.'),
+        reply('picture','Cos’hanno sulla schiena?','What’s on their backs?')),
+      out:gate([v(2,'Mandalo a mezzanotte. Fino ad allora faccio io.',
+        'Send him at midnight. I’ll take the first watch.',
+        'Media nocte eum mitte. Ad id tempus ego vigilabo.')]),
+      yard:gate([v(4,'Allora siamo pari. La paglia l’ho pagata a tuo padre stamattina.',
+        'Then we’re square. I paid your father for the straw this morning.',
+        'Ergo nihil debeo. Patri tuo mane pro stramine solvi.')]),
+      picture:gate([v(3,'Hai mai visto una zecca gonfia di sangue, dalla parte del ventre?',
+        'Ever seen the underside of a tick when it’s full of blood?',
+        'Vidistine umquam ventrem ricini sanguine pleni?'),
+        n('Gli diedi il pascolo fuori le mura.','I let them have the pasture outside the walls.')]),
     },
   },
   {
@@ -434,7 +444,14 @@ export function returnLine(id:string,scene:string,index:number){
       return index===2?t('I’ll fetch my sons.','Vado a prendere i ragazzi.')
         :index===1?t('I owe you an apology. I meant to tell him myself.','Scusami. Volevo dirglielo io.')
           :t('I heard what you told him. Thank you.','Ho sentito cosa gli hai detto. Grazie.');
-    case 'horses':return index===1?t('I’ve got the first watch.','Il primo turno lo faccio io.')
+    case 'horses':
+      if(index===2)return scene==='out'?t('Tell your man I’ll be by the gate.','Di’ al tuo uomo che mi trova alla porta.')
+        :t('We leave for Sepino at dawn.','All’alba ripartiamo per Sepino.');
+      if(index===3)return scene==='picture'?t('You should see the size of it.','Dovresti vedere quanto è grossa.')
+        :t('The grey’s finally settled.','La grigia finalmente s’è calmata.');
+      if(index===4)return scene==='yard'?t('I’ll sweep the yard before we go.','Prima di partire spazzo il cortile.')
+        :t('Could you send the straw out here?','Ci fai portare qui la paglia?');
+      return index===1?t('I’ll fetch the water.','Vado a prendere l’acqua.')
       :t('Listen. They’re eating again.','Senti. Hanno ripreso a mangiare.');
     case 'bridge':return scene==='mill'?t('Will they come before noon?','Passano prima di mezzogiorno?')
       :t('Tell her she can bring the children.','Dille che può portare anche i bambini.');

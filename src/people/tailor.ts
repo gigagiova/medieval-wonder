@@ -169,6 +169,7 @@ export interface Pattern {
   finish: 'plain' | 'work' | 'braid' | 'court';
   beltStyle: 'cord' | 'leather' | 'sash';
   apron?: number;
+  coatFacing?: number;
   kind: FabricKind;
   seed: number;
 }
@@ -194,7 +195,8 @@ export function tailor(rig: Rig, o: Pattern) {
   const wraps = dye(0x70604c),
     hose = dye(seed > 0.5 ? 0x5a5347 : 0x463f36);
 
-  const hem = long ? 0.128 : 0.523 + seed * 0.044;
+  const facing = o.coatFacing === undefined ? undefined : dye(o.coatFacing);
+  const hem = long ? 0.128 : facing ? .47 + seed * .042 : 0.523 + seed * 0.044;
   const waistX = (female ? (youth ? 0.147 : 0.141) : 0.16) * rig.width,
     waistZ = female ? 0.108 : 0.116;
   const R = (a: number) => 1 / Math.hypot(sin(a) / waistX, cos(a) / waistZ);
@@ -397,11 +399,29 @@ export function tailor(rig: Rig, o: Pattern) {
       bake,
     ];
   };
+  // Bring the overlap from the neck to one side of the belt, then let
+  // the free panel hang to the knee. Shape the cloth itself so the facing
+  // follows the baked folds and the same knee weights at both distances.
+  const wrapCut = (i: number, a: number, guide = false): Point => {
+    const y = i < rows.length ? rows[i][0] : torso[i - rows.length][0];
+    const col = Math.min(a, TAU - a) * 52 / TAU;
+    if (col >= 6) return cut(i, a, guide);
+    const overlap = ease((1.455 - y) / .28);
+    const seam = .35 * overlap - .1 * ease((1 - y) / .5);
+    const angle = a + seam * (1 - col / 6);
+    const pt = cut(i, angle, guide);
+    const ridge = col < .5 ? .007 : col < 1.5 ? .002 : 0;
+    const lift = ridge * overlap * ease((abs(y - 1.02) - .02) / .032);
+    pt[0] += sin(angle) * lift;
+    pt[2] += cos(angle) * lift;
+    if (col < 1.5 && a > PI) pt[4] = (pt[4] ?? 1) * .6;
+    return pt;
+  };
   g.ring(
     52,
     rows.length + torso.length,
-    cut,
-    (i) => (female && (i < rows.length ? rows[i][0] < woolHem : rows.length + torso.length - i <= 10) ? linen : tunic),
+    facing ? wrapCut : cut,
+    (i,a) => facing && Math.min(a, TAU-a) < .13 ? facing : (female && (i < rows.length ? rows[i][0] < woolHem : rows.length + torso.length - i <= 10) ? linen : tunic),
     true,
     1,
     (i) => {
@@ -469,7 +489,7 @@ export function tailor(rig: Rig, o: Pattern) {
 
   const skirt: Panel = {
     start: 0,
-    guide: (row, column) => cut(row, (column * TAU) / 52, true).slice(0, 3) as [number, number, number],
+    guide: (row, column) => (facing ? wrapCut : cut)(row, (column * TAU) / 52, true).slice(0, 3) as [number, number, number],
     columns: 52,
     heights: rows.map((r) => r[0]),
     samples: [2, ...rows.map((_, i) => i).filter((i) => i >= 7 && (i % 2 === 1 || i === rows.length - 1))],
