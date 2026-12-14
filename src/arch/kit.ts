@@ -163,8 +163,13 @@ export class Acc {
       // vertices share offsets and tore open seams between plaster and stone.
       if (!cache.size) keyOrigin(a);
       const uv = new Float32Array(a.length / 3 * 2);
-      if (m === 'reticulate') for (let i=0,j=0;i<a.length;i+=3) {
-        uv[j++]=a[i]; uv[j++]=a[i+1];
+      if (m === 'reticulate') for (let i=0,j=0;i<a.length;i+=9) {
+        // The transverse supports at the Porticus run along local Z.
+        // Using their constant X stretches one texel over an entire arch.
+        const across = a[i] === a[i+3] && a[i] === a[i+6];
+        for (let k=i;k<i+9;k+=3) {
+          uv[j++]=a[across ? k+2 : k]; uv[j++]=a[k+1];
+        }
       }
       if(!rigid) for (let i = 0; i < a.length; i += 3) {
         const k = key(a[i], a[i + 1], a[i + 2]);

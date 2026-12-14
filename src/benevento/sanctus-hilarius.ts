@@ -172,10 +172,11 @@ function foundation(b: Builder) {
   };
   slab(-8.683, -8.201, 1.224, 0.014);
   slab(-8.204, -7.72, 1.139, 0.217);
-  slab(-7.723, -6.58, 1.066, nave);
-  slab(-6.59, 7.53, 3.54, nave);
+  slab(-7.723, -6.59, 1.066, nave);
+  slab(-6.59, 7.54, 3.54, nave);
+  // Only the eastern half extends past the nave. Keep the same angular spacing.
   b.add(
-    new T.CylinderGeometry(2.312, 2.313, 1, 32).translate(7.54, nave - 0.5, 0),
+    new T.CylinderGeometry(2.312, 2.313, 1, 16, 1, false, 0, Math.PI).translate(7.54, nave - 0.5, 0),
     'slab',
     undefined,
     true,

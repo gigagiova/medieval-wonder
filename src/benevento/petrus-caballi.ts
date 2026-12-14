@@ -677,11 +677,12 @@ function foundation(b: Builder, x: number, z: number) {
       true,
     );
   };
-  extent(x - 6.146, x - 5.492, 0.13, 1.174);
+  extent(x - 6.146, x - 5.493, 0.13, 1.174);
   extent(x - 5.493, x + 3.051, 0.13, 2.796);
   extent(x + 3.046, x + 3.568, 0.321, 2.796);
-  extent(x + 3.563, x + 5.967, 0.517, 2.796);
-  b.add(new T.CylinderGeometry(2.195, 2.196, 1.15, 24).translate(x + 5.87, -0.058, z), 'slab', undefined, true, true, true);
+  extent(x + 3.563, x + 5.87, 0.517, 2.796);
+  // Continue from the straight floor with just the eastern half of the apse.
+  b.add(new T.CylinderGeometry(2.195, 2.196, 1.15, 12, 1, false, 0, Math.PI).translate(x + 5.87, -0.058, z), 'slab', undefined, true, true, true);
   const solid = (cx: number, cz: number, w: number, d: number, h = 4.8, angle = 0) => {
     b.collide(new T.BoxGeometry(w, h + 0.37, d).rotateY(angle).translate(cx, (h - 0.37) / 2, cz));
   };

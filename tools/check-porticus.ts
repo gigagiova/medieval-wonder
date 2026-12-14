@@ -83,6 +83,24 @@ for(let i=0;i<24;i++){
   const hit=ray.intersectObject(mesh)[0];
   assert(hit && Math.abs(hit.distance-.1)<.025,'gap beside stair tread at '+u);
 }
+// The upper walk is one worn surface all the way to the rounded lip.
+// Allow the vertical side below the turn, but no foldbacks or floating
+// second layer just under the landing. Check the actual render triangles.
+const paving=new MeshBVH(mergeGeometries(b.parts.get('slab')!,false)!);
+const down=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0));
+let lowest=Infinity, highest=-Infinity, landingRays=0;
+for(let u=29.317;u<40.61;u+=.047)for(let v=-6.247;v<1.02;v+=.043){
+  if(u>31.21 && v< -2.37) continue;
+  const [x,z]=siteToWorld(site,u,v);
+  down.origin.set(x,top+.15,z);
+  const hits=paving.raycast(down,T.FrontSide,0,.34);
+  assert.equal(hits.length,1,'missing or folded paving at '+[u,v]);
+  const h=hits[0].point.y-top;
+  lowest=Math.min(lowest,h);
+  highest=Math.max(highest,h);
+  landingRays++;
+}
+assert(highest-lowest>.075 && lowest>-.16 && highest<.07,'check terrace wear');
 // Test the rendered ribs, which have no colliders. Every edge must be
 // shared by two triangles with opposite winding, including the broken ends.
 for(const u of [-37,-43,56,62]){
@@ -240,7 +258,7 @@ console.log(
       materials: b.parts.size,
       lamps: b.lamps.length,
       arrival,
-      samples, clearance, rays,
+      samples, clearance, rays, landingRays, lowest, highest,
       walked: Math.round(metres),
       destinations: destinations.length,
     },

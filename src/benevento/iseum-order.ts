@@ -15,7 +15,11 @@ function plinth(a:Acc, x:number, z:number, profile:Course[], depth=1) {
     for(const [sx,sz] of [[1,1],[-1,1],[-1,-1],[1,-1]]){
       const notch=.06+.045*Math.sin(x*7+sx*9+sz*4+y*5);
       const chip=(u:number,v:number)=>new V(x+u+.011*Math.sin(y+v*11),y,z+v*depth+.015*Math.cos(y*6-u*7));
-      ring.push(chip(sx*r,sz*(r-notch)),chip(sx*(r-notch),sz*r));
+      // Enter and leave each chipped corner in perimeter order. Swapping
+      // these points on alternate corners folds the cap back over itself.
+      const side=chip(sx*r,sz*(r-notch)), end=chip(sx*(r-notch),sz*r);
+      if(sx===sz) ring.push(side,end);
+      else ring.push(end,side);
     }
     return ring;
   };
