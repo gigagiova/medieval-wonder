@@ -34,6 +34,8 @@ import { loadForest } from './forest';
 import { bookLocations, updateLibrary, pushOutOfSecretDoor } from './library';
 import { isReading } from './codex';
 import { residentAssets } from './people/assets';
+import { livestockFolds } from './animals/haunts';
+import { riverAt } from './benevento/geo';
 import { laneAnimals, loadAnimals } from './animals/lanes';
 import { streetPeople, preparePerformers, loadNpcAssets, spawnTownsfolk, updateTownsfolk, pushOutOfTownsfolk, npcDebug } from './npc';
 import { registerPopulationOutfits, populationDirector, popDebug } from './npc/population';
@@ -381,9 +383,12 @@ const summonTownsfolk = () => setTimeout(async () => {
       if (!loaded) return;
       animals = laneAnimals(scene, {
         streets: md.streets, ground, visible:visibleFrom,
-        safe(x,z) {
+        folds: livestockFolds(md.plots),
+        safe(x,z,held) {
           const g = ground(x,z);
-          if (npcDebug.people.some(p => p.visible && (p.pos.x-x)**2+(p.pos.z-z)**2<.53)) return false;
+          const river = riverAt(x,z);
+          if (river && g <= river.level+.16) return false;
+          if (!held && npcDebug.people.some(p => p.visible && (p.pos.x-x)**2+(p.pos.z-z)**2<.53)) return false;
           for (const [dx,dz] of [[0,0],[.21,0],[-.21,0],[0,.21],[0,-.21]]) {
             const y = top(x+dx,z+dz,g);
             if (y === null || Math.abs(y-g) > .18) return false;

@@ -448,8 +448,8 @@ export function getMapData() {
       return {ruins:ruins.map(place),shells:shells.map(place)};
     })(),
     plots: lay.plots.map(p=>{
-      const {ruins,shells,trees,huts,spoil}=planPlot(p);
-      return {pts:p.pts,kind:p.kind,frontage:!!p.frontage,ruins,shells,trees,huts,spoil};
+      const {ruins,shells,trees,huts,spoil,pens}=planPlot(p);
+      return {pts:p.pts,kind:p.kind,farm:p.farm,seed:p.seed,frontage:!!p.frontage,ruins,shells,trees,huts,spoil,pens};
     }),
     /** The traced building footprints, as built (the parchment inks them one by one). */
     ruined: lay.lots.map(l=>!l.explore && lotForm(l.c.map(p=>[p.x,p.y]),!!l.front,1000+l.id*7919).form==='ruin'),
