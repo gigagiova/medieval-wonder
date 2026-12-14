@@ -62,8 +62,17 @@ export function facesFor(sex: OutfitDef['sex']) {
   return families[sex].slice();
 }
 
+// Three walks invisible subtrees for matrix updates. Hidden residents still
+// navigate and change state, but their bones need no render transforms until
+// they are visible again. Explicit world-space queries remain available.
+class ResidentGroup extends T.Group {
+  override updateMatrixWorld(force?: boolean) {
+    if (this.visible) super.updateMatrixWorld(force);
+  }
+}
+
 export class Resident {
-  readonly group = new T.Group();
+  readonly group = new ResidentGroup();
   readonly body: T.Group;
   readonly want = neutral();
   readonly rig: Rig;
@@ -92,7 +101,7 @@ export class Resident {
   private updateDetail: (distance: number) => void;
   private blinkTime: number;
   private elapsed = 0;
-  private frame = 0;
+  private frame = this.group.id % 6;
   private justShown = true;
   visible = true;
   dist = 0;

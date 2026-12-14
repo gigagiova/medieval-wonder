@@ -252,7 +252,15 @@ export function batch(root: T.Group) {
     buckets = new Map<Finish, T.BufferGeometry[]>();
   root.traverse((obj) => {
     if (!(obj instanceof T.Mesh)) return;
-    const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry;
+    // Preserve shared vertices on curved pieces. mergeGeometries requires
+    // a consistent index format, including the already flat-shaded boxes.
+    const g = obj.geometry as T.BufferGeometry;
+    if (!g.index) {
+      const count = g.attributes.position.count;
+      const ids = count > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+      for (let i = 0; i < count; i++) ids[i] = i;
+      g.setIndex(new T.BufferAttribute(ids, 1));
+    }
     g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, obj.matrixWorld));
     if (!buckets.has(obj.material)) buckets.set(obj.material, []);
     buckets.get(obj.material)!.push(g);

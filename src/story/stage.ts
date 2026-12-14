@@ -463,6 +463,11 @@ export class Stage {
     // Listeners share the close shot. Switching to street detail between
     // lines removes their expression keys and freezes the eyes mid-glance.
     p.dist = player.pos.distanceTo(p.pos);
+    // Preserve the complete performance for dialogue, handheld props and
+    // nearby listeners. Far behind the camera keep moving the actor and mark.
+    const back = (p.pos.x-player.pos.x)*sin(player.yaw) + (p.pos.z-player.pos.z)*cos(player.yaw);
+    const behind = back*cos(player.pitch) - (p.pos.y+.9-player.pos.y)*sin(player.pitch);
+    p.setVisible(this.engaged || this.props.length>0 || p.dist<8 || behind<3);
     p.simulate = p.dist < 6 && (solo || this.rite);
     this.floor=mark.y;
     p.animate(dt, p.dist > 10 ? 3 : 1, eye, this.rite ? undefined : this.ground);

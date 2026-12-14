@@ -1,3 +1,4 @@
+import { SUN } from './light-grid';
 import { votumPaint } from './benevento/votum-paint';
 import { obeliskSigns } from './benevento/iseum-signs';
 import { stock, paperGLSL } from './people/paper';
@@ -58,7 +59,7 @@ export const shared = {
   uFogCol: { value: new THREE.Color(0.028, 0.059, 0.105) },
   uUnder: { value: 0 },
   // The key light: the bright part of the overcast in the west, low (~19°).
-  uMoonDir: { value: new THREE.Vector3(-0.86, 0.33, 0.36).normalize() },
+  uMoonDir: { value: new THREE.Vector3(...SUN).normalize() },
   uTown: { value: null as THREE.Texture | null },
   uTownBox: { value: new THREE.Vector4(-100, -100, 1 / 200, 1 / 200) },
   uTownH: { value: new THREE.Vector2(-1.5, 2.5) },
@@ -66,6 +67,7 @@ export const shared = {
   uNoise: { value: noiseTex as THREE.Texture },
   // Light field (see lightfield.ts): baked sun shadow height + mean town heights.
   uLF: { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture },
+  uLFOffset: { value: new THREE.Vector2() },
   uLFBox: { value: new THREE.Vector4(0, 0, 1, 0) },
   uFogK: { value: new THREE.Vector4(FOG.haze, FOG.dens, FOG.b, FOG.sky) },
 };
@@ -340,7 +342,7 @@ export function makeSnow(count = 1320) {
     vertexShader: /* glsl */ `
       uniform float uTime, uUnder;
       uniform sampler2D uLF;
-      uniform vec4 uLFBox;
+      uniform vec4 uLFBox; uniform vec2 uLFOffset;
       varying vec3 vW;
       varying float vLight, vAngle;
       void main(){
@@ -365,7 +367,7 @@ export function makeSnow(count = 1320) {
         // Reuse the same top-down half-metre roof heights as the sun
         // shadows. Fade at the paving, lintels, awnings and eaves.
         vec2 uv = (p.xz - uLFBox.xy)*uLFBox.z;
-        float roof = texture2D(uLF,vec2(uv.x,1.-uv.y)).g;
+        float roof = texture2D(uLF,vec2(uv.x,1.-uv.y)+uLFOffset).g;
         fade *= smoothstep(.08,.47,p.y-roof);
         fade *= uLFBox.w * (1.-step(.46,max(abs(uv.x-.5),abs(uv.y-.5))));
         fade *= 1.-smoothstep(.0,.15,uUnder);

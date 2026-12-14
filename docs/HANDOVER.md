@@ -1,4 +1,29 @@
-# Beneventum • 12 December 2026
+# Beneventum • 14 December 2026
+
+## Street and home performance
+
+Run `node --import tsx tools/check-frame.ts` and
+`node --import tsx tools/check-light-stream.ts` for resolution pacing, tile
+orientation, interrupted loads and fallback. A production build generates
+compressed lighting under a content-hashed path in `dist/assets`. Development
+uses local lighting. See [the light field notes](REALISM.md#moving-the-light-field).
+
+With a production preview running on port 4173, Python Playwright and Chromium,
+run `python tools/bench-streets.py --counts --check --single-worker`.
+This checks the 12 m walk
+past the house and reports five other street views. Add `--visits 4` to repeat the
+touch interaction with the loaf and record graphics resources on exit.
+The counts include a comparison with the previous height pass at the end of
+the walk. A turn reports the yaw of the most expensive view and the number of
+frames above the phone budget. Remove `--single-worker` for automatic worker
+selection. Remove `--counts` for actual draws.
+Only compare timing distributions on the same hardware.
+The debug HUD shows whether tiles or a local bake supplied the field.
+Inside the house, walk and turn freely, tap an object to inspect it and put
+it back to resume from the same spot. Check both the household accounts and
+the psalter when changing the reader or pointer handlers.
+
+## Terrain and geometry
 
 The terrain comes from Regione Campania, sheet 432064. See
 [the grid and its limits](benevento/TERRAIN.md) and

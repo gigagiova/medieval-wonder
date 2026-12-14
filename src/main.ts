@@ -1,3 +1,4 @@
+import { ResolutionController } from './resolution';
 import { Stage } from './story/stage';
 import { visits } from './story/visits';
 import { entry, encounters } from './story/encounters';
@@ -578,6 +579,7 @@ await progress('Building the lanes about you', 0.9);
     ? getTeleports().find(p=>p.name===(landing==='grove'?OX_SITE.name:encounters.find(q=>q.id===landing)!.scenes.start.place))
     : startPoint();
   const at = named ? [named.x, 0, named.z] : params.has('shot') ? params.get('shot')!.split(',').map(Number) : [SPAWN.x, 0, SPAWN.z];
+  lightField.tiles.prepare(at[0],at[2]);
   stream.update(new THREE.Vector3(at[0], 0, at[2]));
   const pump = setInterval(() => stream.update(new THREE.Vector3(at[0], 0, at[2])), 100);
   await stream.ready(at[0], at[2], Math.min(params.has('shot') ? 44 : 36, R_IN - 4), (f) => { loadStage("Building the lanes",.90+.06*f); });
@@ -591,6 +593,7 @@ input.door.onclick=async()=>{
   input.house.setAttribute('aria-label',t('My home','Casa mia'));
   input.house.textContent=t('Entering…','Entro…');
   input.house.showModal();
+  resetIntervals(); // The street profiler is paused until the player leaves home.
   input.suspended();
   try{
     const {enterHouse}=await import('./home/visit');
@@ -607,6 +610,7 @@ async function travel(target:Teleport) {
   if (document.querySelector('#speech.open')) document.getElementById('talkbtn')?.click();
   teleport(target);
   const pos = player.pos.clone();
+  lightField.tiles.prepare(pos.x,pos.z);
   stream.update(pos);
   const pump = setInterval(()=>stream.update(pos),80);
   try {
@@ -784,24 +788,8 @@ function cull(isUnder: boolean, camLocal: number) {
 
 // Adaptive resolution: keep the frame time near 1/45 s by scaling the internal
 // render resolution between 0.55x and 1.5x CSS pixels (never above the screen's).
-let slow = 0, fast = 0, settle = 0;
-const frameTimes: number[] = [];
-function adaptResolution(frameDt: number) {
-  frameTimes.push(frameDt);
-  if (frameTimes.length < 20) return;
-  const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-  frameTimes.length = 0;
-  if (settle-- > 0) return;
-  if (avg > 1 / 40) { slow++; fast = 0; } else if (avg < 1 / 55) { fast++; slow = 0; } else { slow = fast = 0; }
-  let next = ratio;
-  if (slow >= 1) next = Math.max(0.55, ratio * (avg > 1 / 20 ? 0.75 : 0.88));
-  else if (fast >= 3) next = Math.min(devicePixelRatio, 1.5, ratio * 1.1);
-  if (Math.abs(next - ratio) > 0.02) {
-    ratio = next;
-    settle = 2;
-    slow = fast = 0;
-  }
-}
+const resolution = new ResolutionController();
+let previousCpu = 0;
 
 // Light levels (also tweakable from the console / screenshot tools via __look).
 const look = { key: 1.32, env: 0.083, hemi: 0.68 };
@@ -820,6 +808,7 @@ let frames = 0;
 function frame() {
   const rawDt = clock.getDelta();
   if(input.house.open){
+    resolution.reset();
     syncViewport();
     audio?.update(Math.min(rawDt, 0.05), 0, home.name, hallAcoustics, 0.73, voiceBusy());
     requestAnimationFrame(frame);
@@ -827,10 +816,11 @@ function frame() {
   }
   if (!params.has('shot') && frames > 1 && input.suspended()) {
     resetIntervals();
+    resolution.reset();
     requestAnimationFrame(frame);
     return;
   }
-  if (!params.has('shot')) adaptResolution(rawDt);
+  if (!params.has('shot')) ratio = resolution.sample(ratio, Math.min(devicePixelRatio,1.5),rawDt,previousCpu);
   syncViewport();
   frames++;
   const dt = Math.min(rawDt, 0.05);
@@ -841,7 +831,8 @@ function frame() {
   renderer.info.reset();
   gpuBegin();
 
-  let pt = perfT();
+  const cpuStart = perfT();
+  let pt = cpuStart;
   if (!isReading() && !isReadingSecret()) player.update(dt);
   guardFall(dt);
   pushOutOfSecretDoor(player.pos);
@@ -949,13 +940,14 @@ function frame() {
     audio.update(dt, under, region, acoustics, heat, voiceBusy() || !!(speechPanel ??= document.getElementById('speech'))?.classList.contains('open'));
   }
   perfAdd('misc', pt); pt = perfT();
+  previousCpu = (pt - cpuStart) / 1000;
   if (holesView) holesView.render(); else composer.render(dt);
   gpuEnd();
   perfAdd('render', pt);
   if (captureNext && frames > 12) { captureNext = false; (window as unknown as { __shot: string }).__shot = renderer.domElement.toDataURL('image/png'); }
   const mi = renderer.info;
   if (debugHud) recordBuffers(poolInfo(), clusterStats, canvas.width, canvas.height);
-  perfFrame({ calls: mi.render.calls, tris: mi.render.triangles, textures: mi.memory.textures, geometries: mi.memory.geometries, ratio, chunks: stream.stats.ready, extra: debugHud ? `cells ${cullStats.visible}/${cells.length} · occluded ${cullStats.occluded} · mid ${stream.stats.mid}` : undefined });
+  perfFrame({ calls: mi.render.calls, tris: mi.render.triangles, textures: mi.memory.textures, geometries: mi.memory.geometries, ratio, chunks: stream.stats.ready, extra: debugHud ? `cells ${cullStats.visible}/${cells.length} · occluded ${cullStats.occluded} · mid ${stream.stats.mid} · light ${lightField.tiles.ready ? "tiles " + lightField.tiles.uploads : "live " + lightField.bakes}` : undefined });
   if (params.has('debug')) document.title = `${fps.toFixed(0)} fps · cells ${cullStats.visible}/${cells.length} · occluded ${cullStats.occluded} · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · chunks ${stream.stats.ready}`;
   if (params.has('shot') && !held && frames > 12) { (window as unknown as { __done: boolean }).__done = true; running = false; return; }
   requestAnimationFrame(frame);

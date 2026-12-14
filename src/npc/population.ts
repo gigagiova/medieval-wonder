@@ -590,7 +590,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
   const samples: { x: number; z: number; st: number; s: number }[] = [];
   const cost = laneCosts(data.raster,data.codes.street);
   let cool = 0, t = 0, walkSeed = 1;
-  let centres: { st: Station; c: ReturnType<typeof where> }[] = [];
+  let centres: { st: Station; c: ReturnType<typeof where>; d: number }[] = [];
   const queue: (() => void)[] = [];
 
   const inPoly = (x: number, z: number, poly: [number, number][]) => {
@@ -779,7 +779,7 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
         }
       });
       popDebug.samples = samples.length;
-      centres = STATIONS.map((st) => ({ st, c: where(st.at, st.off) })).filter((q) => q.c.ok);
+      centres = STATIONS.map((st) => ({ st, c: where(st.at, st.off), d: 0 })).filter((q) => q.c.ok);
       const missing = STATIONS.filter((st) => !centres.some((q) => q.st === st)).map((st) => st.id);
       if (missing.length) console.warn('[pop] stations not placed:', missing.join(', '));
     },
@@ -788,7 +788,8 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
       t += dt;
       const px = player.x, pz = player.z;
       // Stations: open the near ones (nearest first), close the far ones.
-      const want = centres.map((q) => ({ ...q, d: Math.hypot(q.c.x - px, q.c.z - pz) })).sort((a, b) => a.d - b.d);
+      for (const q of centres) q.d = Math.hypot(q.c.x - px, q.c.z - pz);
+      const want = centres.sort((a, b) => a.d - b.d);
       for (const q of want) if (live.has(q.st.id) && q.d > OFF) closeStation(q.st.id);
       // Budget for the current neighbourhood only. Charging every indoor
       // host in the city left almost no room for people in the street.
