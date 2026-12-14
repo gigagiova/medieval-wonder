@@ -1,6 +1,6 @@
 # Benevento: Jewish community, quarter and proposed synagogue site
 
-Research checked 26 October 2026. This note distinguishes the date of an event from the date of the surviving source, and the later Jewish quarter from an AD 700 reconstruction. No map, history table or building geometry is changed by this note.
+Research checked 26 October 2026. This note distinguishes the date of an event from the date of the surviving source, and the later Jewish quarter from an AD 700 reconstruction. The final section explains how the game places the reconstructed prayer room.
 
 ## What can presently be established
 
@@ -80,23 +80,27 @@ Full HTML/OCR and extracts are cached at `/workspace/npc-audit/research/jewish/`
 Italia Judaica's Tel Aviv site returned 503 or a proxy 403; Wikipedia endpoints and the queried university repository returned 403. Google returned a JavaScript redirect, while Bing/Brave results were unrelated and were discarded. No CAPTCHA was bypassed. The accessible municipal, NTR24, JGuide, Jewish Encyclopedia and public-domain chronicle text above were actually read. Bibliographic references within them remain leads unless explicitly stated otherwise.
 
 
-## Implemented reconstruction: small prayer room
+## Implemented reconstruction near Vico Santo Stefano
 
-The owner explicitly authorized plausible reconstruction where exact AD 700
-evidence is missing, with uncertainty retained here rather than exposed as
-in-game labels. A small synagogue now occupies an existing explorable urban
-lot near Piano di Corte/Santa Sofia. This is not a claimed excavation footprint
-of Santo Stefano, nor a surveyed AD 700 Jewish-quarter boundary. Other registered
-building footprints and streets are retained.
+The [municipal history](https://comune.benevento.it/vivere-il-comune/la-storia/)
+locates the later Jewish quarter broadly. The [ISIDEA account published by
+NTR24](https://www.ntr24.tv/2016/08/07/la-proposta-di-isidea-lex-chiesa-di-santo-stefano-diventi-un-museo-ebraico/)
+calls Santo Stefano de Neophitis the *presunta sinagoga*. This gives a
+specific later landmark to test against the plan. The sources above leave
+both the existence and the street address of a prayer room in AD 700 open.
 
-The domestic-scale room has perimeter benches, a central scroll-reading table,
-a plain timber scroll cupboard on the available wall nearest the direction of
-Jerusalem, and oil lamps. These functions draw on the
-[Ostia archaeological park's synagogue interpretation](https://ostiaantica.cultura.gov.it/pannelli-didattici-e-mappe/i-quartieri-costieri-e-le-domus-marittime/sinagoga/),
-an earlier Italian analogue, not proof of identical Beneventan furnishings.
-No monumental Ostian plan, modern flags, compulsory enclosure, or church altar
-is copied. The existing lot shell supplies modest masonry and timber construction.
+For the modern reference, the seven distinct vertices of [the former church
+of Santo Stefano dei Neofiti](https://www.openstreetmap.org/way/369149074)
+on [Vico Santo Stefano](https://www.openstreetmap.org/way/189132717) give a
+mean of about (378.5, −62.3) in the [game grid](REGISTRATION.md).
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+ODbL. This registration has metre-scale uncertainty. The game uses a nearby
+existing house centred at (370.2, −65.0), about nine metres from that modern
+reference. The doorway opens to the northwest and the wall behind the reading
+table faces southeast. Streets and building outlines stay in place.
 
-The readable quotes Deuteronomy 6:4 in unpointed Hebrew, with an English
-translation. Its textual attestation does not attest the room's reconstructed
-location. A local Jewish resident makes the place part of the inhabited street.
+The [Ostia archaeological park panels](INTERIOR-ANALOGUES.md) describe benches,
+scroll storage, a reading place and a seven-branched lamp on a carved support.
+The painted version, woodwork, lamps and furniture here are artistic choices.
+The Hebrew reading is Deuteronomy 6:4. Iosef's family, the child's writing
+exercise and the letter about a first gathering at home are fiction.

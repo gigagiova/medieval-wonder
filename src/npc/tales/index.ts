@@ -1,4 +1,4 @@
-import type { GroupId } from '../lines-people';
+import { PEOPLE_LINES, type GroupId } from '../lines-people';
 import type { Question, Tales } from './types';
 import { court } from './court';
 import { clergy } from './clergy';
@@ -16,10 +16,18 @@ try {
   if (Array.isArray(saved)) for (const clue of saved) if (typeof clue === 'string') heard.add(clue);
 } catch { /* Storage may be unavailable. Keep clues for this visit. */ }
 
+// Iosef uses the recorded iudaeus voice. Only the family and reading
+// memories belong to him. Keep the dyer's trade questions outside.
+const readerQuestions: Question[] = [
+  { ask: 'Where did your family come from?', ...PEOPLE_LINES.iudaeus[2],
+    next: [forum.iudaeus![1]] },
+  { ask: 'Which languages do you read here?', ...PEOPLE_LINES.iudaeus[4] },
+];
+
 export function castSpeaker(person: object, group: GroupId, station?: string) {
   const specific = station && tales[station as keyof Tales];
   replyRole.set(person, specific && station ? station : group);
-  speakers.set(person, specific || tales[group] || []);
+  speakers.set(person, station === 'rabbi.0' ? readerQuestions : specific || tales[group] || []);
 }
 
 function remember(...clues: (string | undefined)[]) {

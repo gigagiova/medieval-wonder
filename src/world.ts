@@ -468,7 +468,7 @@ export function getMapData() {
     /** Houses and places with something to find (id, kind, door position). */
     explorables: lay.lots.filter((l) => l.explore).map((l) => {
       const a = interiorAnchors({ c: l.c.map((p) => [p.x, p.y] as P2), front: { a: [l.front!.a.x, l.front!.a.y], b: [l.front!.b.x, l.front!.b.y], out: [l.front!.out.x, l.front!.out.y] }, h: l.h, street: l.street ?? 2, seed: 1000 + l.id * 7919, explore: l.explore });
-      return { id: l.explore!.id, kind: l.explore!.kind, x: a.door[0], z: a.door[1], name: LORE[explorableLore(l.explore!.id)]?.place ?? l.explore!.id };
+      return { reader: a.prayerRoom?.reader, id: l.explore!.id, kind: l.explore!.kind, x: a.door[0], z: a.door[1], name: LORE[explorableLore(l.explore!.id)]?.place ?? l.explore!.id };
     }),
     readables: PLACED.map((p) => ({ id: p.id, x: p.pos.x, z: p.pos.z, title: LORE[p.id]?.title ?? p.id })),
     trees: treeSpots, tombs: [] as THREE.Vector2[], aqueduct: [] as THREE.Vector2[],
@@ -658,6 +658,10 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   for (const l of lay.lots) if (l.explore) {
     const a = interiorAnchors({ c: l.c.map((p) => [p.x, p.y] as P2), front: { a: [l.front!.a.x, l.front!.a.y], b: [l.front!.b.x, l.front!.b.y], out: [l.front!.out.x, l.front!.out.y] }, h: l.h, street: 2, seed: 1000 + l.id * 7919, explore: l.explore });
     markReadableWorld(explorableLore(l.explore!.id), a.read[0], a.read[1], a.read[2]);
+    for (const find of a.prayerRoom?.finds ?? []) {
+      const [x,z] = a.prayerRoom!.at(find.u,find.w);
+      markReadableWorld(find.id,x,find.y,z);
+    }
   }
   await progress('Water in the valleys', 0.76);
 }
@@ -794,6 +798,9 @@ function townProps(scene: THREE.Scene) {
   }
   for (const l of lay.lots) {
     if (!l.front || (k++ % 2) !== 0) continue;
+    // The prayer house dresses its own frontage. Count the lot first so
+    // removing its barrel doesn't reroll the rest of the town.
+    if (l.explore?.kind === 'synagoga') continue;
     const f = l.front, t = rand01(l.id * 1.7);
     // Not where the house already has its stair, woodpile, bench or cart (arch/dress.ts).
     { const fp = plans.get(l.id); if (fp && (fp.stair || fp.items.length)) continue; }

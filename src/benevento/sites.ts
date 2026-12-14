@@ -100,6 +100,10 @@ for (const [site, radius, edge] of [
   [SITES.thermae,23,28], [SITES.sanctusHilarius,8,11], [SITES.caballus,10,13],
   [SITES.hortusSophiae,8,11], [SITES.castellumAquae,12,16],
 ] as const) plateau(site.x,site.z,radius,edge);
+// The prayer room sits on a single bed, level through the reveal. These
+// are the measured centre and bearing of the fitted Vico Santo Stefano lot.
+// Blend outside the walls. check-synagoga samples the actual chosen room.
+plateau(370.18,-64.97,1,3.5,0,{ex:3.12,ez:2.82,rot:2.70944});
 // Sabato town bank. Level only the occupied footprint and sill, fading
 // back into the natural slope before the paddles at local x = 6.2.
 const mill = SITES.molendinum;
@@ -293,12 +297,13 @@ export const EXPLORE_TARGETS: ExploreTarget[] = [
   { id: 'domusSculdahis', kind: 'domus', near: [-262, -276] },    // the sculdahis (local judge)
   { id: 'domusVidua', kind: 'domus', near: [262, -150] },         // a widow's house
   { id: 'domusFabri', kind: 'fabrica', near: [-60, -230] },       // a joiner
-  { id: 'synagoga', kind: 'synagoga', near: [530, -80] },        // prayer room within an existing lot
 ];
 
 /** Worship rooms placed in the drawn footprint nearest a chosen point (after the
  * houses above): San Pietro ad Forum by the former delle Monache site in Piazza
  * Cardinal Pacca (docs/benevento/MISSING-CHURCHES.md, PIAZZA-PACCA.md). */
 export const FIXED_EXPLORE_LOTS: { near: P2; id: string; kind: ExploreKind }[] = [
+  // Later Santo Stefano dei Neofiti, a hypothesis for the earlier prayer room.
+  { id: 'synagoga', kind: 'synagoga', near: [378, -63] },
   { near: [-134.9, -149.5], id: 'sanctusPetrusForum', kind: 'ecclesia' },
 ];

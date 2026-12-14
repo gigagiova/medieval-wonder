@@ -364,6 +364,7 @@ export function makeOfGroup(scene: THREE.Scene, id: GroupId, seed: number, o: Gr
 
 function planGroup(scene: THREE.Scene, id: GroupId, seed: number, o: GroupOptions, background = true) {
   const g = G[id];
+  const reader = o.stationKey === 'rabbi.0';
   const r = mulberry(seed);
   // Tailoring a new outfit/body pairing takes a few tenths of a second (on first use, src/npc.ts):
   // mostly reuse pairings already made, so a walk through town stalls only a handful of times.
@@ -374,7 +375,7 @@ function planGroup(scene: THREE.Scene, id: GroupId, seed: number, o: GroupOption
   // (In the older comparison kit, src/npc.ts UNCLOAKED; so is the brooch that pinned one.)
   const outfitId = UNCLOAKED[outfitId0] ?? outfitId0;
   const name = o.name ?? pick(r, g.names);
-  const extras = (g.extras?.(r, outfitId) ?? []).filter((e) => e !== 'fibula' || outfitId === outfitId0);
+  const extras = reader ? [] : (g.extras?.(r, outfitId) ?? []).filter((e) => e !== 'fibula' || outfitId === outfitId0);
   if (g.belt === 'leather' && g.buckle) extras.push(g.buckle === 'bronze' ? 'buckleBronze' : 'buckleIron');
   const look: Look = {
     ansprand: o.ansprand,
@@ -417,8 +418,16 @@ function planGroup(scene: THREE.Scene, id: GroupId, seed: number, o: GroupOption
     // Livia left the pot under the leak at home.
     if (gear && o.stationKey === 'triggioPot.0') gear.jar = gear.basket = false;
   }
+  if (reader) {
+    look.title = 'Rabbi';
+    look.grey = .86;
+    look.beard = 1.31;
+    look.manner = 'measured';
+    look.lines = [PEOPLE_LINES.iudaeus[0]];
+    if (look.colors) look.colors.tunic = 0x38445a;
+  }
   // Children never get the older scanned face; the old may.
-  const face = g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
+  const face = reader ? true : g.scale ? false : g.grey && g.grey[0] >= 0.4 ? true : undefined;
   const order = preparePerson(scene, role, { outfitId, body, seed: Math.floor(r() * 1e9), gear, look, face }, background);
   return {
     get ready() { return order.ready; },
@@ -543,7 +552,7 @@ const STATIONS: Station[] = [
   { id: 'figulina', at: 'x:figulina', kind: 'work', who: ['figulus', 'puer'], prop: 'pots' },
   { id: 'vidua', at: 'x:domusVidua', kind: 'group', who: ['anus', 'mulier'] },
   { id: 'oratorium', at: 'x:oratoriumDomus', kind: 'group', who: ['anus', 'diaconus'] },
-  { id: 'synagoga', at: 'x:synagoga', off: [2, 0], kind: 'post', who: ['iudaeus'] },
+  { id: 'synagoga', at: 'x:synagoga', off: [1.35, -1.61], face:'t:Synagoga', kind: 'post', who: ['iudaeus'] },
   { id: 'sculdahis', at: 'x:domusSculdahis', kind: 'group', who: ['sculdahis', 'aldius', 'rustica'] },
   { id: 'hospitium', at: 'x:hospitiumSummae', kind: 'group', who: ['mulier', 'peregrinus', 'bulgarus'] },
   // Gates.
@@ -825,6 +834,12 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
         at: `p:${x},${z}`, face: `p:${x+dx},${z+dz}`,
       }));
       const stations = [...STATIONS, ...watch];
+      const room = data.explorables.find(e => e.id === 'synagoga');
+      if (room?.reader) {
+        const [x,z] = room.reader;
+        stations.push({ id: 'rabbi', at: 'p:'+x+','+z, face: 'x:synagoga', kind: 'post',
+          floor: fastTerrain(x,z) + .052, who: ['iudaeus'], names: { 0: 'Iosef' } });
+      }
       centres = stations.map((st) => ({ st, c: where(st.at, st.off), d: 0 })).filter((q) => q.c.ok);
       const missing = stations.filter((st) => !centres.some((q) => q.st === st)).map((st) => st.id);
       if (missing.length) console.warn('[pop] stations not placed:', missing.join(', '));
