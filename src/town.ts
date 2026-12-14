@@ -30,6 +30,7 @@ import { withStream } from './arch/kit';
 let rand = rng(777);
 /** Restart this module's random sequence. */
 export function reseedTown(seed: number) { rand = rng(seed); }
+export const townSeed = () => rand.state();
 const R = (a: number, b: number) => a + (b - a) * rand();
 
 type V2 = THREE.Vector2;

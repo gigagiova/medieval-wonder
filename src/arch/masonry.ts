@@ -40,14 +40,8 @@ void facing(inout Surf s, vec3 p, vec3 n){
   vec2 wall=vec2(p.x+.79*p.z,p.y);
   vec4 wash=texture2D(uNoise,wall*.031);
   vec3 grit=texture2D(uNoise,wall*.62+p.zx*.21).rgb-.5;
-  vec3 q=p+(wash.rgb-.5)*vec3(.17,.054,.19)+grit*.006;
-  // Settlement acts across whole bays, with different dips in the
-  // courses beside it. World coordinates carry the beds around turns.
-  float settling=.054*sin(p.x*1.36+p.z*1.57+.46*p.y)
-    +.033*sin(p.z*2.32-p.x*1.86+.82*p.y)+.012*sin(p.x*4.87+p.z*4.16-p.y)
-    +.063*(wash.a-.5);
-  q.y+=settling;
-  vec3 slope, dx=dFdx(q), dy=dFdy(q);
+  // Course height is world height. Wear affects the surface only.
+  vec3 slope, dx=dFdx(p), dy=dFdy(p);
   // Clay ranges from underfired ochre to dark red, lime is cooler
   // and pale in the sheltered recesses. Units are in linear RGB.
   vec3 lo=vec3(.144,.044,.026), hi=vec3(.51,.221,.095);
@@ -55,10 +49,8 @@ void facing(inout Surf s, vec3 p, vec3 n){
   float amount=1.;
   vec4 t;
   #if MAT == 32
-    // Use coordinates on the gallery before it settles on the hill.
-    // A damaged brick return steps in and out every second course.
-    vec2 uv=vCourse+(wash.rg-.5)*vec2(.082,.024)+grit.xy*.004;
-    uv.y+=.61*settling;
+    // Local gallery station, height above one fixed horizontal plane.
+    vec2 uv=vCourse;
     float row=floor(uv.y/.066);
     // Eastern addition beyond the three central windows. Line up
     // the final header beds with the two different spring heights.
@@ -86,13 +78,13 @@ void facing(inout Surf s, vec3 p, vec3 n){
   #elif MAT == 33
     float h=p.y-terrainY(p.xz);
     vec3 baseSlope;
-    vec4 base=laid(uSocle,q,n,vec2(6.65,3.27),baseSlope,dx,dy);
+    vec4 base=laid(uSocle,p,n,vec2(6.65,3.27),baseSlope,dx,dy);
     // Light limestone headers and darker tuff. Expose the upper
     // river cobble in the hollows of a staggered terminal course.
     float bed=1.-smoothstep(1.18,1.52,h-.95*(wash.r-.5)-.71*(base.a-.45));
-    float repair=1.-smoothstep(.056,.107,abs(fract(q.y*.48+.13*wash.b)-.5));
+    float repair=1.-smoothstep(.056,.107,abs(fract(p.y*.48)-.5));
     repair*=smoothstep(.50,.66,wash.g+.11*grit.g)*smoothstep(1.55,2.1,h);
-    vec4 tile=laid(uLateres,q,n,vec2(2.83,2.14),slope,dx,dy);
+    vec4 tile=laid(uLateres,p,n,vec2(2.83,2.14),slope,dx,dy);
     t=mix(tile,base,bed);
     slope=mix(slope,baseSlope,bed);
     lo=mix(lo,vec3(.145,.123,.088),bed);
@@ -104,14 +96,7 @@ void facing(inout Surf s, vec3 p, vec3 n){
     slope*=1.-.41*joint;
     amount=max(bed,repair)*(1.-smoothstep(.52,.89,abs(n.y)));
   #else
-    t=laid(uLateres,q,n,vec2(2.95,2.112),slope,dx,dy);
-    // Offset into the relief at glancing angles, fading with distance.
-    vec3 eye=cameraPosition-p;
-    float fade=1.-smoothstep(2.,6.,length(eye));
-    vec3 view=normalize(eye);
-    vec3 along=view-n*dot(n,view);
-    vec3 offset=along*((t.a-.54)*.022*fade/max(.47,abs(dot(n,view))));
-    if(fade>.001)t=laid(uLateres,q+offset,n,vec2(2.95,2.112),slope,dx,dy);
+    t=laid(uLateres,p,n,vec2(2.95,2.112),slope,dx,dy);
   #endif
   float crown=smoothstep(.24,.46,t.a);
   vec3 clay=mix(lo,hi,clamp(t.b+.16*(wash.a-.5),0.,1.));

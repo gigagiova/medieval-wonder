@@ -519,8 +519,9 @@ export function buildPalace(b: Builder, scene: THREE.Scene): void {
   candle(b, ox - 0.4, 0.7, oz - 0.3, 0.38);
   candle(b, ox - 0.35, 0.7, oz + 0.28, 0.33);
   lucerna(b, ox - 0.25, 0.7, oz + 0.05, -Math.PI / 2, false, false);
-  b.box('wood', 0.06, 1.3, 0.06, ox + 0.25, 0.65, oz, 0, false);
-  b.box('wood', 0.06, 0.06, 0.6, ox + 0.25, 1.65, oz, 0, false);
+  // The foot of the cross is socketed into the rear of the altar.
+  b.box('wood', 0.06, 1.33, 0.06, ox - 0.09, 0.62, oz, 0, false);
+  b.box('wood', 0.06, 0.06, 0.6, ox - 0.09, 1.65, oz, 0, false);
   bench(b, 47.6, -24.6, 1.6, Math.PI / 2);
   b.box('slab', 3.9, 0.06, 6.6, 48.6, -0.25, -22.75, 0, false);
   // Store at the back of the east range: amphorae lying in sand.

@@ -175,7 +175,7 @@ export function strawCoat(
   b.fitting(() => b.add(coat, 'thatch', undefined, false, true));
   // The builder bends the roof and lifts it onto the local ground.
   // Fit the texture to those final positions before the town sorts faces.
-  if (b.mode !== 'collide') fitStraw(b.parts.get('thatch')!.at(-1)!, index, uv, seams);
+  if (b.mode !== 'collide' && !b.bakedCells) fitStraw(b.parts.get('thatch')!.at(-1)!, index, uv, seams);
 
   // Close the ends against the boarding with a tightly combed verge.
   for (let i = 0; i < steps; i++) {

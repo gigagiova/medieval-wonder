@@ -81,10 +81,10 @@ export function installTagging() {
     }
   } as typeof Acc.prototype.tri;
   const flush0 = Acc.prototype.flush;
-  Acc.prototype.flush = function (this: AccT, b: Builder) {
+  Acc.prototype.flush = function (this: AccT, b: Builder, solid=false, rigid=false) {
     pendingAcc = this.__tags ?? new Map();
     this.__tags = new Map();
-    try { flush0.call(this, b); } finally { pendingAcc = null; }
+    try { flush0.call(this, b, solid, rigid); } finally { pendingAcc = null; }
   };
   const add0 = Builder.prototype.add;
   Builder.prototype.add = function (this: Builder, g: THREE.BufferGeometry, m: MatName, ...rest: unknown[]) {

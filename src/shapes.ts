@@ -10,6 +10,7 @@ import { tiledGable, tiledLeanTo } from './arch/roof';
 let rand = rng(4242);
 /** Restart this module's random sequence. */
 export function reseedShapes(seed: number) { rand = rng(seed); }
+export const shapesSeed = () => rand.state();
 const R = (a: number, b: number) => a + (b - a) * rand();
 
 /** A wall of length L along local x with n round-arched openings, extruded `depth` along z. */

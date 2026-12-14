@@ -414,7 +414,15 @@ export function buildPonteFratto(scene: THREE.Scene, b: Builder) {
   wood(scene, b);
   // The fallen block with the old inscription, in the shallows below the gap.
   b.absY = 0;
-  bbox(b, 'marble', 2.2, WIDTH / 2 + 2.5, Math.max(L - 0.3, bedAt(2.2, WIDTH / 2 + 2.5)), 1.9, 0.9, 0.75, true, 0.12, -0.08, 0.5);
+  const s = 2.2, w = WIDTH / 2 + 2.5;
+  const bed = bedAt(s, w), seat = Math.max(L - .3, bed);
+  // Fallen masonry below the waterline carries the inscription. The bottom
+  // penetrates the displaced bed and the shoulder overlaps the tilted block.
+  if (seat > bed + .1) {
+    const foot = Math.min(bed, bedAt(s - 1, w), bedAt(s + 1, w)) - .46;
+    bbox(b, 'rubble', s, w, foot, 2.24, seat - foot + .14, 1.31, true, 0, 0, .46);
+  }
+  bbox(b, 'marble', s, w, seat, 1.9, .9, .75, true, .12, -.08, .5);
   b.absY = null;
   markReadableWorld('pontisTitulus', ...worldAt(2.2, WIDTH / 2 + 2.5, Math.max(L + 0.6, bedAt(2.2, WIDTH / 2 + 2.5) + 0.8)));
 }

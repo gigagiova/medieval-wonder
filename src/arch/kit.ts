@@ -15,6 +15,7 @@ let rand = rng(90210);
 
 /** Restart the kit's random sequence (each streamed chunk builds from its own seed). */
 export function reseedKit(seed: number) { rand = rng(seed); }
+export const kitSeed = () => rand.state();
 /**
  * Run fn on its own random stream (seeded), then give the kit its old stream
  * back: decoration built only at full detail must not shift the draws of
@@ -142,6 +143,7 @@ export class Acc {
    * keep flat facets so every block reads as a block.
    */
   flush(b: Builder, solid=false, rigid=false) {
+    if (b.bakedCells && !solid) { this.parts.clear(); return; }
     const cache = new Map<number, THREE.Vector3>();
     const d = v3();
     for (const [m, a] of this.parts) {

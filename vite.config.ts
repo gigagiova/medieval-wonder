@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { posix } from 'node:path';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { defineConfig } from 'vite';
 
 // Only downloaded on failure. Keep an independent, versioned copy of the
@@ -31,6 +31,25 @@ function residentBackup() {
   return JSON.stringify(files);
 }
 
+// The runtime can use any subset that finishes before its generation step.
+const packs = new Map<string, Buffer>();
+function compileWorld() {
+  const dir = mkdtempSync(join(process.cwd(), '.bene-world-'));
+  const manifest: Record<string, string> = {};
+  try {
+    execFileSync(process.execPath, ['--import', 'tsx', 'tools/compile-world.ts', dir], { stdio: 'inherit' });
+    for (const key of ['streets', 'surfaces', 'tree']) {
+      const data = readFileSync(join(dir, key + '.bin'));
+      const hash = createHash('sha256').update(data).digest('hex');
+      packs.set('assets/' + key + '-' + hash + '.bin', data);
+      manifest[key] = hash;
+    }
+    return manifest;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const source = residentBackup();
 const fileName = 'assets/residents-' + createHash('sha256').update(source).digest('hex').slice(0, 12) + '.json';
 function atlasData() {
@@ -41,6 +60,16 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 2000, rollupOptions: { input: ['index.html', 'map/index.html'] } },
   define: { 'import.meta.env.RESIDENT_BACKUP': JSON.stringify('./' + fileName) },
   plugins: [
+    {
+      name: 'compiled-world',
+      apply: 'build',
+      config() {
+        return { define: { 'import.meta.env.WORLD_PACK': JSON.stringify(compileWorld()) } };
+      },
+      generateBundle() {
+        for (const [fileName, source] of packs) this.emitFile({ type: 'asset', fileName, source });
+      },
+    },
     {
       name: 'reconstruction-atlas',
       generateBundle() {

@@ -153,11 +153,13 @@ export function collapse(a: Acc, home: Shell) {
   const back = -d / 2;
   const ridge = h + 0.21 * w;
   if (roof) {
-    const length = Math.abs(roof) * d * 0.76;
+    // The front truss is gone. Only short tails bedded in the gable survive.
+    // Bound the unsupported length independently of the original room depth.
+    const length = Math.min(Math.abs(roof) * d * .76, .83 + .66 * Math.abs(roof));
     const at = (t: number, v: number, dy = 0) =>
       f.p(
         side * t * (w / 2 + 0.21),
-        ridge - Math.abs(t) * (w * 0.21 + 0.092) - v * (0.34 + 0.24 * Math.abs(t)) - v * v * 0.29 + dy,
+        ridge - .085 - Math.abs(t) * (w * .21 + .092) - v * (.12 + .11 * Math.abs(t)) - v * v * .14 + dy,
         back - 0.26 + v * length,
       );
     const n = DETAIL.mid ? 4 : Math.ceil(w / 0.62);
@@ -187,6 +189,17 @@ export function collapse(a: Acc, home: Shell) {
         if (i === n) a.quad('roof', b0, b1, edge, rearB, inside);
         if (i === 1 && !opposite) a.quad('roof', a0, a1, lip, rearA, inside);
         a.quad('wood', rearA, rearB, edge, lip, at(t, 0.32, 2));
+        // Split timber ends under the boarding. Follow its actual underside
+        // at both ends so the shortest torn courses still meet the timber.
+        if (i % 2 && Math.abs(t) < .95) {
+          const section = (p: T.Vector3, depth: number) => {
+            const corner = (du: number, dy: number) =>
+              p.clone().addScaledVector(f.x, du).addScaledVector(f.y, dy);
+            return [corner(-.074, .035), corner(.074, .035),
+              corner(.074, -depth), corner(-.074, -depth)];
+          };
+          a.hexa('wood', [...section(rearB, .23), ...section(edge, .135)], true, true);
+        }
         if (!DETAIL.mid && i % 2) stroke(a, 'roof', [at(t, -0.02, 0.03), at(t, jag, 0.025)], 0.068, 0.047, 5);
         a0 = b0;
         a1 = b1;
@@ -204,10 +217,10 @@ export function collapse(a: Acc, home: Shell) {
       size = 0.085 + r() * 0.23;
     const rise = size * (0.55 + r() * 0.36);
     const p = Array.from({ length: 5 }, (_, j) =>
-      f.p(cx + Math.cos(j * 1.257) * size, -0.045 + r() * 0.061, v + Math.sin(j * 1.257) * size * 1.17),
+      f.p(cx + Math.cos(j * 1.257) * size, -0.19 + r() * 0.061, v + Math.sin(j * 1.257) * size * 1.17),
     );
     const stone = i % 3 ? 'rubble' : 'brick';
-    const cap = p.map((pt,j) => pt.clone().lerp(f.p(cx, rise * 1.8, v), 0.47 + 0.07 * Math.sin(j + i)));
+    const cap = p.map((pt,j) => pt.clone().lerp(f.p(cx, rise * 1.8 + .14, v), 0.47 + 0.07 * Math.sin(j + i)));
     for (let j = 0; j < 5; j++) a.quad(stone, p[j], cap[j], cap[(j+1)%5], p[(j+1)%5]);
     for (let j = 1; j < 4; j++) a.tri(stone, cap[0], cap[j+1], cap[j]);
   }

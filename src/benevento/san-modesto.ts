@@ -161,6 +161,8 @@ function fittings(b:Builder,a:Acc) {
     for(const sign of [-1,1]) {
       const i=sign*(len/2-.23);
       box(a,'wood',f,i,h-.125,0,.071,.048,depth*.475,.008);
+      // Join the low stretcher to the legs, keeping the same splay.
+      box(a,'wood',f,i+sign*.035,h*.4,0,.049,.045,depth*.39,0,true);
       for(const w of [-1,1])stroke(a,'wood',[f.p(i,h-.1,w*depth*.265),f.p(i+sign*.066,-.07,w*depth*.43)],.058,.047);
     }
     box(a,'wood',f,0,h*.4,0,len*.49,.058,.049,.009);
@@ -220,7 +222,7 @@ function fittings(b:Builder,a:Acc) {
     const tip=i===2?1.46:.915;
     const p=(r:number,d:number,du:number)=>F.p(12.24+du,3.25+r*Math.cos(i*Math.PI/2)-d*Math.sin(i*Math.PI/2),r*Math.sin(i*Math.PI/2)+d*Math.cos(i*Math.PI/2));
     const arm=(du:number)=>[p(0,-.073,du),p(tip,-.186,du),p(tip,.186,du),p(0,.073,du)];
-    a.hexa('gilt',[...arm(-.036),...arm(.036)],true,true);
+    a.hexa('gilt',[...arm(-.036),...arm(.095)],true,true);
   }
   box(a,'cloth',F,11.6,1.014,0,.456,.015,.85,.003);
   codex(11.5,0,1.028);

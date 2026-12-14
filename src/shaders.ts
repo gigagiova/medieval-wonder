@@ -230,11 +230,12 @@ NT projectedTile(vec3 p, vec3 dx, vec3 dy, int axis){
 // curved surfaces, a third cheaper than triplanar. Normals are reoriented
 // per projection (UDN) and summed onto the geometric normal.
 Smp biplanar(vec3 p, vec3 n){
-  // Hand-laid courses are never ruled lines: wave the lookup a few cm over a
-  // metre or two, so brick and stone rows rise, dip and drift.
+  // Keep coursed masonry on its world-space grid.
+  #if MAT != 0 && MAT != 9 && MAT != 33 && MAT != 19
   vec2 wv = texture2D(uNoise, vec2(p.x + p.z, p.y) * 0.045).rg - 0.5;
   vec2 wv2 = texture2D(uNoise, p.xz * 0.06 + p.y * 0.02).ba - 0.5;
   p += vec3(wv.x, wv.y * 0.6, wv2.x) * 0.09 + vec3(wv2.y, 0.0, wv.x) * 0.03;
+  #endif
   vec3 an = abs(n);
   // major axis
   ivec3 ma = (an.x > an.y && an.x > an.z) ? ivec3(0,1,2) : (an.y > an.z) ? ivec3(1,2,0) : ivec3(2,0,1);

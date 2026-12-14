@@ -28,8 +28,9 @@ def bake(name, seed, rows, cols, joint, radius, lift):
     # by neighbours bend a whole bed before individual pieces are dressed.
     def drift():
         return .44*noise(16) + .3*noise(4) + .22*noise(1.2) + .09*noise(.42)
-    x += drift() * (3.8 if ashlar else 1.5)
-    y += drift() * (2.4 if ashlar else 1.1)
+    if ashlar or diamond:
+        x += drift() * (3.8 if ashlar else 1.5)
+        y += drift() * (2.4 if ashlar else 1.1)
     if diamond:
         # Both diagonals advance an integer number of cells over one tile.
         x, y = (x+y)*.5, (y-x)*.5
@@ -58,7 +59,9 @@ def bake(name, seed, rows, cols, joint, radius, lift):
             return rng.uniform(low, high, n)[k]
         # Oblique cuts, rounded knocks, occasional missing arrises.
         u += t * rand(-.18, .18)
-        t = t + u/a * rand(-.8,.8)
+        # Brick beds stay horizontal. Only vary their joint width and wear.
+        if ashlar or diamond:
+            t = t + u/a * rand(-.8,.8)
         du, dv = a - abs(u), b - abs(t)
         rad = radius * rand(.22, 1.65)
         dist = np.minimum(du+dv-rad, np.minimum(du,dv))

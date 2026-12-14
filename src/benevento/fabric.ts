@@ -492,7 +492,7 @@ export function buildChunk(b: Builder, it: ChunkItems) {
 }
 
 /** Merge a render-mode Builder into one interleaved array per material (for transfer). */
-export interface Baked { m: MatName; pos: Float32Array; nor: Int8Array;
+export interface Baked { refs?: import('../vertex-index').Indices; m: MatName; pos: Float32Array; nor: Int8Array;
   /** For 'misc': each vertex's own material (see SMALL in materials.ts). */
   ids?: Uint8Array;
   /** Only thatch needs a surface chart in the streamed town. */

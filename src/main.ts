@@ -11,7 +11,7 @@ import { N8AOPass } from 'n8ao';
 import { Glare } from './glare';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { MeshBVH } from 'three-mesh-bvh';
+import { compiled, preloadWorld, restoreTree } from './world-pack';
 import { shared, mat, MAT, makeSurfaceMaterial, makeSky, makeSnow, texturesReady } from './materials';
 import { makeFire, type FireSource } from './fire';
 import { makeBones } from './bones';
@@ -39,12 +39,12 @@ import { registerPopulationOutfits, populationDirector, popDebug } from './npc/p
 Object.assign(window, { __npc: npcDebug });
 import type { Lamp, Cell, PropKind } from './builder';
 import { fogHides } from './fogcull';
-import { clusterFrustum, clusterMask, setClusterMask } from './clusters';
-import { setPoolTarget, poolFlush } from './benevento/pool';
+import { clusterStats, clusterFrustum, clusterMask, setClusterMask } from './clusters';
+import { poolInfo, setPoolTarget, poolFlush } from './benevento/pool';
 import { R_IN } from './benevento/stream';
 import { OcclusionBuffer, chunkPrisms, indexLotsFrom, OCC_RANGE } from './occlusion';
 import { setKtx2Renderer } from './ktx2';
-import { perfT, perfAdd, perfFrame, perfStats, initHud, gpuBegin, gpuEnd } from './perf';
+import { perfT, perfAdd, perfFrame, perfStats, recordBuffers, resetIntervals, initHud, gpuBegin, gpuEnd } from './perf';
 import { initHolesView, type HolesView } from './holesview';
 
 const params = new URLSearchParams(location.search);
@@ -99,19 +99,21 @@ const progress = async (label: string, frac: number) => {
   loadStage(label, frac);
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 };
+const packs = preloadWorld();
 await progress('Gathering the furnishings', 0);
 await Promise.all([loadProps(), loadForest()]);
 await progress('Lighting the lamps', 0.01);
 const t0 = performance.now();
-const { collider, cells, lamps, flames, props, townTex, stream } = await buildWorld(scene, progress);
+const { collider, cells, lamps, flames, props, townTex, stream } = await buildWorld(scene, progress, { packs });
 const updateVerge = verge(scene,townTex,TOWN_TEX.x0,TOWN_TEX.z0);
 shared.uTown.value = townTex;
 shared.uTownBox.value.set(TOWN_TEX.x0, TOWN_TEX.z0, 1 / TOWN_TEX.w, 1 / TOWN_TEX.h);
 shared.uTownH.value.set(TOWN_TEX.hMin, TOWN_TEX.hMax);
 Object.assign(window, { __stream: stream, __scene: scene, __collider: collider });
 (window as unknown as { __camera: THREE.Camera }).__camera = camera;
-const bvh = new MeshBVH(collider.geometry);
-(collider.geometry as unknown as { boundsTree: MeshBVH }).boundsTree = bvh;
+const bvh = await restoreTree(collider.geometry, await packs.take('tree'));
+collider.geometry.boundsTree = bvh;
+if (params.has('debug')) Object.assign(window, { __compiled: compiled });
 const buildMs = performance.now() - t0;
 // Hand meshes to the GPU at once, so their CPU copies can go (the builder and
 // the stream free each array on upload): a cheap pass into a 1x1 target.
@@ -468,7 +470,7 @@ player.onStep = (run) => audio?.step(run, shared.uUnder.value > .5);
 // multisampling them (as before) anti-aliased nothing and cost two 4x HDR
 // buffers. (Multisampling the AO pass's target instead crashed SwiftShader
 // at some views, so it stays off.)
-const postTarget = new THREE.WebGLRenderTarget(canvas.width, canvas.height, { type: THREE.HalfFloatType });
+const postTarget = new THREE.WebGLRenderTarget(canvas.width, canvas.height, { type: THREE.HalfFloatType, depthBuffer: false });
 const composer = new EffectComposer(renderer, postTarget);
 // Pass the exact integer buffer dimensions through to every effect.
 composer.setPixelRatio(1);
@@ -816,6 +818,7 @@ let frames = 0;
 function frame() {
   const rawDt = clock.getDelta();
   if (!params.has('shot') && frames > 1 && input.suspended()) {
+    resetIntervals();
     requestAnimationFrame(frame);
     return;
   }
@@ -828,6 +831,7 @@ function frame() {
   grade.uniforms.uTime.value = t;
   fps += (1 / Math.max(rawDt, 1e-3) - fps) * 0.05;
   renderer.info.reset();
+  gpuBegin();
 
   let pt = perfT();
   if (!isReading() && !isReadingSecret()) player.update(dt);
@@ -923,6 +927,7 @@ function frame() {
   stream.update(camera.position, camera.getWorldDirection(tmpDir));
   perfAdd('stream', pt); pt = perfT();
   lightField.update(camera.position, stream.stats.ready, dt);
+  perfAdd('light', pt); pt = perfT();
   cull(isUnder, camLocal);
   perfAdd('cull', pt); pt = perfT();
   updateSecrets(camera);
@@ -941,12 +946,12 @@ function frame() {
     audio.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z),water,heat);
   }
   perfAdd('misc', pt); pt = perfT();
-  gpuBegin();
   if (holesView) holesView.render(); else composer.render(dt);
   gpuEnd();
   perfAdd('render', pt);
   if (captureNext && frames > 12) { captureNext = false; (window as unknown as { __shot: string }).__shot = renderer.domElement.toDataURL('image/png'); }
   const mi = renderer.info;
+  if (debugHud) recordBuffers(poolInfo(), clusterStats, canvas.width, canvas.height);
   perfFrame({ calls: mi.render.calls, tris: mi.render.triangles, textures: mi.memory.textures, geometries: mi.memory.geometries, ratio, chunks: stream.stats.ready, extra: debugHud ? `cells ${cullStats.visible}/${cells.length} · occluded ${cullStats.occluded} · mid ${stream.stats.mid}` : undefined });
   if (params.has('debug')) document.title = `${fps.toFixed(0)} fps · cells ${cullStats.visible}/${cells.length} · occluded ${cullStats.occluded} · ${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · chunks ${stream.stats.ready}`;
   if (params.has('shot') && !held && frames > 12) { (window as unknown as { __done: boolean }).__done = true; running = false; return; }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mat, type MatName } from '../materials';
-import { clusterShown, NCL } from '../clusters';
+import { changedRange, clusterShown, NCL } from '../clusters';
+import { compact, type Indices } from '../vertex-index';
 import type { Baked } from './fabric';
 
 // One draw per material for the whole streamed town.
@@ -29,7 +30,7 @@ export function setPoolTarget(r: THREE.WebGLRenderer, s: THREE.Object3D) {
 
 interface Range { off: number; n: number }
 /** One chunk's share of a page. */
-interface Slot { page: Page; off: number; n: number; start: Uint32Array; count: Uint32Array; entry: PoolEntry }
+interface Slot { refs: Indices; page: Page; off: number; n: number; start: Uint32Array; count: Uint32Array; entry: PoolEntry }
 
 /** A chunk (one detail level) in the pool: shown or not, and which of its clusters. */
 export class PoolEntry {
@@ -61,6 +62,7 @@ class Page {
   slots = new Set<Slot>();
   dirty = false;
   private bufs: { pos: WebGLBuffer; nor: WebGLBuffer; ids: WebGLBuffer | null; uv: WebGLBuffer | null } | null = null;
+  private referenceCount = 0;
   private index!: THREE.BufferAttribute;
   // Three also needs a sphere for render sorting when frustum culling is off.
   // Positions live only on the GPU, so preserve conservative CPU-side bounds.
@@ -75,10 +77,13 @@ class Page {
     scene!.add(this.mesh);
   }
 
+  get reservedBytes() {
+    return this.cap * (15 + Number(this.ids) + (this.bufs?.uv ? 8 : 0)) + this.index.array.byteLength;
+  }
   /** Make room for n vertices more than the largest free range: grow (copying on the GPU). */
   private grow(need: number) {
     const g = gl!;
-    let cap = Math.max(this.cap * 2, 1 << 15);
+    let cap = need ? Math.max(this.cap * 2, 1 << 15) : this.cap;
     while (cap - this.cap < need) cap *= 2;
     const mk = (bytes: number, old: WebGLBuffer | null, oldBytes: number) => {
       const b = g.createBuffer()!;
@@ -100,7 +105,10 @@ class Page {
     geo.setAttribute('normal', new THREE.GLBufferAttribute(bufs.nor, g.BYTE, 3, 1, cap, true) as unknown as THREE.BufferAttribute);
     if (bufs.uv) geo.setAttribute('uv',new THREE.GLBufferAttribute(bufs.uv,g.FLOAT,2,4,cap) as unknown as THREE.BufferAttribute);
     if (bufs.ids) geo.setAttribute('matId', new THREE.GLBufferAttribute(bufs.ids, g.UNSIGNED_BYTE, 1, 1, cap) as unknown as THREE.BufferAttribute);
-    this.index = new THREE.BufferAttribute(new Uint32Array(cap), 1);
+    // Unique vertex count and triangle corner count grow independently.
+    let indexCap = this.index?.count ?? (1 << 15);
+    while (indexCap < this.referenceCount) indexCap *= 2;
+    this.index = new THREE.BufferAttribute(new Uint32Array(indexCap), 1);
     this.index.setUsage(THREE.DynamicDrawUsage);
     geo.setIndex(this.index);
     geo.setDrawRange(0, 0);
@@ -113,7 +121,7 @@ class Page {
     if (o) { g.deleteBuffer(o.pos); g.deleteBuffer(o.nor); if (o.ids) g.deleteBuffer(o.ids); if(o.uv) g.deleteBuffer(o.uv); }
     // The new space is one free range at the end (merged with a free tail).
     const tail = this.free.find((r) => r.off + r.n === oc);
-    if (tail) tail.n += cap - oc; else this.free.push({ off: oc, n: cap - oc });
+    if (tail) tail.n += cap - oc; else if (cap > oc) this.free.push({ off: oc, n: cap - oc });
     this.cap = cap;
     this.bufs = bufs;
     this.dirty = true;
@@ -134,6 +142,7 @@ class Page {
   }
   release(s: Slot) {
     this.slots.delete(s);
+    this.referenceCount -= s.refs.length;
     this.used -= s.n;
     this.free.push({ off: s.off, n: s.n });
     this.free.sort((a, b) => a.off - b.off);
@@ -144,10 +153,13 @@ class Page {
     this.dirty = true;
   }
 
-  add(bk: Baked, entry: PoolEntry) {
+  add(data: Baked, entry: PoolEntry) {
+    const bk = compact(data);
+    this.referenceCount += bk.refs.length;
     const g = gl!;
     const n = bk.pos.length / 3;
     const off = this.alloc(n);
+    if (this.referenceCount > this.index.count) this.grow(0);
     for (let c = 0; c < NCL; c++) {
       if (!bk.count[c]) continue;
       const i = c * 6;
@@ -161,11 +173,12 @@ class Page {
       g.bufferSubData(COPY_W, bytes, data);
       g.bindBuffer(COPY_W, null);
     };
+    poolStats.vertexBytes += bk.pos.byteLength + bk.nor.byteLength + (bk.ids?.byteLength ?? 0) + (bk.uv?.byteLength ?? 0);
     put(this.bufs!.pos, off * 12, bk.pos);
     put(this.bufs!.nor, off * 3, bk.nor);
     if (this.bufs!.uv && bk.uv) put(this.bufs!.uv,off*8,bk.uv);
     if (this.bufs!.ids && bk.ids) put(this.bufs!.ids, off, bk.ids);
-    const s: Slot = { page: this, off, n, start: bk.start, count: bk.count, entry };
+    const s: Slot = { refs: bk.refs, page: this, off, n, start: bk.start, count: bk.count, entry };
     this.slots.add(s);
     entry.slots.push(s);
     if (entry.shown) this.dirty = true;
@@ -175,30 +188,33 @@ class Page {
   flush(all: ((s: Slot) => boolean) | null = null) {
     this.dirty = false;
     const arr = this.index.array as Uint32Array;
-    let n = 0;
+    let n = 0, first = arr.length, end = 0;
     for (const s of this.slots) {
       const e = s.entry;
       const mask = all ? (all(s) ? -1 : 0) : e.shown ? e.mask : 0;
       if (!mask) continue;
       for (let c = 0; c < NCL; c++) {
         if (!clusterShown(mask, c)) continue;
-        const a = s.off + s.start[c], b = a + s.count[c];
-        for (let i = a; i < b; i++) arr[n++] = i;
+        const a = s.start[c], b = a + s.count[c];
+        for (let i = a; i < b; i++, n++) {
+          const ref = s.off + s.refs[i];
+          if (arr[n] === ref) continue;
+          if (!end) first = n;
+          end = n+1;
+          arr[n] = ref;
+        }
       }
     }
     this.mesh.geometry.setDrawRange(0, n);
     this.mesh.visible = n > 0;
-    if (n) {
-      this.index.clearUpdateRanges();
-      this.index.addUpdateRange(0, n);
-      this.index.needsUpdate = true;
-      poolStats.uploaded += n * 4;
+    if (end) {
+      poolStats.uploaded += changedRange(this.index, first, end);
+      poolStats.rewrites++;
     }
-    poolStats.rewrites++;
   }
 }
 
-export const poolStats = { rewrites: 0, uploaded: 0, pages: 0, verts: 0, cap: 0 };
+export const poolStats = { rewrites: 0, uploaded: 0, pages: 0, verts: 0, cap: 0, reservedBytes: 0, vertexBytes: 0 };
 const pages = new Map<string, Page>();
 
 /** Put a chunk's baked meshes into the pool (hidden until shown). */
@@ -230,9 +246,9 @@ export function poolRestore() {
 }
 
 export function poolInfo() {
-  let verts = 0, cap = 0;
-  for (const p of pages.values()) { verts += p.used; cap += p.cap; }
-  Object.assign(poolStats, { pages: pages.size, verts, cap });
+  let verts = 0, cap = 0, reservedBytes = 0;
+  for (const p of pages.values()) { verts += p.used; cap += p.cap; reservedBytes += p.reservedBytes; }
+  Object.assign(poolStats, { pages: pages.size, verts, cap, reservedBytes });
   return poolStats;
 }
 export const poolReady = () => !!renderer;

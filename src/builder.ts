@@ -71,6 +71,7 @@ export const DETAIL = { mid: false };
 const THIN: Partial<Record<MatName, true>> = { leaf: true };
 const WORN: Partial<Record<MatName, number>> = { stone: 1, block: 1, limestone: 1.06, bigstone: 1.3, rubble: 1.2, curtain: 1.2, brick: 0.8, marble: 0.9, slab: 0.7, plaster: 1.1, rock: 1.4, ground: 1.4, clay: 0.6 };
 import { mat, MAT, SMALL, type MatName } from './materials';
+import { compact, type Surface, type Indices } from './vertex-index';
 import { sortByCluster, newClusters, addClustered, type Clusters } from './clusters';
 import type { PoolEntry } from './benevento/pool';
 import { tessellate, displace, displacePositions, field, TESS, SITE, toWorldXZ, liftGeometry, fastTerrain } from './displace';
@@ -132,6 +133,9 @@ const tmpE = new THREE.Euler();
 // Collects every static piece of the world, then merges it into one draw call
 // per material plus a single position-only collision mesh.
 export class Builder {
+  // Still run the architecture scripts for lights, readables, interactive
+  // props and collision when the renderer has precompiled surfaces.
+  bakedCells?: Cell[];
   parts = new Map<MatName, THREE.BufferGeometry[]>();
   colliders: THREE.BufferGeometry[] = [];
   lamps: Lamp[] = [];
@@ -181,7 +185,7 @@ export class Builder {
       this.lift(c);
       this.pushCollider(c);
     }
-    if (this.mode === 'collide') return;
+    if (this.mode === 'collide' || this.bakedCells) return;
     let geo = g.clone();
     if (matrix) geo.applyMatrix4(matrix);
     for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
@@ -196,13 +200,21 @@ export class Builder {
     if (THIN[m]) geo = bothSides(geo);
     siteToWorldGeo(geo);
     this.lift(geo);
+    if (m === 'reticulate') {
+      // Keep the window stations in gallery coordinates. Measure every bed
+      // from one datum even when the ground slopes under the two walls.
+      const [x, z] = toWorldXZ(0, 0, _xz);
+      const datum = this.absY ?? fastTerrain(x, z);
+      const { position, uv } = geo.attributes;
+      for (let i = 0; i < position.count; i++) uv.setY(i, position.getY(i) - datum);
+    }
     if (!this.parts.has(m)) this.parts.set(m, []);
     this.parts.get(m)!.push(geo);
   }
 
   /** Add finished world-space geometry (already displaced and lifted). */
   addWorld(geo: THREE.BufferGeometry, m: MatName) {
-    if (this.mode === 'collide') return;
+    if (this.mode === 'collide' || this.bakedCells) return;
     if (geo.index) geo = geo.toNonIndexed();
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
     if (!this.parts.has(m)) this.parts.set(m, []);
@@ -244,7 +256,7 @@ export class Builder {
     tmpE.set(rx, ry, rz, 'YXZ');
     tmpQ.setFromEuler(tmpE);
     tmpM.compose(new THREE.Vector3(x, y + h / 2, z), tmpQ, new THREE.Vector3(1, 1, 1));
-    if (this.mode === 'collide') { if (collide) this.add(new THREE.BoxGeometry(w, h, d), m, tmpM, true, true); return; }
+    if (this.mode === 'collide' || this.bakedCells) { if (collide) this.add(new THREE.BoxGeometry(w, h, d), m, tmpM, true, true); return; }
     const L = TESS[m] ?? 1e9;
     const seg = (s: number) => Math.min(64, Math.max(1, Math.ceil(s / L)));
     const proxy = collide ? new THREE.BoxGeometry(w, h, d) : undefined;
@@ -354,7 +366,8 @@ export class Builder {
       }
     }
     this.parts.clear();
-    const cells: Cell[] = [];
+    const cells: Cell[] = this.bakedCells ?? [];
+    for (const cell of cells) for (const mesh of cell.meshes) scene.add(mesh);
     for (const [key, b] of buckets) {
       const cell: Cell = { key, under: key[0] === 'u', box: new THREE.Box3(), meshes: [], visible: true, occluded: 0, clusters: newClusters() };
       const [, ci, cj] = key.split('|').map(Number);
@@ -380,22 +393,10 @@ export class Builder {
           merged.setAttribute('normal', new THREE.BufferAttribute(n8, 3, true));
         }
         // Triangles sorted by cluster, drawn only where in view (see clusters.ts).
-        const srt = sortByCluster(merged.attributes.position.array as Float32Array, merged.attributes.normal.array as Int8Array, ci * CELL_SIZE, cj * CELL_SIZE, CELL_SIZE, merged.attributes.matId?.array as Uint8Array | undefined,
+        const sorted = sortByCluster(merged.attributes.position.array as Float32Array, merged.attributes.normal.array as Int8Array, ci * CELL_SIZE, cj * CELL_SIZE, CELL_SIZE, merged.attributes.matId?.array as Uint8Array | undefined,
           merged.attributes.uv?.array as Float32Array | undefined);
-        if (srt.uv) merged.setAttribute('uv', new THREE.BufferAttribute(srt.uv, 2));
-        merged.setAttribute('position', new THREE.BufferAttribute(srt.pos, 3));
-        merged.setAttribute('normal', new THREE.BufferAttribute(srt.nor, 3, true));
-        if (srt.ids) merged.setAttribute('matId', new THREE.BufferAttribute(srt.ids, 1));
-        // Keep no CPU copy once the GPU has it.
-        for (const a of Object.values(merged.attributes)) (a as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) { (this as unknown as { array: unknown }).array = null; });
-        cell.box.union(merged.boundingBox!);
-        const mesh = new THREE.Mesh(merged, mat(m));
-        addClustered(cell.clusters!, mesh, srt);
-        mesh.castShadow = !['window', 'ember', 'horn'].includes(m) && !cell.under;
-        mesh.receiveShadow = true;
-        mesh.matrixAutoUpdate = false;
-        scene.add(mesh);
-        cell.meshes.push(mesh);
+        const srt = compact({ ...sorted, nor: sorted.nor as Int8Array });
+        scene.add(attachSurface(cell, m, srt, merged));
       }
       cells.push(cell);
     }
@@ -403,6 +404,29 @@ export class Builder {
     this.colliders.length = 0;
     return { collider: new THREE.Mesh(col), cells };
   }
+}
+
+/** Both the runtime generators and the published surface packs use this path. */
+export function attachSurface(cell: Cell, m: MatName,
+  s: Surface & { refs: Indices; start: Uint32Array; count: Uint32Array; box: Float32Array },
+  geometry = new THREE.BufferGeometry()) {
+  if (s.uv) geometry.setAttribute('uv',new THREE.BufferAttribute(s.uv,2));
+  geometry.setAttribute('position',new THREE.BufferAttribute(s.pos,3));
+  geometry.setAttribute('normal',new THREE.BufferAttribute(s.nor,3,true));
+  if (s.ids) geometry.setAttribute('matId',new THREE.BufferAttribute(s.ids,1));
+  if (!geometry.boundingBox) geometry.computeBoundingBox();
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  for (const a of Object.values(geometry.attributes)) (a as THREE.BufferAttribute).onUpload(function (this: THREE.BufferAttribute) {
+    (this as unknown as { array: unknown }).array = null;
+  });
+  cell.box.union(geometry.boundingBox!);
+  const mesh = new THREE.Mesh(geometry,mat(m));
+  mesh.castShadow = !['window','ember','horn'].includes(m) && !cell.under;
+  mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  addClustered(cell.clusters!,mesh,s);
+  cell.meshes.push(mesh);
+  return mesh;
 }
 
 /**
@@ -428,11 +452,13 @@ export function bothSides(g: THREE.BufferGeometry): THREE.BufferGeometry {
 
 export function rng(seed: number) {
   let s = seed >>> 0;
-  return () => {
+  const draw = () => {
     s = (s + 0x6d2b79f5) >>> 0;
     let t = s;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  draw.state = () => s;
+  return draw;
 }

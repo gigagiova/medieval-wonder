@@ -9,7 +9,7 @@ import { newClusters, addBoxes, sortByCluster } from '../clusters';
 import { poolAdd } from './pool';
 import { CHUNK, lodChunk, type Baked, type ChunkItems, type ChunkResult, type Hole } from './fabric';
 
-// Streams the town around the player. Every chunk always has a cheap
+// Streams the town around the player. Every nearby chunk has a cheap
 // stand-in (plain house blocks, roofs and coarse ground, merged per 128 m
 // super-chunk); chunks near the player are built in full by web workers and
 // swap in as they arrive, and are dropped again when left behind. The fog
@@ -30,11 +30,14 @@ const SUPER = 4; // chunks per super-chunk side
 interface ChunkState { it: ChunkItems; status: 'fallback' | 'lod' | 'queued' | 'building' | 'ready'; cell?: Cell; lamps: Lamp[]; fire?: FireSource[]; lod?: { walls: number[]; roofs: number[] };
   /** Middle detail (kept on the GPU while within R_MID_OUT); shown when in this.cells. */
   midCell?: Cell; midShown?: boolean; midStatus: 'fallback' | 'none' | 'queued' | 'building' | 'ready' }
-interface Super { key: number; si: number; sj: number; members: number[]; dirty: boolean; cell?: Cell; holes: Hole[] }
+interface Super { bounds: THREE.Box2; heights?: Float64Array; active: boolean; key: number; si: number; sj: number; members: number[]; dirty: boolean; cell?: Cell; holes: Hole[] }
 
 export class FabricStream {
   chunks = new Map<number, ChunkState>();
   supers = new Map<number, Super>();
+  private residents = new Set<ChunkState>();
+  private active = new Set<Super>();
+  private centre = new THREE.Vector2(Infinity, Infinity);
   readonly fires = new Set<FireSource[]>();
   private workers: { w: Worker; busy: number | null; mid: boolean }[] = [];
   private queue: number[] = [];
@@ -49,11 +52,22 @@ export class FabricStream {
       this.chunks.set(it.key, { it, status: 'lod', lamps: [], midStatus: 'none' });
       const si = Math.floor(it.i / SUPER), sj = Math.floor(it.j / SUPER), sk = si * 4096 + sj;
       let s = this.supers.get(sk);
-      if (!s) this.supers.set(sk, (s = { key: sk, si, sj, members: [], dirty: true, holes: [] }));
+      if (!s) this.supers.set(sk, (s = { bounds: new THREE.Box2(), active: false, key: sk, si, sj, members: [], dirty: true, holes: [] }));
       s.members.push(it.key);
     }
     for (const s of this.supers.values()) {
       const x0 = s.si * SUPER * CHUNK, z0 = s.sj * SUPER * CHUNK, x1 = x0 + SUPER * CHUNK, z1 = z0 + SUPER * CHUNK;
+      // A road or lot can straddle the edge of its nominal square. Include
+      // actual coarse facade/roof extents in the conservative loading bound.
+      s.bounds.min.set(x0, z0);
+      s.bounds.max.set(x1, z1);
+      const point = new THREE.Vector2();
+      for (const key of s.members) {
+        const c = this.chunks.get(key)!;
+        c.lod = lodChunk(c.it);
+        for (const xyz of [c.lod.walls, c.lod.roofs])
+          for (let i = 0; i < xyz.length; i += 3) s.bounds.expandByPoint(point.set(xyz[i], xyz[i+2]));
+      }
       s.holes = holes.filter((h) => h.pts.some(([x, z]) => x > x0 - 2 && x < x1 + 2 && z > z0 - 2 && z < z1 + 2));
     }
     const n = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1));
@@ -77,7 +91,26 @@ export class FabricStream {
       };
       this.workers.push(slot);
     }
-    for (const s of this.supers.values()) this.rebuildSuper(s);
+  }
+
+  // Keep the existing 420 m draw cutoff. Prefetch one chunk ahead, keep
+  // another chunk behind that, and refresh immediately after any teleport.
+  private loadVicinity(cam: THREE.Vector3) {
+    if (Math.abs(cam.x - this.centre.x) + Math.abs(cam.z - this.centre.y) < 8) return;
+    this.centre.set(cam.x,cam.z);
+    for (const s of this.supers.values()) {
+      const distance = s.bounds.distanceToPoint(this.centre);
+      if (!s.active && distance <= 420 + CHUNK) {
+        s.active = true;
+        this.active.add(s);
+        this.rebuildSuper(s);
+      } else if (s.active && distance > 420 + CHUNK*2) {
+        s.active = false;
+        this.active.delete(s);
+        this.dropSuper(s);
+        s.heights = undefined;
+      }
+    }
   }
 
   /** Wait for the near street and one belt of middle-detail silhouettes.
@@ -147,7 +180,7 @@ export class FabricStream {
       });
     }
     this.pump();
-    for (const c of this.chunks.values()) {
+    for (const c of this.residents) {
       if (c.status === 'ready' && rectDist(c.it, cam.x, cam.z) > R_OUT) this.unload(c);
       if (c.midStatus === 'ready' && rectDist(c.it, cam.x, cam.z) > R_MID_OUT) {
         const shown = c.midShown;
@@ -156,12 +189,14 @@ export class FabricStream {
         c.midCell = undefined; c.midStatus = 'none'; this.stats.mid--;
         if (shown) this.markSuper(c); // its blocks come back
       }
+      if (!c.cell && !c.midCell) this.residents.delete(c);
     }
+    this.loadVicinity(cam);
     // One middle chunk to the GPU per frame: spreads the uploads after a teleport.
     const r = this.midArrived.shift();
     if (r) this.arriveMid(r);
     let budget = 2;
-    for (const s of this.supers.values()) if (s.dirty && budget-- > 0) this.rebuildSuper(s);
+    for (const s of this.active) if (s.dirty && budget-- > 0) this.rebuildSuper(s);
   }
 
   // Never replace a visible stand-in with a failed, empty bake.
@@ -203,7 +238,8 @@ export class FabricStream {
     this.stats.built++; this.stats.ms += r.ms;
     if (c.status !== 'building') return; // dropped while building
     let tris = 0;
-    for (const bk of r.baked) tris += bk.pos.length / 9;
+    this.residents.add(c);
+    for (const bk of r.baked) tris += (bk.refs?.length ?? bk.pos.length/3)/3;
     const cell = this.makeCell('f' + r.key, r.baked);
     this.stats.tris += tris;
     c.cell = cell;
@@ -216,8 +252,9 @@ export class FabricStream {
     }
     c.status = 'ready';
     this.stats.ready++;
+    const replacedMid = c.midShown;
     this.hideMid(c);
-    this.markSuper(c);
+    if (!replacedMid) this.markSuper(c);
     this.checkWaiters();
   }
 
@@ -226,6 +263,7 @@ export class FabricStream {
     if (!c) return;
     this.stats.midBuilt++; this.stats.midMs += r.ms;
     if (c.midStatus !== 'building') return; // dropped while building
+    this.residents.add(c);
     c.midCell = this.makeCell('m' + r.key, r.baked);
     c.midStatus = 'ready';
     this.stats.mid++;
@@ -279,16 +317,19 @@ export class FabricStream {
     if (s) s.dirty = true;
   }
 
-  /** The stand-in for one super-chunk: blocks for every chunk not built in full, and coarse ground. */
-  private rebuildSuper(s: Super) {
-    s.dirty = false;
-    this.stats.lodRebuilds++;
+  private dropSuper(s: Super) {
     if (s.cell) {
       s.cell.pool!.free();
       const i = this.cells.indexOf(s.cell);
       if (i >= 0) this.cells.splice(i, 1);
       s.cell = undefined;
     }
+  }
+
+  private rebuildSuper(s: Super) {
+    s.dirty = false;
+    this.stats.lodRebuilds++;
+    this.dropSuper(s);
     const t0 = performance.now();
     const walls: number[] = [], roofs: number[] = [];
     const readyRect: [number, number][] = [];
@@ -307,8 +348,12 @@ export class FabricStream {
     const gp: number[] = [];
     const fv = new THREE.Vector3();
     const Y = (x: number, z: number) => { field(x, 0, z, 'ground', fv); return fv.y + fastTerrain(x, z) - 0.03; };
-    const H: number[] = [];
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H.push(Y(x0 + i * ST, z0 + j * ST));
+    if (!s.heights) {
+      s.heights = new Float64Array((N+1)**2);
+      for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++)
+        s.heights[j*(N+1)+i] = Y(x0 + i * ST, z0 + j * ST);
+    }
+    const H = s.heights;
     const isReady = (x: number, z: number) => {
       const ci = Math.floor(x / CHUNK), cj = Math.floor(z / CHUNK);
       return readyRect.some(([a, b]) => a === ci && b === cj);

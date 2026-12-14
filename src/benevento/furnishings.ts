@@ -13,6 +13,7 @@ const turn = (p: number[][], n = 12) =>
   );
 const pi = Math.PI;
 const jug = [
+  [0, 0],
   [0.48, 0],
   [0.54, 0.08],
   [0.92, 0.35],
@@ -27,6 +28,7 @@ const jug = [
   [0, 0.71],
 ];
 const crock = [
+  [0, 0],
   [0.52, 0],
   [0.82, 0.11],
   [1, 0.56],
@@ -308,7 +310,7 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
         for (let i = 1; i <= cols; i++) {
           const m = mat(i, j);
           acc.quad(m, prev[i - 1], prev[i], row[i], row[i - 1]);
-          acc.quad(m, row[i - 1], row[i], prev[i], prev[i - 1]);
+          acc.quad(m, prev[i - 1], row[i - 1], row[i], prev[i]);
         }
       prev = row;
     }
@@ -322,13 +324,16 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
       rail('wood', x, top - 0.111, w, width * 0.95, 0.085, 0.128);
       for (const j of [-1, 1]) {
         rod([
-          [x + j * width * 0.402, 0.037, w + 0.045 * k, 0.048],
+          [x + j * width * 0.402, -0.028, w + 0.045 * k, 0.048],
           [x + j * width * 0.345, 0.38, w, 0.038],
           [x + j * width * 0.317, top - 0.081, w, 0.056],
         ]);
       }
     }
-    rail('wood', x, 0.25, z, 0.083, 0.072, length * 0.84);
+    // Cross rails tie the central stretcher into both pairs of splayed legs.
+    for (const k of [-1, 1])
+      box(acc, 'wood', room, x, .25, z + (length * .36 + .016) * k, width * .38, .045, .046, 0, true);
+    rail('wood', x, 0.25, z, 0.083, 0.072, length * 0.78);
   }
   function oil(u: number, y: number, w: number) {
     piece(
@@ -443,8 +448,8 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
       (i, j) =>
         p(
           u + (i - 0.5) * width * (1 + 0.094 * j),
-          y - h * j - 0.327 * i * (1 - i) + 0.013 * Math.cos(i * 13),
-          w + 0.037 * Math.sin(24 * i + j) + 0.017 * Math.cos(57 * i) - 0.055 * j,
+          y - h * j + j * (-0.327 * i * (1 - i) + 0.013 * Math.cos(i * 13)),
+          w + j * (0.037 * Math.sin(24 * i + j) + 0.017 * Math.cos(57 * i) - 0.11),
         ),
       (_, j) => (j === 8 ? 'clay' : 'cloth'),
     );
@@ -686,7 +691,7 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
           ]);
     }
     if (plan.chest) {
-      rail('wood', cx, 0.258, cz, 1.09, 0.425, 0.623);
+      rail('wood', cx, 0.218, cz, 1.09, 0.505, 0.623);
       piece(
         'wood',
         new T.CylinderGeometry(0.322, 0.322, 1.114, 10, 1, false, 0, pi)
@@ -710,7 +715,7 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
         [cx, railY, cz + 0.23, 0.056],
         [L - th, railY + 0.052, cz + 0.22, 0.067],
       ]);
-      if (kind !== 'oratorium') cloth(cx + 0.155, cz + 0.098, railY, Math.min(1.48, L * 0.26), 0.942);
+      if (kind !== 'oratorium') cloth(cx + 0.155, cz + 0.23, railY, Math.min(1.48, L * 0.26), 0.942);
       for (let i = 0; i < (kind === 'medicus' ? 7 : 2); i++) drying(L - th - 0.394 - i * 0.285, railY, cz + 0.155);
       const span = Math.min(2.413, D - 2 * th - 0.47);
       rail('wood', th + 0.22, 1.613, mid, 0.357, 0.064, span);
@@ -808,7 +813,7 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
         break;
       }
       case 'figulina': {
-        for (let i = 0; i < 9; i++) vessel(L * 0.741, 0.044, th + 0.582 + i * 0.428, 0.12 + r() * 0.086, 0.238 + r() * 0.306);
+        for (let i = 0; i < 9; i++) vessel(L * 0.741, 0.003, th + 0.582 + i * 0.428, 0.12 + r() * 0.086, 0.238 + r() * 0.306);
         const ux = plan.wheel![0];
         piece(
           'wood',
@@ -869,7 +874,7 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
       }
       case 'medicus':
         for (const y of [1.45, 1.93]) {
-          rail('wood', L - th - 0.209, y, mid, 0.334, 0.055, D - 2 * th - 0.726);
+          rail('wood', L - th - 0.175, y, mid, 0.392, 0.055, D - 2 * th - 0.726);
           for (let i = 0; i < 6; i++)
             vessel(L - th - 0.209, y + 0.031, th + 0.671 + i * ((D - 2 * th - 1.342) / 5), 0.069 + r() * 0.043, 0.132 + r() * 0.137);
         }

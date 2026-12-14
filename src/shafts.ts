@@ -73,7 +73,8 @@ const march = /* glsl */ `
   }`;
 
 const composite = /* glsl */ `
-  uniform sampler2D tDiffuse, tShaft, tDepth; uniform vec3 uMist;
+  uniform sampler2D tDiffuse, tShaft, tDepth;
+  uniform float uUnder; uniform vec3 uMist;
   uniform vec2 uTexel; uniform vec3 uKey; uniform vec3 uSunDir;
   uniform mat4 uProjInv, uCamWorld;
   varying vec2 vUv;
@@ -81,6 +82,7 @@ const composite = /* glsl */ `
     vec4 c = texture2D(tDiffuse, vUv);
     if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
     c.rgb = min(c.rgb, vec3(64.0));
+    if (uUnder == 1.) { gl_FragColor = c; return; }
     // Depth-aware upsampling. Keep distant banks behind rooflines,
     // faces and the edges of open doors rather than blurring across them.
     float depth = texture2D(tDepth,vUv).r;
@@ -129,7 +131,7 @@ export class ShaftPass extends Pass {
     this.cq = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: {
         tDiffuse: { value: null }, tShaft: { value: this.rt.texture }, uTexel: { value: new THREE.Vector2() },
-        uKey: { value: new THREE.Vector3() }, uSunDir: shared.uMoonDir, uMist: shared.uFogCol, tDepth: { value: null },
+        uKey: { value: new THREE.Vector3() }, uSunDir: shared.uMoonDir, uMist: shared.uFogCol, uUnder: shared.uUnder, tDepth: { value: null },
         uProjInv: { value: camera.projectionMatrixInverse }, uCamWorld: { value: camera.matrixWorld },
       },
       vertexShader: vs, fragmentShader: composite, depthTest: false, depthWrite: false,
@@ -145,8 +147,12 @@ export class ShaftPass extends Pass {
     m.uCam.value.setFromMatrixPosition(this.camera.matrixWorld);
     const k = this.key;
     c.uKey.value.set(k.color.r, k.color.g, k.color.b).multiplyScalar(k.intensity * this.strength);
-    renderer.setRenderTarget(this.rt);
-    this.mq.render(renderer);
+    // The outdoor contribution is identically zero here. Keep the finite
+    // colour guard before bloom, and the complete march throughout fades.
+    if (shared.uUnder.value !== 1) {
+      renderer.setRenderTarget(this.rt);
+      this.mq.render(renderer);
+    }
     c.tDiffuse.value = readBuffer.texture;
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.cq.render(renderer);

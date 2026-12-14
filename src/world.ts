@@ -39,6 +39,10 @@ import { OX_SITE, SITES, GATES, ROADS, siteToWorld, inModesto, DISTRICTS, onWall
 import { layoutTown, density, FREE, STREET, RESERVED, HOUSE, PLOT, type Layout } from './benevento/layout';
 import { REGISTERED_WALL_TOWERS } from './benevento/tower-sites';
 import { makeChunks, buildChunk, wallPlan, CHUNK, lotForm, type Hole, type ChunkItems } from './benevento/fabric';
+import { reseedTown, townSeed } from './town';
+import { reseedShapes, shapesSeed } from './shapes';
+import { reseedKit, kitSeed } from './arch/kit';
+import { compiled, type preloadWorld, type Streets } from './world-pack';
 import { FabricStream } from './benevento/stream';
 import { planPlot, plotSolids, PLANNED, ranges } from './benevento/plotfill';
 import * as M from './benevento/monuments';
@@ -367,16 +371,24 @@ function temple(b: Builder) {
   const P = (lx: number, lz: number): [number, number] => [tx + lx * cs + lz * sn, tz - lx * sn + lz * cs];
   b.box('marble', 11, 1.7, 16, tx, -0.3, tz, rot);
   const front = [0.0, 1, 0.45, 0, 1, 0.3];
+  // The two surviving capitals carry both courses of the entablature.
+  // Keep the same random draws for the broken shafts and the fallen drums.
+  const bearings: number[] = [];
   front.forEach((f, i) => {
     if (f === 0) return;
-    const [x, z] = P(-4.6 + i * 1.9 + R(-0.05, 0.05), 7.3);
-    column(b, x, 1.4, z, R(8.4, 9), R(0.4, 0.47), f === 1 ? 0 : f);
+    const u = -4.6 + i * 1.9 + R(-0.05, 0.05);
+    const [x, z] = P(u, 7.3);
+    const height = R(8.4, 9);
+    if (f === 1) bearings.push(u);
+    column(b, x, 1.4, z, f === 1 ? 8.56 : height, R(0.4, 0.47), f === 1 ? 0 : f);
   });
-  const [ax, az] = P(-0.9, 7.3);
-  const beam=new Acc();
-  const f=Frame.facade(ax,az,cs,-sn,sn,cs);
-  cornice(beam,f,'marble',10.06,0,2.29,.45,.55,187);
-  cornice(beam,f,'marble',10.54,0,2.43,.18,.638,135);
+  const [left, right] = bearings;
+  const [ax, az] = P((left + right) / 2, 7.3);
+  const half = (right - left) / 2;
+  const beam = new Acc();
+  const f = Frame.facade(ax, az, cs, -sn, sn, cs);
+  cornice(beam, f, 'marble', 10.06, 0, half + .48, .45, .55, 187);
+  cornice(beam, f, 'marble', 10.49, 0, half + .61, .18, .638, 135);
   beam.flush(b,true);
   for (let i = 0; i < 3; i++) {
     const [x, z] = P(4.6, 4 - i * 4.2);
@@ -496,7 +508,9 @@ export function initLayout() {
   return { lay, holes: holes() };
 }
 
-export async function buildWorld(scene: THREE.Scene, progress: Progress = noProgress) {
+export async function buildWorld(scene: THREE.Scene, progress: Progress = noProgress,
+  options: { packs?: ReturnType<typeof preloadWorld>; compile?: (streets: Streets) => void } = {}) {
+  const { packs, compile } = options;
   await progress('Surveying the Lombard walls', 0.02);
   const { holes: hl } = initLayout();
   const items = makeChunks(lay, hl);
@@ -504,16 +518,31 @@ export async function buildWorld(scene: THREE.Scene, progress: Progress = noProg
   // Collision of the whole town at once: cheap proxies only.
   const bc = new Builder();
   bc.mode = 'collide';
-  let n = 0;
-  for (const it of items.values()) {
-    buildChunk(bc, it);
-    if (++n % 400 === 0) await progress('Pacing out the lanes', 0.08 + 0.1 * (n / items.size));
+  const streets = await packs?.take('streets');
+  if (streets) {
+    const { positions, seeds } = streets;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    bc.colliders.push(geometry);
+    // Continue the generators at exactly the same point as a live build.
+    reseedTown(seeds[0]); reseedKit(seeds[1]); reseedShapes(seeds[2]);
+    compiled.streets = true;
+  } else {
+    let n = 0;
+    for (const it of items.values()) {
+      buildChunk(bc, it);
+      if (++n % 400 === 0) await progress('Pacing out the lanes', 0.08 + 0.1 * (n / items.size));
+    }
+    groundCollider(bc, items, hl);
+    if (compile) compile({ positions: mergeGeometries(bc.colliders,false)!.attributes.position.array as Float32Array,
+      seeds:[townSeed(),kitSeed(),shapesSeed()] });
   }
-  groundCollider(bc, items, hl);
 
   // Landmarks, built in full in their own frames.
   const b = new Builder();
-  await buildLandmarks(scene, b, progress);
+  b.bakedCells = await packs?.take('surfaces');
+  if (b.bakedCells) compiled.surfaces = true;
+  await buildLandmarks(scene, b, progress, { reliefs: !compile });
   buildRivers(scene, bc);
   await progress('The scrub grows dark', 0.78);
   buildForest(scene, bc, {

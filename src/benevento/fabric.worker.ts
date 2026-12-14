@@ -1,3 +1,4 @@
+import { compact } from '../vertex-index';
 import { Builder, DETAIL } from '../builder';
 import { buildChunk, bake, packLights, type ChunkItems, type ChunkResult } from './fabric';
 import { setTessScale } from '../displace';
@@ -22,7 +23,7 @@ self.onmessage = (e: MessageEvent<{ items: ChunkItems; mid?: boolean }>) => {
   let res: ChunkResult;
   try {
     buildChunk(b, it);
-    const baked = bake(b, it);
+    const baked = bake(b, it).map(compact);
     const { lamps, flames } = packLights(b.lamps, b.flames);
     res = { key: it.key, baked, lamps: mid ? [] : lamps, flames: mid ? [] : flames, ms: performance.now() - t0 };
   } catch (err) {
@@ -31,6 +32,11 @@ self.onmessage = (e: MessageEvent<{ items: ChunkItems; mid?: boolean }>) => {
     return;
   }
   const transfer: Transferable[] = [];
-  for (const x of res.baked) { transfer.push(x.pos.buffer, x.nor.buffer, x.start.buffer, x.count.buffer, x.box.buffer); if (x.ids) transfer.push(x.ids.buffer); if(x.uv) transfer.push(x.uv.buffer); }
+  for (const x of res.baked) {
+    transfer.push(x.pos.buffer, x.nor.buffer, x.start.buffer, x.count.buffer, x.box.buffer);
+    if (x.ids) transfer.push(x.ids.buffer);
+    if (x.uv) transfer.push(x.uv.buffer);
+    if (x.refs) transfer.push(x.refs.buffer as ArrayBuffer);
+  }
   (self as unknown as Worker).postMessage({ ...res, mid }, transfer);
 };

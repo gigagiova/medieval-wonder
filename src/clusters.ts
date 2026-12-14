@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Indices } from './vertex-index';
 
 // Cluster culling inside a cell.
 //
@@ -76,7 +77,7 @@ export function sortByCluster(pos: Float32Array, nor: Int8Array | Float32Array, 
 }
 
 /** One mesh of a clustered cell: where each cluster's vertices are. */
-interface Part { mesh: THREE.Mesh; start: Uint32Array; count: Uint32Array; index: THREE.BufferAttribute; shown: number }
+interface Part { mesh: THREE.Mesh; start: Uint32Array; count: Uint32Array; index: THREE.BufferAttribute; full: THREE.BufferAttribute; shown: number }
 export interface Clusters {
   /** Each cluster's box over all the cell's meshes (empty clusters: null). */
   boxes: (THREE.Box3 | null)[];
@@ -93,15 +94,16 @@ export function newClusters(): Clusters {
  * Register a mesh (whose geometry was sorted by sortByCluster) with its cell's
  * clusters: gives it an index buffer listing every cluster for now.
  */
-export function addClustered(cl: Clusters, mesh: THREE.Mesh, s: { start: Uint32Array; count: Uint32Array; box: Float32Array }) {
+export function addClustered(cl: Clusters, mesh: THREE.Mesh, s: { refs?: Indices; start: Uint32Array; count: Uint32Array; box: Float32Array }) {
   const g = mesh.geometry;
   const nv = g.attributes.position.count;
-  const arr = nv > 65535 ? new Uint32Array(nv) : new Uint16Array(nv);
-  for (let i = 0; i < nv; i++) arr[i] = i;
-  const index = new THREE.BufferAttribute(arr, 1);
+  const arr = s.refs ?? (nv > 65535 ? new Uint32Array(nv) : new Uint16Array(nv));
+  if (!s.refs) for (let i = 0; i < nv; i++) arr[i] = i;
+  const full = new THREE.BufferAttribute(arr, 1);
+  const index = new THREE.BufferAttribute(arr.slice(), 1);
   index.setUsage(THREE.DynamicDrawUsage);
   g.setIndex(index);
-  cl.parts.push({ mesh, start: s.start, count: s.count, index, shown: nv });
+  cl.parts.push({ mesh, start: s.start, count: s.count, index, full, shown: arr.length });
   addBoxes(cl, s.box);
 }
 
@@ -116,6 +118,22 @@ export function addBoxes(cl: Clusters, box: Float32Array) {
   }
 }
 
+// Three may defer an upload for a culled mesh. Include any pending range
+// until it is consumed, including when the light pass precedes the main draw.
+export function changedRange(index: THREE.BufferAttribute, first: number, end: number) {
+  if (first >= end) return 0;
+  let pending = 0;
+  for (const range of index.updateRanges) {
+    pending += range.count;
+    first = Math.min(first, range.start);
+    end = Math.max(end, range.start + range.count);
+  }
+  index.clearUpdateRanges();
+  index.addUpdateRange(first, end-first);
+  index.needsUpdate = true;
+  return (end - first - pending) * index.array.BYTES_PER_ELEMENT;
+}
+
 export const clusterStats = { rewrites: 0, uploaded: 0 };
 
 /** Draw only the clusters in `mask` from now on (rewrites the index buffers if it changed). */
@@ -124,20 +142,23 @@ export function setClusterMask(cl: Clusters, mask: number) {
   cl.mask = mask;
   for (const p of cl.parts) {
     const a = p.index.array as Uint16Array | Uint32Array;
-    let n = 0;
+    const refs = p.full.array;
+    let n = 0, first = a.length, end = 0;
     for (let c = 0; c < NCL; c++) {
       if (!clusterShown(mask, c)) continue;
       const s = p.start[c], e = s + p.count[c];
-      for (let i = s; i < e; i++) a[n++] = i;
+      for (let i = s; i < e; i++, n++) {
+        if (a[n] === refs[i]) continue;
+        if (!end) first = n;
+        end = n+1;
+        a[n] = refs[i];
+      }
     }
     p.shown = n;
     p.mesh.geometry.setDrawRange(0, n);
-    if (n) {
-      p.index.clearUpdateRanges();
-      p.index.addUpdateRange(0, n);
-      p.index.needsUpdate = true;
+    if (end) {
       clusterStats.rewrites++;
-      clusterStats.uploaded += n * a.BYTES_PER_ELEMENT;
+      clusterStats.uploaded += changedRange(p.index,first,end);
     }
   }
 }
@@ -169,13 +190,12 @@ export function clusterMask(cl: Clusters, hide: ((b: THREE.Box3) => boolean) | n
 
 /**
  * Draw every cluster for a moment (a bake from another view: the light field)
- * without touching the index buffers: the meshes go back to their plain
- * vertex order, and back again with `false`.
+ * using the immutable triangle order, independent of the camera's draw list.
  */
 export function clustersWhole(cl: Clusters, whole: boolean) {
   for (const p of cl.parts) {
     const g = p.mesh.geometry;
-    if (whole) { g.setIndex(null); g.setDrawRange(0, Infinity); }
+    if (whole) { g.setIndex(p.full); g.setDrawRange(0, p.full.count); }
     else { g.setIndex(p.index); g.setDrawRange(0, p.shown); }
   }
 }

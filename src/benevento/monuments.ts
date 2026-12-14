@@ -189,7 +189,13 @@ export function turrisCatenae(b: Builder) {
   b.box('wood', W - 2 * T, 0.2, D - 2 * T, 0, H1 - 0.4, 0, 0, true);
   for (let i = 0; i < 9; i++) b.box('wood', 0.06, 0.06, 0.5, W / 2 - T - 0.5, 0.3 + i * 0.42, 0, 0, false);
   b.box('wood', 0.08, 4.2, 0.08, W / 2 - T - 0.5, -0.2, -0.25, 0, false); b.box('wood', 0.08, 4.2, 0.08, W / 2 - T - 0.5, -0.2, 0.25, 0, false);
-  b.box('wood', 1.6, 0.06, 0.6, 0, 0.8, D / 2 - T - 0.4, 0, false);
+  // The guard's shelf bears on two corbels let into the battered wall.
+  const rear = D / 2 - T;
+  b.box('wood', 1.6, .085, .82, 0, .785, rear - .29, 0, false);
+  for (const x of [-.55, .55]) {
+    b.box('wood', .13, .15, .85, x, .66, rear - .17, 0, false);
+    b.box('wood', .115, .13, .71, x, .46, rear - .13, 0, false, .59);
+  }
   b.lamp('torch', V3(1.2, 0.3, -1.2), false, 'brazier', 0.6);
   torch(b, -W / 2 - 0.1, 3.0, 1.0, -Math.PI / 2);
   markReadable('catena', 0.2, 0.9, D / 2 - T - 0.4);
@@ -236,9 +242,18 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   gable(b, W + 0.4, D + 0.4, 1.6, 0, H - 0.4, 0, 0, 'rubble', 0.45);
   // Millstones on a timber stage, hopper above, sacks.
   b.geo('limestone', new THREE.CylinderGeometry(0.75, 0.75, 0.25, 20), -1, 0.7, 0.5, 0, true);
-  b.geo('limestone', new THREE.CylinderGeometry(0.75, 0.75, 0.22, 20), -1, 0.95, 0.5, 0, false);
+  b.geo('limestone', new THREE.CylinderGeometry(0.75, 0.75, 0.26, 20), -1, 0.95, 0.5, 0, false);
   b.box('wood', 2.2, 0.55, 2.0, -1, -0.1, 0.5);
-  b.geo('wood', new THREE.ConeGeometry(0.5, 0.7, 4, 1, true).rotateX(Math.PI), -1, 1.75, 0.5, 0.78, false);
+  // A stationary bed under the stones and a timber hopper with a
+  // continuous inner lining, rim and outlet above the runner.
+  b.box('wood', 1.63, .20, 1.63, -1, .414, .5, 0, false);
+  for (const side of [-1,1]) {
+    b.box('wood', .105, 1.32, .105, -1+side*.84, .41, .5, 0, false);
+    b.box('wood', .84, .11, .12, -1+side*.55, 1.63, .5, 0, false);
+  }
+  const hopper = new THREE.LatheGeometry([[.14,1.30],[.52,2.10],[.46,2.10],
+    [.086,1.30],[.14,1.30]].map(([r,y])=>new THREE.Vector2(r,y)),4);
+  b.geo('wood', hopper, -1, 0, .5, Math.PI/4, false);
   // Sacks bulge at the base and gather into an irregular tied mouth.
   const sack = new THREE.LatheGeometry([[0,0],[.18,.01],[.24,.09],[.26,.28],[.21,.5],
     [.075,.63],[.07,.68],[.13,.74],[.065,.72],[0,.67]].map(([r,h])=>new THREE.Vector2(r,h)),11);
