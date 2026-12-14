@@ -147,7 +147,8 @@ export function shaft(
       const t = (tau * j) / n + ph;
       const fluted = i >= 8 && i <= 11;
       const wear = 0.037 * sin(3 * t + y) + 0.032 * cos(7 * t + 2 * y);
-      const R = r * k * (1 + wear - (fluted && j % 2 ? 0.119 : 0));
+      // Shallow worn flutes keep the narrow ridges from reading as fins.
+      const R = r * k * (1 + wear - (fluted && j % 2 ? 0.058 : 0));
       const dy =
         broken && i === course.length - 1
           ? r * (0.46 * cos(t + ph) + rand() * 0.41 - 0.24)

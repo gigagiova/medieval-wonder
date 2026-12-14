@@ -94,8 +94,14 @@ export function buildInterior(b: Builder, l: LotData) {
   box(wm, L - dr, l.h + 0.3, T, (dr + L) / 2, -0.3, T / 2);
   {
     const [x, z] = at(f, f.door, T / 2);
-    b.geo(wm, arcadeGeo(dr - dl, l.h + 0.3, T, 1, f.dw, 1.75), x, -0.3, z, ry, false);
-    archRings(b, 'block', x, -0.3, z, ry, T, f.dw, 1.75, 0.34, 0.24);
+    // Keep the extruded arch intact. Subdividing adjacent triangles at
+    // different rates opens cracks when the wall is displaced. Bed the
+    // panel slightly inside the worn edges of both neighbouring walls.
+    // Leave clearance above the stone so the wall cannot poke through it.
+    const spring = 1.75;
+    const panel = arcadeGeo(dr - dl + .16, l.h + .3, T - .02, 1, f.dw, spring + .1);
+    b.geo(wm, panel, x, -.3, z, ry, false, 0, 0, true);
+    archRings(b, 'block', x, -0.3, z, ry, T, f.dw, spring, 0.34, 0.24);
     box('block', f.dw + 0.4, 0.12, T + 0.25, f.door, -0.1, T / 2);
   }
   const front = Frame.facade(f.a.x, f.a.y, f.e.x, f.e.y, -f.inn.x, -f.inn.y);

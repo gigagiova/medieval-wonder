@@ -66,6 +66,9 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
   const jambStart = window ? (toe ? 2 : 1) : 0;
   const jambEnd = header ? (toe ? 1 : 0) + (window ? 2 : 1) : Infinity;
   const limewashed = header && r() < 0.49;
+  // Use the first and last half-step for a worn return. The full-step
+  // samples still match the distant mesh. Keep short spans and jambs intact.
+  const endWear = width - hole > 1.07 || (!hole && L > 1.07) ? Math.min(.064, thick * .1) : 0;
   const slices = (u: number) => {
     const t = u / L + 0.5;
     // Collapse follows the unsupported spans. Erosion acts over several
@@ -73,7 +76,8 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
     const wave = Math.sin(2.8 * u + phase);
     const wear = 0.062 * wave + 0.033 * Math.sin(5.7 * u - phase);
     const crest = Math.max(header ? bearing + 0.39 : 0.42, curve(u) + wear);
-    const depth = thick * (0.494 + 0.029 * Math.sin(2.5 * u - phase) + wear * 0.23);
+    const inset = Math.abs(u) >= width - 1e-6 ? endWear : 0;
+    const depth = thick * (0.494 + 0.029 * Math.sin(2.5 * u - phase) + wear * 0.23) - inset;
     const drift = 0.053 * Math.sin(1.48 * u + phase) + 0.023 * Math.sin(3.07 * u + phase);
     const edgeWear = (bell((u + width) / 0.52) - bell((u - width) / 0.52)) * Math.min(0.13, width * 0.08);
     const dx = 0.044 * Math.sin(3.24 * u + phase) * Math.sin(t * Math.PI) + edgeWear;
@@ -113,7 +117,11 @@ export function fragment(b: Builder, a: Acc, w: Remnant, thick = 0.56) {
     const n = Math.max(opening ? 2 : 1, Math.ceil((hi - lo) / 1.07)) * (DETAIL.mid ? 1 : 2);
     let prev = start;
     for (let i = 1; i <= n; i++) {
-      const u = lo + (hi - lo) * i / n;
+      let u = lo + (hi - lo) * i / n;
+      if (!DETAIL.mid && endWear && !opening) {
+        if (lo === -width && i === 1) u = lo + endWear;
+        if (hi === width && i === n - 1) u = hi - endWear;
+      }
       const p = slices(u);
       const last = p.length - 1;
       for (let j = 0; j < last; j++) {

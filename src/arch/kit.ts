@@ -45,7 +45,16 @@ const keyOrigin = (a: ArrayLike<number>) => { KO = [a[0] ?? 0, a[1] ?? 0, a[2] ?
 const key = (x: number, y: number, z: number) =>
   ((Math.round((x - KO[0]) * 250) + 65536) * 131072 + (Math.round((y - KO[1]) * 250) + 65536)) * 131072 + (Math.round((z - KO[2]) * 250) + 65536);
 
+// Blend the existing facets of worn masonry. Right-angle joints remain
+// distinct and timber keeps its sawn edges.
+const stoneCrease: Partial<Record<MatName, number>> = {
+  limestone: 72, block: 68, brick: 66, rubble: 68, bigstone: 66,
+  stone: 65, marble: 65, carvedMarble: 65, slab: 65, plaster: 65,
+};
+
 export class Acc {
+  /** Optional crease angle for carved surfaces with a continuous worn lip. */
+  creaseDegrees?: number;
   private parts = new Map<MatName, number[]>();
   tris = 0;
   private arr(m: MatName) {
@@ -176,7 +185,7 @@ export class Acc {
         if (m === 'reticulate') flipCorners(uv, 2, indices);
       }
       g.computeVertexNormals();
-      const crease = m === 'limestone' || m === 'block' ? 59 : 50;
+      const crease = this.creaseDegrees ?? stoneCrease[m] ?? 50;
       const sm = toCreasedNormals(g, (crease * Math.PI) / 180);
       g.setAttribute('normal', sm.attributes.normal);
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -250,7 +259,7 @@ export function masonry(acc: Acc, m: MatName, f: Frame, x: number, dir: number, 
 /** A continuous band of voussoirs. The small grooves are valleys in
  * the surface, not daylight between a row of unrelated solid wedges. */
 export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number, r0: number, r1: number, w0: number, w1: number,
-  a0 = 0, a1 = Math.PI, blk = 0.2, setting: 'embedded' | 'freestanding' = 'embedded') {
+  a0 = 0, a1 = Math.PI, blk = 0.2, setting: 'embedded' | 'freestanding' | { soffit: V3[] } = 'embedded') {
   const span = (a1 - a0) * (r0 + r1) / 2;
   const n = Math.max(5, Math.round(span / blk) | 1);
   // Brick wall openings are complete at the reveal. Do not overlay
@@ -278,6 +287,16 @@ export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number
     }
   }
   section(n,r0,r1-.02,w1-.046);
+  if (typeof setting === 'object') {
+    // Paired door surrounds meet at the wall centre. The opposite frame
+    // runs right to left, so reuse the first curve in reverse order.
+    const { soffit } = setting;
+    if (!soffit.length) {
+      for (const row of strip) soffit.push(row.outline[0]);
+    } else {
+      strip.forEach((row, i) => { row.outline[0] = soffit[soffit.length - 1 - i]; });
+    }
+  }
   if(setting==='freestanding'){
     // Reuse the exact rear edges of the soffit and crown. Broken ribs
     // also expose the cut faces at the ends of the surviving arc.
