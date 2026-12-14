@@ -41,6 +41,7 @@ import { streetPeople, preparePerformers, loadNpcAssets, spawnTownsfolk, updateT
 import { registerPopulationOutfits, populationDirector, popDebug } from './npc/population';
 Object.assign(window, { __npc: npcDebug });
 import type { Lamp, Cell, PropKind } from './builder';
+import { updateWaterlines } from './waterline';
 import { fogHides } from './fogcull';
 import { clusterStats, clusterFrustum, clusterMask, setClusterMask } from './clusters';
 import { poolInfo, setPoolTarget, poolFlush } from './benevento/pool';
@@ -711,7 +712,7 @@ if (params.has('shot') && !params.has('at')) {
 // ---- Culling ----------------------------------------------------------------
 // 1. Zones: the earth is the biggest occluder. Underground cells are hidden
 //    above ground and vice versa, except around surviving underground access zones.
-// 2. Distance: past ~120 m the fog has swallowed everything.
+// 2. Distance: outdoor cells fade into the sky before removal (see fogcull.ts).
 // 3. Occlusion: (a) above ground, the houses and town walls near the eye are
 //    drawn into a small software depth buffer every frame and a cell is hidden
 //    when its whole box is behind them (conservative, see occlusion.ts);
@@ -761,7 +762,7 @@ function cull(isUnder: boolean, camLocal: number) {
   for (const c of cells) {
     const zoneOk = c.under ? showUnder : showAbove;
     // Past its draw distance, or wholly inside the fog (see fogcull.ts).
-    const near = c.box.distanceToPoint(eye) < (c.range ?? 120) && !(zoneOk && !c.under && fogHides(c.box, eye, shared.uFogBase.value, shared.uUnder.value));
+    const near = c.box.distanceToPoint(eye) < (c.range ?? 120) && !(zoneOk && !c.under && fogHides(c.box, eye, shared.uUnder.value));
     // The ray test: landmark cells always; town chunks only from underground
     // (above ground they get the conservative buffer alone: the rays can miss
     // a lane seen between two houses and hide a chunk that shows).
@@ -789,14 +790,14 @@ function cull(isUnder: boolean, camLocal: number) {
   }
   // Inside the cells drawn: only their clusters in view (see clusters.ts).
   clusterFrustum(camera);
-  const fogBase = shared.uFogBase.value, fogUnder = shared.uUnder.value;
+  const fogUnder = shared.uUnder.value;
   let vis = 0, occ = 0;
   for (const c of cells) {
     const show = c.visible && c.occluded < 2 && !c.behind;
     if (c.visible && !show) occ++;
     if (show) vis++;
     const cl = c.clusters;
-    const mask = show && cl ? clusterMask(cl, c.under ? null : (b) => (!isUnder && occBuf.hidden(b)) || fogHides(b, eye, fogBase, fogUnder)) : 0;
+    const mask = show && cl ? clusterMask(cl, c.under ? null : (b) => (!isUnder && occBuf.hidden(b)) || fogHides(b, eye, fogUnder)) : 0;
     if (c.pool) c.pool.show(mask);
     else if (show && cl) {
       setClusterMask(cl, mask);
@@ -869,6 +870,7 @@ function frame() {
 
   const camY = camera.position.y;
   sky.position.copy(camera.position);
+  updateWaterlines(camera.position.x, camera.position.z);
   const groundHere = fastTerrain(camera.position.x, camera.position.z);
   const camLocal = camY - groundHere;
   const shelter = burialShelter(camera.position.x, camY, camera.position.z);

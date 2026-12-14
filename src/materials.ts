@@ -3,10 +3,11 @@ import { votumPaint } from './benevento/votum-paint';
 import { obeliskSigns } from './benevento/iseum-signs';
 import { stock, paperGLSL } from './people/paper';
 import { FOG } from './fogcull';
-import { eveningSky } from './atmosphere';
+import { eveningSky, distantSky } from './atmosphere';
 import * as THREE from 'three';
 import { NLAMP, noiseGLSL, atmosGLSL, surfaceGLSL } from './shaders';
 import { fillTexture } from './ktx2';
+import { bankGLSL, riverUniforms, basinUniforms } from './waterline';
 
 // ---------------------------------------------------------------- textures
 // Photo-scanned CC0 PBR sets from Poly Haven (see public/textures/CREDITS.md
@@ -43,7 +44,11 @@ export function textureSet(slot: string): TexSet {
   }
   return s;
 }
-const grass = { a: load('textures/sward_a.webp', true), n: load('textures/sward_n.webp', false) };
+const grass = load('textures/sward_a.webp', true);
+// Linear slope, pigment and cavity data, in the baker's +Z row order.
+const earth = load('textures/worn-earth.png', false);
+earth.flipY = false;
+earth.anisotropy = 2;
 const lateres = load('textures/lateres.png', false);
 const tufelli = load('textures/tufelli.png', false);
 const culm = load('textures/culm.jpg',true);
@@ -162,13 +167,20 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     }
     if (id === MAT.ground) {
       const b2 = textureSet('basoli'), b3 = textureSet('mud');
-      Object.assign(uniforms, { tA2: { value: b2.a }, tN2: { value: b2.n }, tM2: { value: b2.m }, tGrass: { value: grass.a }, tGrassN: { value: grass.n }, tA3: { value: b3.a }, tN3: { value: b3.n }, tM3: { value: b3.m } });
+      Object.assign(uniforms, { tA2: { value: b2.a }, tN2: { value: b2.n }, tM2: { value: b2.m }, tGrass: { value: grass }, tEarth: { value: earth }, tA3: { value: b3.a }, tN3: { value: b3.n }, tM3: { value: b3.m } });
     }
   }
   (m as unknown as { defines: Record<string, string | number> }).defines = defines;
   m.customProgramCacheKey = () => 'surf4-' + id;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared, uniforms, {uPaper:{value:stock}});
+    Object.assign(sh.uniforms, shared, uniforms, basinUniforms, {uPaper:{value:stock}});
+    // Read depth at ground vertices. The terrain fragment shader already
+    // uses the WebGL2 minimum of 16 samplers on some devices.
+    if (id === MAT.ground) {
+      Object.assign(sh.uniforms,riverUniforms);
+      sh.vertexShader = bankGLSL + '\nvarying vec2 vBank;\n' + sh.vertexShader
+        .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBank = bankDepth(vWPos.xz);');
+    }
     const misc = id === MAT.misc;
     const mapped = id === MAT.granite || id === MAT.votive || id === MAT.thatch || id === MAT.packedEarth;
     const courses = id === MAT.reticulate;
@@ -309,11 +321,10 @@ export function makeSky(): THREE.Mesh {
       ${noiseGLSL}
       ${atmosGLSL}
       ${eveningSky}
+      ${distantSky}
       void main(){
         vec3 rd=normalize(vWPos-cameraPosition);
-        float y=rd.y;
-        vec3 col=evening(rd);
-        gl_FragColor = vec4(applyAtmos(col, cameraPosition + rd*uFogK.w*mix(1.0, 0.4, smoothstep(0.0, 0.5, y))), 1.0);
+        gl_FragColor = vec4(skyRadiance(rd, cameraPosition), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

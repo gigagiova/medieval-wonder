@@ -1,5 +1,6 @@
 import { eveningSky } from '../atmosphere';
 import * as THREE from 'three';
+import { bankGLSL, riverUniforms } from '../waterline';
 import { shared } from '../materials';
 import { noiseGLSL, atmosGLSL } from '../shaders';
 import { RIVERS } from './geo';
@@ -14,29 +15,45 @@ import type { Builder } from '../builder';
 function riverMaterial() {
   // Lit like any surface (the light field shades it under bridges and banks),
   // but its sheen is our own sky, not the image-based light (a sunny road).
-  const m = new THREE.MeshStandardMaterial({ color: 0x1b1d19, roughness: 0.9, metalness: 0, envMapIntensity: 0 });
+  // Draw immediately after opaque land, before particles. Normal alpha
+  // factors with explicit blending keep the river in the height-field bake
+  // (which excludes transparent objects) and preserve its surface depth.
+  const m = new THREE.MeshStandardMaterial({
+    color: 0x1b1d19, roughness: .9, metalness: 0, envMapIntensity: 0,
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor,
+  });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared);
+    Object.assign(sh.uniforms, shared, riverUniforms);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 flow;\nvarying vec3 vWorldPos;\nvarying vec2 vFlow;\nvarying float vEdge;\nattribute float edge;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvFlow = flow;\nvEdge = edge;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\nvarying vec2 vFlow;\nvarying float vEdge;\n${noiseGLSL}\n${atmosGLSL}\n${eveningSky}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\nvarying vec2 vFlow;\nvarying float vEdge;\n${bankGLSL}\n${noiseGLSL}\n${atmosGLSL}\n${eveningSky}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         // Slow, silty water: two drifting octaves of the shared noise texture
         // (two fetches, no per-pixel noise maths), flattened towards the banks.
         vec2 rq = vWorldPos.xz - vFlow * uTime * 0.3;
         vec2 rn = (texture2D(uNoise, rq * 0.07 + uTime * 0.004).rg - 0.5) * 0.9
                 + (texture2D(uNoise, rq * 0.23 - uTime * 0.006 + 0.37).ba - 0.5) * 0.5;
-        float rDeep = 1.0 - smoothstep(0.55, 1.0, vEdge);
+        float rDeep = columnDepth;
         vec3 rNw = normalize(vec3(rn.x * 0.22 * rDeep, 1.0, rn.y * 0.22 * rDeep));
         normal = normalize((viewMatrix * vec4(rNw, 0.0)).xyz);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        // Brown-grey and opaque with silt; shallows over the drowned bank take
-        // the colour of wet mud, so the shore line has no hard seam.
-        diffuseColor.rgb = mix(vec3(0.07, 0.062, 0.048), vec3(0.03, 0.034, 0.031), smoothstep(0.0, 0.6, 1.0 - vEdge));
-        float foam = smoothstep(0.7, 0.9, texture2D(uNoise, (vWorldPos.xz - vFlow * uTime * 0.5) * 0.05).b);
-        diffuseColor.rgb += foam * 0.025 * (1.0 - vEdge);`)
+        // The edge of the ribbon usually lies under dry land. Measure
+        // water above the bed, letting its lit mud show through at contact.
+        vec2 bank = bankDepth(vWorldPos.xz);
+        vec3 flecks = texture2D(uNoise, vWorldPos.xz*.31).rgb;
+        float broken = .075*(flecks.r-.5) + .032*(flecks.b-.5);
+        float depth = max(0., bank.x + broken);
+        float margin = smoothstep(0.,.045,1.-vEdge);
+        float columnDepth = mix(1.-smoothstep(.55,1.,vEdge),
+          smoothstep(.005,.43,depth)*margin, bank.y);
+        diffuseColor.a *= mix(1., margin*smoothstep(.006,.24,depth),bank.y);
+        vec3 silt = vec3(.071,.056,.035)*(.64+.72*flecks.g);
+        diffuseColor.rgb = mix(silt, vec3(.03,.034,.031), columnDepth);
+        float foam = smoothstep(.7,.9,texture2D(uNoise,(vWorldPos.xz-vFlow*uTime*.5)*.05).b);
+        diffuseColor.rgb += foam*.025*(1.-vEdge)*columnDepth;`)
       .replace('#include <fog_fragment>', `{
           // The overcast in the water: Fresnel (Schlick, F0 0.02) times the
           // sky dome's own gradient and its grey western glow; none in the
@@ -49,7 +66,7 @@ function riverMaterial() {
         }
         gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWorldPos);`);
   };
-  m.customProgramCacheKey = () => 'river2';
+  m.customProgramCacheKey = () => 'river-shallows';
   return m;
 }
 

@@ -3,7 +3,8 @@
 // links the cells to the refectory. No later tracery or paired Gothic columns.
 import * as T from 'three';
 import type { Builder } from '../builder';
-import { field } from '../displace';
+import { registerBasin } from '../waterline';
+import { field, fastTerrain, toWorldXZ } from '../displace';
 import { placeProp } from '../props';
 import { Acc, Frame, box, planks, voussoirs, withStream } from '../arch/kit';
 import { arcadeGeo, gable, ringGeo } from '../shapes';
@@ -264,6 +265,8 @@ function garth(b:Builder,a:Acc) {
   // the spindle over a wet surface rather than an open cut into terrain.
   b.geo('block',ringGeo(1.146,.817,1.072),X,-.372,Z,0,true,0,0,true);
   b.geo('marble',ringGeo(1.21,.775,.174),X,.614,Z,0,false,0,0,true);
+  const [wx,wz]=toWorldXZ(X,Z,[]);
+  registerBasin('well',X,Z,fastTerrain(wx,wz)+.357,.817,.817);
   b.geo('pool',new T.CircleGeometry(.855,28).rotateX(-pi/2),X,.357,Z,0,false,0,0,true);
   for(const s of [-1,1]){
     box(a,'wood',f,s*.979,1.561,0,.106,1.035,.105,.012);
