@@ -9,7 +9,8 @@ import { DETAIL, type Builder } from '../builder';
 import { fastTerrain, worldTerrain } from '../displace';
 import { type P2, distPolyline } from './geo';
 import { gateSize } from '../arch/city-gate';
-import { SITES } from './sites';
+import { SITES, siteToWorld } from './sites';
+import { AUREA_WALK, TRAJAN_DIMENSIONS } from './arcus-traiani-dimensions';
 import type { GateSpec, TowerSpec, WallPiece } from './fabric';
 
 export interface WalkSection {
@@ -23,7 +24,7 @@ export interface Walk {
   curve?:P2[];
   elbow?: {x:number;z:number;r:number;path:P2[]};
   outer:boolean; inner:boolean; flight?:Flight;
-  over?: {a:P2;b:P2;from:WalkSection;depth:number};
+  over?: {a:P2;b:P2;from:WalkSection;depth:number; throughAttic?:boolean};
 }
 export interface Gallery { level:number; path:P2[] }
 
@@ -109,10 +110,10 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     // leading up to the taller Roman arches. No masonry in the passages.
     const {s,id}=g;
     const gate=gates.find(q=>q.id===id);
-    const h=id==='aurea'?15.84:id==='sacramenti'?10.5:gate?.main?9.92:8;
-    // The Sacramenti crown and deck both use the centre of the Roman arch as datum.
-    const arch=SITES.arcusSacramenti;
-    let level=(id==='sacramenti'?fastTerrain(arch.x,arch.z):base(s))+h;
+    const h=id==='aurea'?AUREA_WALK.floor:id==='sacramenti'?10.5:gate?.main?9.92:8;
+    // The two Roman gates use the actual monument centre as datum.
+    const arch=id==='aurea'?SITES.arcusTraiani:SITES.arcusSacramenti;
+    let level=(id==='sacramenti'||id==='aurea'?fastTerrain(arch.x,arch.z):base(s))+h;
     if(gate) {
       // Gate skins and collision follow the terrain across their full
       // width. Leave the paving above the high corner even on a slope.
@@ -143,6 +144,23 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     if(platform) platform.flat=Math.max(platform.flat,diff(s,platform.s)+2);
     else stations.push({s,level:level(s),flat:2,blend:4});
   }
+  // The registered line crosses Porta Aurea obliquely. Ease the last
+  // few metres onto the axis of the attic. Keep the distant survey
+  // stations fixed and the whole end profile between the two façades.
+  const aurea=gaps.find(g=>g.id==='aurea');
+  function abut(p:P2,section:WalkSection) {
+    if(!aurea)return;
+    const d=Math.abs(section.s-aurea.s)-aurea.half;
+    if(d>9)return;
+    const site=SITES.arcusTraiani;
+    const side=section.s<aurea.s?1:-1;
+    const target=siteToWorld(site,side*(TRAJAN_DIMENSIONS.coreWidth/2-.16+d),0);
+    const t=1-T.MathUtils.smoothstep(d,0,9);
+    p[0]=lerp(p[0],target[0],t);
+    p[1]=lerp(p[1],target[1],t);
+    section.normal=[lerp(section.normal[0],-Math.sin(site.rot),t),
+      lerp(section.normal[1],-Math.cos(site.rot),t)];
+  }
   const join=(s:number):WalkSection=>{
     const [u,v]=at(s-.006).d,[x,z]=at(s+.006).d;
     const scale=1/Math.max(1.27,1+x*u+z*v);
@@ -151,6 +169,7 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
   for(let i=0;i<pieces.length;i++) {
     const w=pieces[i],[a,b]=ranges[i],c=(a+b)*.5;
     const start=join(a),end=join(b);
+    abut(w.a,start); abut(w.b,end);
     const elbow=elbows.find(e=>diff(c,e.s)<e.span);
     const outer=!elbow&&!rooms.some(k=>diff(c,k.s)<k.r+.24);
     const inner=outer && diff(c,link)>2 && flights.every(([,s])=>diff(c,s)>1.6);
@@ -185,7 +204,7 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     const gap=gaps.find(g=>Math.abs(a-g.s-g.half)<.06);
     if(gap) {
       const j=(i+pieces.length-1)%pieces.length;
-      w.walk.over={a:pieces[j].b,b:w.a,from:join(ranges[j][1]),depth:gap.id==='aurea'?.37:gap.id==='sacramenti'?2.8:1.95};
+      w.walk.over={a:pieces[j].b,b:w.a,from:pieces[j].walk?.end ?? join(ranges[j][1]),depth:gap.id==='sacramenti'?2.8:1.95,throughAttic:gap.id==='aurea'};
     }
   }
   for(const [s,t] of flights) {
@@ -411,7 +430,7 @@ export function wallWalk(b:Builder,wall:WallPiece) {
   const old=b.absY;
   b.absY=0;
   span(b,wall.a,wall.b,walk);
-  if(walk.over) span(b,walk.over.a,walk.over.b,{...walk,start:walk.over.from,end:walk.start,inner:true,outer:true},walk.over.depth);
+  if(walk.over && !walk.over.throughAttic) span(b,walk.over.a,walk.over.b,{...walk,start:walk.over.from,end:walk.start,inner:true,outer:true},walk.over.depth);
   if(walk.flight) flight(b,walk.flight);
   if(walk.elbow){
     const {x,z,r,path}=walk.elbow;

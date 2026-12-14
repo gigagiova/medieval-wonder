@@ -3,3 +3,7 @@
 // The frequently repeated 8.6m figure has an unresolved dimensional referent.
 // This module stays dependency-free for the town worker's curtain-wall joins.
 export const TRAJAN_DIMENSIONS = { width: 13.4, coreWidth: 12.6, depth: 6, opening: 5.2, spring: 5.6, height: 15.6 };
+
+// Hypothetical wall-walk connection inside the attic, below the roof.
+// The deck sits on the extrados block and meets the curtain at both cheeks.
+export const AUREA_WALK = { floor: 10.65, ceiling: 13.43, half: .96 };
