@@ -333,9 +333,9 @@ function brokenEnds(b:Builder) {
             box(a,'reticulate',f,s*2.16,1.53,0,.51,1.8,.57,0,true);
             box(a,'brick',f,s*2.15,3.25,0,.61,.113,.655,0,true);
           }
-          if(i===0)voussoirs(a,'limestone',f,0,3.3,R,R+.56,-.57,.57,0,Math.PI,.28);
+          if(i===0)voussoirs(a,'limestone',f,0,3.3,R,R+.56,-.57,.57,0,Math.PI,.28,'freestanding');
           else for(const [lo,hi] of [[0,.54],[Math.PI-.81,Math.PI]])
-            voussoirs(a,'limestone',f,0,3.3,R,R+.49,-.54,.54,lo,hi,.27);
+            voussoirs(a,'limestone',f,0,3.3,R,R+.49,-.54,.54,lo,hi,.27,'freestanding');
         }
       }
     }

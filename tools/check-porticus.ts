@@ -73,6 +73,36 @@ for(let u=-30;u<=31;u+=.25){
   assert(pt(u,2.73,0).y<PORTICUS_FLOOR+1.85,'buried windows at '+u);
 }
 const ray = new T.Raycaster();
+// Follow the inner side of the flight past the jamb to the approach paving.
+for(let i=0;i<24;i++){
+  const u=31.25+i*.5;
+  const origin=pt(u,-2.94,0);
+  origin.y=top-i*.18+.1;
+  ray.set(origin,new T.Vector3(0,-1,0));
+  ray.far=.15;
+  const hit=ray.intersectObject(mesh)[0];
+  assert(hit && Math.abs(hit.distance-.1)<.025,'gap beside stair tread at '+u);
+}
+// Test the rendered ribs, which have no colliders. Every edge must be
+// shared by two triangles with opposite winding, including the broken ends.
+for(const u of [-37,-43,56,62]){
+  const centre=pt(u,0,0), edges=new Map<string,number>();
+  for(const g of b.parts.get('limestone')!){
+    const p=g.attributes.position;
+    const vertex=(i:number)=>[p.getX(i),p.getY(i),p.getZ(i)].join(',');
+    for(let i=0;i<p.count;i+=3){
+      if(Math.hypot(p.getX(i)-centre.x,p.getZ(i)-centre.z)>3)continue;
+      const face=[vertex(i),vertex(i+1),vertex(i+2)];
+      for(let j=0;j<3;j++){
+        const from=face[j],to=face[(j+1)%3];
+        const key=from<to?from+'/'+to:to+'/'+from;
+        edges.set(key,(edges.get(key)??0)+(from<to?1:-1));
+      }
+    }
+  }
+  assert(edges.size>0,'missing arch at '+u);
+  assert([...edges.values()].every(balance=>balance===0),'open or reversed arch face at '+u);
+}
 // Check the chapel at terrace height, independently of the gallery below.
 // The new furnishings block the aisles at their own footprints only.
 assert((b.parts.get('votive')?.length ?? 0)>=3, 'painted wall and psalter');

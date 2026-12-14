@@ -238,7 +238,7 @@ export function masonry(acc: Acc, m: MatName, f: Frame, x: number, dir: number, 
 /** A continuous band of voussoirs. The small grooves are valleys in
  * the surface, not daylight between a row of unrelated solid wedges. */
 export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number, r0: number, r1: number, w0: number, w1: number,
-  a0 = 0, a1 = Math.PI, blk = 0.2) {
+  a0 = 0, a1 = Math.PI, blk = 0.2, setting: 'embedded' | 'freestanding' = 'embedded') {
   const span = (a1 - a0) * (r0 + r1) / 2;
   const n = Math.max(5, Math.round(span / blk) | 1);
   // Brick wall openings are complete at the reveal. Do not overlay
@@ -266,6 +266,15 @@ export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number
     }
   }
   section(n,r0,r1-.02,w1-.046);
+  if(setting==='freestanding'){
+    // Reuse the exact rear edges of the soffit and crown. Broken ribs
+    // also expose the cut faces at the ends of the surviving arc.
+    for(const i of [0,strip.length-1]){
+      const rim=strip[i].outline, inside=strip[i===0?1:i-1].inside;
+      for(let j=2;j<rim.length;j++)acc.tri(m,rim[0],rim[j-1],rim[j],inside);
+    }
+    for(const row of strip)row.outline.push(row.outline[0]);
+  }
   skin(acc,m,strip);
 }
 
