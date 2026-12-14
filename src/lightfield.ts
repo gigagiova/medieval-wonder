@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { TILE, SIDE, RES } from './light-grid';
+import { LightTiles } from './light-tiles';
 import { clustersWhole, type Clusters } from './clusters';
 import { poolAll, poolRestore, type PoolEntry } from './benevento/pool';
 import { shared } from './materials';
@@ -7,7 +9,9 @@ import type { Cell } from './builder';
 // The light field: what the open sky and the low western light can reach,
 // baked from a top-down height map of the town around the player.
 //
-// Every few dozen metres the town is drawn once from above into a height map
+// Production uses offline tiles (tools/compile-light.ts) and only replaces
+// the leading edge on a walk. For development and unavailable tiles, every
+// few dozen metres the town is drawn once from above into a height map
 // (cheap: one flat-shaded pass). A second pass turns it into a small RGBA
 // texture that every lit surface reads with two fetches:
 //   R  the sun's shadow height: a point is in the key light's shadow when it
@@ -18,9 +22,9 @@ import type { Cell } from './builder';
 //      dark at the bottom, light up top; interiors and archways dark).
 // Nothing is drawn per frame: the per-frame cost is the two fetches.
 
-const SIZE = 176;       // metres covered
-const HRES = 1024;      // height map texels (17 cm)
-const LRES = 1024;      // light field texels (17 cm)
+const SIZE = TILE * SIDE;       // metres covered
+const HRES = RES;      // height map texels (17 cm)
+const LRES = RES;      // light field texels (17 cm)
 const MOVE = 30;        // re-bake when the eye is this far from the centre
 const OFS = 20;         // heights are stored + OFS so the clear value (0) means "far below"
 
@@ -85,6 +89,7 @@ export class LightField {
   readonly rt = new THREE.WebGLRenderTarget(LRES, LRES, {
     type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
   });
+  readonly tiles: LightTiles;
   private cam = new THREE.OrthographicCamera(-SIZE / 2, SIZE / 2, SIZE / 2, -SIZE / 2, 1, 400);
   private hMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -144,11 +149,19 @@ export class LightField {
     this.quad.frustumCulled = false;
     this.qScene.add(this.quad);
     const t = this.rt.texture;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    this.tiles = new LightTiles(renderer, this.rt);
     shared.uLF.value = t;
   }
 
   /** Re-bake if the eye has moved far from the centre, or new chunks arrived near it. */
   update(eye: THREE.Vector3, readyChunks: number, dt: number, force = false) {
+    if (force) this.tiles.invalidate();
+    else if (this.tiles.update(eye.x,eye.z)) {
+      this.pending = null;
+      this.centre.set(1e9,1e9);
+      return;
+    }
     this.wait -= dt;
     const far = Math.max(Math.abs(eye.x - this.centre.x), Math.abs(eye.z - this.centre.y)) > MOVE;
     const fresh = readyChunks !== this.lastReady && this.wait <= 0;

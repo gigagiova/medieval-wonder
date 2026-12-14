@@ -42,6 +42,7 @@ uniform float uFogBase;
 uniform vec3 uMoonDir;
 uniform sampler2D uNoise; // tiling low-frequency noise: R 4 cycles, G 8, B 16, A 6 (per tile)
 uniform sampler2D uLF;    // light field: R sun shadow height, GBA mean town height within ~0.5/5/12 m
+uniform vec2 uLFOffset;
 uniform vec4 uLFBox;      // x0, z0, 1/size, valid
 uniform vec4 uFogK;       // haze density, ground-mist density, mist falloff (1/m), sky fog distance
 
@@ -54,6 +55,7 @@ vec2 worldLight(vec3 p, vec3 n){
   vec2 e = min(uv, 1.0 - uv);
   float inside = smoothstep(0.0, 0.1, min(e.x, e.y));
   uv.y = 1.0 - uv.y;
+  uv += uLFOffset;
   // Normal offset (the standard cure for height-field self-shadowing): a
   // wall must not read the height of its own building, so its lookups step
   // out along the (unperturbed) normal, far enough that the mip footprint
@@ -112,7 +114,7 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   if (uLFBox.w > 0.5) {
     vec3 q = ro + rd * min(L * 0.5, 6.0);
     vec2 quv = (q.xz - uLFBox.xy) * uLFBox.z; quv.y = 1.0 - quv.y;
-    vec2 hq = texture2D(uLF, quv).gb;
+    vec2 hq = texture2D(uLF, clamp(quv,0.001,0.999) + uLFOffset).gb;
     float cq = smoothstep(0.8, 3.0, hq.x - q.y);
     float oq = 5.0 / (5.0 + max(hq.y - q.y, 0.0) * 1.6);
     fogC *= (0.35 + 0.65 * oq) * (1.0 - 0.7 * cq);
