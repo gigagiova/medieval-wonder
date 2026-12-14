@@ -964,7 +964,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     canvas.inert=show;
     get('.navigation').inert=show;
     if(!show) return;
-    clearSelection();
+    if(selected) clearSelection();
     list.replaceChildren();
     function row(title:string,sub:string,action:()=>void){
       const b=document.createElement('button'), note=document.createElement('small');
@@ -1013,7 +1013,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
       paperReady = true;
     }
     trigger.setAttribute('aria-expanded','true');
-    selected=undefined;detail.hidden=true;showStories(false);
+    selected=undefined;detail.hidden=true;
     root.hidden=false;
     x=goal?.x??pos.x;z=goal?.z??pos.z;
     k=overview(w,h);
@@ -1021,7 +1021,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
       x=canvas.clientWidth<600?pos.x*.48:0;z=-105;
     }
     resize();
-    root.tabIndex=-1;root.focus({preventScroll:true});
+    root.tabIndex=-1;
+    if(stories) showStories(true);
+    else root.focus({preventScroll:true});
   }
   function close(){
     gestures.reset();
