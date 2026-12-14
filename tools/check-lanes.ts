@@ -542,3 +542,31 @@ console.log(roamers.length,'horses and wild boars moved inside their ranges');
 assert.equal(walkers.size,6,'all species should move forward');
 for (const h of roamers) if (h.held)
   assert.equal(directions.get(h)?.size,2,'horse must turn and walk back');
+
+// A 180 degree turn should skip mesh deformation, never the actual walk.
+// Face the same herd again between the far pose updates (12.5 Hz).
+const pasture = new T.Scene();
+const flock = laneAnimals(pasture, {
+  folds: [{kind:'sheep', ring:[[0,0],[8,0],[8,7],[0,7]]}],
+  streets: [], ground: () => 0, safe: () => true, visible: () => true,
+});
+cam.position.set(4,1.6,19);
+cam.lookAt(4,0,4);
+cam.updateMatrixWorld();
+flock.update(1/60,cam);
+const sheep = pasture.children.filter(g => g.visible && g.children[0]?.name === 'sheep');
+assert(sheep.length >= 3);
+const versions = () => sheep.map(g => ((g.children[0] as T.Mesh).geometry.getAttribute('position') as T.BufferAttribute).version);
+const before = versions(), strides = flock.debug().map(a => a.stride);
+cam.rotateY(Math.PI);
+cam.updateMatrixWorld();
+for (let i=0; i<151; i++) flock.update(1/60,cam);
+assert(flock.debug().every(a => !a.inView));
+assert(flock.debug().some((a,i) => a.stride > strides[i]));
+assert.deepEqual(versions(),before,'animated vertices behind the camera');
+cam.lookAt(4,0,4);
+cam.updateMatrixWorld();
+flock.update(1/60,cam);
+assert(sheep.every(g => g.visible));
+assert(versions().every((n,i) => n > before[i]),'stale pose on return');
+console.log('Camera turn, hidden movement and immediate pose refresh passed');

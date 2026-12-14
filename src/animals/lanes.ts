@@ -30,6 +30,27 @@ export async function loadAnimals(assets: ResidentAssets = residentAssets()) {
   if (!studies.size) throw Error('No animal studies loaded');
 }
 
+// Immutable rig data belongs to the source mesh. Only deformed position
+// and normal buffers are private to an animal.
+function bindBody(source: T.BufferGeometry, rig: ReturnType<typeof neck>, kind: Species) {
+  const rest = source.getAttribute('position') as T.BufferAttribute;
+  const weights = new Float32Array(rest.count);
+  const skull = new Float32Array(rest.count);
+  for (let i = 0; i < rest.count; i++) skull[i] = rig.head(rest.getZ(i), rest.getY(i));
+  for (let i = 0; i < rest.count; i++) weights[i] = rig.weight(rest.getZ(i), rest.getY(i));
+  const ink = source.getAttribute('_ink');
+  const fringe = new Float32Array(rest.count);
+  for (let i = 0; i < rest.count; i++) {
+    if (ink.getY(i) !== 6) continue;
+    const z = rest.getZ(i),
+      y = rest.getY(i);
+    const crest = Math.min(755, 501 + 0.78 * z);
+    fringe[i] = smooth(-rest.getX(i), 23, 57) * smooth(crest - y, 5, 66) * (1 - smooth(z, 300, 341));
+  }
+  return { weights, skull, fringe, legs: bindLegs(kind, rest.array) };
+}
+const bindings = new WeakMap<T.BufferGeometry, ReturnType<typeof bindBody>>();
+
 function body(source: T.BufferGeometry, rig: ReturnType<typeof neck>, kind: Species) {
   const horse = kind === 'horse';
   // Keep UV seams invisible by rotating the baked, welded normals. Each
@@ -46,29 +67,22 @@ function body(source: T.BufferGeometry, rig: ReturnType<typeof neck>, kind: Spec
   geometry.setAttribute('_ink', source.getAttribute('_ink'));
   geometry.setAttribute('uv', source.getAttribute('uv'));
   geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 397, 0), 975);
-  const weights = new Float32Array(rest.count);
-  const skull = new Float32Array(rest.count);
-  for (let i = 0; i < rest.count; i++) skull[i] = rig.head(rest.getZ(i), rest.getY(i));
-  for (let i = 0; i < rest.count; i++) weights[i] = rig.weight(rest.getZ(i), rest.getY(i));
-  const ink = source.getAttribute('_ink');
-  const fringe = new Float32Array(rest.count);
-  for (let i = 0; i < rest.count; i++) {
-    if (ink.getY(i) !== 6) continue;
-    const z = rest.getZ(i),
-      y = rest.getY(i);
-    const crest = Math.min(755, 501 + 0.78 * z);
-    fringe[i] = smooth(-rest.getX(i), 23, 57) * smooth(crest - y, 5, 66) * (1 - smooth(z, 300, 341));
+  let binding = bindings.get(source);
+  if (!binding) {
+    binding = bindBody(source, rig, kind);
+    bindings.set(source, binding);
   }
+  const { weights } = binding;
   // A single inverse rotation cannot follow the horse's changing arc.
   // Sample fine coat grain in the sculpt frame throughout that bend.
   geometry.setAttribute('neck', new T.BufferAttribute(horse ? new Float32Array(rest.count) : weights, 1));
-  return { geometry, pos, directions, weights, skull, fringe, bind: rest.array, n: normal.array, legs: bindLegs(kind, rest.array) };
+  return { geometry, pos, directions, ...binding, bind: rest.array, n: normal.array };
 }
 
 // Metres per sculpt unit, and metres per full walking cycle.
 const scale = { cat: 0.00051, dog: 0.001, horse: 0.00234, sheep: 0.00135, pig: 0.00122, boar: 0.00146 };
 const courtLeg = 21.5;
-export function animal(type: Species | boolean, variant: number) {
+export function animal(type: Species | boolean, variant: number, staged = false) {
   const kind = typeof type === 'boolean' ? (type ? 'cat' : 'dog') : type;
   const cat = kind === 'cat',
     horse = kind === 'horse',
@@ -81,16 +95,17 @@ export function animal(type: Species | boolean, variant: number) {
   const rig = neck(kind);
   const gait = walkRig(kind, scale[kind]);
   const bow = horse ? null : grazing(kind);
-  const near = body(study.near, rig, kind),
-    far = body(study.far, rig, kind);
-  const mesh = new T.Mesh(near.geometry, mat);
+  let near: ReturnType<typeof body> | undefined, far: ReturnType<typeof body> | undefined;
+  const mesh = new T.Mesh(study.near, mat);
   mesh.scale.setScalar(scale[kind]);
   mesh.name = kind;
   let close = true;
   const pose = (stride: number, t: number, moving: number, sniff: number, look: number, distance = 0, ducal = false, turnRate = 0) => {
     // Projected size, with hysteresis to avoid flicker at the boundary.
     close = distance < (cat ? 4.3 : horse ? 5.4 : 6) * (close ? 1.1 : 1);
-    const { geometry, pos, directions, weights, skull, fringe, bind, n, legs } = close ? near : far;
+    const { geometry, pos, directions, weights, skull, fringe, bind, n, legs } = close
+      ? (near ??= body(study.near, rig, kind))
+      : (far ??= body(study.far, rig, kind));
     mesh.geometry = geometry;
     const profile = walks[kind];
     const phase = stride / profile.stride;
@@ -303,7 +318,7 @@ export function animal(type: Species | boolean, variant: number) {
     pos.needsUpdate = true;
     directions.needsUpdate = true;
   };
-  pose(0, 0, 0, 0, 0);
+  if (!staged) pose(0, 0, 0, 0, 0);
   return { mesh, pose, contacts: gait.contacts };
 }
 
@@ -360,7 +375,7 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
   // Keep the animated meshes bounded regardless of the size of the town.
   const shade = shadow();
   const create = (kind: Species, i: number) => {
-    const { mesh, pose } = animal(kind, i);
+    const { mesh, pose } = animal(kind, i, true);
     const patch = new T.Mesh(new T.PlaneGeometry(0.83, 1.69).rotateX(-Math.PI / 2), shade);
     patch.scale.setScalar(scale[kind] * 1000 * (kind === 'horse' ? 0.81 : 1));
     const group = new T.Group();
@@ -371,6 +386,7 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
       kind,
       coat: i % 3,
       group,
+      unobstructed: false,
       pose,
       patch,
       home: -1,
@@ -404,8 +420,10 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
   };
   let next = 0;
   const lastEye = new T.Vector3();
+  const view = new T.Frustum(), projection = new T.Matrix4(), bounds = new T.Sphere();
   const update = (dt: number, camera: T.Camera) => {
     const eye = camera.position;
+    view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     next -= dt;
     if (next <= 0 || lastEye.distanceToSquared(eye) > 16) {
       lastEye.copy(eye);
@@ -450,7 +468,7 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         a.group.position.set(x, h.ground(x, z), z);
         a.t = random() * 20;
       }
-      for (const a of pool) if (a.home >= 0) a.group.visible = h.visible(eye, a.group.position);
+      for (const a of pool) if (a.home >= 0) a.unobstructed = h.visible(eye, a.group.position);
       pool.sort((a,b) => a.group.position.distanceToSquared(eye) - b.group.position.distanceToSquared(eye));
     }
     let detailed = 0;
@@ -561,14 +579,26 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
       a.stride += advance / a.group.scale.z;
       a.turnRate = T.MathUtils.damp(a.turnRate, advance ? rotation * strideLength / advance : 0, 12, dt);
       p.y = h.ground(p.x, p.z);
-      if (!a.group.visible) continue;
+      // Test every frame, including immediately after turning the camera.
+      // Pad the whole rig and its shadow. Keep locomotion and route time
+      // current even when no vertices need to move.
+      const size = scale[a.kind] * a.group.scale.z;
+      bounds.center.copy(p).y += 397 * size;
+      bounds.radius = 1150 * size + .2;
+      const wasVisible = a.group.visible;
+      a.group.visible = a.unobstructed && view.intersectsSphere(bounds);
+      if (!a.unobstructed) continue;
       a.group.rotation.y = a.yaw;
       // Keep the two closest visible animals in full detail in a flock.
       const dist = p.distanceTo(eye);
       a.elapsed += dt;
-      if (dist > 10 && a.elapsed < 0.08) continue;
+      if (dist > 10 && a.elapsed < 0.08 && (wasVisible || !a.group.visible)) continue;
       a.elapsed = 0;
-      const span = scale[a.kind] * a.group.scale.z * 195;
+      // Forward steps and turns both advance the walk cycle.
+      a.walk = T.MathUtils.damp(a.walk, Math.min(1, advance / Math.max(.00001, dt * pace[a.kind] * .65)), 14, dt);
+      const walk = a.walk;
+      if (!a.group.visible) continue;
+      const span = size * 195;
       const slope =
         (h.ground(p.x + dx * span, p.z + dz * span) - h.ground(p.x - dx * span, p.z - dz * span)) / (span * 2);
       const cross = dist < 10 ? (h.ground(p.x + dz*span, p.z - dx*span) -
@@ -578,9 +608,6 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
       a.patch.rotation.x = -Math.atan(slope);
       a.patch.position.y = 0.025;
       a.group.children[0].rotation.x = a.patch.rotation.x;
-      // Forward steps and turns both advance the walk cycle.
-      a.walk = T.MathUtils.damp(a.walk, Math.min(1, advance / Math.max(.00001, dt * pace[a.kind] * .65)), 14, dt);
-      const walk = a.walk;
       // Court horses lean forward less often.
       const ducal = home.held?.ducal ?? false;
       const dip = ducal
@@ -607,7 +634,8 @@ export function laneAnimals(scene: T.Scene, h: Habitat) {
         home: homes[a.home],
         cat: a.kind === 'cat',
         position: a.group.position,
-        visible: a.group.visible,
+        visible: a.unobstructed,
+        inView: a.group.visible,
         step: a.step,
         yaw: a.yaw,
         speed: a.speed,

@@ -9,7 +9,7 @@ export interface Panel {
   heights: number[];
   samples: number[];
   shoulder: boolean;
-  guide?: (row: number, column: number) => [number, number, number];
+  guide?: Float64Array;
   overlay?: { start: number; first: number; width: number; center: number };
 }
 
@@ -23,6 +23,8 @@ const diff = vec(),
   up = vec(),
   normal = vec();
 class Capsule {
+  private low = vec();
+  private high = vec();
   a = vec();
   axis = vec();
   end = vec();
@@ -49,8 +51,14 @@ class Capsule {
     // underneath the ankle during the swing phase. A kneeling shin rotates
     // to horizontal and no longer needs this extension.
     this.limit = this.shin ? 1 + clamp((-this.axis.y - 0.14) * 2.3, 0, 0.56) : 1;
+    // Conservatively bound the extended capsule once per substep.
+    diff.copy(this.a).addScaledVector(this.axis, this.limit);
+    this.low.copy(this.a).min(diff).addScalar(-this.radius - 1e-9);
+    this.high.copy(this.a).max(diff).addScalar(this.radius + 1e-9);
   }
   repel(p: T.Vector3) {
+    const { low, high } = this;
+    if (p.y < low.y || p.y > high.y || p.x < low.x || p.x > high.x || p.z < low.z || p.z > high.z) return;
     diff.subVectors(p, this.a);
     diff.addScaledVector(this.axis, -clamp(diff.dot(this.axis) * this.inv, 0, this.limit));
     const d = diff.lengthSq();
@@ -188,7 +196,7 @@ class Sheet {
       const rest = this.rest[i].fromBufferAttribute(geometry.attributes.position, v);
       // Coarse constraints span the average envelope. Fine baked folds
       // sit on top, so a valley cannot catch on the edge of a shoe.
-      if (panel.guide) rest.set(...panel.guide(row, 2 * (i % w)));
+      if (panel.guide) rest.fromArray(panel.guide, i * 3);
       const loose = shoulder ? clamp((1.365 - rest.y) / 0.32, 0, 1) : clamp((0.959 - rest.y) / 0.82, 0, 1);
       this.mobility[i] = Math.min(1, loose * 8);
       this.reach[i] = shoulder ? loose * 0.061 : loose * (0.172 - 0.059 * loose);
