@@ -832,7 +832,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     // last, once the stories and major landmarks have claimed their space.
     const occupied=new Set([...pins.keys()].map(t=>t.name));
     const places=d.teleports.filter(t=>t.name!=='Tugurium'&&!occupied.has(t.name));
-    const priority=(t:Teleport)=>t===selected ? 0 : pins.has(t) ? 1 : landmark(t.name)==='house' ? 3 : 2;
+    // Keep the same packing order when a card opens or closes. Reordering
+    // the chosen story would move its neighbours under the player's finger.
+    const priority=(t:Teleport)=>pins.has(t) ? 0 : t===selected ? 1 : landmark(t.name)==='house' ? 3 : 2;
     const ordered=[...pins.keys(),...places].sort((a,b)=>priority(a)-priority(b));
     const drawn:{t:Teleport;a:number;b:number;r:number;hot:boolean}[]=[];
     for(const t of ordered){
@@ -842,7 +844,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
       const active=hot || (!!q&&stories?.selected===q) || goal===t;
       const gold=active||!!q&&stories?.status(q)!=='done';
       const size=clamp(.68+.34*k,.74,1.35)*(q||active?1.12:id==='house' ? .82 : 1);
-      const r=Math.ceil(size*(id.endsWith('theatrum')?22:id==='pontes'?18:15))+(gold?2:0);
+      const r=Math.ceil(size*(id.endsWith('theatrum')?22:id==='pontes'?18:15))+(q?2:0);
       const clear=(a:number,b:number)=>Math.hypot(a-playerX,b-playerY)>r+10 &&
         !drawn.some(m=>Math.hypot(a-m.a,b-m.b)<r+m.r+2);
       let a=u,b=v;
