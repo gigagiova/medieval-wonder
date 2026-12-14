@@ -112,6 +112,12 @@ export function possession(id: Exclude<Item, 'statuette'>, m: Palette) {
       // Suspend the bezel on the band.
       for (const obj of g.children.slice(1)) obj.position.y += 0.47;
       break;
+    case 'accounts':
+      for (const x of [-0.055, 0.055]) for (const z of [-0.0665, 0.0665]) {
+        line(g, bone, 0.058, [x, 0, z - 0.221], [x, 0, z + 0.221]);
+        loop(g, hide, x, 0, z + 0.008, 0.059, 0.009);
+      }
+      break;
     case 'wax':
     case 'book': {
       const wax = id === 'wax';

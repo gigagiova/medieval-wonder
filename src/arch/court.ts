@@ -3,6 +3,7 @@ import { type Builder, rng } from '../builder';
 import { shared, type MatName } from '../materials';
 import { atmosGLSL, noiseGLSL } from '../shaders';
 import { field } from '../displace';
+import { markReadable } from '../benevento/readables';
 import { Acc, Frame, box, withStream } from './kit';
 import { stroke } from './workshop';
 
@@ -463,6 +464,10 @@ function scribe(b: Builder, a: Acc) {
     0.074,
     7,
   );
+  // Both tied rolls carry the same account. Aim at the gap between their bands.
+  const rolls = p(u + 0.089, 1.086, d - 0.115);
+  // Keep conversation available when looking toward the duke beside the desk.
+  markReadable('curtisRolls', rolls.x, rolls.y, rolls.z, null, 0.9);
   for (const s of [-1, 1]) {
     box(a, 'bone', f, u + s * 0.093, 1.06, d + 0.105, 0.087, 0.014, 0.134, 0.001);
     box(a, 'iron', f, u + s * 0.093, 1.074, d + 0.105, 0.072, 0.002, 0.12);

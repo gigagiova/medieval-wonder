@@ -1,3 +1,5 @@
+import { openBook } from '../book';
+import { inscription } from '../inscription';
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildHome, views, type Relic } from './rooms';
@@ -123,6 +125,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     camera.lookAt(...target);
     status();
   }
+  let closeReading: (() => void) | undefined;
   function inspect(o: Relic) {
     if (station !== o.station) go(o.station);
     held = o;
@@ -132,6 +135,27 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
       localStorage.setItem(key, JSON.stringify([...known]));
     } catch {}
     turn.clear();
+    const scroll = o.entry[0] === 'accounts';
+    if (o.entry[0] === 'book' || scroll) {
+      // Copy the tallies from the wax tablet and the opening of Psalm 1 from the desk.
+      const text = scroll
+        ? { id:'accounts', kind:'scroll' as const, latin:'GRANVM  XIIII\nOLEVM  IIII\nVINVM  XII\nSAL  II\nFABA  III' }
+        : { id:'home', kind:'codex' as const, latin:'BEATVS VIR QVI NON ABIIT IN CONSILIO IMPIORVM ET IN VIA PECCATORVM NON STETIT ET IN CATHEDRA' };
+      const title = label(o), note = t(o.entry[3],o.entry[4]);
+      held = undefined;
+      keys.clear();
+      status();
+      closeReading = openBook({
+        title, first:0, count:2, scroll, description:text.latin+' '+note,
+        paint: (index,ctx,face) => inscription(ctx,text,index,title,note,'',face),
+        close() {
+          closeReading?.();
+          closeReading = undefined;
+          refresh();
+        },
+      });
+      return;
+    }
     const copy = o.body.clone();
     const factor = 1.79 / o.size;
     copy.scale.multiplyScalar(factor);
@@ -206,7 +230,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!dialog.open || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!dialog.open || closeReading || e.altKey || e.ctrlKey || e.metaKey) return;
       e.stopImmediatePropagation();
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -363,6 +387,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
   }
   window.addEventListener('resize', refresh, options);
   dialog.onclose = () => {
+    closeReading?.();
     cancelAnimationFrame(pending);
     events.abort();
     const materials = new Set<T.Material>(),

@@ -148,6 +148,7 @@ function cloister(b:Builder,a:Acc) {
   }
 }
 
+const writingDesks=[-2.9,2.75,9.6];
 function fittings(b:Builder,a:Acc) {
   const random=rng(852);
   // Low tables by the windows, with trestle feet. Collision needs only
@@ -167,7 +168,7 @@ function fittings(b:Builder,a:Acc) {
     }
     box(a,'wood',f,0,h*.4,0,len*.49,.058,.049,.009);
   }
-  for(const u of [-2.9,2.75,9.6])bench(u,20.77,2.48,.87,.89);
+  for(const u of writingDesks)bench(u,20.77,2.48,.87,.89);
   bench(15.56,13.25,4.25,.81,.85,true);
   bench(14.54,13.25,3.67,.43,.39,true);
   for(const v of [-2.84,2.84])bench(7.24,v,4.09,.435,.395);
@@ -190,7 +191,7 @@ function fittings(b:Builder,a:Acc) {
     }
     box(a,'gilt',F,u,y+.046,v,.011,.012,.208);
   }
-  for(const u of [-2.9,2.75,9.6]){
+  for(const u of writingDesks){
     codex(u,20.76,.87);
     jar(a,F,u+.48,20.9,.123,.072,random,.867);
     stroke(a,'straw',[F.p(u+.48,.96,20.9),F.p(u+.56,1.22,20.93)],.013,.006);
@@ -280,6 +281,13 @@ export function buildSanModesto(b:Builder) {
       garth(b,a);
       a.flush(b);
     });
-    if(b.mode!=='collide')markReadable('sanctusModestus',...interiorAnchors(MODESTO_LOT).read,b.absY);
+    if(b.mode!=='collide') {
+      markReadable('sanctusModestus',...interiorAnchors(MODESTO_LOT).read,b.absY);
+      // The brothers are copying the same psalm as the altar book.
+      for (const u of writingDesks) {
+        const [x,z]=at(u,20.76);
+        markReadable('sanctusModestus',x,.98,z,b.absY);
+      }
+    }
   } finally { b.absY=saved; }
 }

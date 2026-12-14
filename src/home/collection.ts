@@ -159,6 +159,13 @@ export const collection = {
       'I copied these leaves at San Modesto. The brother who ruled them made the last line so close to the edge that I had to write with my hand in the air.',
       'Copiai questi salmi a San Modesto. Il monaco che preparò i fogli tracciò l’ultima riga così vicina al bordo che per scriverci dovetti tenere il polso per aria.',
     ],
+    [
+      'accounts',
+      'The household rolls',
+      'I rotoli di casa',
+      'Fourteen for grain, four for oil, twelve for wine, two for salt and three for beans. Once I have copied the figures here, I can smooth the wax again.',
+      'Quattordici per il grano, quattro per l’olio, dodici per il vino, due per il sale e tre per le fave. Copiate qui le cifre, posso spianare di nuovo la cera.',
+    ],
   ],
   bed: [
     [

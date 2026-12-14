@@ -7,7 +7,7 @@ import { planFront } from '../src/arch/dress';
 import { reseedKit, R } from '../src/arch/kit';
 
 const entries = Object.values(collection).flat();
-assert.equal(entries.length, 25);
+assert.equal(entries.length, 26);
 assert.equal(new Set(entries.map((e) => e[0])).size, entries.length);
 for (const [id, ...copy] of entries) {
   assert(
@@ -32,4 +32,4 @@ assert(Math.hypot(door.x - home.x, door.y - home.z) < 0.01);
 assert(atHome(door.x + 2.5 * out.x, door.y + 2.5 * out.y));
 assert(!atHome(door.x - out.x, door.y - out.y));
 assert(!atHome(door.x + 4 * out.x, door.y + 4 * out.y));
-console.log('25 bilingual memories and the threshold on lot 59 checked.');
+console.log('26 bilingual memories and the threshold on lot 59 checked.');

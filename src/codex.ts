@@ -1,3 +1,5 @@
+import { openBook } from './book';
+
 // The reading view: a codex opened full-screen, written in uncial on ruled,
 // pricked parchment, with an Insular-style interlaced initial, rubrics in red
 // lead, and the nomina sacra abbreviated under a bar as scribes wrote them.
@@ -212,13 +214,13 @@ function rng(seed: number) {
 
 const INK = '#3d2616', RED = '#a83a22', YELLOW = '#d9a93a', GREEN = '#4f7a4a';
 
-function parchment(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, left: boolean) {
+export function parchment(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, left: boolean, scroll = false) {
   const r = rng(seed);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  const g = ctx.createLinearGradient(x, y, scroll ? x : x + w, y + h);
   g.addColorStop(0, '#eadbb6');
   g.addColorStop(1, '#e2cfa4');
   ctx.fillStyle = g;
@@ -246,6 +248,15 @@ function parchment(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.fillStyle = 'rgba(140,100,50,0.06)';
     ctx.fill();
   }
+  if (scroll) {
+    // Fade independent mottling at the join between the two text columns.
+    const edge = left ? x+w : x;
+    const fade = ctx.createLinearGradient(edge, 0, edge+(left ? -1 : 1)*w*.15, 0);
+    fade.addColorStop(0, '#e6d5ad');
+    fade.addColorStop(1, '#e6d5ad00');
+    ctx.fillStyle = fade;
+    ctx.fillRect(x, y, w, h);
+  }
   // Thumbed lower outer corner, gutter shadow, worn edges.
   const ox = left ? x : x + w;
   const cg = ctx.createRadialGradient(ox, y + h, 0, ox, y + h, w * 0.35);
@@ -253,12 +264,14 @@ function parchment(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   cg.addColorStop(1, 'rgba(110,75,40,0)');
   ctx.fillStyle = cg;
   ctx.fillRect(x, y, w, h);
-  const gx = left ? x + w : x;
-  const gg = ctx.createLinearGradient(gx, 0, gx + (left ? -w * 0.14 : w * 0.14), 0);
-  gg.addColorStop(0, 'rgba(60,40,20,0.45)');
-  gg.addColorStop(1, 'rgba(60,40,20,0)');
-  ctx.fillStyle = gg;
-  ctx.fillRect(x, y, w, h);
+  if (!scroll) {
+    const gx = left ? x + w : x;
+    const gg = ctx.createLinearGradient(gx, 0, gx + (left ? -w * 0.14 : w * 0.14), 0);
+    gg.addColorStop(0, 'rgba(60,40,20,0.45)');
+    gg.addColorStop(1, 'rgba(60,40,20,0)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(x, y, w, h);
+  }
   const eg = ctx.createLinearGradient(0, y, 0, y + h);
   eg.addColorStop(0, 'rgba(100,70,35,0.18)');
   eg.addColorStop(0.06, 'rgba(100,70,35,0)');
@@ -431,7 +444,8 @@ function carpet(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
     ctx.fillStyle = '#2a1a10'; ctx.fillRect(bx, by, bw, bh);
     const s = Math.min(bw, bh) * 0.18;
     ctx.lineCap = 'round';
-    for (let k = -30; k < 30; k++) for (const dir of [1, -1]) {
+    const reach = Math.ceil(Math.max(bw,bh)/(s*1.6))+2;
+    for (let k = -reach; k < reach; k++) for (const dir of [1, -1]) {
       ctx.beginPath();
       for (let t = 0; t <= 1.0001; t += 0.05) {
         const u = bx + k * s * 1.6 + dir * t * Math.max(bw, bh) * 0.9 + Math.sin(t * 20 + k) * s * 0.3;
@@ -460,10 +474,10 @@ function carpet(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, 
   ctx.restore();
 }
 
-export function drawPage(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, pages: Page[], p: number, cols: number, left: boolean, seed: number, upto = 1) {
+export function drawPage(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, pages: Page[], p: number, cols: number, left: boolean, seed: number, upto = 1, scroll = false) {
   const f = frame(cols);
   const h = w * f.H;
-  parchment(ctx, x, y, w, h, seed * 131 + p * 7, left);
+  parchment(ctx, x, y, w, h, seed * 131 + p * 7, left, scroll);
   if (p === -1) { carpet(ctx, x, y, w, h); return; }
   const page = pages[p];
   if (!page) return;
@@ -575,8 +589,8 @@ export function spreadTexture(text: Text, spread: number, seed: number, px = 102
 
 // --------------------------------------------------------------- overlay
 
-let ui: { root: HTMLDivElement; canvas: HTMLCanvasElement; label: HTMLDivElement } | null = null;
-let current: { text: Text; page: number; seed: number } | null = null;
+let dismiss: (() => void) | undefined;
+let current: Text | null = null;
 
 export const isReading = () => current !== null;
 
@@ -591,148 +605,29 @@ function ensureFonts() {
 }
 export const fontsReady = () => ensureFonts();
 
-function build() {
-  const style = document.createElement('style');
-  style.textContent = `
-  #codex { position: fixed; inset: 0; z-index: 20; display: none; background: radial-gradient(ellipse at center, rgba(28,20,12,0.94), rgba(6,5,4,0.98));
-    touch-action: none; user-select: none; -webkit-user-select: none; }
-  #codex.open { display: block; }
-  #codex canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  #codex button { position: absolute; width: 48px; height: 48px; border-radius: 50%; border: 2px solid rgba(201,154,86,0.8);
-    background: radial-gradient(circle at 38% 32%, rgba(70,50,26,0.9), rgba(16,11,6,0.9)); color: #e3c88e; font: 22px 'IM Fell English', Georgia, serif;
-    cursor: pointer; display: grid; place-items: center; padding: 0; }
-  #codex .close { top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px)); right: max(14px, calc(env(safe-area-inset-right, 0px) + 10px)); }
-  #codex .prev { left: max(10px, env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); }
-  #codex .next { right: max(10px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); }
-  @media (max-aspect-ratio: 1/1) {
-    #codex .prev, #codex .next { top: auto; transform: none; bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 8px)); }
-  }
-  #codex .label { position: absolute; bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 8px)); width: 100%; text-align: center;
-    color: #cdb688; font: italic 15px 'IM Fell English', Georgia, serif; opacity: 0.8; pointer-events: none; }
-  #codex button:focus-visible { outline: 2px solid #e8c88a; outline-offset: 3px; }`;
-  document.head.appendChild(style);
-  const root = document.createElement('div');
-  root.id = 'codex';
-  const canvas = document.createElement('canvas');
-  const close = document.createElement('button');
-  close.className = 'close'; close.textContent = '✕'; close.setAttribute('aria-label', 'Close the book');
-  const prev = document.createElement('button');
-  prev.className = 'prev'; prev.textContent = '‹'; prev.setAttribute('aria-label', 'Previous leaf');
-  const next = document.createElement('button');
-  next.className = 'next'; next.textContent = '›'; next.setAttribute('aria-label', 'Next leaf');
-  const label = document.createElement('div');
-  label.className = 'label';
-  root.append(canvas, close, prev, next, label);
-  document.body.appendChild(root);
-  close.addEventListener('click', closeCodex);
-  prev.addEventListener('click', () => turn(-1));
-  next.addEventListener('click', () => turn(1));
-  let sx = 0, sy = 0, down = false;
-  canvas.addEventListener('pointerdown', (e) => { down = true; sx = e.clientX; sy = e.clientY; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!down) return;
-    down = false;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1);
-    else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
-      if (e.clientX < innerWidth * 0.3) turn(-1);
-      else if (e.clientX > innerWidth * 0.7) turn(1);
-    }
-  });
-  // While reading, the keys belong to the book, not to the walker.
-  window.addEventListener('keydown', (e) => {
-    if (!current) return;
-    if (e.repeat) { e.stopImmediatePropagation(); return; }
-    if (e.code === 'ArrowRight' || e.code === 'KeyD') turn(1);
-    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') turn(-1);
-    else if (e.code === 'Escape' || e.code === 'KeyE') closeCodex();
-    e.stopImmediatePropagation();
-    e.preventDefault();
-  }, true);
-  addEventListener('resize', () => { if (current) render(); });
-  ui = { root, canvas, label };
-}
-
-const twoUp = () => innerWidth > innerHeight * 1.05;
-const colsFor = (pageCssW: number) => (pageCssW > 400 ? 2 : 1);
-
-function geometry() {
-  const two = twoUp();
-  const availW = innerWidth - 120, availH = innerHeight - 90;
-  const pw = Math.min(two ? availW / 2 : innerWidth - 24, availH / PAGE_ASPECT);
-  return { two, pw, cols: colsFor(pw) };
-}
-
-function toRoman(n: number) {
-  const t: [number, string][] = [[50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
-  let s = '';
-  for (const [v, r] of t) while (n >= v) { s += r; n -= v; }
-  return s;
-}
-
-function render() {
-  if (!ui || !current) return;
-  const { two, pw, cols } = geometry();
-  const dpr = Math.min(devicePixelRatio, 2);
-  const c = ui.canvas;
-  c.width = Math.round(innerWidth * dpr);
-  c.height = Math.round(innerHeight * dpr);
-  const ctx = c.getContext('2d')!;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, innerWidth, innerHeight);
-  const pages = paginate(current.text, cols);
-  current.page = Math.max(two ? -1 : 0, Math.min(current.page, pages.length - 1));
-  const ph = pw * PAGE_ASPECT;
-  const y = (innerHeight - ph) / 2 - 8;
-  ctx.shadowColor = 'rgba(0,0,0,0.7)';
-  ctx.shadowBlur = 30;
-  if (two) {
-    const o = current.text.figure ? 0 : 1;
-    const k = Math.floor((current.page + o) / 2);
-    const first = 2 * k - o;
-    current.page = Math.max(0, first);
-    const x = innerWidth / 2 - pw;
-    ctx.fillStyle = '#3a2414';
-    ctx.fillRect(x - 10, y - 8, pw * 2 + 20, ph + 16); // the boards beneath
-    ctx.shadowBlur = 0;
-    drawPage(ctx, x, y, pw, pages, first, cols, true, current.seed);
-    drawPage(ctx, x + pw, y, pw, pages, first + 1, cols, false, current.seed);
-    ui.label.textContent = `${current.text.rubric.replace(/^Incipit /, '')} · ${k === 0 && o ? 'f. ir' : `f. ${toRoman(k + (o ? 0 : 1))}v–${toRoman(k + (o ? 1 : 2))}r`}`;
-  } else {
-    const x = (innerWidth - pw) / 2;
-    ctx.fillStyle = '#3a2414';
-    ctx.fillRect(x - 8, y - 8, pw + 16, ph + 16);
-    ctx.shadowBlur = 0;
-    const left = current.page % 2 === 1;
-    drawPage(ctx, x, y, pw, pages, current.page, cols, left, current.seed);
-    ui.label.textContent = `f. ${toRoman(Math.floor(current.page / 2) + 1)}${left ? 'v' : 'r'}${pages.length > 1 ? ' · swipe to turn' : ''}`;
-  }
-}
-
-function turn(d: number) {
-  if (!current) return;
-  const { two, cols } = geometry();
-  const n = paginate(current.text, cols).length;
-  const step = two ? 2 : 1;
-  const nextPage = current.page + d * step;
-  if (nextPage < (two && !current.text.figure ? -1 : 0) || nextPage >= n) return;
-  current.page = nextPage;
-  render();
-}
-
-export async function openCodex(text: Text, page = 0, seed = 1) {
-  if (!ui) build();
-  current = { text, page, seed };
-  const request = current;
+export async function openCodex(text: Text, page = 0, seed = 1, scroll = false) {
+  closeCodex();
+  current = text;
   await ensureFonts();
-  if (request !== current) return;
-  layoutCache.clear(); // fonts may have arrived since a fallback layout
-  ui!.root.classList.add('open');
-  if (document.pointerLockElement) document.exitPointerLock();
-  render();
+  if (current !== text) return;
+  // Keep the same pagination through orientation changes. The decorated
+  // frontispiece faces the first recto, including on the first spread.
+  const pages = paginate(text, 1);
+  const offset = text.figure || scroll ? 0 : 1;
+  dismiss = openBook({
+    title: text.rubric, scroll,
+    first: page + offset,
+    count: pages.length + offset,
+    description: text.body,
+    close: closeCodex,
+    paint(index, ctx) {
+      drawPage(ctx, 0, 0, ctx.canvas.width, pages, index-offset, 1, index%2===0, seed, 1, scroll);
+    },
+  });
 }
 
 export function closeCodex() {
   current = null;
-  ui?.root.classList.remove('open');
+  dismiss?.();
+  dismiss = undefined;
 }

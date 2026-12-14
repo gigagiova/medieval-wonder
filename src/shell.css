@@ -1,3 +1,4 @@
+@import './book.css';
 @font-face{font-family:Cinzel;src:url(/fonts/cinzel.woff2)}
 @font-face{font-family:'IM Fell English';src:url(/fonts/im-fell-english.woff2)}
 @font-face{font-family:'IM Fell English';font-style:italic;src:url(/fonts/fell-italic.woff2)}
@@ -74,9 +75,6 @@ body{--dialogue-bottom:calc(var(--bottom) + 18px)}
 body.touch{--dialogue-bottom:calc(var(--bottom) + 138px)}
 body > :is(#trail,#talkbtn,#readbtn,#lorebtn,#homebtn){position:fixed;z-index:6;left:50%;transform:translateX(-50%);border:var(--edge);background:#151310ed;bottom:var(--dialogue-bottom);min-height:48px;box-sizing:border-box}
 body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
-body #lorecard .sheet{box-sizing:border-box;max-height:85dvh}
-body #lorecard h2{padding-right:28px}
-body #lorecard .eng{font-size:18px}
 @media(max-aspect-ratio:1/1){
   #overlay{align-items:flex-end}
   #overlay:before{background-position:79% center}
@@ -177,8 +175,9 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
   @keyframes candle{0%{filter:drop-shadow(0 0 4px #f5b45c24)}100%{filter:drop-shadow(0 0 15px #f5b45c63)}}
 }
 .showcase{position:fixed;inset:0 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:26dvh;background:radial-gradient(ellipse at 50% 38%,#20150cca,#0c0a08b3 42%,#08060477 74%,transparent);z-index:-1;pointer-events:none}
-.showcase canvas{width:min(78vw,47dvh,510px);aspect-ratio:1;pointer-events:auto;cursor:grab;filter:drop-shadow(2px 14px 12px #000b)}
-.showcase canvas:active{cursor:grabbing}
-.showcase canvas:focus-visible{outline:1px solid var(--gold)}
+.showcase canvas{width:100%;height:100%}
+.showcase .subject{touch-action:none;width:min(78vw,47dvh,510px);aspect-ratio:1;pointer-events:auto;cursor:grab;filter:drop-shadow(2px 14px 12px #000b)}
+.showcase .subject:active{cursor:grabbing}
+.showcase .subject:focus-visible{outline:1px solid var(--gold)}
 .showcase span{font:italic 16px 'IM Fell English',serif;color:#f6deb1;text-shadow:0 1px 4px black}
-@media(max-height:580px){.showcase{padding-bottom:45dvh}.showcase canvas{width:40dvh}.showcase span{font-size:14px}}
+@media(max-height:580px){.showcase{padding-bottom:45dvh}.showcase .subject{width:40dvh}.showcase span{font-size:14px}}

@@ -94,6 +94,12 @@ World coordinates in metres (x, z).
 - **Curtis Ducis** (506, −140) — Piano di Corte, the plan's shaded circle 5. Nothing of the Lombard
   residence survives. Shown with the old gastald's-palace module (a walled court, hall with hearth,
   frescoes, stables), as the dukes' residence before Arechis' Sacrum Palatium.
+- **Reading at the writing desks** (hypothesis). The scribe’s rolls repeat
+  the fictional granary tally in `horreumCurtis`. The household accounts
+  follow the marks on the wax tablet. The home psalter quotes Psalm 1:1,
+  and the San Modesto copies follow Psalm 25:8 in the Vulgate numbering.
+  The placement of these texts and the library rolls is conjectural.
+  The synagogue scroll quotes Deuteronomy 6:4 in Hebrew.
 - **Hearths and watch fires** (inferred use, hypothetical fittings). Brogiolo's
   Brescia comparison below attests hearths in an early medieval Italian house.
   A parallel for metal cauldrons and suspension hardware is R. Bruce-Mitford,

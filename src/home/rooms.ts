@@ -357,12 +357,7 @@ export function buildHome(refresh: () => void, statuette: T.Group) {
   shadow(3.693, 0.821, -3.242, 0.721, 0.589);
   shadow(3.073, 0.826, -3.086, 0.063, 0.063);
   shadow(3.205, 0.827, -3.346, 0.077, 0.067);
-  for (let j = 0; j < 4; j++) {
-    const x = 4.162 + (j % 2) * 0.11;
-    const z = -3.586 + Math.floor(j / 2) * 0.133;
-    line(shell, m.bone, 0.058, [x, 0.88, z], [x, 0.88, z + 0.442]);
-    loop(shell, m.hide, x, 0.88, z + 0.229, 0.059, 0.009);
-  }
+  put('accounts', 0.575, 4.217, 0.88, -3.2985);
   const bed = group(shell, 4.057, 0, 2.46);
   solid(4.057, 2.46, 1.454, 2.366);
   shadow(4.057, 0, 2.46, 2.77, 3.83);
