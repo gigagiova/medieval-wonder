@@ -1,6 +1,6 @@
 // npx tsx tools/check-masonry.ts
 // Compare the actual displaced proxies, including triangle winding, with
-// release 202429b. A change of material can reorder triangles and chunks.
+// release 202429b, plus three occupied houses in the theatre. A change of material can reorder triangles and chunks.
 import './holes/dom-shim';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -27,7 +27,7 @@ limestone.dispose();
 const cases = [
   [SITES.turrisCatenae,turrisCatenae,'47679c9e9d9e8117c81ef00c2de1fd915c09ca2a72ffb9be3f6382e09667384c'],
   [SITES.quadraginta,quadragintaRuins,'0442d4891b0434f3359bf6aa293281411bf3ec0ee8f64dd970481f2fa9fe6917'],
-  [SITES.theatrum,theatrum,'a72a707636feb88ec4eb2188646e933cea1d5b8d379b460dd72de2059375ac1a'],
+  [SITES.theatrum,theatrum,'0e4c1c5a4ddba08fd5a805e6c4bd6ac7ac95a19cba839e326290bf8d385cd7f1'],
 ] as const;
 
 for(const [site, build, digest] of cases) {

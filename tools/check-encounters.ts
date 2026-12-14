@@ -29,7 +29,7 @@ for (const language of ['it','en'] as const) {
       const mark=meeting(site,q.id),goal=centre(mark),from=approach(mark);
       const range=Math.hypot(goal.x-from.x,goal.z-from.z);
       assert(range>5 && range<16 && Number.isFinite(from.y),here);
-      assert(scene.cast.length>0 && scene.cast.length<=(q.id==='horses'?5:3),here);
+      assert(scene.cast.length>0 && scene.cast.length<=(q.id==='horses'?5:q.id==='theatre'?4:3),here);
       for(const l of scene.lines){
         assert(l.sound==='audience'||read(l.words).trim().length,here);
         if(l.sound)assert(existsSync('public/sound/'+l.sound+'.mp3'),here);

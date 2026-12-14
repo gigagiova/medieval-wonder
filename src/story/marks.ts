@@ -7,7 +7,8 @@ import type { Teleport } from '../world';
 
 // Arrivals are placed on the camera side of the acting area. Indoor marks
 // use the same floor datums as the resident stations in npc/population.
-export function meeting(place: Teleport, key: string): Teleport {
+type StoryMark = Teleport & { arrival?: Teleport };
+export function meeting(place: Teleport, key: string): StoryMark {
   const name = place.name;
   const mark = (x: number, z: number, faceX: number, faceZ: number, floor = fastTerrain(x, z)): Teleport => {
     const yaw = Math.atan2(faceX - x, faceZ - z);
@@ -43,6 +44,11 @@ export function meeting(place: Teleport, key: string): Teleport {
     case 'Sanctus Modestus':
       return inside(modestoFrame, 3.2, 19.6, 5.55, 19.53, modestoDatum()-4.86);
     case 'Theatrum':
+      if(key==='theatre'){
+        const mark=inside(SITES.theatrum,47,-7,47,-13);
+        const [x,z]=siteToWorld(SITES.theatrum,47,-13.3);
+        return {...mark,arrival:{...mark,x,z,y:fastTerrain(x,z)+1.65}};
+      }
       return inside(SITES.theatrum, -6.8, 0.25, -4.45, 0.17, datum(SITES.theatrum) + 1);
     case 'Sanctus Petrus':
       return inside(SITES.sanctusPetrus, -35, -57.08, -37, -54);
@@ -87,7 +93,8 @@ const approaches: Record<string, [metres: number, degrees: number]> = {
   'Iseum': [13, 60],
   'Nux Sacra': [13, -15],
 };
-export function approach(at: Teleport): Teleport {
+export function approach(at: StoryMark): Teleport {
+  if(at.arrival)return at.arrival;
   // Aim through the off-centre opening. The blind bay hides the rite from the trail.
   if (at.name === OX_SITE.name) {
     const [x, z] = siteToWorld(OX_SITE, -5.5, 9.36);

@@ -1,3 +1,4 @@
+import { byDoor, inTheatre, lucia, theatreHomes } from '../benevento/theatre-homes';
 import { PONS } from '../benevento/pons';
 import { modestoFrame, siteToWorld } from '../benevento/sites';
 import { centre } from './marks';
@@ -27,6 +28,11 @@ export function walks(id:string, mark:Teleport) {
     for(const key of keys)routes[key]=r;
     return r;
   }
+  if(id==='theatre')route(['listen','again','more','mill','stay'],[
+    inTheatre(47,-3.5),inTheatre(46.6,-1.2),inTheatre(45.4,0),
+    inTheatre(...byDoor(lucia.front)),inTheatre(...byDoor(38)),
+    inTheatre(...byDoor(lucia.back+2.13,.28)),
+  ]);
   if(id==='sara'){
     route(['mare'],[[506.5,-79.5],[489,-78],[481,-70]]);
     route(['tell'],[[503,-91],[492,-104]],1);
@@ -46,7 +52,20 @@ export function walks(id:string, mark:Teleport) {
 }
 
 type Neighbour = {index:number;x:number;z:number;yaw:number;words:readonly [string,string]};
+function tenant(index:number, room:typeof lucia, r:number, side:number, words:Neighbour['words']):Neighbour {
+  const [x,z]=inTheatre(...byDoor(r,side,room.angle));
+  const [u,v]=inTheatre(...byDoor(r+2,0,room.angle));
+  return {index,x,z,yaw:Math.atan2(u-x,v-z),words};
+}
 export const neighbours:Partial<Record<string,Neighbour[]>> = {
+  theatre:[
+    tenant(1,lucia,lucia.back+1.65,-.72,['La mamma dice che è l’eco. Ma io non ho tossito.',
+      'Mama says it’s the echo. But I didn’t cough.']),
+    tenant(2,theatreHomes[1],lucia.front+1.04,.94,['Sei archi, dice il contratto. In due ci asciughiamo le pelli. In quello col lume ci sta Lucia.',
+      'Six arches, the lease says. We hang hides in two of them. Lucia lives in the one with the lamp.']),
+    tenant(3,theatreHomes[2],lucia.front+1.04,-.94,['Di giorno batto le pelli e Luca conta i colpi. Di notte li conta anche se ho smesso.',
+      'When I beat the hides, Luke counts the strokes. At night he keeps counting after I’ve stopped.']),
+  ],
   // Leave the dealer's line through the gate and the player's approach clear.
   horses:[
     {index:1,x:408.12,z:-247.12,yaw:-1.35,words:['Mio padre è dall’altra parte dell’arco. Ha ancora la briglia in mano.',

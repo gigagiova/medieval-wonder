@@ -60,7 +60,8 @@ export function story(
     const label = stations[id].place;
     const target = places.find((p) => p.name === label);
     if (!target) throw Error('Missing story destination ' + label);
-    return meeting(target, id);
+    // Aldo and Wido still meet under the stage arch, away from Lucia.
+    return meeting(target, id==='theatre'?'aldo':id);
   }
   function pause() {
     if (!root.hidden) hush();

@@ -119,7 +119,7 @@ World coordinates in metres (x, z).
   tardoantica"): stripped of marble, a gate.
 - **Roman theatre** (−234.92, −26.18): Hadrianic, ~90 m across, cavea on vaulted substructures behind an
   outer arcade of 25 arches per order; outside the walls in 700; houses in its arches (reuse certain
-  from archaeology), huts on the upper seats, the stage wall broken. The cavea is built block by block
+  from archaeology), rooms beneath the seats, the stage wall broken. The cavea is built block by block
   (`theatrum.ts`): 12 rows of the ima cavea, a walkway (praecinctio) and a parapet wall (balteus), 10
   rows of the media cavea, a second walkway and balteus, 6–7 rows of the summa; 5 radial stairs below and
   11 above, two steps to every row of seats; every seat block with tread, riser and worn nose. Ruined
@@ -1481,3 +1481,19 @@ and the child's memory of their arrival are fictional.
 of *Goddess Isis* (c. 664 BCE to 30 CE, CC0), rescaled for the bedside shelf.
 The cult in Roman Benevento provides the local connection. The find, its
 connection to the Iseum and its presence in this family are fictional.
+
+### The tenants of the theatre
+
+**Attested.** [Rotili, *I Longobardi, Benevento*](https://www.treccani.it/enciclopedia/l-europa-tardoantica-e-medievale-i-longobardi-benevento_(Il-Mondo-dell%27Archeologia)/)
+describes residential reuse of the Roman theatre. The monument and its
+position in the Triggio district retain their registered footprint.
+
+**Reconstruction hypothesis.** The three furnished households enter from the outer
+arcade. Each uses an existing vault and an inner room beneath the tiers.
+The location of each household, the openings in the retaining ring, the
+partitions and oil lamps are interpretive choices. The worn returns, low
+timber beds, straw ticks, folded cloth, earthenware, hanging hides and
+stored firewood are furnishings for the story. Their distribution is
+hypothetical and does not document a specific excavated room. Lucia, her son Luca, their neighbours Fausto and Marta, the leather trade in these bays,
+their lease, the mill key and the sounds
+from the empty seats belong to the fictional encounter.

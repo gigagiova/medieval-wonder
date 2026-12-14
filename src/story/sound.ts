@@ -2,21 +2,21 @@ import speech from './voice-index.json';
 import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
-type Cue = 'audience' | 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
-type Source = { point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
+type Cue = 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
+type Source = { broad: boolean; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
 const playing = new Set<Source>();
 let generation = 0;
 let origin: Player | undefined;
 
 // Positions stay in town coordinates. Equal-power stereo leaves the
 // browser's global listener untouched and avoids HRTF work on phones.
-function spatial(c: AudioContext, point: Vector3, source: AudioNode) {
+function spatial(c: AudioContext, point: Vector3, source: AudioNode, broad = false) {
   const pan = c.createStereoPanner(),
     level = c.createGain(),
     filter = c.createBiquadFilter();
   filter.type = 'lowpass';
   source.connect(filter).connect(pan).connect(level).connect(c.destination);
-  const part = { point, pan, level, filter };
+  const part = { broad, point, pan, level, filter };
   playing.add(part);
   if (origin) locate(part, origin, true);
   return () => {
@@ -31,9 +31,9 @@ function locate(part: Source, player: Player, snap = false) {
   const time = part.pan.context.currentTime;
   const front = -(dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw)) / d;
   const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
-  const gain = Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
+  const gain = part.broad ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
   const smooth = snap ? 0.001 : 0.052;
-  part.pan.pan.setTargetAtTime(0.83 * pan, time, smooth);
+  part.pan.pan.setTargetAtTime((part.broad ? .46 : .83) * pan, time, smooth);
   part.filter.frequency.setTargetAtTime(5600 + 3500 * front, time, smooth);
   part.level.gain.setTargetAtTime(gain, time, smooth);
 }
@@ -59,6 +59,57 @@ function buffer(c: AudioContext, url: string) {
     );
   return cache.get(url)!;
 }
+// The first cough in audience.mp3 starts at 0.75 s. The crowd dies away
+// by 7.1 s. Skip the silent leader and tail on both first play and replay.
+const audienceUrl = () => import.meta.env.BASE_URL + 'sound/audience.mp3';
+export function prepareAudience() {
+  if (!ctx) return;
+  const url = audienceUrl();
+  void buffer(ctx, url).catch(() => cache.delete(url));
+}
+export type Listening = 'loading' | 'cough' | 'crowd' | 'quiet' | 'ended' | 'unavailable';
+export function audience(point: Vector3): () => Listening {
+  const c = ctx, id = generation;
+  if (!c) return () => 'unavailable';
+  const url = audienceUrl();
+  let state: Listening = 'loading', start = 0;
+  const timeout = setTimeout(() => {
+    state = 'unavailable';
+    cache.delete(url);
+  }, 4500);
+  Promise.all([buffer(c, url), c.state === 'running' ? undefined : c.resume()])
+    .then(([data]) => {
+      clearTimeout(timeout);
+      if (id !== generation || state !== 'loading') return;
+      if (c.state !== 'running') { state = 'unavailable'; return; }
+      const src = c.createBufferSource(), gain = c.createGain();
+      src.buffer = data;
+      gain.gain.value = .86;
+      src.connect(gain);
+      // The tiers are a broad source. Keep the pan but hold a steady
+      // level across the room instead of attenuating like a distant NPC.
+      const release = spatial(c, point, gain, true);
+      src.onended = () => {
+        release();
+        gain.disconnect();
+        state = 'ended';
+      };
+      start = c.currentTime;
+      src.start(start, .74, 6.46);
+      state = 'cough';
+    })
+    .catch(() => {
+      clearTimeout(timeout);
+      cache.delete(url);
+      state = 'unavailable';
+    });
+  return () => {
+    if (state !== 'cough') return state;
+    const elapsed = c.currentTime - start;
+    return elapsed < 1.1 ? 'cough' : elapsed < 5.9 ? 'crowd' : 'quiet';
+  };
+}
+
 export function score(key: string, index: number, point: Vector3, event?: string) {
   const c = ctx;
   if (!c) return;
@@ -80,8 +131,7 @@ export function score(key: string, index: number, point: Vector3, event?: string
       .catch(() => cache.delete(url));
   }
   if (key === 'visit') {
-    if (event === 'audience') play(c, 'audience', 0.76);
-    else if (event) play(c, event as Cue, event === 'tack' ? 0.42 : 0.29);
+    if (event) play(c, event as Cue, event === 'tack' ? 0.42 : 0.29);
     return;
   }
   if (index < 0) {

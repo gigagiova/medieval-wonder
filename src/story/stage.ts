@@ -310,10 +310,10 @@ export class Stage {
     const gathering = key === 'visit:horses' && (n > 0 || p.pos.distanceToSquared(this.centre) > 30 * 30);
     // The traders turn to the current speaker. Keep the loose semicircle
     // while waiting instead of tracking the player in unison.
-    const partnerAt = gathering && !waiting && !solo ? this.speaker : undefined;
+    const partnerAt = (gathering || part === 'luca') && !waiting && !solo ? this.speaker : undefined;
     const facing = partnerAt && p.pos.distanceToSquared(partnerAt) < 30
       ? Math.atan2(partnerAt.x - p.pos.x, partnerAt.z - p.pos.z)
-      : gathering && addresses ? angle : c.heading ?? (nearby ? angle : this.yaw + turn);
+      : (gathering || key === 'visit:theatre') && addresses ? angle : c.heading ?? (nearby ? angle : this.yaw + turn);
     const delta = facing - p.yaw;
     p.yaw += Math.atan2(sin(delta), cos(delta)) * (1 - exp(-dt * 3.5));
     const kneel =
@@ -321,6 +321,7 @@ export class Stage {
       (part === 'son' && key === 'crossing') ||
       (key === 'gallery' && n > 0) ||
       (key === 'catch' && n === 0) ||
+      part === 'luca' ||
       (part === 'child' && key === 'gold' && beat === 0);
     const gesture = solo && ['abbess', 'priest'].includes(part);
     const pose = p.want;
