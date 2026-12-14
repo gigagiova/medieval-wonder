@@ -26,7 +26,7 @@ canvas{display:block;touch-action:none}
 .coin:after{transform:rotate(180deg)}
 .epoch{font:clamp(12px,1.1vw,18px) Cinzel,Georgia,serif;color:var(--gold);letter-spacing:.27em;text-transform:uppercase}
 h1{font:400 6.25vw/1.28 Cinzel,Georgia,serif;letter-spacing:.018em;margin:8px 0 12px}
-.front p{margin:0 auto 26px;width:80%;max-width:21.8em;font-size:clamp(18px,1.55vw,27px);line-height:1.48;color:#e6d9c2;text-wrap:balance}
+
 .enter,.gilded{position:relative;color:#f5cd8f;font:17px Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;padding:16px 10px;text-shadow:0 2px 8px #090402}
 .enter{display:inline-flex;min-height:58px;align-items:center;justify-content:center;gap:16px;width:min(420px,96vw)}
 .enter:before,.enter:after{content:"";height:1px;width:15%;background:linear-gradient(90deg,transparent,#e5b56b);transition:width .35s}
@@ -47,7 +47,16 @@ h1{font:400 6.25vw/1.28 Cinzel,Georgia,serif;letter-spacing:.018em;margin:8px 0 
 #hud svg{width:26px;height:26px}
 #hud button:hover,.maptools button:hover{border-color:var(--gold);color:var(--ivory)}
 #hud .on{background:#f0bf76;color:#392115;box-shadow:0 0 24px #f39135a6}
-kbd,body:not(.touch) :is(#talkbtn,#readbtn,#lorebtn):before{font:12px Georgia;color:var(--ivory);background:#231c15;border:var(--edge);border-radius:4px;padding:2px 4px}
+:where(body) > #talkbtn { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%);
+    bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px));
+    display: flex; align-items: center; gap: 10px; padding: 10px 22px 10px 16px; border-radius: 28px; cursor: pointer;
+    border: 2px solid rgba(201,154,86,0.85); color: #f0dcae; font: 20px 'IM Fell English', Georgia, serif; letter-spacing: 0.06em;
+    background: radial-gradient(circle at 30% 30%, rgba(92,64,32,0.95), rgba(22,15,8,0.95)); box-shadow: 0 0 18px rgba(0,0,0,0.6);
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; max-width: calc(100vw - 32px); white-space: nowrap; }
+#talkbtn svg { width: 26px; height: 26px; flex: none; }
+#talkbtn small { font-size: 13px; opacity: 0.7; font-style: italic; overflow: hidden; text-overflow: ellipsis; }
+#talkbtn:focus-visible { outline: 2px solid #e8c88a; outline-offset: 3px; }
+kbd,body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{font:12px Georgia;color:var(--ivory);background:#231c15;border:var(--edge);border-radius:4px;padding:2px 4px}
 kbd{position:absolute;bottom:-4px;right:-2px}
 .touch kbd{display:none}
 #joy{display:none;position:fixed;right:max(22px,env(safe-area-inset-right));bottom:var(--bottom);width:122px;height:122px;z-index:5;background:radial-gradient(#100c0999,#100c0930);border:1px solid #f2d5a991;border-radius:50%;box-shadow:0 3px 18px #0004;touch-action:none;user-select:none;-webkit-user-select:none;opacity:.76}
@@ -60,9 +69,9 @@ kbd{position:absolute;bottom:-4px;right:-2px}
 #hint{bottom:24%;font-style:italic}
 #capture-hint{position:fixed;inset-inline:0;bottom:32%;margin:auto;width:fit-content;max-width:80%;padding:6px 12px;border-radius:5px;background:#141312de;color:var(--ivory);font-size:16px;text-align:center;pointer-events:none;z-index:3}
 #region.show,#hint.show{opacity:1}
-body :is(#talkbtn,#readbtn,#lorebtn){border:var(--edge);background:#151310ed;bottom:calc(var(--bottom) + 18px);min-height:48px;box-sizing:border-box}
-body:not(.touch) :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
-body.touch :is(#talkbtn,#readbtn,#lorebtn){bottom:calc(var(--bottom) + 138px)}
+body > :is(#talkbtn,#readbtn,#lorebtn){border:var(--edge);background:#151310ed;bottom:calc(var(--bottom) + 18px);min-height:48px;box-sizing:border-box}
+body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
+body.touch > :is(#talkbtn,#readbtn,#lorebtn){bottom:calc(var(--bottom) + 138px)}
 body #lorecard .sheet{box-sizing:border-box;max-height:85dvh}
 body #lorecard h2{padding-right:28px}
 body #lorecard .eng{font-size:18px}
@@ -73,43 +82,44 @@ body #lorecard .eng{font-size:18px}
   .front{width:100%;margin:auto 0 0;padding-bottom:max(8dvh,var(--bottom))}
   .coin{margin-bottom:14px}.coin img{width:48px;height:48px}
   h1{font-size:11.1vw}
-  .front p{margin-bottom:24px;font-size:clamp(17px,2.7vw,22px)}
 }
 @media(max-height:540px){
-  .front{padding:10px 0}.front p{font-size:16px;margin-bottom:12px}.coin{margin-bottom:8px}.coin img{width:36px;height:36px}
+  .front{padding:10px 0}.coin{margin-bottom:8px}.coin img{width:36px;height:36px}
   h1{margin:2px 0}.enter{min-height:44px;padding:9px}
-  body.touch :is(#talkbtn,#readbtn,#lorebtn){bottom:var(--bottom);max-width:50vw}
+  body.touch > :is(#talkbtn,#readbtn,#lorebtn){bottom:var(--bottom);max-width:50vw}
 }
 
 /* Night office */
-.front .subtitle{font:italic clamp(23px,2.15vw,39px) 'IM Fell English',serif;color:#f0d6ab;margin:-4px auto 3.2vh}
+
 .languages{margin-top:3.5vh;font:17px 'IM Fell English',serif;color:#cec4b8}
 .languages span{font-size:10px;color:#b99a67}
 .languages button{padding:11px 15px;min-height:44px}
 .languages [aria-pressed=true]{color:#ffda98;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
-body #speech .en{font:19px/1.4 'IM Fell English',serif;opacity:1}
 body.in-story :is(#talkbtn,#speech,#region,#hint,#readbtn,#lorebtn,#waypoint){display:none}
-body:has(#hud[inert]) #story{display:none}
-#story{position:fixed;inset:auto 0 0;z-index:6;pointer-events:none;padding:40px 5vw var(--bottom);background:linear-gradient(0deg,#090806dc,#09080680 62%,transparent)}
-#story .words{width:min(740px,90vw);max-height:55dvh;margin:0 auto;text-align:center;text-shadow:0 2px 4px #000,0 1px 10px #000}
-#story :is(button,input){pointer-events:auto}
-#story .words.scroll{overflow-y:auto;pointer-events:auto;overscroll-behavior:contain}
+body:has(#hud[inert]) .dialogue{display:none}
+.dialogue{position:fixed;inset:auto 0 0;z-index:6;pointer-events:none;padding:40px 5vw var(--bottom);background:linear-gradient(0deg,#090806dc,#09080680 62%,transparent)}
+.dialogue .words{width:min(740px,90vw);max-height:55dvh;margin:0 auto;text-align:center;text-shadow:0 2px 4px #000,0 1px 10px #000}
+.dialogue :is(button,input){pointer-events:auto}
+.dialogue .words.scroll{overflow-y:auto;pointer-events:auto;overscroll-behavior:contain}
 .actor{color:var(--gold);letter-spacing:.12em;font:clamp(14px,1.12vw,18px) Cinzel,serif;text-wrap:balance}
 .caption{margin:6px 0;font:clamp(19px,1.55vw,25px)/1.29 'IM Fell English',serif;color:#fff5e2;text-wrap:balance}
 .caption.narrated{font-style:italic}
 .answers{display:flex;flex-direction:column;align-items:center;counter-reset:reply}
 .answers button,.trial button{color:#f3cb90;text-shadow:0 1px 4px #000;padding:7px;min-height:42px;font-size:clamp(18px,1.4vw,23px);line-height:1.18;text-align:inherit;counter-increment:reply}
 body:not(.touch) .answers button:before,body:not(.touch) .trial button:before,body:not(.touch) #trail:before{content:counter(reply);font:14px Georgia;border:var(--edge);border-radius:4px;padding:2px 5px;margin-right:.7em}
-body:not(.touch) .answers button:only-child:before{content:"E"}
+body:not(.touch) .answers:not(.questions) button:only-child:before{content:"E"}
 body:not(.touch) #trail:before{content:"R";margin:0}
-.answers button:hover,.trial button:hover{color:white;text-shadow:0 0 13px #fbad51}
+#speech .words{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto}
+#speech .further :is(svg,small){display:none}
+body:has(#speech.open) :is(#hint,#region){visibility:hidden}
+body.locked .questions [aria-current],.answers button:hover,.trial button:hover{color:white;text-shadow:0 0 13px #fbad51}
 .answers .further{font:14px Cinzel,serif;letter-spacing:.1em}
 #trail{position:fixed;left:max(18px,env(safe-area-inset-left));top:var(--top);min-height:44px;font:italic 17px 'IM Fell English',serif;padding:8px 13px;background:#0e0b0ac9;color:#f6dcb1;border:1px solid #c49a6070;border-radius:24px;z-index:5;max-width:calc(100vw - var(--disc) - 70px - max(18px,env(safe-area-inset-right)) - max(18px,env(safe-area-inset-left)))}
 #trail.near{border-color:var(--gold)}
 body:has(#hud[inert],#speech.open) #trail{visibility:hidden}
 #trail:hover{border-color:var(--gold)}
-.touch #story{padding-bottom:calc(var(--bottom) + 125px)}
-.touch #story .words{max-height:45dvh}
+.touch .dialogue{padding-bottom:calc(var(--bottom) + 125px)}
+.touch .dialogue .words{max-height:45dvh}
 .trial:not(:empty){padding-bottom:6px;counter-reset:reply}
 body:not(.touch) .trial.wax:after{content:'E';display:block;color:var(--gold);font:14px Georgia}
 body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border:none;margin:0 0 6px}
@@ -127,26 +137,24 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
 .run i{position:absolute;width:13px;height:13px;top:-4px;background:#fffae8;box-shadow:0 0 14px 3px #fd9022;border-radius:50%;animation:dart 1.45s ease-in-out infinite alternate}
 @keyframes dart{from{left:0}to{left:98%}}
 @media(max-aspect-ratio:1/1){
-  .front .subtitle{margin-bottom:1.4vh}
 
 
   .caption{font-size:18px;margin:6px 0;line-height:1.22}
-  #story .answers{align-items:center}
 
   .answers button{padding:8px}
 
 }
 @media(min-aspect-ratio: 5/4) and (min-width:710px){
-  .touch #story{padding:32px 152px var(--bottom)}
-  .touch #story .words{width:min(720px,100%)}
+  .touch .dialogue{padding:32px 152px var(--bottom)}
+  .touch .dialogue .words{width:min(720px,100%)}
 }
 @media(max-height:550px){
-  .languages{margin:0}.front .subtitle{font-size:20px;margin:0 auto}
-  body #story,.touch #story{padding:22px 155px 8px 18px}
+  .languages{margin:0}
+  body .dialogue,.touch .dialogue{padding:22px 155px 8px 18px}
   .caption{font-size:18px;margin:6px 0;line-height:1.24}
   .actor{font-size:14px}
   .answers button,.trial button{min-height:34px;font-size:16px;padding:6px}
-  #story .words{width:46vw}
+  .dialogue .words{width:46vw}
 }
 @media(prefers-reduced-motion:reduce){
   .run i{animation:none;left:50%}

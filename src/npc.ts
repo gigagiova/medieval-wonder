@@ -1834,47 +1834,6 @@ const turn = (from: number, to: number, k: number, max = Infinity) => {
 // ------------------------------------------------------------------ UI
 
 function makeUI() {
-  const style = document.createElement('style');
-  style.textContent = `
-  #talkbtn { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%);
-    bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 18px));
-    display: flex; align-items: center; gap: 10px; padding: 10px 22px 10px 16px; border-radius: 28px; cursor: pointer;
-    border: 2px solid rgba(201,154,86,0.85); color: #f0dcae; font: 20px 'IM Fell English', Georgia, serif; letter-spacing: 0.06em;
-    background: radial-gradient(circle at 30% 30%, rgba(92,64,32,0.95), rgba(22,15,8,0.95)); box-shadow: 0 0 18px rgba(0,0,0,0.6);
-    touch-action: manipulation; -webkit-tap-highlight-color: transparent; max-width: calc(100vw - 32px); white-space: nowrap; }
-  #talkbtn svg { width: 26px; height: 26px; flex: none; }
-  #talkbtn small { font-size: 13px; opacity: 0.7; font-style: italic; overflow: hidden; text-overflow: ellipsis; }
-  #talkbtn:focus-visible { outline: 2px solid #e8c88a; outline-offset: 3px; }
-  #speech { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%) rotate(-0.4deg);
-    bottom: max(92px, calc(env(safe-area-inset-bottom, 0px) + 84px)); width: min(560px, calc(100vw - 32px)); box-sizing: border-box;
-    padding: 14px 20px 15px; border-radius: 4px 7px 5px 6px; color: #2a1c0e; max-height: 52dvh; overflow-y: auto; touch-action: pan-y;
-    background: radial-gradient(ellipse at 20% 15%, rgba(255,250,230,0.5), transparent 60%), radial-gradient(ellipse at 85% 90%, rgba(120,80,30,0.25), transparent 55%),
-      linear-gradient(175deg, #e8dbb8, #d9c79d 60%, #cdb88a);
-    box-shadow: 0 6px 24px rgba(0,0,0,0.6), inset 0 0 30px rgba(110,70,20,0.35); border: 1px solid rgba(80,50,20,0.55);
-    font-family: 'IM Fell English', Georgia, serif; opacity: 0; transition: opacity 0.35s; pointer-events: none; }
-  #speech .questions:not(:empty) { border-top: 1px solid #81593266; margin-top:8px; padding-top:3px; display:flex; flex-wrap:wrap; gap:0 15px; }
-  #speech .questions button { display:flex; gap:7px; align-items:center; color:#612e18; padding:5px 2px; min-height:34px; text-align:left; font:16px 'IM Fell English',Georgia,serif; }
-  #speech .questions button::before { content:attr(data-number); font:14px Georgia,serif; color:#85532b; }
-  #speech .questions button.clue { color:#8a261c; }
-  #speech .questions button:is(:hover,:focus-visible), body.locked #speech .questions [aria-current] { text-decoration:underline; text-underline-offset:4px; }
-  body.touch #speech .questions button { min-height:42px; }
-  #speech.open { opacity: 1; pointer-events: auto; }
-  #speech .who { font-family: 'UnifrakturMaguntia', serif; font-size: 18px; color: #6e2412; margin-bottom: 6px; }
-  #speech .la { margin: 0 0 8px; font-size: 19px; font-style: italic; line-height: 1.35; }
-  #speech .en { margin: 0; font-size: 15px; line-height: 1.35; opacity: 0.78; }
-  body.touch #speech { bottom: max(196px, calc(env(safe-area-inset-bottom, 0px) + 188px)); }
-  @media (max-width: 480px) { #speech .la { font-size: 17px; } #speech .en { font-size: 14px; } }
-  /* Keep a portrait speaker's face and hands clear of the dialogue. */
-  @media (orientation: portrait) and (min-height: 521px) {
-    body.touch #speech {
-      top: calc(var(--top, 18px) + 56px); bottom: auto;
-      max-height: 36vh; max-height: 36dvh; overflow-y: auto; touch-action: pan-y;
-    }
-  }
-  /* Short screens (landscape phones, small windows): up top, out of the speaker's way. */
-  @media (max-height: 520px) { #speech, body.touch #speech { bottom: auto; top: max(12px, env(safe-area-inset-top, 0px)); width: min(520px, calc(100vw - 135px)); max-height: 62dvh; padding: 9px 14px 10px; }
-    #speech .who { font-size: 15px; margin-bottom: 3px; } #speech .la { font-size: 15px; margin-bottom: 4px; } #speech .en { font-size: 13px; } }`;
-  document.head.appendChild(style);
   const btn = document.createElement('button');
   btn.id = 'talkbtn';
   btn.type = 'button';
@@ -1883,11 +1842,19 @@ function makeUI() {
   const label = btn.querySelector('span')!, small = btn.querySelector('small')!;
   const panel = document.createElement('div');
   panel.id = 'speech';
+  panel.className = 'dialogue';
+  panel.hidden = true;
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-live', 'polite');
-  panel.innerHTML = `<div class="who"></div><p class="en"></p>`;
+  panel.setAttribute('aria-labelledby', 'speaker');
+  panel.innerHTML = `<div class="words">
+    <div aria-live="polite" aria-atomic="true"><div class="actor who" id="speaker"></div><p class="caption"></p></div>
+    <div class="answers questions"></div>
+    <div class="answers farewell"></div>
+  </div>`;
   document.body.append(btn, panel);
   const choices = dialogueChoices(panel);
+  const words = panel.querySelector<HTMLElement>('.words')!;
+  const farewell = panel.querySelector('.farewell')!;
   const ui = {
     onActivate: () => {},
     show(v: boolean, text: string, who: string) {
@@ -1900,13 +1867,28 @@ function makeUI() {
     },
     say(who: string, l: Line, items: Question[], answer: (q: Question) => void) {
       choices.set(items, answer);
-      panel.querySelector('.who')!.textContent = who;
-      panel.querySelector('.en')!.textContent = local(l.en);
-      panel.scrollTop = 0;
-      panel.classList.add('open');
+      panel.querySelector('.actor')!.textContent = who;
+      panel.querySelector('.caption')!.textContent = local(l.en);
+      // Keep the same E action for pointer lock, keyboard and touch.
+      if (panel.hidden) {
+        btn.classList.add('further');
+        farewell.append(btn);
+        ui.show(true, 'Goodbye', '');
+        panel.hidden = false;
+        panel.classList.add('open');
+      }
+      words.scrollTop = 0;
     },
-    close() { hush(); panel.classList.remove('open'); choices.set([], () => {}); },
-    dispose() { choices.dispose(); btn.remove(); panel.remove(); style.remove(); },
+    close() {
+      hush();
+      panel.hidden = true;
+      panel.classList.remove('open');
+      choices.set([], () => {});
+      btn.classList.remove('further');
+      btn.hidden = true;
+      panel.before(btn);
+    },
+    dispose() { choices.dispose(); btn.remove(); panel.remove(); },
   };
   const go = (e: Event) => { e.stopPropagation(); ui.onActivate(); };
   btn.addEventListener('click', go);

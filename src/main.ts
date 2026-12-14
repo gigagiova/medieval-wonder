@@ -78,7 +78,6 @@ const languages = document.querySelectorAll<HTMLButtonElement>('.languages butto
 function front() {
   document.documentElement.lang = t('en','it');
   document.querySelector('.epoch')!.textContent=t('Lombard Italy  ✦  AD 700','Italia longobarda  ✦  700 d.C.');
-  document.querySelector('.subtitle')!.textContent=t('Tales of the city','Storie della città');
   for(const id of ['mapbtn','mapov'])document.getElementById(id)!.setAttribute('aria-label',t('Map and stories','Mappa e storie'));
   languages.forEach(b=>b.setAttribute('aria-pressed',String(b.lang===document.documentElement.lang)));
   if(!start.disabled) enterEl.textContent=t('Explore the city','Esplora la città');

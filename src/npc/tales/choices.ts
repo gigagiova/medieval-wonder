@@ -4,9 +4,7 @@ import type { Question } from './types';
 // Numbered questions work equally with a captured mouse or free fingers.
 // Wheel + click stays within pointer lock, E remains the farewell action.
 export function dialogueChoices(panel: HTMLElement) {
-  const list = document.createElement('div');
-  list.className = 'questions';
-  panel.append(list);
+  const list = panel.querySelector<HTMLElement>('.questions')!;
   const events = new AbortController();
   let selection = 0;
   const enabled = () => panel.classList.contains('open') && !document.getElementById('hud')?.inert;
@@ -38,7 +36,6 @@ export function dialogueChoices(panel: HTMLElement) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = local(q.ask);
-        button.dataset.number = String(i+1);
         if (i === 0) button.setAttribute('aria-current','true');
         if (q.needs) button.classList.add('clue');
         button.onclick = () => { if (enabled()) answer(q); };
