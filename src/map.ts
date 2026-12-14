@@ -761,13 +761,21 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   const root=document.getElementById('mapov')!;
   const trigger=document.getElementById('mapbtn')!;
   root.hidden=true;
-  root.innerHTML=`<header><img src="./seal.svg" alt="" width="33"><strong>Beneventum</strong>
-    <button class="storylist" aria-controls="storylist" aria-expanded="false">Stories</button>
-    <button class="close" aria-label="Close map">×</button></header>
-    <section class="sheet">
-      <canvas id="mapcv" tabindex="0" aria-label="City map. Select a landmark with the arrow keys."></canvas>
-      <div class="maptools"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>
-      <button aria-label="Find me" title="Find me">◎</button></div>
+  root.innerHTML=`<section class="sheet">
+      <canvas id="mapcv" tabindex="0" aria-label="City map"></canvas>
+      <div class="maptools">
+        <button class="close" aria-label="Close map">×</button>
+        <button class="storylist" aria-controls="storylist" aria-expanded="false" aria-label="Stories">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 8Q9 4 3 6v15q6-2 11 2 5-4 11-2V6q-6-2-11 2v15"/>
+            <path d="M6 10q2-.5 5 1m-5 3q2-.5 5 1m7-9v8l2-2 2 1V6"/>
+          </svg>
+        </button>
+        <div class="navigation">
+          <button class="zoom-in">+</button><button class="zoom-out">−</button>
+          <button class="find-me">◎</button>
+        </div>
+      </div>
       <div class="scale"></div>
       <footer hidden>
         <button class="dismiss" aria-label="Clear selection">×</button>
@@ -783,6 +791,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   const get = <T extends HTMLElement = HTMLElement>(s:string)=>root.querySelector<T>(s)!;
   const canvas=get<HTMLCanvasElement>('canvas'),context=canvas.getContext('2d')!;
   const storylist=get('#storylist'), toggle=get('.storylist'), list=get('.entries');
+  const tools=get('.maptools');
   const detail=get('footer'), guide=get('.bearing');
   const base=document.createElement('canvas');
   const beacon=document.createElement('button');
@@ -820,6 +829,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     markers.length=0;targets.length=0;
     const [playerX,playerY]=screen(pos);
     const boxes:number[][]=[[playerX,playerY+4,14]];
+    const toolBox=tools.getBoundingClientRect();
     const compassSize=w<600?90:133;
     const labels:[string,number,number,boolean][]=[];
     c.font='16px "IM Fell English", Georgia';
@@ -875,7 +885,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
       const u=clamp(a,sw+4,w-sw-4);
       for(const v of [b+r+19,b-r-10]){
         if(u-sw<compassSize&&v<compassSize+12)continue;
-        if(v<18||v>h-8||(u+sw>w-60&&v<184)||boxes.some(([p,q,radius])=>Math.abs(u-p)<radius+sw&&Math.abs(v-5-q)<Math.min(radius+10,32)))continue;
+        if(v<18||v>h-8||(u+sw>toolBox.left-5&&v<toolBox.bottom+16)||boxes.some(([p,q,radius])=>Math.abs(u-p)<radius+sw&&Math.abs(v-5-q)<Math.min(radius+10,32)))continue;
         targets.push({x:u,y:v-5,width:sw,t});boxes.push([u,v-5,sw]);labels.push([text,u,v,hot]);break;
       }
     }
@@ -941,7 +951,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     toggle.setAttribute('aria-expanded',String(show));
     storylist.hidden=!show;
     canvas.inert=show;
-    get('.maptools').inert=show;
+    get('.navigation').inert=show;
     if(!show) return;
     clearSelection();
     list.replaceChildren();
@@ -968,13 +978,15 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   function open(){
     refreshPins();
     toggle.hidden=!stories;
-    toggle.textContent=get('#storylist h2').textContent=tr('Stories','Storie');
-    storylist.setAttribute('aria-label',toggle.textContent);
+    const title=tr('Stories','Storie');
+    get('#storylist h2').textContent=title;
+    storylist.setAttribute('aria-label',title);
     canvas.setAttribute('aria-label',tr('City map','Mappa della città'));
     for(const [selector,label] of [
       ['.close',tr('Close map','Chiudi mappa')],['#storylist .dismiss',tr('Close stories','Chiudi storie')],
-      ['footer .dismiss',tr('Clear selection','Annulla selezione')],['.maptools button',tr('Zoom in','Ingrandisci')],
-      ['.maptools button:nth-child(2)',tr('Zoom out','Riduci')],['.maptools button:last-child',tr('Find me','Dove sono')]]){
+      ['footer .dismiss',tr('Clear selection','Annulla selezione')],['.storylist',title],
+      ['.zoom-in',tr('Zoom in','Ingrandisci')],
+      ['.zoom-out',tr('Zoom out','Riduci')],['.find-me',tr('Find me','Dove sono')]]){
       get(selector).setAttribute('aria-label',label);get(selector).title=label;
     }
     get('.visit').textContent=local('Travel');
@@ -1032,7 +1044,11 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   addEventListener('resize',resize);
   addEventListener('keydown',e=>{
     if(root.hidden||e.repeat) return;
-    if(e.code==='Escape'||e.code==='KeyM'){close();e.preventDefault();e.stopImmediatePropagation();return}
+    if(e.code==='Escape'||e.code==='KeyM'){
+      if(e.code==='Escape'&&!storylist.hidden){showStories(false);toggle.focus()}
+      else close();
+      e.preventDefault();e.stopImmediatePropagation();return;
+    }
     if(e.code==='Tab'){
       const nodes=Array.from(root.querySelectorAll<HTMLElement>('canvas,button:enabled')).filter(b=>b.getClientRects().length && !b.closest('[inert]'));
       const from=nodes.indexOf(document.activeElement as HTMLElement);
@@ -1063,9 +1079,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     const n=fitSheet(x,z,k*f,w,h,5).k;
     x+=(u-w/2)*(1/k-1/n);z+=(v-h/2)*(1/k-1/n);k=n;paint();
   }
-  const tools=root.querySelectorAll<HTMLButtonElement>('.maptools button');
-  tools[0].onclick=()=>zoom(1.5); tools[1].onclick=()=>zoom(1/1.5);
-  tools[2].onclick=()=>{showStories(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
+  get('.zoom-in').onclick=()=>zoom(1.5);
+  get('.zoom-out').onclick=()=>zoom(1/1.5);
+  get('.find-me').onclick=()=>{showStories(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
   const gestures=mapGestures(canvas,5,{
     view:()=>({x,z,k}),
     change:v=>{({x,z,k}=v);paint()},

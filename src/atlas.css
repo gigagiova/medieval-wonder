@@ -1,53 +1,53 @@
-#mapov{position:fixed;inset:0;z-index:20;display:grid;grid-template-rows:auto minmax(0,1fr);background:#151413;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);color:var(--ivory)}
+#mapov{position:fixed;inset:0;z-index:20;color:var(--ivory);
+ --mt:max(12px,env(safe-area-inset-top));--mr:max(12px,env(safe-area-inset-right));
+ --mb:max(12px,env(safe-area-inset-bottom));--ml:max(12px,env(safe-area-inset-left));
+ --tool:46px;--panel-right:calc(var(--mr) + var(--tool) + 10px)}
 #mapov:focus{outline:none}
-#mapov header{display:flex;align-items:center;gap:14px;padding:8px 20px;border-bottom:var(--edge)}
-#mapov strong{margin-right:auto;font:22px Cinzel,serif}
 #mapov button{min-height:44px}
-#mapov header button{padding:0 10px;color:#d2c4ad}
-#mapov .storylist[aria-expanded=true],#mapov header button:hover{color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
 #mapov .close,#mapov .dismiss{font-size:30px;min-width:44px;border-radius:50%}
-#mapov .sheet{position:relative;background:radial-gradient(#493a28,#211c18);overflow:hidden}
+#mapov .sheet{position:absolute;inset:0;background:radial-gradient(#493a28,#211c18);overflow:hidden}
 #mapov .sheet:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 45px #52270061;pointer-events:none}
 #mapov canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;outline-offset:-4px}
 #mapov canvas:active{cursor:grabbing}
-.maptools{position:absolute;right:12px;top:12px;display:grid;gap:6px}
-.scale{position:absolute;bottom:12px;left:12px;pointer-events:none;color:#382212;border-bottom:2px solid;padding:4px;text-align:center;font-size:14px;text-shadow:0 0 4px #f1d8a1}
+.maptools,.maptools .navigation{display:grid;gap:6px}
+.maptools{position:absolute;right:var(--mr);top:var(--mt)}
+.maptools button{width:var(--tool);height:var(--tool)}
+.maptools .navigation[inert]{visibility:hidden}
+.maptools .storylist[aria-expanded=true]{background:var(--gold);color:var(--black);border-color:#ffe4b5}
+.scale{position:absolute;bottom:var(--mb);left:var(--ml);pointer-events:none;color:#382212;border-bottom:2px solid;padding:4px;text-align:center;font-size:14px;text-shadow:0 0 4px #f1d8a1}
 #mapov .scale.off-sheet{color:#f4dfaf;text-shadow:0 1px 3px #1d1407}
 
-#storylist,#mapov footer{position:absolute;inset-inline:0;margin:auto;box-sizing:border-box;max-width:calc(100% - 24px);max-height:calc(100% - 24px);background:linear-gradient(120deg,#24201d,#101114);border:var(--edge);box-shadow:0 6px 20px #1108006b}
+#storylist,#mapov footer{position:absolute;inset-inline:var(--ml) var(--mr);margin:auto;box-sizing:border-box;max-width:calc(100% - var(--ml) - var(--mr));max-height:calc(100% - var(--mt) - var(--mb));background:linear-gradient(120deg,#24201d,#101114);border:var(--edge);box-shadow:0 6px 20px #1108006b}
 #mapov .dismiss{position:absolute;right:3px;top:2px;color:var(--gold)}
-#storylist{display:flex;flex-direction:column;top:50%;transform:translateY(-50%);width:440px}
-#storylist h2{font:21px Cinzel,serif;color:var(--gold);margin:15px 22px 6px}
+#storylist{display:flex;flex-direction:column;top:var(--mt);left:auto;right:var(--panel-right);width:390px;max-width:calc(100% - var(--ml) - var(--panel-right));border-radius:10px}
+#storylist h2{font:21px Cinzel,serif;color:var(--gold);margin:14px 48px 6px 22px}
 #storylist .entries{overflow:auto;overscroll-behavior:contain;padding:4px 16px 14px;scrollbar-width:thin;scrollbar-color:#846542 transparent}
-#storylist .entries button{display:block;text-align:left;width:100%;padding:11px 6px;border-top:1px solid #ffffff1c}
-#storylist .entries p{padding:0 6px;font-style:italic}
-#storylist small{display:block;font-size:15px;color:#cbbfae;font-style:italic;margin-top:3px}
+#storylist .entries button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:11px 6px;border-top:1px solid #ffffff1c;min-height:46px;font-size:18px}
+#storylist .entries p{padding:0 6px;font-style:italic;color:#e5d8c1;line-height:1.35;margin:4px 0 14px}
+#storylist .entries [aria-current]{color:var(--gold)}
+#storylist small{display:block;max-width:44%;text-align:right;line-height:1.1;overflow-wrap:anywhere;font-size:15px;color:#cbbfae;font-style:italic;margin-top:3px}
 #storylist .entries button:enabled:hover{background:#b4976326;color:var(--gold)}
-#mapov footer{bottom:18px;width:430px;padding:14px 18px 6px;overflow:auto}
+#mapov footer{bottom:max(18px,var(--mb));width:430px;padding:14px 18px 6px;overflow:auto}
 #mapov h3{font:18px Cinzel,serif;color:var(--gold);margin:0 30px 0 0}
 #mapov footer p{margin:4px 0 10px;font-size:16px}
 #mapov footer div{display:flex;border-top:var(--edge)}
-#mapov footer div button{flex:1;color:var(--gold);font:15px Cinzel,serif;letter-spacing:.07em}
+#mapov footer div button{flex:1;color:var(--gold);font:15px Cinzel,serif;letter-spacing:.01em}
 #mapov footer div button:hover{text-decoration:underline;text-underline-offset:5px}
 #mapov footer div button+button{border-left:var(--edge)}
 #waypoint{position:fixed;top:var(--top);left:max(12px,env(safe-area-inset-left));display:flex;gap:9px;align-items:center;background:#131212d9;border:var(--edge);border-radius:24px;min-height:44px;padding:6px 14px;color:var(--gold);font-size:16px;max-width:calc(100vw - var(--disc) - 70px - max(12px,env(safe-area-inset-left)) - max(18px,env(safe-area-inset-right)));z-index:6}
 #waypoint span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lorecard button{border-radius:50%}
 @media(max-width:740px),(max-height:550px){
- #mapov header{padding:4px 8px;gap:4px}
- #mapov header img{width:26px}
- #mapov strong{font-size:16px}
- #mapov header button{font-size:16px;padding:0 5px}
- #mapov footer{bottom:10px;padding:11px 12px 3px}
+ #mapov footer{bottom:var(--mb);padding:11px 12px 3px}
  #mapov h3{font-size:16px}
  #mapov footer p{margin:3px 0 7px;font-size:15px}
- .maptools button{width:44px;height:44px}
+ #mapov{--tool:44px}
 }
-@media(max-height:550px){#mapov header{padding:0 10px}}
-
-#storylist .entries p{color:#e5d8c1;line-height:1.35;margin:4px 0 14px}
-#storylist .entries button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;font-size:18px}
-#storylist .entries small{max-width:44%;text-align:right;line-height:1.1}
-#storylist .entries [aria-current]{color:var(--gold)}
-#mapov .storylist{color:#efc275}
-#mapov footer div button{letter-spacing:.01em}
+@media(max-width:420px){
+ #storylist .entries{padding-inline:10px}
+ #storylist h2{margin-left:16px}
+ #storylist .entries button{font-size:17px}
+}
+@media(max-height:520px){
+ #mapov footer{right:var(--panel-right);max-width:calc(100% - var(--ml) - var(--panel-right))}
+}
