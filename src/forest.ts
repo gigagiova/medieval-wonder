@@ -53,12 +53,14 @@ interface Sp {
   leafy: boolean;
   breadth: number;
 }
+// A zero skips an expensive mesh. Hold a single detailed silhouette through
+// walking distance instead of swapping branches several times on approach.
 const SPECIES: Record<string, Sp> = {
-  large: { ids: ['oakL1','oakL2'], ends: [5,10,24], far: 125, scale: [.61,.77], room: 6, leafy: true, breadth:.68 },
-  big: { ids: ['oakB1','oakB3'], ends: [4,9,16,25], far:120, scale: [.69,.88], room:4.4, leafy:true, breadth:.66 },
-  medium: { ids: ['oakM1','oakM2','oakM3'], ends:[4,9,22], far:95, scale:[.91,1.22], room:2.5, leafy:true, breadth:.78 },
-  small: { ids:['oakS1','oakS2'], ends:[7,24], far:0, scale:[.84,1.36], room:1.6, leafy:true, breadth:.82 },
-  poplar: { ids:['poplar'], ends:[3,6,11,22], far:120, scale:[.8,1.16], room:3.8, leafy:true, breadth:.62 },
+  large: { ids: ['oakL1','oakL2'], ends: [0,14,24], far: 125, scale: [.61,.77], room: 6, leafy: true, breadth:.68 },
+  big: { ids: ['oakB1','oakB3'], ends: [0,0,16,25], far:120, scale: [.69,.88], room:4.4, leafy:true, breadth:.66 },
+  medium: { ids: ['oakM1','oakM2','oakM3'], ends:[0,13,22], far:95, scale:[.91,1.22], room:2.5, leafy:true, breadth:.78 },
+  small: { ids:['oakS1','oakS2'], ends:[14,24], far:0, scale:[.84,1.36], room:1.6, leafy:true, breadth:.82 },
+  poplar: { ids:['poplar'], ends:[0,0,14,22], far:120, scale:[.8,1.16], room:3.8, leafy:true, breadth:.62 },
   willow: { ids:['willow'], ends:[13,47], far:0, scale:[.75,1.32], room:2, leafy:false, breadth:1 },
 };
 
@@ -100,7 +102,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
     kinds[name] = sp.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: sp.ends, far: sp.far, breadth: sp.breadth }));
     for(const k of kinds[name]){
       const tree = pack.byId.get('ivy-'+trees.treeDef(k).id);
-      if(tree!==undefined) ivy.set(k,trees.addKind({tree,ends:[1.8,5.5,18],far:0,cover:true,breadth:sp.breadth}));
+      if(tree!==undefined) ivy.set(k,trees.addKind({tree,ends:[0,12,18],far:0,cover:true,breadth:sp.breadth}));
     }
   }
 
@@ -261,7 +263,7 @@ export function buildForest(scene: THREE.Scene, b: Builder, o: ForestOpts): THRE
   // Their own kinds of the middling trees, drawn as impostors out to 160 m: the town is seen
   // from its walls and towers over the roofs, and a garden's trees must not vanish at 95 m
   // like the wood's in the fog.
-  const townKinds = SPECIES.medium.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: [5, 12, 26], far: 160, breadth:.84 }));
+  const townKinds = SPECIES.medium.ids.filter((id) => pack.byId.has(id)).map((id) => trees.addKind({ tree: pack.byId.get(id)!, ends: [0, 13, 26], far: 160, breadth:.84 }));
   for (const t of opts.extra ?? []) {
     const name = 'medium', sp = SPECIES[name], list = townKinds;
     if (!list.length) continue;

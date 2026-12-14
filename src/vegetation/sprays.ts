@@ -20,7 +20,7 @@ export function groundSprays(group: T.Group) {
         float woody=step(.7,form.y), fern=step(.25,form.y)-woody;
         float rise=.51+.37*woody+.08*fern;
         float width=.95+.36*woody+.21*fern;
-        float fan=1.-smoothstep(5.6,8.,d)*blade.y;
+        float fan=1.-smoothstep(5.6,7.5,d)*blade.y;
         float wind=.07*sin(1.6*uTime+root.x*.81+root.z*.52);
         vec2 off=yaw*position.xz*width+vec2(.11+wind,.025)*t*t;
         off+=vec2(.13*form.z-.04,.16*form.w-.08)*t;
@@ -44,14 +44,16 @@ export function groundSprays(group: T.Group) {
   function band(near:boolean, capacity:number) {
     const g=new T.InstancedBufferGeometry();
     const xyz:number[]=[], blade:number[]=[], faces:number[]=[];
-    const steps=near?2:1;
+    // The first four shoots must match on either side of the 8 m switch.
+    // Only the five extra shoots bend and shrink back to the root.
     for(let i=0;i<(near?9:4);i++){
+      const steps=i<4?1:2;
       const a=i*2.4, c=Math.cos(a), s=Math.sin(a);
       const reach=.29+.22*Math.sin(1.43*i), height=.87+.31*Math.cos(2.6*i);
       const base=.21+.16*Math.sin(2.1*i+.4);
       for(let j=0;j<=steps;j++){
         const t=j/steps, radius=base+reach*t*t;
-        const w=(near?.019:.05)*(1-.91*t);
+        const w=(i<4?.04:.019)*(1-.91*t);
         const k=xyz.length/3;
         for(const sign of [-1,1]){
           xyz.push(c*radius-s*sign*w,height*t*(1.8-(.89+.48*Math.sin(2.14*i))*t),s*radius+c*sign*w);

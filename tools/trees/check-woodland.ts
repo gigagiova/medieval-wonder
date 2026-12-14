@@ -68,6 +68,13 @@ console.log(first.length,'shrubs, ferns and clumps across the test plots, exclus
 const draws=field.commit();
 const sprays=draws.children.filter(m=>m.name.startsWith('Understory ')) as T.Mesh<T.InstancedBufferGeometry>[];
 assert.equal(sprays.length,2);
+// At 8 m only the four shared shoots remain. Check shape, width and tint.
+const [near,far]=sprays.map(m=>m.geometry);
+for(const attr of ['position','blade']){
+  const expected=far.attributes[attr].array;
+  assert.deepEqual(near.attributes[attr].array.slice(0,expected.length),expected);
+}
+assert.deepEqual(near.index!.array.slice(0,far.index!.count),far.index!.array);
 let peak=0, cover=0;
 for(const aspect of [390/844,844/390]){
   const camera=new T.PerspectiveCamera(72,aspect,.05,900);
@@ -105,3 +112,31 @@ for(const {runs,bounds:[x,z,X,Z]} of ruins){
   assert(free>3*(X-x)*(Z-z),'ruin excluded as a rectangle');
 }
 console.log('Cellarulo planting and clearances passed');
+
+// Walk the same gap through a dense stand in both directions. A tree or
+// climber already in the foreground must keep its mesh as we pass it.
+const {buildForest}=await import('../../src/forest');
+const {Builder}=await import('../../src/builder');
+const {field:height,fastTerrain}=await import('../../src/displace');
+Object.assign(globalThis,{window:globalThis});
+const grove=buildForest(new T.Scene(),new Builder(),{
+  inside:(x,z)=>Math.hypot(x,z)<72,keepOut:(x,z)=>Math.abs(x-3)<7 && z>60 && z<200,
+}).userData.trees as InstanceType<typeof TreeField>;
+const eye=new T.PerspectiveCamera(72,390/844,.05,900);
+const root=new T.Vector3();
+let checked=0;
+for(let step=0;step<=80;step++){
+  const x=53,z=158+Math.abs(40-step)*.5;
+  eye.position.set(x,1.65+height(x,0,z,'ground',root).y+fastTerrain(x,z),z);
+  eye.rotation.set(-.06,step>40?Math.PI:0,0,'YXZ');
+  eye.updateMatrixWorld();
+  const previous=grove['lod'].slice();
+  grove.update(eye,true);
+  for(let i=0;i<previous.length;i++){
+    if(previous[i]===255 || root.fromArray(grove['pos'],3*i).distanceTo(eye.position)>10)continue;
+    assert.equal(grove['lod'][i],previous[i],'tree or ivy switched within 10 m');
+    checked++;
+  }
+}
+assert(checked>100,'walk missed the grove');
+console.log(checked,'foreground tree and ivy checks passed');

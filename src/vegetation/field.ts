@@ -7,8 +7,7 @@ import { barkMaterial, leafMaterial, impostorMaterial, vegUniforms } from './mat
 // arrays, bucketed on a 32 m grid. Every few frames the trees near the camera
 // are dealt out to two BatchedMeshes (all bark, all leaves: one draw call
 // each, every tree type and LOD) and the ones further out to one instanced
-// impostor mesh. LODs and impostors fade into one another with a screen-door
-// dither over a few metres (see materials.ts).
+// impostor mesh. Only the outer range fades out (see materials.ts).
 
 export interface TreeKind {
   /** Index into pack.trees. */
@@ -16,7 +15,7 @@ export interface TreeKind {
   /** Crown and bole breadth relative to the source mesh, including distant views. */
   breadth?: number;
   cover?: boolean;
-  /** Distance (m, at scale 1) where each mesh LOD ends; the last is where the impostor (if any) takes over. */
+  /** Distance (m) where each mesh LOD ends. Zero skips an unused leading mesh; the last is where the impostor (if any) takes over. */
   ends: number[];
   /** Impostor draw distance (m), 0 = no impostor: the tree fades out at its last LOD end. */
   far: number;
@@ -120,7 +119,11 @@ export class TreeField {
     const p = this.pack;
     // Which pack meshes are used, and how big the batches must be.
     const usedBark = new Set<number>(), usedLeaf = new Set<number>();
-    for (const k of this.kinds) for (const [b, l] of p.trees[k.tree].lods) { if (b >= 0) usedBark.add(b); if (l >= 0) usedLeaf.add(l); }
+    for (const k of this.kinds) for (const [level, [b, l]] of p.trees[k.tree].lods.entries()) {
+      if (k.ends[level] === 0) continue;
+      if (b >= 0) usedBark.add(b);
+      if (l >= 0) usedLeaf.add(l);
+    }
     const size = (set: Set<number>) => {
       let v = 0, i = 0;
       for (const m of set) { v += p.geos[m]!.attributes.position.count; i += p.geos[m]!.index!.count; }
@@ -291,9 +294,9 @@ export class TreeField {
       // Retain broad leaves above the fine base. Give the clustered
       // thorn silhouettes more reach and limit full fronds to close views.
       const shrub=plant.form===1;
-      if(d2>(shrub?56:25) || nl>=this.poolSize)continue;
-      if(!shrub && d2>9 && hue>.38)continue;
-      const level=d2<6 ? 1 : def.lods.length-1;
+      if(!shrub && (d2>25 || hue>.38))continue;
+      if(nl>=this.poolSize)continue;
+      const level=def.lods.length-1;
       if(detail+def.tris[level]>10500)continue;
       const lm=def.lods[level][1], id=this.leafIds[nl++];
       this.q.setFromAxisAngle(this.up,yaw);
@@ -308,9 +311,9 @@ export class TreeField {
     if(sprays){
       const close=sprays.close.flush(), far=sprays.distant.flush();
       this.stats.sprays=close+far;
-      this.stats.groundTris=close*36+far*8+detail;
-      tris+=close*36+far*8;
-      lodTris[1]+=close*36;
+      this.stats.groundTris=close*28+far*8+detail;
+      tris+=close*28+far*8;
+      lodTris[1]+=close*28;
       lodTris[2]+=far*8;
     }
     for (let j = nl; j < this.leafIds.length; j++) if (this.leaf.getVisibleAt(this.leafIds[j])) this.leaf.setVisibleAt(this.leafIds[j], false);
