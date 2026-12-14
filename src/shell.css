@@ -7,7 +7,7 @@
 @font-face{font-family:Cardo;src:url(/fonts/cardo-hebrew.woff2);unicode-range:U+0590-05FF}
 @font-face{font-family:'Uncial Antiqua';src:url(/fonts/uncial-antiqua.woff2)}
 @font-face{font-family:UnifrakturMaguntia;src:url(/fonts/unifrakturmaguntia.woff2)}
-:root{--gold:#e8c488;--ivory:#faebd0;--edge:1px solid #c49a608c;--top:max(18px,env(safe-area-inset-top));--bottom:max(22px,env(safe-area-inset-bottom));--black:#141312}
+:root{--disc:clamp(88px,25vmin,118px);--gold:#e8c488;--ivory:#faebd0;--edge:1px solid #c49a608c;--top:max(18px,env(safe-area-inset-top));--bottom:max(22px,env(safe-area-inset-bottom));--black:#141312}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#090909;color:var(--ivory);font:18px 'IM Fell English',Georgia,serif}
 button{border:none;cursor:pointer;background:none;font:inherit;color:inherit;touch-action:manipulation}
@@ -38,8 +38,12 @@ h1{font:400 6.25vw/1.28 Cinzel,Georgia,serif;letter-spacing:.018em;margin:8px 0 
 .enter:disabled:after,.enter:disabled:before{display:none}
 .enter:disabled i{width:calc(.7 * var(--load,1%));height:1px;transform:translateX(-50%);transition:width .3s}
 #passage{justify-content:center;color:var(--gold);font:20px Cinzel,serif}
-#hud{position:fixed;display:flex;gap:10px;top:var(--top);right:max(18px,env(safe-area-inset-right));z-index:5}
+#hud{position:fixed;display:flex;flex-direction:row-reverse;gap:9px;top:var(--top);right:max(18px,env(safe-area-inset-right));z-index:5}
 #hud button,.maptools button{height:46px;width:46px;border-radius:50%;background:#141315ce;border:var(--edge);color:var(--gold);display:grid;place-items:center;padding:0;font-size:24px;position:relative;box-shadow:0 2px 10px #0005}
+#hud #mapbtn{width:var(--disc);height:var(--disc);padding:3px;border-color:#ccaa70;background:#221912;overflow:hidden;box-shadow:0 2px 10px #0009}
+#minimap{width:100%;height:100%;border-radius:50%;min-width:0;min-height:0}
+#mapbtn:after{content:"";position:absolute;inset:3px;border:1px solid #ffe6ab88;border-radius:50%;box-shadow:inset 0 0 14px #241609bd;pointer-events:none}
+#hud[inert]{visibility:hidden}
 #hud svg{width:26px;height:26px}
 #hud button:hover,.maptools button:hover{border-color:var(--gold);color:var(--ivory)}
 #hud .on{background:#f0bf76;color:#392115;box-shadow:0 0 24px #f39135a6}
@@ -52,7 +56,7 @@ kbd{position:absolute;bottom:-4px;right:-2px}
 #joy-knob{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;background:#e5cfa269;border:1px solid #fff1ca;box-shadow:0 2px 6px #0008}
 #joy:not(.held) #joy-knob{transition:transform .16s}
 #region,#hint{position:fixed;left:50%;transform:translateX(-50%);z-index:3;opacity:0;transition:opacity .8s;pointer-events:none;text-align:center;text-shadow:0 2px 5px black,0 0 20px #000;width:86vw}
-#region{top:calc(var(--top) + 56px);font:clamp(20px,2vw,32px) Cinzel,serif;letter-spacing:.07em}
+#region{top:calc(var(--top) + var(--disc) + 8px);font:clamp(20px,2vw,32px) Cinzel,serif;letter-spacing:.07em}
 #hint{bottom:24%;font-style:italic}
 #capture-hint{position:fixed;inset-inline:0;bottom:32%;margin:auto;width:fit-content;max-width:80%;padding:6px 12px;border-radius:5px;background:#141312de;color:var(--ivory);font-size:16px;text-align:center;pointer-events:none;z-index:3}
 #region.show,#hint.show{opacity:1}
@@ -79,8 +83,6 @@ body #lorecard .eng{font-size:18px}
 
 /* Night office */
 .front .subtitle{font:italic clamp(23px,2.15vw,39px) 'IM Fell English',serif;color:#f0d6ab;margin:-4px auto 3.2vh}
-.atlasStart{display:block;margin:6px auto 0;color:#eedec5;font-size:15px;min-height:46px}
-.atlasStart:disabled{opacity:.42}
 .languages{margin-top:3.5vh;font:17px 'IM Fell English',serif;color:#cec4b8}
 .languages span{font-size:10px;color:#b99a67}
 .languages button{padding:11px 15px;min-height:44px}
@@ -102,9 +104,7 @@ body:not(.touch) .answers button:only-child:before{content:"E"}
 body:not(.touch) #trail:before{content:"R";margin:0}
 .answers button:hover,.trial button:hover{color:white;text-shadow:0 0 13px #fbad51}
 .answers .further{font:14px Cinzel,serif;letter-spacing:.1em}
-#trail{position:fixed;left:max(18px,env(safe-area-inset-left));top:var(--top);min-height:44px;font:italic 17px 'IM Fell English',serif;padding:8px 13px;background:#0e0b0ac9;color:#f6dcb1;border:1px solid #c49a6070;border-radius:24px;z-index:5;max-width:calc(100vw - 148px)}
-#trail:disabled{cursor:default;pointer-events:none}
-body #trail:disabled:before{display:none}
+#trail{position:fixed;left:max(18px,env(safe-area-inset-left));top:var(--top);min-height:44px;font:italic 17px 'IM Fell English',serif;padding:8px 13px;background:#0e0b0ac9;color:#f6dcb1;border:1px solid #c49a6070;border-radius:24px;z-index:5;max-width:calc(100vw - var(--disc) - 70px - max(18px,env(safe-area-inset-right)) - max(18px,env(safe-area-inset-left)))}
 #trail.near{border-color:var(--gold)}
 body:has(#hud[inert],#speech.open) #trail{visibility:hidden}
 #trail:hover{border-color:var(--gold)}
@@ -141,7 +141,7 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
   .touch #story .words{width:min(720px,100%)}
 }
 @media(max-height:550px){
-  .languages{margin:0}.front .subtitle{font-size:20px;margin:0 auto}.atlasStart{margin:0;padding:5px}
+  .languages{margin:0}.front .subtitle{font-size:20px;margin:0 auto}
   body #story,.touch #story{padding:22px 155px 8px 18px}
   .caption{font-size:18px;margin:6px 0;line-height:1.24}
   .actor{font-size:14px}
@@ -154,7 +154,7 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
   .turned{animation:none}
 }
 #trail{display:flex;align-items:center;gap:8px}
-#trail i{font:23px Georgia,serif;display:block}
+body:has(#waypoint:not([hidden])) #trail{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
   #overlay:not(.hidden) .coin img{animation:candle 5s infinite alternate ease-in-out}
   @keyframes candle{0%{filter:drop-shadow(0 0 4px #f5b45c24)}100%{filter:drop-shadow(0 0 15px #f5b45c63)}}

@@ -5,6 +5,12 @@ import type { Part } from './blocking';
 
 type Costume = [outfit: string, body: number, tunic: number, mantle: number, look: Look, station?: string];
 const costumes: Record<Part, Costume> = {
+  bride: ['womanShawl', 1, 0x5d3547, 0xb58759, { gown: 'work', hair: 0x35251f, manner: 'measured' }],
+  physician: ['robeCloak', 0, 0x433d48, 0x78594b, { grey: 0.43, beard: 0.64, manner: 'measured' }],
+  kinswoman: ['womanShawl', 2, 0x534632, 0x394d4a, { grey: 0.35, gown: 'work' }],
+  leper: ['peasantHood', 2, 0x9a7437, 0x5d4c3d, { grey: 0.52, beard: 0.83, manner: 'warm' }],
+  rider: ['robeCloak', 1, 0x47432f, 0x644234, { grey: 0.68, beard: 0.8, belt: 'leather' }],
+  burner: ['peasantHood', 0, 0x80705a, 0x67533d, { apron: 0x48382c, beard: 0.39 }],
   duke: ['soldierCloak', 1, 0, 0, { brooch: 'right', belt: 'leather', scale: 1.04 }, 'gisulf.0'],
   attendant: ['peasantHood', 0, 0x825f48, 0x592a23, { beard: 0.16, scale: 0.96 }],
   natan: ['robe', 0, 0, 0x573346, { belt: 'leather' }, 'forumTalk.0'],
@@ -20,6 +26,7 @@ const costumes: Record<Part, Costume> = {
   escort: ['soldier', 0, 0x70392a, 0x796248, { beard: 0.38, scale: 1.04 }],
   priest: ['robeCloak', 1, 0, 0, { belt: 'cord' }, 'hilariusPriest.0'],
   bishop: ['robeCloak', 2, 0xd9c7a3, 0x623039, { grey: 0.93, brooch: 'throat', beard: 0.79, manner: 'measured' }],
+  deusdedit: ['monk', 2, 0x4c4037, 0x302b27, { grey: 0.94, beard: 0.57, belt: 'cord', manner: 'measured' }],
   maurus: ['monk', 0, 0, 0, { belt: 'cord' }, 'modestoScribe.0'],
   aldo: ['soldierCloak', 1, 0x763a30, 0x91643d, { grey: 0.48, beard: 0.91, manner: 'bright', brooch: 'right' }],
   wido: ['robeCloak', 0, 0x54313a, 0x293637, { hair: 0x2a1916, grey: 0.23, beard: 0.18, manner: 'dry' }],

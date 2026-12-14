@@ -41,7 +41,7 @@ export const LINES: Record<Speaker, Line[]> = {
     { la: 'Salve. Aqua de puteo hodie turbida est. Malum signum.', en: 'Greetings. The well water is cloudy today. A bad sign.' },
     { la: 'Filius meus in palatio gastaldio servit. Dicit ibi frigus esse etiam ad focum.', en: 'My son serves the gastald in the palace. He says it’s cold there even by the hearth.' },
     { la: 'Tota nocte lanam filo. Ad Pascha tunicas novas habebimus.', en: 'I spin wool all night. By Easter we’ll have new tunics.' },
-    { la: 'Mundoaldus meus me Gisulfo dare vult. Gisulfus fetet.', en: 'My mundoald wants to give me to Gisulf. Gisulf stinks.' },
+    { la: 'Mundoaldus meus me Gisulfo promisit. Fratres mei aderant. Audierunt eum.', en: 'My mundoald has promised me to Gisulf. My brothers were there. They heard him.' },
     { la: 'Iuxta posticum septentrionale cella antiqua est. Mater mea dicebat: sancti ibi sub terra.', en: 'By the north postern there’s an old cell. My mother used to say: saints under the earth there.' },
     { la: 'Deus te salvet. Et cave canes in vico.', en: 'God keep you. And mind the dogs in the lane.' },
     { la: 'Monachi in bibliotheca nocte susurrant. Et armarium moventur, audivi.', en: 'The monks whisper in the library at night. And the presses move, I’ve heard.' },

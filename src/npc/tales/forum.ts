@@ -188,8 +188,8 @@ export const forum: Tales = {
     },
     {
       ask: 'What is your daughter writing?',
-      la: 'Nomina eorum qui nobis lanam dant. Meum quoque scripsit, ne forte obliviscar.',
-      en: 'The names of the people who bring us wool. She wrote mine down too, in case I forget it.',
+      la: 'Nomina eorum qui nobis lanam afferunt. Plerosque ex signis in saccis agnoscit.',
+      en: 'The names of the people who bring us wool. She knows most of them by their marks on the sacks.',
     },
     {
       ask: 'The merchant saw you save the linen.',

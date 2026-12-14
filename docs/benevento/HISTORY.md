@@ -1358,7 +1358,27 @@ courtyard farms draw on a Campanian comparison at Boscoreale. Individual
 streets, plot boundaries and the degree of salvage are conjectural.
 The proposed Roman layout cannot establish the plan of Samnite Maleventum.
 
-## The Iron Crown
+## Storie della città
+
+The eleven visits in `src/story/encounters.ts` imagine the responsibilities of the
+younger son of a Lombard nobleman educated by Latin monks. The household, dialogues,
+medical histories, rituals and supernatural events are fiction. The locations on
+the map are dramatic settings. They do not locate documented individuals.
+
+- Paul the Deacon, *Historia Langobardorum* V.29, records Alzeco’s Bulgars at
+  Sepino, Boiano and Isernia. V.34 describes wooden doves for those who died
+  abroad at Pavia. The dealers and the transfer of that custom to Benevento are
+  inventions. See [PEOPLE](PEOPLE.md).
+- The Jewish wedding and its location are conjectural. Our evidence for a
+  community in the city is later. See [Jewish presence](JEWISH-PRESENCE.md).
+  Likewise the later bridge name discussed above does not establish a house
+  for people with leprosy there in 700.
+- The chalice belongs to the later Barbatus tradition. The women at the bull,
+  the curse and the request to a monk at Sant’Ilario are fictional. See
+  [VOTUM](VOTUM.md). The tales take the characters’ beliefs seriously without
+  presenting them as a record of local practice.
+
+## The Iron Crown (previous campaign)
 
 The story takes place in winter around AD 700. Paul the Deacon, *Historia Langobardorum* V.7–8, supplies the episode of Sesuald under siege in 663, as told decades after the event. The game retells it through the fictional baker’s daughter Galla. The ducal family and the monastery associated with Theuderada draw on V.25, V.29 and VI.1–2. See also [the population notes](PEOPLE.md). The loss of Carthage and the changes of emperor in the late 690s surface as a trader’s news. The imperial types of Beneventan gold coinage make a portrait ambiguous evidence of origin. The particular damaged die and its ownership are inventions.
 
@@ -1366,7 +1386,9 @@ The story takes place in winter around AD 700. Paul the Deacon, *Historia Langob
 
 The title refers to an iron ring of oil lamps in Sancta Maria. The [Met's Polycandelon with Crosses, 500–700](https://www.metmuseum.org/art/collection/search/473292) provides a comparison for a suspended, pierced lamp holder. The museum object is copper alloy and measures 26.5 cm across. The game's larger iron hoop, its place in the nave and the miller's widow holding the Gospel book are inventions. No royal regalia appear in Benevento.
 
-The [Votum source review](VOTUM.md) distinguishes the ninth-century *Vita Barbati* narrative from later local folklore. The viper appears in a story told about a chalice. The unmarked meeting of the Dianare in the woods at the bull shelter brings much later folklore into the setting. It is independent of the exchange and the church. There is no claim of a documented seventh-century congregation.
+The [Votum source review](VOTUM.md) distinguishes the ninth-century *Vita Barbati* narrative from later local folklore. The viper appears in a story told about a chalice. The meeting of the Dianare in the woods at the bull shelter brings much later folklore into the setting. The optional errand from San Modesto, Brother Deusdedit, the couple, the spoken curse and its attempted withdrawal are fictional. The cathedral exorcism, the stories of possession and the accounts of voices by the river are also fictional. The characters believe in the curse. The story leaves the cause of the fever unresolved. There is no claim of a documented seventh-century congregation.
+
+The player’s Latin lessons with a priest at Sant’Ilario and summer copying deeds and petitions under Wido are fictional. The surviving Latin text of Rothari’s Edict (643) attests to the use of written Latin in Lombard government. It tells us little about how a clerk in Benevento would have learned the work.
 
 ### A disputed word in the Forum
 

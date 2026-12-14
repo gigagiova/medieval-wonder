@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { encounters, entry, read } from '../src/story/encounters';
+import { selectLanguage } from '../src/story/copy';
+import { approach, centre, meeting } from '../src/story/marks';
+import { getTeleports, setLayoutForTools } from '../src/world';
+import { layoutTown } from '../src/benevento/layout';
+
+setLayoutForTools(layoutTown());
+const sites = new Map(getTeleports().map(p => [p.name,p]));
+Object.assign(globalThis,{document:{documentElement:{}}});
+assert.equal(new Set(encounters.map(q=>q.id)).size,11);
+assert.equal(new Set(encounters.map(q=>q.scenes.start.place)).size,11);
+assert.equal(entry(new URLSearchParams('chapter=grove')),'grove');
+for (const language of ['it','en'] as const) {
+  selectLanguage(language);
+  let ends=0, pages=0;
+  for (const q of encounters) {
+    const seen=new Set<string>();
+    assert.equal(entry(new URLSearchParams({chapter:q.id})),q.id);
+    assert(read(q.hook)&&read(q.title));
+    const walk=(key:string,path=new Set<string>())=>{
+      assert(!path.has(key),'cycle at '+key);
+      const scene=q.scenes[key],here=q.id+'/'+key;
+      seen.add(key);
+      assert(scene.lines.length,here);
+      const site=sites.get(scene.place);
+      assert(site,here);
+      const mark=meeting(site,q.id),goal=centre(mark),from=approach(mark);
+      const range=Math.hypot(goal.x-from.x,goal.z-from.z);
+      assert(range>5 && range<16 && Number.isFinite(from.y),here);
+      assert(scene.cast.length>0 && scene.cast.length<=3,here);
+      for(const l of scene.lines){
+        assert(l.sound==='audience'||read(l.words).trim().length,here);
+        if(l.sound)assert(existsSync('public/sound/'+l.sound+'.mp3'),here);
+        if(l.actor!==undefined)assert(l.latin && read(scene.cast[l.actor].name),here);
+      }
+      if(!scene.replies?.length){ends++;return}
+      assert(scene.replies.length<=3,here);
+      for (const r of scene.replies){
+        assert(read(r.label)&&q.scenes[r.to],here);
+        walk(r.to,new Set(path).add(key));
+      }
+    };
+    walk('start');
+    assert.equal(seen.size,Object.keys(q.scenes).length);
+    pages+=seen.size;
+    if(q.id==='dianare')assert(!q.scenes.start.lines.some(l=>/toro|bull/i.test(read(l.words))));
+  }
+  console.log(language,encounters.length,'encounters,',pages,'scenes,',ends,'routes');
+}

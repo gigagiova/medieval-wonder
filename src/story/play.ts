@@ -188,7 +188,7 @@ export function story(
     trail.hidden = true;
     clear();
     try {
-      await travel(approach(destination, key));
+      await travel(approach(destination));
     } finally {
       busy = false;
     }
@@ -314,7 +314,7 @@ export function story(
     if (id === 'grove') {
       // Inspection link only. No story, objective, clue or dialogue.
       const hut = places.find((p) => p.name === 'Tugurium')!;
-      void travel(approach(meeting(hut, id), id));
+      void travel(approach(meeting(hut, id)));
       return;
     }
     if (id === 'truce') for (const s of ['stand', 'crown', 'spare']) seen.add(s);

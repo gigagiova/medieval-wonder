@@ -1,6 +1,6 @@
 import { Stage } from './story/stage';
-import { story } from './story/play';
-import { startFrom, tale } from './story/tale';
+import { visits } from './story/visits';
+import { entry, encounters } from './story/encounters';
 import { t, selectLanguage } from './story/copy';
 import { connectVoice, followSound } from './story/sound';
 import { session } from './session';
@@ -74,15 +74,14 @@ scene.add(sky);
 // is written on the card instead of leaving it hanging.
 const start = document.querySelector<HTMLButtonElement>('#overlay .enter')!;
 const enterEl = start.querySelector('span')!;
-const atlasStart = document.querySelector<HTMLButtonElement>('.atlasStart')!;
 const languages = document.querySelectorAll<HTMLButtonElement>('.languages button');
 function front() {
   document.documentElement.lang = t('en','it');
   document.querySelector('.epoch')!.textContent=t('Lombard Italy  ✦  AD 700','Italia longobarda  ✦  700 d.C.');
-  document.querySelector('.subtitle')!.textContent=t('The Iron Crown','La corona di ferro');
-  atlasStart.textContent=t('Open Map','Apri mappa');
+  document.querySelector('.subtitle')!.textContent=t('Tales of the city','Storie della città');
+  for(const id of ['mapbtn','mapov'])document.getElementById(id)!.setAttribute('aria-label',t('Map and stories','Mappa e storie'));
   languages.forEach(b=>b.setAttribute('aria-pressed',String(b.lang===document.documentElement.lang)));
-  if(!start.disabled) enterEl.textContent=params.has('at')?t('Enter the city','Entra in città'):t('Enter Story Mode','Inizia la storia');
+  if(!start.disabled) enterEl.textContent=t('Explore the city','Esplora la città');
   document.getElementById('capture-hint')!.textContent=t('Mouse capture unavailable. Click to retry or swipe with two fingers to turn.','Puntatore libero. Fai clic per riprovare o scorri con due dita per girarti.');
   document.getElementById('hint')!.textContent=matchMedia('(pointer: coarse)').matches
     ? t('It is dark. Tap the lantern to light it.', 'È buio. Tocca la lanterna per accenderla.')
@@ -335,7 +334,7 @@ const summonTownsfolk = () => setTimeout(async () => {
     // hill's height plus the ground's displacement field.
     const gv = new THREE.Vector3();
     // Lanes in the town and roads outside it; who is about is decided near the player as they go.
-    const md = getMapData();
+    const md = cityPlan;
     const phoneLike = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 500;
     // Where a person may stand, from the same collision mesh the player walks
     // against: nothing solid (a well's rim, a basin, a bench, a brazier, a
@@ -575,9 +574,9 @@ await texturesReady;
 await envLoaded;
 await progress('Building the lanes about you', 0.9);
 {
-  const landing = startFrom(params);
+  const landing = entry(params);
   const named = landing && !params.has('shot')
-    ? getTeleports().find(p=>p.name===(landing==='grove'?OX_SITE.name:tale(new Set())[landing].place))
+    ? getTeleports().find(p=>p.name===(landing==='grove'?OX_SITE.name:encounters.find(q=>q.id===landing)!.scenes.start.place))
     : startPoint();
   const at = named ? [named.x, 0, named.z] : params.has('shot') ? params.get('shot')!.split(',').map(Number) : [SPAWN.x, 0, SPAWN.z];
   stream.update(new THREE.Vector3(at[0], 0, at[2]));
@@ -605,7 +604,8 @@ async function travel(target:Teleport) {
     veil.hidden = true;
   }
 }
-const atlas = initMap(camera, travel);
+
+const cityPlan = getMapData();
 summonTownsfolk();
 function startSound() {
   if (!audio) { try { audio = new Soundscape(); connectVoice(audio.ctx); } catch { return; } }
@@ -613,7 +613,7 @@ function startSound() {
 }
 const stage=new Stage(scene,floorBelow);
 let companyReady:Promise<void>|undefined;
-// The shelter is a world encounter. Its occupants know nothing of the quest.
+// The unmarked rite can also be seen outside the optional conversation.
 const shrine = new Stage(scene, floorBelow);
 const hut = getTeleports().find(p=>p.name===OX_SITE.name)!;
 let performersReady = false;
@@ -621,6 +621,7 @@ function prepareCast() {
   return companyReady ??= castLoaded.then(preparePerformers).then(()=>{ performersReady=true; });
 }
 function updateShrine(dt:number) {
+  if (campaign.performingRite) { shrine.clear(); return; }
   const d = Math.hypot(player.pos.x - OX_SITE.x,player.pos.z - OX_SITE.z);
   if (d > 27) { shrine.clear(); return; }
   if (!performersReady) { void prepareCast(); return; }
@@ -629,6 +630,7 @@ function updateShrine(dt:number) {
   shrine.frame(dt,player);
 }
 async function storyTravel(target:Teleport){
+  atlas.clearBearing();
   input.loading.hidden=false;
   input.loading.textContent=target.name;
   await prepareCast();
@@ -636,18 +638,13 @@ async function storyTravel(target:Teleport){
   // Only the explicit travel shortcut sets a view. Walking here leaves it alone.
   player.pitch = target.name === 'Tugurium' ? -.19 : -.135;
 }
-const campaign = story(player,getTeleports(),storyTravel,startSound,stage);
-const chapter = startFrom(params);
+const campaign = visits(player,getTeleports(),storyTravel,startSound,stage,prepareCast);
+const atlas = initMap(camera, campaign.travelTo, cityPlan, campaign);
+const chapter = entry(params);
 start.addEventListener('click', () => {
   startSound();
-  // Preserve direct inspection links to the 3D game.
-  if(!chapter && params.has('at')) return;
-  campaign.begin(chapter ?? 'summons');
+  void prepareCast();
 });
-atlasStart.onclick=()=>{
-  input.enter(); startSound();
-  document.getElementById('mapbtn')!.click();
-};
 const lanternBtn = document.getElementById('lanternbtn')!;
 const setLantern = (v: boolean) => { lanternOn = v; lanternBtn.classList.toggle('on', v); lanternBtn.setAttribute('aria-pressed', String(v)); };
 lanternBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -932,8 +929,8 @@ function frame() {
   perfAdd('cull', pt); pt = perfT();
   updateSecrets(camera);
   input.prompts();
-  campaign.update(Math.min(.25, rawDt));
-  atlas.update();
+  campaign.update(rawDt);
+  atlas.update(campaign.objective);
   if(audio){
     if(lastWaterSample.distanceToSquared(player.pos)>2){
       lastWaterSample.copy(player.pos);
@@ -977,7 +974,7 @@ if (params.has('at')) {
   if (params.has('shot')) overlay.classList.add('hidden');
 }
 frame();
-start.disabled = atlasStart.disabled = false;
+start.disabled = false;
 front();
 if (chapter && !params.has('shot')) {
   input.enter();

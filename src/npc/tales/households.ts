@@ -67,8 +67,8 @@ export const households: Tales = {
     },
     {
       ask: 'How do the eggs survive the road?',
-      la: 'Singula lana involvo. Ova mea mollius iter faciunt quam ego.',
-      en: 'I wrap each one in wool. My eggs travel in greater comfort than I do.',
+      la: 'Singula lana involvo. Senti quam calidum sit hoc ovum.',
+      en: 'I wrap each one in wool. Feel how warm this one is.',
     },
   ],
   servus: [
@@ -118,8 +118,8 @@ export const households: Tales = {
     },
     {
       ask: 'Do you believe the walnut stories?',
-      la: 'Die rideo. Nocte cum sorore mea illac transeo.',
-      en: 'By day I laugh. At night I take my sister with me when I go that way.',
+      la: 'Ita. Soror mea semel illuc ivit. Per tres dies eam tenere debuimus dum sacerdos super eam orabat.',
+      en: 'Yes. My sister went there once. For three days we had to hold her down while the priest prayed over her.',
     },
   ],
   puer: [

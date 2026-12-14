@@ -2,7 +2,7 @@ import speech from './voice-index.json';
 import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
-type Cue = 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
+type Cue = 'audience' | 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
 type Source = { point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
 const playing = new Set<Source>();
 let generation = 0;
@@ -78,6 +78,11 @@ export function score(key: string, index: number, point: Vector3, event?: string
         src.start(c.currentTime + offset);
       })
       .catch(() => cache.delete(url));
+  }
+  if (key === 'visit') {
+    if (event === 'audience') play(c, 'audience', 0.76);
+    else if (event) play(c, event as Cue, event === 'tack' ? 0.42 : 0.29);
+    return;
   }
   if (index < 0) {
     if (key === 'roll' || key === 'cloister') play(c, 'scratch', 0.21);

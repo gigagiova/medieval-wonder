@@ -75,7 +75,7 @@ function show(l: Lore) {
   if (!found.has(l.id)) { found.add(l.id); save(); }
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const t = VIPER_TRAIL.indexOf(l.id);
-  const trail = t >= 0 ? `<p class="trail">${tr('The golden viper','La vipera d’oro')} · ${VIPER_TRAIL.every(id=>found.has(id)) ? tr('Trail complete. All five accounts are in your journal.','Percorso concluso. I cinque racconti sono nel diario.') : VIPER_TRAIL.filter(id=>found.has(id)).length + tr(' of 5 found',' su 5')}</p>` : '';
+  const trail = t >= 0 ? `<p class="trail">${tr('The golden viper','La vipera d’oro')} · ${VIPER_TRAIL.every(id=>found.has(id)) ? tr('All five accounts found.','Hai trovato tutte e cinque le testimonianze.') : VIPER_TRAIL.filter(id=>found.has(id)).length + tr(' of 5 found',' su 5')}</p>` : '';
   const local=cellaruloFinds.some(([id])=>l.id===id);
   const count=cellaruloFinds.filter(([id])=>found.has(id)).length;
   card.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(gloss(l.title))}"><button aria-label="Close">×</button>
@@ -84,7 +84,7 @@ function show(l: Lore) {
     <p lang="${l.language ?? (l.greek ? 'el' : 'la')}" dir="${l.language === 'he' ? 'rtl' : 'ltr'}" class="latin ${l.kind === 'inscription' || l.kind === 'graffito' ? 'ins' : ''}">${esc(l.latin)}</p>
     <p class="eng">${esc(gloss(l.english))}</p>
     ${local && count===4?tr('<p class="trail">“Beneventum, given a more fortunate name, was once called Maleventum.”<br>Pliny, <i>Natural History</i> III.105</p>','<p class="trail">«Beneventum, che ebbe un nome più fausto, si chiamava un tempo Maleventum.»<br>Plinio, <i>Storia naturale</i> III.105</p>'):''}
-    ${local?`<p class="trail">${tr('Between the rivers','Tra i fiumi')} · ${count===4?tr('All four finds recorded in your journal.','I quattro reperti sono nel diario.'):count+tr(' of 4 found',' su 4')}</p>`:trail}</div>`;
+    ${local?`<p class="trail">${tr('Between the rivers','Tra i fiumi')} · ${count===4?tr('All four objects found.','Hai trovato tutti e quattro i reperti.'):count+tr(' of 4 found',' su 4')}</p>`:trail}</div>`;
   const coin=card.querySelector<HTMLButtonElement>('.turn');
   if(coin){
     let face=false;

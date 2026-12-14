@@ -27,7 +27,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Gasindius sum domni Gisulfi ducis. Panem eius manduco, et pro eo equito.', en: 'I am a gasindius of our lord Duke Gisulf. I eat his bread, and I ride for him.' },
     { la: 'Vide cingulum meum: viginti laminae, omnes de auro et aere. Pater meus de praeda Graecorum habuit.', en: 'Look at my belt: twenty plates, all gold and bronze. My father had it from the plunder of the Greeks.' },
     { la: 'Romani de Campania muros suos reficiunt. Bene faciunt — dux noster iuvenis est, et pugnare amat.', en: 'The Romans of Campania are mending their walls. They are wise — our duke is young, and he loves a fight.' },
-    { la: 'Paldo et Tato et Taso, filii nobilium, dicunt se ad fontes Vulturni ituros, ut monachi fiant. Insani!', en: 'Paldo, Tato and Taso, noblemen’s sons, say they will go to the springs of the Volturno and become monks. Madmen!' },
+    { la: 'Paldo et Tato et Taso ad fontes Vulturni monachi fient. Olim cum eis equitabam.', en: 'Paldo, Tato and Taso are going to be monks up at the springs of the Volturno. I rode with them once.' },
     { la: 'Audivisti? Rex Cunincpert in Ticino infirmatur. Si moritur, Langobardi de regno rixabunt, et nos hic in pace erimus.', en: 'Have you heard? King Cunincpert lies sick at Pavia. If he dies, the Lombards up there will quarrel over the kingdom, and we down here will be left in peace.' },
     { la: 'Capillos sicut avi nostri: cervix rasa, coma per frontem divisa. Iuvenes modo sicut Romani se tondent.', en: 'I wear my hair like our grandfathers: neck shaved, the long hair parted on the brow. The young men cut theirs like Romans now.' },
   ],
@@ -43,7 +43,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Edictum Rothari regis dicit: nemo mulierem quasi mascam occidat. Christianae menti credibile non est hominem vivum a muliere comedi.', en: 'King Rothari’s Edict says: let no one kill a woman as if she were a masca, a witch. It is not believable to a Christian mind that a woman could eat a living man.', },
     { la: 'Pro aldio occiso sexaginta solidi conponuntur; pro servo ministeriali docto quinquaginta. Sic scriptum est.', en: 'For a slain aldius, sixty solidi are paid; for a trained household slave, fifty. So it is written.' },
     { la: 'Qui puellam sine voluntate mundoaldi sui uxorem tollit, mundium solvat et conponat. Lex non dormit.', en: 'Whoever takes a girl to wife without her guardian’s consent pays her mundium and a fine besides. The law does not sleep.' },
-    { la: 'Mulieres iuxta Sabatum de nocte cantant, dicunt rustici. Ego dico: rustici bibunt.', en: 'The peasants say women sing by the Sabato at night. I say: the peasants drink.' },
+    { la: 'Duo viri nocte mulieres iuxta Sabatum cantare audierunt. Neuter ad aquam descendere ausus est.', en: 'Two men heard women singing by the Sabato last night. Neither dared go down to the water.' },
   ],
   arimannus: [
     { la: 'Sta! Quis es? …Peregrinus? Transi, sed in civitate cave furta.', en: 'Halt! Who are you? …A pilgrim? Go through, but mind your purse in the town.' },
@@ -108,16 +108,16 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
   ],
   anus: [
     { la: 'Sale ante ostium sparge, fili. Quae de nocte venit, grana numerare debet antequam intrat; et interim dies venit.', en: 'Scatter salt before your door, son. She who comes by night must count the grains before she enters; and meanwhile the day comes.' }, // folk belief
-    { la: 'Herbas colligo: rutam, verbenam, artemisiam. Sacerdos dicit hoc malum esse. Sacerdos febrem non habet.', en: 'I gather herbs: rue, vervain, mugwort. The priest says it’s wicked. The priest doesn’t have a fever.' },
+    { la: 'Rutam adhuc et verbenam colligo. Ex quo confessa sum, timeo verba super eas dicere.', en: 'I still gather rue and vervain. Since my confession I’ve been afraid to say the words over them.' },
     { la: 'Extra portam orientalem iacent lapides Dominae Aegyptiorum. Corona eius de serpentibus est. Ibi ne dormias.', en: 'Outside the east gate lie the stones of the Lady of the Egyptians. Her crown is made of serpents. Don’t sleep there.' }, // hint 3
-    { la: 'Nux sacra cecidit, sed radices non moriuntur. Ita aiunt.', en: 'The holy walnut fell, but roots do not die. So they say.' },
+    { la: 'Pater meus vidit eos nucem succidere. Quotiens praeter truncum ibat, signum crucis faciebat.', en: 'My father saw them cut down the walnut. He crossed himself every time he passed the stump.' },
     { la: 'Viginti annos vidua sum. Nemo me mundoaldus regit nisi Deus.', en: 'I’ve been a widow twenty years. No guardian rules me but God.' },
   ],
   puer: [
     { la: 'Vis videre? In theatro antiquo ossa magna inveni! Gigantis sunt!', en: 'Want to see? I found big bones in the old theatre! They’re a giant’s!' },
     { la: 'Avia mea dicit viperam auream sub terra dormire, et oculos eius de granato esse.', en: 'My grandmother says a golden viper sleeps under the ground, and its eyes are garnets.' },
     { la: 'Ego miles ducis ero, cum lancea et caballo!', en: 'I’ll be one of the duke’s soldiers, with a spear and a horse!' },
-    { la: 'Capras pasco iuxta lapides Aegyptios. Unus lapis taurum habet. Taurus non movetur.', en: 'I graze goats by the Egyptian stones. One stone has a bull on it. The bull doesn’t move.' },
+    { la: 'Capras iuxta lapides Aegyptios pascebam. Nunc mater non sinit me solum illuc ire.', en: 'I used to graze the goats by the Egyptian stones. My mother won’t let me go there alone now.' },
   ],
   puella: [
     { la: 'Lanam filare disco. Fusus semper cadit.', en: 'I’m learning to spin wool. The spindle always falls.' },
@@ -157,13 +157,13 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
   ],
   calcarius: [
     { la: 'Amphitheatrum in fornacem mittimus. Marmor bonam calcem facit.', en: 'We put the amphitheatre into the kiln. Marble makes good lime.' },
-    { la: 'Litterae in lapidibus? Nescio quid dicunt. Ignis omnes legit.', en: 'Letters on the stones? I don’t know what they say. The fire reads them all.' },
+    { la: 'Si litterae in lapide sunt, sepono eum. Semel per errorem lapidem sepulcri combussimus.', en: 'If there’s writing on a stone I put it aside. Once we burnt a gravestone by mistake.' },
     { la: 'Pro uno curru calcis, unum tremissem. Muros novos facit dux.', en: 'One cartload of lime, one tremissis. The duke is building new walls.' },
   ],
   lavandaria: [
     { la: 'Aqua Sabati frigida est, sed linum album facit.', en: 'The Sabato’s water is cold, but it makes the linen white.' },
     { la: 'Supra pontem, in ripa urbis, nux antiqua stabat. Corrigiae de corio adhuc ibi pendent. Ego non tango.', en: 'Upstream of the bridge, on the town bank, the old walnut stood. Strips of hide still hang there. I don’t touch them.' }, // hint 1
-    { la: 'Dicunt mulieres de nocte ad nucem convenire. Fabulae! …Sed ego ante noctem domum redeo.', en: 'They say women meet at the walnut by night. Stories! …But I’m home before dark.' }, // legend (later), told as gossip
+    { la: 'Duo linteamina ad flumen reliquimus. Ex altera ripa audivi eas nos nominatim vocare.', en: 'We left two sheets down by the river. I heard them calling us by name from the other bank.' }, // legend (later), told as gossip
     { la: 'Uxor gastaldii tunicas suas mihi dat. Sanguinem in manicis inveni. Nihil dico.', en: 'The gastald’s wife gives me her husband’s tunics. I found blood on the sleeves. I say nothing.' },
   ],
   textrix: [
@@ -175,7 +175,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Sal de Neapoli, oleum de Apulia, piper — si Deus vult — de Alexandria. Sed Alexandria Saracenorum est nunc.', en: 'Salt from Naples, oil from Apulia, pepper — God willing — from Alexandria. But Alexandria belongs to the Saracens now.' },
     { la: 'Solidos omnes pondero: non omnes nummi eiusdem ponderis sunt.', en: 'I weigh every solidus: not all coins are of the same weight.' },
     { la: 'Per viam Traianam ad Sipontum vado, et inde ad montem Garganum. Peregrini omnia emunt.', en: 'I travel the Via Traiana to Siponto, and on to Monte Gargano. Pilgrims buy everything.' },
-    { la: 'Pro servo iuvene, decem solidi. Non ego, non ego… sed alii vendunt.', en: 'For a young slave, ten solidi. Not me, not me… but others sell.' },
+    { la: 'Decem solidi pro servo iuvene. Tantum heri vir Neapolitanus dedit.', en: 'Ten solidi for a young slave. That’s what the man from Naples paid yesterday.' },
   ],
   notarius: [
     { la: 'Chartam venditionis scribo: «Ego Ursus vendidi tibi Iohanni vineam meam…» Testes tres, et pretium.', en: 'I’m writing a deed of sale: “I, Ursus, have sold you, Iohannes, my vineyard…” Three witnesses, and the price.' },
@@ -192,8 +192,8 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'Pax tecum. Episcopus noster in matricula pauperes pascit, et pro duce orat.', en: 'Peace be with you. Our bishop feeds the poor on his list, and prays for the duke.' },
     { la: 'Hanc ecclesiam Sanctae Mariae consecraverunt anno sexcentesimo. Centum annos stat.', en: 'This church of St Mary was consecrated in the year 600. It has stood a hundred years.', },
     { la: 'Benedicat te omnipotens Deus.', en: 'May almighty God bless you.', bless: true },
-    { la: 'Rustici adhuc arbores et fontes colunt. Barbatus noster arborem succidit; radices in cordibus manent.', en: 'The country people still revere trees and springs. Our Barbatus cut down the tree; the roots remain in their hearts.' },
-    { la: 'In festis calix aureus in altari stat. Unde aurum? Ne interroges.', en: 'On feast days a gold chalice stands on the altar. Where did the gold come from? Don’t ask.' }, // hint 5
+    { la: 'Tunicam parvam ad fontem ramo ligatam inveni. Scio cuius filius aegrotet.', en: 'I found a little shirt tied to a branch by the spring. I know whose child is sick.' },
+    { la: 'Cum Barbatus calicem benedixisset, quidam senes adhuc timebant ex eo bibere.', en: 'When Barbatus blessed the cup, some of the old men were still afraid to drink from it.' }, // hint 5
   ],
   diaconus: [
     { la: 'Diaconus sum. Evangelium lego et pauperibus panem distribuo.', en: 'I am a deacon. I read the Gospel and hand out bread to the poor.' },
@@ -237,7 +237,7 @@ export const PEOPLE_LINES: Record<GroupId, Line[]> = {
     { la: 'In synagoga convenimus ad legendum et orandum. Lucernam accende; iam vesperascit.', en: 'We gather in the synagogue to read and pray. Light the lamp; evening is coming.' },
     { la: 'Shalom — שָׁלוֹם. Pax tibi. Vestes tingo et vendo.', en: 'Shalom. Peace to you. I dye cloth and sell it.' },
     { la: 'Familia mea de Venusia est. Ibi patres nostri sub terra iacent, et in lapidibus scriptum est: «pax super requiem eius».', en: 'My family is from Venosa. Our fathers lie underground there, and on the stones it is written: “peace upon his resting place”.' },
-    { la: 'Sabbato non vendo. Veni cras, vel heri.', en: 'On the Sabbath I don’t sell. Come tomorrow — or yesterday.' },
+    { la: 'Iam sabbatum est. Pannum tibi servabo usque ad vesperum crastinum.', en: 'The Sabbath has begun. I’ll keep the cloth for you until tomorrow evening.' },
     { la: 'Graece, Latine, et linguam sanctam lego. Medicus civitatis me rogat ut libros eius legam.', en: 'I read Greek, Latin and the holy tongue. The town physician asks me to read his books to him.' },
   ],
   afer: [

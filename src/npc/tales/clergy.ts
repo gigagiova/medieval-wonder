@@ -43,12 +43,12 @@ export const clergy: Tales = {
   monachus: [
     {
       ask: 'What keeps you awake at night?',
-      la: 'Frater qui iuxta me dormit. Cum ille stertit, ego psalmos repeto.',
-      en: 'The brother who sleeps beside me. When he snores I go over my psalms.',
+      la: 'Fratrem aegrotum noctu custodio. Hac nocte voce abbatis nostri prioris me allocutus est.',
+      en: 'I sit up with a sick brother. Last night he spoke to me in the voice of our old abbot.',
       next: [{
-        ask: 'How far do you get?',
-        la: 'Beatus vir. Deinde, ut frater dicit, ambo stertimus.',
-        en: '“Blessed is the man.” After that, my brother tells me, we both snore.',
+        ask: 'Where is the old abbot now?',
+        la: 'Mortuus est antequam hic frater ad nos veniret. Prior iubet alium fratrem hac nocte mecum vigilare.',
+        en: 'He died before this brother came to us. The prior says I must have another man with me tonight.',
       }],
     },
     {
@@ -126,8 +126,8 @@ export const clergy: Tales = {
     },
     {
       ask: 'What’s written on the wall?',
-      la: 'Hospes turdos assat et paene domum incendit. Versus veteres sunt. De cena hodierna timeo.',
-      en: 'An innkeeper roasts thrushes and nearly burns his house down. The verses are old. I fear for tonight’s supper.',
+      la: 'Versus antiqui de hospite Beneventano. Dum turdos assat, paene domum incendit.',
+      en: 'Old verses about an innkeeper here in Benevento. He nearly burnt the house down roasting thrushes.',
     },
     {
       ask: 'Her father’s name was Paulus.',
@@ -350,8 +350,8 @@ export const clergy: Tales = {
     },
     {
       ask: 'What happened to the rider?',
-      la: 'Pueri dicunt eum noctu descendere ut equum ad aquam ducat. Ego petram fractam video.',
-      en: 'The children say he climbs down at night to lead his horse to water. All I see is broken stone.',
+      la: 'Pueri noctu equum eius ad aquam descendere audiverunt. Rogaverunt me ut domum iuxta statuam benedicerem.',
+      en: 'The children heard his horse go down to the water at night. I’ve been asked to bless the house beside the statue.',
     },
     {
       ask: 'The cobbler’s name, Father?',

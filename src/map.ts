@@ -1,18 +1,22 @@
+import { gild, illustrate, landmark } from './map-landmarks';
+import { minimap } from './minimap';
 import { mapGestures } from './map-gestures';
 import { local, t as tr } from './story/copy';
 import { attrition } from './benevento/fringe-wear';
 import { fringeInk } from './benevento/fringe-plan';
 import { distPolyline } from './benevento/geo';
 import { fitSheet, sheet, inkRemains, remainsPath } from './cartography';
-import { ruins, ruinInk, cellaruloFinds, shelterInk } from './benevento/cellarulo-plan';
+import { ruins, ruinInk, shelterInk } from './benevento/cellarulo-plan';
 import { courtPlan, courtLines } from './benevento/triggio';
-import { conversationNotes } from './npc/tales';
+import { encounters, read, type Encounter } from './story/encounters';
+import type { StoryMap } from './story/visits';
+import { centre } from './story/marks';
 import * as THREE from 'three';
 import { getMapData, type Teleport } from './world';
-import { VIPER_TRAIL, LORE } from './benevento/lore';
+
 import './atlas.css';
 import { worldTerrain } from './displace';
-import { discovered, reread } from './benevento/secrets';
+import { discovered } from './benevento/secrets';
 
 // A hand-drawn map of the town and its surroundings, in the manner of a
 // monastic scribe: aged parchment, sepia ink with a trembling hand,
@@ -72,7 +76,6 @@ function drawBase(ctx: CanvasRenderingContext2D, S: number, d: MapData) {
 
   inkwork(ctx,d,P,k,rnd);
   wall(ctx,d,P,k,rnd);
-  glyphs(ctx, d, P, k, rnd);
   creases(ctx,S,rnd);
   fog(ctx, S, rnd);
   ctx.restore();
@@ -501,77 +504,6 @@ function creases(c:CanvasRenderingContext2D,S:number,rnd:()=>number){
   }
 }
 
-/** Landmark glyphs and names; discovered writings get a red dot. */
-function glyphs(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
-  const s = Math.max(3.2, k * 7);
-  const sz = Math.max(10, k * 17);
-  ctx.save();
-  ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.9, k * 1.1); ctx.lineJoin = 'round';
-  const church = (x: number, y: number) => {
-    ctx.fillStyle = '#ead9b0';
-    ctx.beginPath(); ctx.rect(x - s * 1.6, y - s * 0.8, s * 3.2, s * 1.8); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - s * 1.9, y - s * 0.7); ctx.lineTo(x, y - s * 2.1); ctx.lineTo(x + s * 1.9, y - s * 0.7); ctx.closePath();
-    ctx.fillStyle = '#b8714a'; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y - s * 2.1); ctx.lineTo(x, y - s * 3.1); ctx.moveTo(x - s * 0.4, y - s * 2.7); ctx.lineTo(x + s * 0.4, y - s * 2.7); ctx.stroke();
-  };
-  const ring = (x: number, y: number, rx: number, ry: number, half = false) => {
-    ctx.fillStyle = 'rgba(234,217,176,0.8)';
-    ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, half ? -Math.PI / 2 : 0, half ? Math.PI / 2 : Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(x, y, rx * 0.55, ry * 0.5, 0, half ? -Math.PI / 2 : 0, half ? Math.PI / 2 : Math.PI * 2); ctx.stroke();
-  };
-  const arch = (x: number, y: number) => {
-    ctx.fillStyle = '#efe3c4';
-    ctx.beginPath();
-    ctx.moveTo(x - s, y + s * 0.8); ctx.lineTo(x - s, y - s); ctx.lineTo(x + s, y - s); ctx.lineTo(x + s, y + s * 0.8);
-    ctx.lineTo(x + s * 0.45, y + s * 0.8); ctx.lineTo(x + s * 0.45, y); ctx.arc(x, y, s * 0.45, 0, Math.PI, true); ctx.lineTo(x - s * 0.45, y + s * 0.8); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-  };
-  const tower = (x: number, y: number) => {
-    ctx.fillStyle = '#d9c08e';
-    ctx.beginPath(); ctx.rect(x - s * 0.7, y - s * 1.6, s * 1.4, s * 2.4); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - s * 0.9, y - s * 1.6); ctx.lineTo(x, y - s * 2.4); ctx.lineTo(x + s * 0.9, y - s * 1.6); ctx.closePath(); ctx.fillStyle = '#b8714a'; ctx.fill(); ctx.stroke();
-  };
-  const mark = (name: string, draw: (x: number, y: number) => void, text = name, dx = 0, dy = 2.4) => {
-    const l = d.landmarks.find((q) => q.name === name);
-    if (!l) return;
-    const [x, y] = P(l.x, l.z);
-    draw(x, y);
-  };
-  mark('Curtis Ducis', tower, 'Curtis Ducis');
-  mark('Episcopium', church, 'S. Maria · Episcopium');
-  mark('Sanctus Modestus', church, 'S. Modestus', 3, 2.4);
-  mark('Sanctus Petrus ad Forum', church, 'S. Petrus ad Forum · Sepulcra', -5, -3);
-  mark('Sanctus Petrus extra muros', church, 'S. Petrus');
-  mark('Sanctus Hilarius ad Portam Auream', church, 'S. Hilarius', 0, 2.2);
-  mark('Theatrum', (x, y) => ring(x, y, 44 * k, 44 * k, true));
-  mark('Amphitheatrum', (x, y) => ring(x, y, 48 * k, 38 * k), 'Amphitheatrum');
-  mark('Porta Aurea', arch, 'Porta Aurea', 0, -1.6);
-  mark('Arcus Sacramenti', arch, 'Arcus', 0, -1.6);
-  mark('Turris Catenae', tower);
-  mark('Castellum Aquae', tower, 'Castellum Aquae');
-  mark('Hortus Curtis', tower, 'Hortus Curtis');
-  mark('Porticus Romanae', (x, y) => {
-    // The two blind returns open off the north side of the 60 m gallery.
-    ctx.save(); ctx.translate(x, y); ctx.rotate(.38); ctx.scale(k, k);
-    ctx.fillStyle = '#ecd6a9'; ctx.strokeStyle = INK; ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    for (const [u,v] of [[-30,3],[-30,-3],[5,-3],[5,-19],[11,-19],[11,-3],
-      [23,-3],[23,-14],[29,-14],[29,-3],[30,-3],[30,3]]) ctx.lineTo(u,v);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath();
-    for (let i=-28;i<=27;i+=5) { ctx.moveTo(i,2.8); ctx.lineTo(i+1,.8); }
-    ctx.stroke(); ctx.restore();
-  });
-  mark('Thermae', (x, y) => { ctx.fillStyle = '#efe3c4'; ctx.beginPath(); ctx.arc(x, y, s, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-  mark('Forum', (x, y) => { ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(x - s + i * s * 0.66, y + s * 0.7); ctx.lineTo(x - s + i * s * 0.66, y - s * 0.7); } ctx.stroke(); });
-  mark('Iseum', (x, y) => { ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.moveTo(x - s * 0.3, y + s); ctx.lineTo(x - s * 0.2, y - s * 1.4); ctx.lineTo(x, y - s * 1.8); ctx.lineTo(x + s * 0.2, y - s * 1.4); ctx.lineTo(x + s * 0.3, y + s); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-  mark('Coemeterium Langobardorum', (x, y) => { ctx.beginPath(); for (let i = -1; i <= 1; i++) { ctx.moveTo(x + i * s * 0.8, y + s); ctx.lineTo(x + i * s * 0.8, y - s * 1.4); } ctx.stroke(); }, 'Coemeterium');
-  mark('Nux Sacra', (x, y) => { church(x+4*k,y-9*k); tree(ctx, x-s*.98, y+s*.25, s*.48, rnd); }, 'Nux');
-  mark('Molendinum', (x, y) => { ctx.beginPath(); ctx.arc(x, y, s * 0.8, 0, Math.PI * 2); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * s * 0.8, y + Math.sin(a) * s * 0.8); } ctx.stroke(); });
-  mark('Pons Leprosus', () => {}, 'Pons Leprosus');
-  ctx.restore();
-}
-
 /** An irregular, slightly torn rectangle; returns a function that traces it. */
 function tornEdge(c: CanvasRenderingContext2D, S: number, rnd: () => number) {
   const pts: [number, number][] = [];
@@ -822,15 +754,15 @@ const places: Record<string,string> = {
 };
 const describe = (name:string) => places[name] ?? (/^Sepulcra/.test(name) ? 'Underground burial chamber' :
   /^(Torre|Turris)/.test(name) ? 'Tower of the city wall' : 'Gate through the city wall');
-const trailStops = ['Nux Sacra','Domus Audoini','Iseum','Cisterna','Sancta Maria'];
+
 const clamp = THREE.MathUtils.clamp;
 
-export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
+export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = getMapData(), stories?: StoryMap) {
   const root=document.getElementById('mapov')!;
   const trigger=document.getElementById('mapbtn')!;
   root.hidden=true;
   root.innerHTML=`<header><img src="./seal.svg" alt="" width="33"><strong>Beneventum</strong>
-    <button class="journal" aria-controls="journal" aria-expanded="false">Journal</button>
+    <button class="storylist" aria-controls="storylist" aria-expanded="false">Stories</button>
     <button class="close" aria-label="Close map">×</button></header>
     <section class="sheet">
       <canvas id="mapcv" tabindex="0" aria-label="City map. Select a landmark with the arrow keys."></canvas>
@@ -842,28 +774,42 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
         <h3 aria-live="polite"></h3><p></p>
         <div><button class="bearing">Guide me</button><button class="visit">Travel</button></div>
       </footer>
-      <section id="journal" aria-label="Journal" hidden>
-        <button class="dismiss" aria-label="Close journal">×</button>
-        <h2>Journal</h2>
+      <section id="storylist" aria-label="Stories" hidden>
+        <button class="dismiss" aria-label="Close storylist">×</button>
+        <h2>Stories</h2>
         <div class="entries"></div>
       </section>
     </section>`;
   const get = <T extends HTMLElement = HTMLElement>(s:string)=>root.querySelector<T>(s)!;
   const canvas=get<HTMLCanvasElement>('canvas'),context=canvas.getContext('2d')!;
-  const journal=get('#journal'), toggle=get('.journal'), list=get('.entries');
+  const storylist=get('#storylist'), toggle=get('.storylist'), list=get('.entries');
   const detail=get('footer'), guide=get('.bearing');
   const base=document.createElement('canvas');
   const beacon=document.createElement('button');
   beacon.id='waypoint'; beacon.hidden=true;
-  beacon.innerHTML='<i>↑</i><span></span> ×';
+  beacon.innerHTML='<span></span> ×';
   beacon.title='Clear bearing';
   document.body.appendChild(beacon);
-  let d:MapData, selected:Teleport|undefined, goal:Teleport|undefined;
+  const disc = document.querySelector<HTMLCanvasElement>('#minimap');
+  const drawMini = disc && minimap(disc, d);
+  let paperReady = false;
+  let selected:Teleport|undefined, goal:Teleport|undefined;
   let x=0,z=0,k=1,w=0,h=0;
   const dir=new THREE.Vector3(), pos=camera.position;
   const dist=(t:Teleport)=>Math.hypot(pos.x-t.x,pos.z-t.z);
   const screen=(t:{x:number;z:number})=>[w/2+(t.x-x)*k,h/2+(t.z-z)*k];
-  const markers:{x:number;y:number;t:Teleport}[]=[];
+  // Pin identity is separate from landmark identity. A story can move to a
+  // new location, and a completed one remains available to replay.
+  const pins=new Map<Teleport,Encounter>();
+  function refreshPins(){
+    pins.clear();
+    if(!stories)return;
+    for(const q of encounters){
+      const at=stories.destination(q);
+      pins.set({...at,...centre(at)},q);
+    }
+  }
+  const markers:{x:number;y:number;t:Teleport;r:number}[]=[];
   const targets:{x:number;y:number;width:number;t:Teleport}[]=[];
   function paint() {
     if(root.hidden) return;
@@ -882,25 +828,53 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       c.fillStyle=col;c.strokeStyle=stroke;c.lineWidth=1.6;
       c.beginPath();c.arc(a,b,r,0,Math.PI*2);c.fill();c.stroke();
     };
-    for (const t of selected ? [selected,...d.teleports] : d.teleports) {
-      if (t.name==='Tugurium') continue;
-      const [a,b]=screen(t), hot=t===selected;
-      if (a<0||a>w||b<0||b>h||(!hot && a<compassSize && b<compassSize)||markers.some(m=>Math.hypot(a-m.x,b-m.y)<13)) continue;
-      markers.push({x:a,y:b,t});
-      if(hot)circle(a,b,7,RED,'#ffefc8');
-      else {
-        c.save();c.translate(a,b);c.rotate(.785);
-        c.fillStyle=INK;c.strokeStyle='#f3e6bf';c.lineWidth=1;
-        c.fillRect(-3,-3,6,6);c.strokeRect(-3,-3,6,6);c.restore();
+    // The building itself is the hit target. Draw the more crowded homes
+    // last, once the stories and major landmarks have claimed their space.
+    const occupied=new Set([...pins.keys()].map(t=>t.name));
+    const places=d.teleports.filter(t=>t.name!=='Tugurium'&&!occupied.has(t.name));
+    const priority=(t:Teleport)=>t===selected ? 0 : pins.has(t) ? 1 : landmark(t.name)==='house' ? 3 : 2;
+    const ordered=[...pins.keys(),...places].sort((a,b)=>priority(a)-priority(b));
+    const drawn:{t:Teleport;a:number;b:number;r:number;hot:boolean}[]=[];
+    for(const t of ordered){
+      const [u,v]=screen(t),q=pins.get(t),hot=t===selected;
+      if(u<0||u>w||v<0||v>h||(!hot&&u<compassSize&&v<compassSize))continue;
+      const id=landmark(t.name);
+      const active=hot || (!!q&&stories?.selected===q) || goal===t;
+      const gold=active||!!q&&stories?.status(q)!=='done';
+      const size=clamp(.68+.34*k,.74,1.35)*(q||active?1.12:id==='house' ? .82 : 1);
+      const r=Math.ceil(size*(id.endsWith('theatrum')?22:id==='pontes'?18:15))+(gold?2:0);
+      const clear=(a:number,b:number)=>Math.hypot(a-playerX,b-playerY)>r+10 &&
+        !drawn.some(m=>Math.hypot(a-m.a,b-m.b)<r+m.r+2);
+      let a=u,b=v;
+      if(!clear(u,v)){
+        if(!q&&!active)continue;
+        // A few streets around the cathedral are closer than a fingertip at
+        // overview scale. Offset the illustration alone, keeping a fine leader.
+        outer:for(let d=10;d<=60;d+=5)for(let j=0;j<16;j++){
+          const dx=u+d*Math.cos(j*Math.PI/8),dy=v+d*Math.sin(j*Math.PI/8);
+          if(dx<r||dx>w-r||dy<r||dy>h-r||!clear(dx,dy))continue;
+          a=dx;b=dy;break outer;
+        }
+        if(Math.hypot(a-u,b-v)>r){
+          c.strokeStyle='#70451e';c.lineWidth=1;
+          c.beginPath();c.moveTo(u,v);c.lineTo(a,b);c.stroke();
+        }
       }
-      if(hot) circle(a,b,12,'transparent',RED);
+      markers.push({x:a,y:b,t,r});
+      boxes.push([a,b,r]);
+      drawn.push({t,a,b,r,hot});
+      illustrate(c,id,a,b,size);
+      if(gold)gild(c,a,b,r,active);
+    }
+    for(const {t,a,b,r,hot} of drawn){
       if(!hot && labels.length>=(w<640?7:14))continue;
-      const sw=c.measureText(t.name).width/2+6;
+      const text=t.name==='Tugurium'?tr('Woodland path','Sentiero nel bosco'):t.name;
+      const sw=c.measureText(text).width/2+6;
       const u=clamp(a,sw+4,w-sw-4);
-      for (const v of [b-18,b+28]) {
-        if(u-sw<compassSize && v<compassSize+12)continue;
-        if (v<18 || v>h-8 || (u+sw>w-60 && v<184) || boxes.some(([p,q,r])=>Math.abs(u-p)<r+sw && Math.abs(v-q)<29)) continue;
-        targets.push({x:u,y:v-5,width:sw,t});boxes.push([u,v,sw]); labels.push([t.name,u,v,hot]); break;
+      for(const v of [b+r+19,b-r-10]){
+        if(u-sw<compassSize&&v<compassSize+12)continue;
+        if(v<18||v>h-8||(u+sw>w-60&&v<184)||boxes.some(([p,q,radius])=>Math.abs(u-p)<radius+sw&&Math.abs(v-5-q)<Math.min(radius+10,32)))continue;
+        targets.push({x:u,y:v-5,width:sw,t});boxes.push([u,v-5,sw]);labels.push([text,u,v,hot]);break;
       }
     }
     for(const r of d.readables) if(discovered().has(r.id)){
@@ -942,20 +916,28 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     paint();
   }
   function pick(t:Teleport){
-    setJournal(false);
+    showStories(false);
     selected=t;
     detail.hidden=false;
-    get('h3').textContent=t.name+' · '+Math.round(dist(t))+' m';
-    get('footer p').textContent=local(describe(t.name));
-    guide.textContent=local(goal===t?'Clear bearing':'Guide me');
+    const q=pins.get(t);
+    get('h3').textContent=(q?read(q.title):t.name)+' · '+Math.round(dist(t))+' m';
+    get('footer p').textContent=q ? summary(q,t) : local(describe(t.name));
+    guide.textContent=q?(stories?.selected===q?tr('Stop tracking','Non seguire'):tr('Track','Segui')):local(goal===t?'Clear bearing':'Guide me');
+    get('.visit').textContent=q?(stories?.status(q)==='done'?tr('Play again','Rigioca'):tr('Travel nearby','Vai nei pressi')):local('Travel');
     x=t.x;
     // Leave the chosen marker above the floating travel controls.
     z=t.z+(detail.offsetHeight+20)/(2*k);
     paint();
   }
-  function setJournal(show:boolean){
+  function summary(q:Encounter,p:Teleport){
+    if(p.name==='Tugurium')return tr('Follow the woodland path and look for the three women.','Segui il sentiero nel bosco e cerca le tre donne.');
+    if(q.id==='dianare' && stories?.status(q)==='started' && stories.destination(q).name==='Sanctus Hilarius')
+      return tr('Speak to Brother Deusdedit at Sant’Ilario.','Parla con frate Deusdedit a Sant’Ilario.');
+    return read(q.hook);
+  }
+  function showStories(show:boolean){
     toggle.setAttribute('aria-expanded',String(show));
-    journal.hidden=!show;
+    storylist.hidden=!show;
     canvas.inert=show;
     get('.maptools').inert=show;
     if(!show) return;
@@ -966,43 +948,45 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       b.textContent=title;note.textContent=sub;b.append(note);b.onclick=action;
       list.append(b);return b;
     }
-    const ids=[...discovered()].filter(id=>LORE[id]);
-    const pending=VIPER_TRAIL.findIndex(id=>!ids.includes(id));
-    const count=VIPER_TRAIL.filter(id=>ids.includes(id)).length;
-    const next=d.teleports.find(t=>t.name===trailStops[pending]);
-    const trail=row(tr('The golden viper · ','La vipera d’oro · ')+count+'/5',next?tr('Next clue · ','Prossimo indizio · ')+next.name:tr('Trail complete · The gold became a chalice','Percorso concluso · L’oro divenne un calice'),()=>{
-      if(next){pick(next);guide.focus()}
-    });
-    trail.disabled=!next;
-    const finds=cellaruloFinds.filter(([id])=>ids.includes(id)).length;
-    const yard=d.teleports.find(t=>t.name==='Cellarulo');
-    if(yard)row(tr('Between the rivers · ','Tra i fiumi · ')+finds+'/4',finds===4?tr('All four finds recorded · Cellarulo','Quattro ritrovamenti annotati · Cellarulo'):tr('Seek the old potters’ yard · Cellarulo','Cerca il cortile dei vasai · Cellarulo'),()=>{pick(yard);guide.focus()});
-    for (const {title, note, place} of conversationNotes()) {
-      const stop = d.teleports.find(t => t.name === place);
-      const entry = row(local(title), stop ? local(note) + ' · ' + stop.name : local(note), () => {
-        if (stop) { pick(stop); guide.focus(); }
-      });
-      entry.disabled = !stop;
+    const intro=document.createElement('p');
+    intro.textContent=tr('I was the younger son of a Lombard nobleman. I had barely finished my schooling with the monks of San Modesto when my father rode out with the duke and left the household in my care.',
+      'Ero il figlio cadetto di un nobile longobardo. Avevo appena finito gli studi presso i monaci di San Modesto quando mio padre partì col duca e mi affidò la casa.');
+    list.append(intro);
+    for(const [pin,q] of pins){
+      const state=stories!.status(q);
+      const place=pin.name==='Tugurium'?tr('Woodland path','Sentiero nel bosco'):pin.name;
+      const tag=state==='done'?tr('Played','Conclusa'):state==='started'?tr('Resume','Riprendi'):place;
+      const b=row(read(q.title),tag,()=>{pick(pin);guide.focus({preventScroll:true})});
+      b.dataset.story=q.id;
+      if(stories?.selected===q)b.setAttribute('aria-current','true');
     }
-    if(!ids.length) list.insertAdjacentHTML('beforeend','<p>'+local('Read an inscription or examine a relic to keep its words here.')+'</p>');
-    for(const id of ids.reverse()) row(local(LORE[id].title),local('Read again'),()=>{close();reread(id)});
     list.scrollTop=0;
-    get('#journal .dismiss').focus({preventScroll:true});
+    get('#storylist .dismiss').focus({preventScroll:true});
   }
   function open(){
-    toggle.textContent=get('#journal h2').textContent=local('Journal');
+    refreshPins();
+    toggle.hidden=!stories;
+    toggle.textContent=get('#storylist h2').textContent=tr('Stories','Storie');
+    storylist.setAttribute('aria-label',toggle.textContent);
+    canvas.setAttribute('aria-label',tr('City map','Mappa della città'));
+    for(const [selector,label] of [
+      ['.close',tr('Close map','Chiudi mappa')],['#storylist .dismiss',tr('Close stories','Chiudi storie')],
+      ['footer .dismiss',tr('Clear selection','Annulla selezione')],['.maptools button',tr('Zoom in','Ingrandisci')],
+      ['.maptools button:nth-child(2)',tr('Zoom out','Riduci')],['.maptools button:last-child',tr('Find me','Dove sono')]]){
+      get(selector).setAttribute('aria-label',label);get(selector).title=label;
+    }
     get('.visit').textContent=local('Travel');
     beacon.title=local('Clear bearing');
     if(document.pointerLockElement) document.exitPointerLock();
-    if(!d) {
-      d=getMapData();
+    if(!paperReady) {
       base.width=base.height=2048;
       // The immutable paper contains many tiny paths. Rasterize it on the CPU
       // and leave the GPU to composite the cached sheet and render the town.
       drawBase(base.getContext('2d',{willReadFrequently:true})!,base.width,d);
+      paperReady = true;
     }
     trigger.setAttribute('aria-expanded','true');
-    selected=undefined;detail.hidden=true;setJournal(false);
+    selected=undefined;detail.hidden=true;showStories(false);
     root.hidden=false;
     x=goal?.x??pos.x;z=goal?.z??pos.z;
     k=overview(w,h);
@@ -1018,18 +1002,31 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   }
   trigger.onclick=open;
   get('.close').onclick=close;
-  toggle.onclick=()=>setJournal(!!journal.hidden);
+  toggle.onclick=()=>showStories(!!storylist.hidden);
   get('.sheet').onclick=e=>{
-    if(!journal.hidden && e.target===e.currentTarget){setJournal(false);toggle.focus()}
+    if(!storylist.hidden && e.target===e.currentTarget){showStories(false);toggle.focus()}
   };
-  get('#journal .dismiss').onclick=()=>{setJournal(false);toggle.focus()};
+  get('#storylist .dismiss').onclick=()=>{showStories(false);toggle.focus()};
   get('footer .dismiss').onclick=()=>{clearSelection();canvas.focus()};
   get('.visit').onclick=()=>{
     if(!selected)return;
-    close();goal=undefined;beacon.hidden=true;travel(selected);
+    const q=pins.get(selected);
+    close();clearBearing();
+    if(q)stories!.select(q,true);
+    else travel(selected);
   };
-  guide.onclick=()=>{goal=goal===selected?undefined:selected;close();update()};
-  beacon.onclick=()=>{goal=undefined;beacon.hidden=true};
+  guide.onclick=()=>{
+    const q=selected&&pins.get(selected);
+    if(q){
+      clearBearing();
+      if(stories!.selected===q)stories!.stop();else stories!.select(q,false);
+    }
+    else if(goal===selected) clearBearing();
+    else goal=selected;
+    close();
+  };
+  function clearBearing(){goal=undefined;beacon.hidden=true}
+  beacon.onclick=clearBearing;
   addEventListener('resize',resize);
   addEventListener('keydown',e=>{
     if(root.hidden||e.repeat) return;
@@ -1040,7 +1037,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
       const index=from<0 ? (e.shiftKey?nodes.length-1:0) : (from+(e.shiftKey?-1:1)+nodes.length)%nodes.length;
       nodes[index]?.focus();e.preventDefault();
     }
-    if(!journal.hidden || (e.target!==canvas && e.target!==root))return;
+    if(!storylist.hidden || (e.target!==canvas && e.target!==root))return;
     if(e.code==='Enter' && selected){guide.focus();e.preventDefault();return}
     if(!e.code.startsWith('Arrow'))return;
     // Score nearby landmarks in the requested direction, including ones
@@ -1049,7 +1046,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     const dz=Number(e.code==='ArrowDown')-Number(e.code==='ArrowUp');
     const origin=selected??{x,z};
     let best=Infinity, choice:Teleport|undefined;
-    for(const t of d.teleports){
+    for(const t of [...pins.keys(),...d.teleports]){
       if (t.name==='Tugurium') continue;
       const a=t.x-origin.x,b=t.z-origin.z;
       const along=a*dx+b*dz;
@@ -1066,15 +1063,15 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
   }
   const tools=root.querySelectorAll<HTMLButtonElement>('.maptools button');
   tools[0].onclick=()=>zoom(1.5); tools[1].onclick=()=>zoom(1/1.5);
-  tools[2].onclick=()=>{setJournal(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
+  tools[2].onclick=()=>{showStories(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
   const gestures=mapGestures(canvas,5,{
     view:()=>({x,z,k}),
     change:v=>{({x,z,k}=v);paint()},
     tap:(u,v)=>{
-      let nearest=24, choice:Teleport|undefined;
+      let nearest=Infinity, choice:Teleport|undefined;
       for(const m of markers){
         const delta=Math.hypot(m.x-u,m.y-v);
-        if(delta<nearest){nearest=delta;choice=m.t}
+        if(delta<=Math.max(22,m.r+3)&&delta<nearest){nearest=delta;choice=m.t}
       }
       if(!choice) {
         const hit=targets.find(m=>Math.abs(u-m.x)<=m.width && Math.abs(v-m.y)<13);
@@ -1089,15 +1086,16 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void) {
     const r=canvas.getBoundingClientRect();
     zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
   };
-  function update(){
-    if(!goal){beacon.hidden=true;return}
-    const distance=Math.round(dist(goal));
-    if(distance<=4){goal=undefined;beacon.hidden=true;return}
-    beacon.hidden=false;camera.getWorldDirection(dir);
-    const angle=Math.atan2(goal.x-pos.x,pos.z-goal.z)-Math.atan2(dir.x,-dir.z);
-    beacon.querySelector('i')!.style.transform='rotate('+angle+'rad)';
-    const text=goal.name+' · '+distance+' m';
+  function update(objective?: Pick<Teleport,'name'|'x'|'z'>){
+    if (!root.hidden || trigger.closest('[inert]')) return;
+    // At a story site the cast can be some way from the generic map pin.
+    if (goal && (goal.name === objective?.name || dist(goal) < 4.5)) clearBearing();
+    camera.getWorldDirection(dir);
+    drawMini?.(pos, Math.atan2(dir.x, -dir.z), goal ?? objective);
+    if (!goal) return;
+    beacon.hidden=false;
+    const text=goal.name+' · '+Math.round(dist(goal))+' m';
     if(beacon.querySelector('span')!.textContent!==text) beacon.querySelector('span')!.textContent=text;
   }
-  return {update};
+  return {update,clearBearing};
 }

@@ -17,6 +17,13 @@ export function meeting(place: Teleport, key: string): Teleport {
     mark(...siteToWorld(site, x, z), ...siteToWorld(site, u, v), h);
   const datum = (s: { x: number; z: number }) => fastTerrain(s.x, s.z);
   switch (name) {
+    // The household pins are on narrow lanes. Meet beside the door,
+    // with the approach running along the lane rather than across a wall.
+    case 'Synagoga':
+    case 'Medicus': {
+      const yaw = place.yaw + Math.PI / 2;
+      return { ...place, yaw, x: place.x + 2.35 * Math.sin(yaw), z: place.z + 2.35 * Math.cos(yaw) };
+    }
     case 'Forum':
       if (key === 'gold') {
         // Meet Menas down the aisle, within earshot of the argument.
@@ -55,13 +62,35 @@ export function axes(yaw: number) {
   };
 }
 
-// Leave a few steps of playable ground between arrival and earshot.
-export function approach(at: Teleport, key: string): Teleport {
+// The acting area is 2.35 m beyond the listening mark (see Stage.direct).
+// Use its centre even before the actors load, so the bearing never jumps.
+export function centre(at: Teleport) {
+  return { name: at.name, x: at.x - 2.35 * Math.sin(at.yaw), z: at.z - 2.35 * Math.cos(at.yaw) };
+}
+
+// Distances from the actors and turns off the listening axis. Walked with
+// the player capsule: the theatre needs a side aisle, the hall is shallow.
+const approaches: Record<string, [metres: number, degrees: number]> = {
+  'Curtis Ducis': [9, 0],
+  'Synagoga': [10, -60],
+  'Medicus': [7, 0],
+  'Coemeterium Langobardorum': [8, 0],
+  'Forum': [13, -60], // Stay off the planted beds behind Menas.
+  'Aurifices': [13, -15],
+  'Sanctus Hilarius': [13, -15],
+  'Sanctus Modestus': [11, 0],
+  'Theatrum': [9, 90],
+  'Iseum': [13, 60],
+  'Nux Sacra': [13, -15],
+};
+export function approach(at: Teleport): Teleport {
   // Aim through the off-centre opening. The blind bay hides the rite from the trail.
   if (at.name === OX_SITE.name) {
     const [x, z] = siteToWorld(OX_SITE, -5.5, 9.36);
     return { ...at, x, z, y: fastTerrain(x, z) + 1.65, yaw: Math.atan2(-5.8, 10.46) };
   }
-  const back = key === 'summons' ? 2.55 : key === 'roll' || key === 'gold' ? 2.5 : 0;
-  return { ...at, x: at.x + Math.sin(at.yaw) * back, z: at.z + Math.cos(at.yaw) * back };
+  const [metres, degrees] = approaches[at.name] ?? [13, 0];
+  const yaw = at.yaw + degrees * Math.PI / 180;
+  const { x, z } = centre(at);
+  return { ...at, x: x + Math.sin(yaw) * metres, z: z + Math.cos(yaw) * metres, yaw };
 }

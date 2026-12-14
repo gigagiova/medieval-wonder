@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,11 +13,10 @@
 <main id="overlay">
   <div class="front">
     <div class="coin"><img src="/seal.svg" width="62" height="62" alt=""></div>
-    <div class="epoch">Lombard Italy &nbsp; ✦ &nbsp; AD 700</div>
+    <div class="epoch">Italia longobarda &nbsp; ✦ &nbsp; 700 d.C.</div>
     <h1>Beneventum</h1>
-    <p class="subtitle">The Iron Crown</p>
-    <button class="enter" disabled><span role="status">Gathering mist…</span><i></i></button>
-    <button class="atlasStart gilded" disabled>Open Map</button>
+    <p class="subtitle">Storie della città</p>
+    <button class="enter" disabled><span role="status">Cala la sera…</span><i></i></button>
     <div class="languages"><button lang="en">English</button><span>✦</span><button lang="it">Italiano</button></div>
   </div>
 </main>
@@ -33,10 +32,11 @@
 <div id="hint">Press F to light your lantern</div>
 <div id="capture-hint" role="status" hidden>Mouse capture unavailable. Click to retry or swipe with two fingers to turn.</div>
 <nav id="hud" aria-label="Journey" inert>
-<button id="mapbtn" type="button" title="Map (M)" aria-label="Open the map" aria-expanded="false"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" /><path d="M11 5v19M21 8v19"/><path d="M7 19c3-1 5-6 8-5s4 4 9 1" stroke-dasharray="1.6 2"/><path d="M23.5 11.5l2 2m0-2l-2 2" stroke="currentColor"/></svg><kbd>M</kbd></button><button id="lanternbtn" type="button" aria-pressed="false" aria-label="Lantern" title="Lantern (F)"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5a3 3 0 0 1 6 0"/><path d="M10.5 10.5c0-2 2.5-3.5 5.5-3.5s5.5 1.5 5.5 3.5"/><rect x="10.5" y="10.5" width="11" height="13" rx="1.5"/><path d="M13 10.5v13M19 10.5v13"/><path d="M16 15.5c-1.2 1.5-1.2 3 0 4.2 1.2-1.2 1.2-2.7 0-4.2z" fill="currentColor"/><path d="M9.5 25.5h13"/></svg><kbd>F</kbd></button>
+<button id="mapbtn" type="button" title="Mappa (M)" aria-label="Open the map" aria-controls="mapov" aria-expanded="false"><canvas id="minimap" aria-hidden="true"></canvas></button>
+<button id="lanternbtn" type="button" aria-pressed="false" aria-label="Lantern" title="Lantern (F)"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5a3 3 0 0 1 6 0"/><path d="M10.5 10.5c0-2 2.5-3.5 5.5-3.5s5.5 1.5 5.5 3.5"/><rect x="10.5" y="10.5" width="11" height="13" rx="1.5"/><path d="M13 10.5v13M19 10.5v13"/><path d="M16 15.5c-1.2 1.5-1.2 3 0 4.2 1.2-1.2 1.2-2.7 0-4.2z" fill="currentColor"/><path d="M9.5 25.5h13"/></svg><kbd>F</kbd></button>
 </nav>
 <div id="joy" aria-label="Movement stick"><div id="joy-knob"></div></div>
-<div id="mapov" hidden role="dialog" aria-modal="true" aria-label="Map and journal"></div>
+<div id="mapov" hidden role="dialog" aria-modal="true" aria-label="Mappa e storie"></div>
 <div id="passage" hidden role="status"></div>
 <script>
   function failed() {

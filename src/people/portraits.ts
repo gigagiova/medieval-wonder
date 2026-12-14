@@ -20,11 +20,16 @@ const amber = 0xa56835,
   moss = 0x788159,
   slate = 0x648397;
 
-// The lamp bearer challenges the player over the missing knot. The spinner almost
-// gives the game away. Leo and the mother share their turned-up nose.
+// Leo and the mother share their turned-up nose.
 const cast: Record<Exclude<Part, 'guard'>, Design> = {
+  bride: { face: [2, -4, -3, 2], features: [-1, 3, 1, 3], hair: [6, 7, 4, 0], acting: [0.15, 0, -0.11, 0.89], eye: umber },
+  physician: { face: [-1, -4, 5, 2], features: [4, -2, -4, 2], hair: [4, 6, 3, -1], acting: [0.23, 0, 0.12, 0.78], eye: hazel },
+  kinswoman: { face: [4, 3, -1, 2], features: [4, -1, -1, 2], hair: [-6, 7, 5, 0], acting: [0.23, -0.11, -0.09, 0.87], eye: moss },
+  leper: { face: [-2, -2, 4, -3], features: [2, -1, 2, -3], hair: [4, 2, 1, 0], acting: [0.31, 0.06, -0.05, 0.75], eye: amber },
+  rider: { face: [3, 4, 0, 2], features: [-1, -1, -3, 1], hair: [-5, 4, 7, 0], acting: [0.16, -0.04, 0.1, 0.88], eye: umber },
+  burner: { face: [2, 2, -3, 3], features: [-3, 2, -2, 4], hair: [0, 4, 3, 0], acting: [0.22, -0.04, 0.05, 0.9], eye: slate, flush: 0.68 },
   lamp: { face: [-3, -7, 6, 4], features: [5, -3, 1, -2], hair: [-7, 7, 1, 0], acting: [0.18, 0.02, 0.01, 0.79], eye: slate, streak: -26 },
-  spinner: { face: [4, 1, -5, -4], features: [-4, 4, -1, 5], hair: [16, 17, 9, 0], acting: [0.2, 0.38, -0.1, 1.15], eye: amber, flush: 0.75, freckles: true },
+  spinner: { face: [4, 1, -5, -4], features: [-4, 4, -1, 5], hair: [16, 17, 9, 0], acting: [0.2, -0.08, -0.1, 0.86], eye: amber, flush: 0.75, freckles: true },
   mother: { face: [5, 7, -3, -3], features: [1, 4, -5, 1], hair: [-1, 2, 12, 0], acting: [0.28, -0.09, 0.11, 0.86], eye: hazel, flush: 0.32 },
   leo: { face: [2, 3, -7, -4], features: [-5, 4, -4, 2], hair: [-13, 13, 4, 0], acting: [0.06, -0.06, 0.09, 1.22], eye: hazel, freckles: true },
   ermena: { face: [-2, -2, 3, 2], features: [7, -3, 2, 4], hair: [13, 8, 1, 0], acting: [0.33, 0.26, -0.32, 1.08], eye: moss, streak: 37 },
@@ -33,6 +38,7 @@ const cast: Record<Exclude<Part, 'guard'>, Design> = {
   abbess: { face: [1, 4, 1, -1], features: [-1, 0, -2, 3], hair: [0, 4, 2, 0], acting: [0.22, 0.26, 0.06, 0.82], eye: umber },
   bishop: { face: [-4, -6, 5, 2], features: [0, -2, -3, -1], hair: [-2, 5, 5, -6], acting: [0.12, 0.06, -0.08, 0.67], eye: slate },
   priest: { face: [4, 1, -4, -3], features: [-6, 2, -2, 2], hair: [6, 3, 4, -4], acting: [0.2, 0.36, 0.16, 1.1], eye: moss, flush: 0.5 },
+  deusdedit: { face: [-3, 2, 4, 4], features: [5, -3, 2, -2], hair: [0, 0, 1, 0], acting: [0.27, -0.07, 0.06, 0.7], eye: slate },
   maurus: { face: [-3, -5, 5, 2], features: [3, -2, -1, -3], hair: [0, 0, 2, 0], acting: [0.18, 0.05, 0.31, 0.95], eye: hazel, flush: 0.28 },
   // Natan calls across the market. Paulus purses his mouth and Wido
   // gives very little away. His smile arrives mostly on one side.

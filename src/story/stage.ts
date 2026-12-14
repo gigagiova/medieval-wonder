@@ -66,11 +66,17 @@ export class Stage {
     this.strike();
     this.signature = '';
   }
+  get performingRite() {
+    return this.rite && this.occupied;
+  }
   get occupied() {
     return !!this.company.length;
   }
+  get speakerActor() {
+    return this.company[this.take.focus].p;
+  }
   get speaker() {
-    return this.company[this.take.focus].p.pos;
+    return this.speakerActor.pos;
   }
   get anchor() {
     return this.centre;
@@ -102,12 +108,12 @@ export class Stage {
   inSight(player: Player) {
     return this.company.some(({ p }) => player.sees(p.pos));
   }
-  direct(key: string, i: number, line: Line, seen: ReadonlySet<string>, target: Teleport) {
+  direct(key: string, i: number, line: Line, seen: ReadonlySet<string>, target: Teleport, direction?: Direction) {
     this.key = key;
     this.saved = seen.has('save') || seen.has('stand');
     this.beat = i;
     this.line = line;
-    const take = (this.take = blocking(key, i, line, seen));
+    const take = (this.take = direction ?? blocking(key, i, line, seen));
     this.elapsed = 0;
     this.answered = -10;
     this.signal = 0;
@@ -137,7 +143,7 @@ export class Stage {
               ? -0.82
               : part === 'attendant'
                 ? -0.88
-                : part === 'natan' && pair
+                : part === 'natan' && pair && !direction
                   ? 0.71
                   : part === 'paulus' && pair
                     ? -0.65
@@ -244,6 +250,7 @@ export class Stage {
       solo &&
       !argument &&
       key !== 'theatre' &&
+      !(key === 'recant' && beat < 2) &&
       (part !== 'duke' || beat > 0 || key !== 'summons');
     const angle = Math.atan2(player.pos.x - p.pos.x, player.pos.z - p.pos.z);
     const turn = reunion
@@ -310,7 +317,7 @@ export class Stage {
       : this.line.task
         ? reaction
         : smoothstep(u, 0.08, 0.88) * (1 - smoothstep(u, 1.7, 3.5));
-    const hush = part === 'maurus' || part === 'priest' || part === 'abbess';
+    const hush = part === 'bride' || part === 'leper' || part === 'deusdedit' || part === 'maurus' || part === 'priest' || part === 'abbess';
     const distress = panic || (part === 'sesuald' && beat === 2);
     // Concern lingers after the speaking gesture. In the cloister the
     // expression changes as the abbess finishes counting the children.
@@ -341,12 +348,13 @@ export class Stage {
           : solo
             ? 0.066 * accent
             : 0;
+    if (key === 'visit:theatre' || key === 'visit:theodora' || key === 'visit:viper') e.tension = 0.58;
     if (this.rite) {
       // Hold a shallow incense burner level. The other women face the
       // statue and the offering independently of the player's position.
       e.hand = 1;
       e.bow = n === 0 ? 0.11 * draw : 0.06 + 0.18 * (1 - draw);
-      e.tension = 0.1;
+      e.tension = this.engaged ? (n === 1 ? 0.85 : 0.48) : 0.1;
       if (n === 2) {
         e.lift = e.grip = 1;
         e.reach = 0.18 + 0.36 * draw;

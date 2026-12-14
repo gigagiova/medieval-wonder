@@ -1,14 +1,14 @@
 import town from './town-it.json';
 
 export type Language = 'en' | 'it';
-let language: Language = 'en';
+let language: Language = 'it';
 if (typeof location !== 'undefined') {
   const requested = new URLSearchParams(location.search).get('lang');
   let saved;
   try {
     saved = localStorage.getItem('beneventum-language');
   } catch {}
-  if ((requested ?? saved) === 'it') language = 'it';
+  if ((requested ?? saved) === 'en') language = 'en';
 }
 
 export function selectLanguage(next: Language) {

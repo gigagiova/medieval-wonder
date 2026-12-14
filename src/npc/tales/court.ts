@@ -187,8 +187,8 @@ export const court: Tales = {
       en: 'Yesterday two men claimed the same pig. Both were ready to swear an oath.',
       next: [{
         ask: 'How did you decide?',
-        la: 'Dum litigant, porcus domum rediit. Hodie tertius vir eum vendit.',
-        en: 'While they argued, the pig went home. Today a third man is selling it.',
+        la: 'Iussi eos manus super Evangelium ponere. Alter manum retraxit.',
+        en: 'I had them lay their hands on the Gospel. One took his hand away.',
       }],
     },
     {
@@ -261,8 +261,8 @@ export const court: Tales = {
     },
     {
       ask: 'Do you speak Latin at home?',
-      la: 'Duas linguas filii mei sciunt. Cum eos voco, neutram intellegunt.',
-      en: 'My sons know two languages. When I call them, they understand neither.',
+      la: 'Cum uxore mea, ita. Filiis lingua mea loquor ut cum patre meo loqui possint.',
+      en: 'With my wife, yes. I speak to the boys in my own tongue so they can talk to my father.',
     },
   ],
 };

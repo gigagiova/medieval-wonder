@@ -112,8 +112,8 @@ export const crafts: Tales = {
       en: 'I wrap a warm stone in wool. While one of us washes, the other warms her hands.',
       next: [{
         ask: 'Who heats the stone?',
-        la: 'Molendinarius. Et nos farinam e barba eius eluimus.',
-        en: 'The miller. And we rinse the flour out of his beard.',
+        la: 'Molendinarius. Foco eius utimur donec uxor ad panem coquendum descendat.',
+        en: 'The miller. He lets us use the hearth until his wife comes down to bake.',
       }],
     },
     {

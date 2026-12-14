@@ -1,6 +1,12 @@
 import type { Line } from './tale';
 
 export type Part =
+  | 'bride'
+  | 'physician'
+  | 'kinswoman'
+  | 'leper'
+  | 'rider'
+  | 'burner'
   | 'duke'
   | 'attendant'
   | 'natan'
@@ -17,6 +23,7 @@ export type Part =
   | 'priest'
   | 'bishop'
   | 'maurus'
+  | 'deusdedit'
   | 'aldo'
   | 'wido'
   | 'leo'
