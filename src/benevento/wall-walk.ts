@@ -533,14 +533,13 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     }
     for(let j=1;j<p.length;j++) {
       if((outer && j>rows && j<=pavement)||(inner && j>town && j<=townFace))continue;
-      const mat=j===pavement+1||j===town||(!outer && j===pavement)||(!inner && j===town+1)?'slab':'curtain';
-      // Winding from outer foot up and over towards the town.
+      // Carry the same mortared river stone over the walk and down the town side.
       const courseIndex=j<=rows?j:p.length-j;
       if(!depth && courseIndex>=2 && courseIndex<=4 && length/count>.29){
         if(courseIndex===3 && count>1)continue;
         const out=at(t,j<=rows?1:-1,0).sub(at(t,0,0)).normalize();
         stoneFace(mesh,last[j-1],p[j-1],p[j],last[j],out,s+j*17,.79);
-      }else mesh.quad(mat,last[j-1],p[j-1],p[j],last[j]);
+      }else mesh.quad('curtain',last[j-1],p[j-1],p[j],last[j]);
     }
     if(i && depth)mesh.quad('rubble',last.at(-1)!,p.at(-1)!,p[0],last[0]);
     last=p;
@@ -733,20 +732,8 @@ export function watchRoom(b:Builder,t:TowerSpec,w:number,d:number) {
       p.setXYZ(i,x+a+(x-cx)*toe,y,z+.036*Math.cos(2.27*y+z+x)+(z-cz)*toe);
     }
     if(!round)plinth.computeVertexNormals();
-    // Reuse the actual horizontal triangles of the plinth. The same
-    // world-space slab texture runs from the parapets into the room.
-    // Never put a second, coplanar layer over the old top.
-    const idx=plinth.getIndex()!, sides:number[]=[], deck:number[]=[];
-    const top=level-deckInset;
-    for(let k=0;k<idx.count;k+=3){
-      const a=idx.getX(k),b=idx.getX(k+1),c=idx.getX(k+2);
-      const floor=Math.min(p.getY(a),p.getY(b),p.getY(c))>top-.001;
-      (floor?deck:sides).push(a,b,c);
-    }
-    plinth.setIndex(sides);
+    // The plinth top is the gallery floor. Its stone continues from the walk.
     b.add(plinth,'curtain',undefined,false,true,true);
-    plinth.setIndex(deck);
-    b.add(plinth,'slab',undefined,false,true,true);
   }
   const galleryHeight=Math.max(3.1,t.h+ground-level-1.24);
   const course=new Acc(), trim=new Acc(), proxy=new Acc();
