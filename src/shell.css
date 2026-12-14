@@ -26,7 +26,7 @@ canvas{display:block;touch-action:none}
 .coin:after{transform:rotate(180deg)}
 .epoch{font:clamp(12px,1.1vw,18px) Cinzel,Georgia,serif;color:var(--gold);letter-spacing:.27em;text-transform:uppercase}
 h1{font:400 6.25vw/1.28 Cinzel,Georgia,serif;letter-spacing:.018em;margin:8px 0 12px}
-.front p{margin:0 auto 26px;width:80%;max-width:21.8em;font-size:clamp(18px,1.55vw,27px);line-height:1.48;color:#e6d9c2;text-wrap:balance}
+
 .enter,.gilded{position:relative;color:#f5cd8f;font:17px Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;padding:16px 10px;text-shadow:0 2px 8px #090402}
 .enter{display:inline-flex;min-height:58px;align-items:center;justify-content:center;gap:16px;width:min(420px,96vw)}
 .enter:before,.enter:after{content:"";height:1px;width:15%;background:linear-gradient(90deg,transparent,#e5b56b);transition:width .35s}
@@ -73,16 +73,15 @@ body #lorecard .eng{font-size:18px}
   .front{width:100%;margin:auto 0 0;padding-bottom:max(8dvh,var(--bottom))}
   .coin{margin-bottom:14px}.coin img{width:48px;height:48px}
   h1{font-size:11.1vw}
-  .front p{margin-bottom:24px;font-size:clamp(17px,2.7vw,22px)}
 }
 @media(max-height:540px){
-  .front{padding:10px 0}.front p{font-size:16px;margin-bottom:12px}.coin{margin-bottom:8px}.coin img{width:36px;height:36px}
+  .front{padding:10px 0}.coin{margin-bottom:8px}.coin img{width:36px;height:36px}
   h1{margin:2px 0}.enter{min-height:44px;padding:9px}
   body.touch :is(#talkbtn,#readbtn,#lorebtn){bottom:var(--bottom);max-width:50vw}
 }
 
 /* Night office */
-.front .subtitle{font:italic clamp(23px,2.15vw,39px) 'IM Fell English',serif;color:#f0d6ab;margin:-4px auto 3.2vh}
+
 .languages{margin-top:3.5vh;font:17px 'IM Fell English',serif;color:#cec4b8}
 .languages span{font-size:10px;color:#b99a67}
 .languages button{padding:11px 15px;min-height:44px}
@@ -127,7 +126,6 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
 .run i{position:absolute;width:13px;height:13px;top:-4px;background:#fffae8;box-shadow:0 0 14px 3px #fd9022;border-radius:50%;animation:dart 1.45s ease-in-out infinite alternate}
 @keyframes dart{from{left:0}to{left:98%}}
 @media(max-aspect-ratio:1/1){
-  .front .subtitle{margin-bottom:1.4vh}
 
 
   .caption{font-size:18px;margin:6px 0;line-height:1.22}
@@ -141,7 +139,7 @@ body:not(.touch) .trial.coin button:before{display:block;line-height:1.12;border
   .touch #story .words{width:min(720px,100%)}
 }
 @media(max-height:550px){
-  .languages{margin:0}.front .subtitle{font-size:20px;margin:0 auto}
+  .languages{margin:0}
   body #story,.touch #story{padding:22px 155px 8px 18px}
   .caption{font-size:18px;margin:6px 0;line-height:1.24}
   .actor{font-size:14px}
