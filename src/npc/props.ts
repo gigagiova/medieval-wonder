@@ -21,7 +21,11 @@ function makeMats() {
     leather: fabric('leather', 0x3a2618, { attr: 'position' }),
     darkLeather: fabric('leather', 0x22160e, { attr: 'position' }),
     ash: tex(0x7e6a52, 0.8),
-    board: tex(0xffffff, 0.9),
+    // A strip from a single plank, shared by the whole watch.
+    paleAsh: withAtmos(new THREE.MeshStandardMaterial({
+      map: wood.a, normalMap: wood.n, normalScale: new THREE.Vector2(.38, .38),
+      color: new THREE.Color(0xffdeab).multiplyScalar(2.35), roughness: .74,
+    })),
     felt: fabric('felt', 0x4a3e30, { attr: 'position' }),
     linen: fabric('linen', 0x9a917e, { attr: 'position' }),
   };
@@ -351,20 +355,57 @@ export function makeHelmet(Ms: Measure, kind: 'spangen' | 'lamellar' = 'spangen'
 
 // ------------------------------------------------------------------ arms
 
+// Shared by both casts. The paint tint lives on the mesh so changing a
+// soldier's colours doesn't allocate a new material or another texture.
+let shieldHide: THREE.MeshStandardMaterial | undefined;
+function paintedHide() {
+  const relief = new THREE.TextureLoader().load('textures/shield.webp');
+  relief.anisotropy = 2;
+  const mat = withAtmos(new THREE.MeshStandardMaterial({ normalMap: relief, vertexColors: true }));
+  const atmos = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    atmos.call(mat, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vPainted;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPainted = step(0.0, normal.z);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vPainted;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Linear, packed by tools/bake-shield.ts. Leave the reverse unpainted.
+        vec4 hide = texture2D(normalMap, vNormalMapUv);
+        if (hide.a == 0.0) hide = vec4(.5, .5, 0., .62); // Neutral until the image loads.
+        float pigment = hide.b * vPainted * .78;
+        vec3 ground = mix(vec3(.098, .056, .032), diffuseColor.rgb, vPainted);
+        diffuseColor.rgb = mix(ground, vec3(.46, .256, .098), pigment) * (1.62 * hide.a);`)
+      .replace('#include <roughnessmap_fragment>', `
+        float roughnessFactor = .85 - .43 * hide.a - .09 * pigment;`)
+      .replace('#include <normal_fragment_maps>', `
+        vec2 grain = (hide.rg * 2.0 - 1.0) * normalScale;
+        vec2 curve = (vNormalMapUv - .5) * .72 * vPainted;
+        normal = normalize(tbn * vec3(grain + curve, 1.0));`);
+  };
+  mat.customProgramCacheKey = () => 'npc-atmos-painted-hide';
+  return mat;
+}
+
 /** A round shield: dished planks covered in painted hide, rawhide rim, tall iron boss. Faces +Z. */
-export function makeShield(paint: THREE.Color) {
+export function makeShield(paint: THREE.Color, turn = 0) {
   const m = propMats();
   const R = 0.4;
-  const board = lathe([[0.001, 0.03], [0.1, 0.027], [0.2, 0.02], [0.3, 0.011], [R, 0], [R, -0.011], [0.25, 0.006], [0.001, 0.016]], 24);
-  // Planks run straight across: planar UVs.
-  const p = board.attributes.position, uv = board.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 1.1 + 0.5, p.getZ(i) * 0.45);
+  // Wind from back to front so the painted side has outward (+Z) normals.
+  const board = lathe([[0.001, 0.016], [0.25, 0.006], [R, -0.011], [R, 0], [0.3, 0.011], [0.2, 0.02], [0.1, 0.027], [0.001, 0.03]], 24);
   board.rotateX(Math.PI / 2);
+  const p = board.attributes.position, uv = board.attributes.uv;
+  const tint = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3);
+  const c = Math.cos(turn) / (2 * R), s = Math.sin(turn) / (2 * R);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    uv.setXY(i, .5 + x * c - y * s, .5 + y * c + x * s);
+    tint.setXYZ(i, paint.r, paint.g, paint.b);
+  }
+  board.setAttribute('color', tint);
   wobble(board, 0.012, 7, paint.g * 7);
-  const face = (propMats().board as THREE.MeshStandardMaterial).clone();
-  face.color = paint;
-  face.onBeforeCompile = (propMats().board as THREE.MeshStandardMaterial).onBeforeCompile;
-  face.customProgramCacheKey = (propMats().board as THREE.MeshStandardMaterial).customProgramCacheKey;
+  const face = shieldHide ??= paintedHide();
   const rim = new THREE.TorusGeometry(R, 0.009, 4, 32);
   const boss = lathe([[0.088, 0], [0.088, 0.005], [0.062, 0.006], [0.06, 0.04], [0.052, 0.062], [0.03, 0.09], [0.012, 0.108], [0.016, 0.116], [0.001, 0.122]], 14);
   boss.rotateX(Math.PI / 2).translate(0, 0, 0.026);
@@ -373,7 +414,7 @@ export function makeShield(paint: THREE.Color) {
   // The grip stands off the back on two cleats, room for a fist and a sleeve behind the boss.
   const grip = merge([at(new THREE.BoxGeometry(0.03, 0.34, 0.02), 0, 0, -0.065), at(new THREE.BoxGeometry(0.03, 0.03, 0.065), 0, 0.155, -0.035), at(new THREE.BoxGeometry(0.03, 0.03, 0.065), 0, -0.155, -0.035)]);
   const o = new THREE.Group();
-  o.add(new THREE.Mesh(board, face), new THREE.Mesh(rim, m.darkLeather), new THREE.Mesh(merge([boss, ...rivets]), m.darkIron), new THREE.Mesh(grip, m.ash));
+  o.add(new THREE.Mesh(board, face), new THREE.Mesh(rim, m.darkLeather), new THREE.Mesh(merge([boss, ...rivets]), headMats().iron), new THREE.Mesh(grip, m.ash));
   return o;
 }
 
@@ -416,19 +457,25 @@ export function makeShoeTop(r = 0.05) {
   return o;
 }
 
+export const spearBase = .8; // Distance below the model origin.
 /** A spear: ash shaft, leaf-shaped iron head, butt ferrule. Origin at the grip, point up (+Y). */
 export function makeSpear() {
   const m = propMats();
-  const shaft = new THREE.CylinderGeometry(0.0135, 0.0155, 2.25, 7, 6);
-  wobble(shaft, 0.06, 3);
+  const shaft = new THREE.CylinderGeometry(0.0135, 0.014, 2.18, 7, 6);
+  // Keep board joints outside the UV island. Use the same grain across
+  // the cylinder seam, with the highlights following the rounded surface.
+  const uv = shaft.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .516 + .091 * (1 - Math.abs(uv.getX(i) * 2 - 1)), uv.getY(i) * 1.62);
+  }
   shaft.translate(0, 0.37, 0);
   const head = lathe([[0.001, 0], [0.013, 0.004], [0.012, 0.09], [0.026, 0.16], [0.03, 0.2], [0.022, 0.28], [0.001, 0.38]], 8);
   head.scale(1, 1, 0.32);
   head.translate(0, 1.48, 0);
   const socket = lathe([[0.016, 0], [0.0145, 0.06]], 8).translate(0, 1.44, 0);
-  const ferrule = lathe([[0.001, -0.06], [0.014, 0], [0.015, 0.05]], 8).translate(0, -0.74, 0);
+  const ferrule = lathe([[0.001, -0.06], [0.014, 0], [0.015, 0.05]], 8).translate(0, .06 - spearBase, 0);
   const o = new THREE.Group();
-  o.add(new THREE.Mesh(shaft, m.ash), new THREE.Mesh(merge([head, socket, ferrule]), m.iron));
+  o.add(new THREE.Mesh(shaft, m.paleAsh), new THREE.Mesh(merge([head, socket, ferrule]), headMats().iron));
   return o;
 }
 
