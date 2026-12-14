@@ -75,6 +75,24 @@ for(let y=150;y<425;y+=2)for(let x=104;x<=576;x+=2){
   }
   probes++;
 }
+// Look across the brick / marble / plaster joints from the apse, both
+// straight on and down from standing height. Only the front of the inner
+// lining counts. A hit on the outside shell would still show a slit.
+let wallMisses = 0, wallProbes = 0;
+for (let degrees = -84; degrees <= 84; degrees++) {
+  const t = degrees * Math.PI / 180;
+  for (let mm = 1200; mm <= 1700; mm += 5) {
+    const y = mm / 1000;
+    for (const eye of [y, 2.076]) {
+      cast.set(point(7.29, eye, 0), new T.Vector3(2 * Math.cos(t), y - eye, 2 * Math.sin(t)).normalize());
+      const hit = roof.raycastFirst(cast, T.FrontSide);
+      if (!hit || hit.distance > 2.45) wallMisses++;
+      wallProbes++;
+    }
+  }
+}
+console.log({ wallProbes, wallMisses });
+assert.equal(wallMisses, 0, 'open seam in the apse lining');
 console.log({ probes, missed, exposed, samples, tris, slots: b.parts.size, lights: b.lamps.length });
 assert.equal(missed + exposed, 0);
 

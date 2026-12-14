@@ -35,6 +35,27 @@ chunks. There were no islands, folded or collapsed triangles, or invalid
 attributes. One unusually narrow triangle follows the rim of a well near
 (167.15, -133.95). Removing it would leave a gap.
 
+## Wall seams
+
+Run `npx tsx tools/check-wall-seams.ts --town` to check the world-space
+triangles of the landmarks and the populated town chunks at both detail
+levels. Omit `--town` for the landmark pass alone. The test reports the
+material pair and position of any shared edge traversed in the same
+direction by both faces. It checks within each landmark or chunk. It
+cannot detect missing geometry or an entire wall facing the wrong way.
+
+The architecture kit follows [libigl's orientation traversal](https://libigl.github.io/tutorial/#facet-orientation)
+across shared edges, including material boundaries. The larger area of
+each connected surface decides which side to keep. Boundary edges,
+multiway joints and contradictory components are left alone. No triangles
+are added. The render pass corrects winding before normal calculation
+and keeps collision vertices in their original order.
+
+`npx tsx tools/check-hilarius.ts` also casts 34,138 rays across the marble
+course in the apse, horizontally and from standing height. The original
+lining missed 1,989 of these rays. A hit beyond the lining fails the
+test even if a second wall hides the sky.
+
 ## Masonry and objects
 
 - `npx tsx tools/check-face-cleanup.ts` exercises 256 combinations of

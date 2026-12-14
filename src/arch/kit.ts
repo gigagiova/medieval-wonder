@@ -1,3 +1,4 @@
+import { flipCorners, masonryFlips } from './winding';
 import * as THREE from 'three';
 import type { Builder } from '../builder';
 import { rng, DETAIL } from '../builder';
@@ -144,6 +145,7 @@ export class Acc {
    */
   flush(b: Builder, solid=false, rigid=false) {
     if (b.bakedCells && !solid) { this.parts.clear(); return; }
+    const flips = b.mode === 'collide' || b.bakedCells ? undefined : masonryFlips(this.parts);
     const cache = new Map<number, THREE.Vector3>();
     const d = v3();
     for (const [m, a] of this.parts) {
@@ -162,13 +164,23 @@ export class Acc {
         a[i] += o.x; a[i + 1] += o.y; a[i + 2] += o.z;
       }
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3));
+      const position = new Float32Array(a);
+      g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+      // The collision pack fingerprints the original vertex order. Copy it
+      // before flipping any render faces, including when using baked cells.
+      if (solid) b.collide(g);
+      if (b.mode === 'collide' || b.bakedCells) continue;
+      const indices = flips?.get(m);
+      if (indices) {
+        flipCorners(position, 3, indices);
+        if (m === 'reticulate') flipCorners(uv, 2, indices);
+      }
       g.computeVertexNormals();
       const crease = m === 'limestone' || m === 'block' ? 59 : 50;
       const sm = toCreasedNormals(g, (crease * Math.PI) / 180);
       g.setAttribute('normal', sm.attributes.normal);
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      b.add(g, m, undefined, solid, true, true);
+      b.add(g, m, undefined, false, true, true);
     }
     this.parts.clear();
   }
