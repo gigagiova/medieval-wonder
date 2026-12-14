@@ -1,3 +1,4 @@
+import { basinGLSL } from './waterline';
 import { masonryGLSL } from './arch/masonry';
 // Shared GLSL: noise helpers (still used by fire, forest, monks, palace...),
 // the atmosphere (height fog + analytic lamp in-scattering) every material
@@ -81,8 +82,7 @@ vec2 worldLight(vec3 p, vec3 n){
   return mix(vec2(1.0), vec2(sun, sky), inside);
 }
 
-vec3 applyAtmos(vec3 col, vec3 wpos){
-  vec3 ro = cameraPosition;
+vec3 applyAtmosFrom(vec3 col, vec3 wpos, vec3 ro){
   vec3 rd = wpos - ro; float L = max(length(rd), 1e-3); rd /= L;
   // Two media, both integrated in closed form along the ray (no steps, no
   // screen-space noise): a thin even haze, and a dense mist that pools at the
@@ -98,8 +98,8 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   // Only the uniform background extinction belongs to the surface.
   // Cold pockets between viewer and surface are integrated in ShaftPass.
   float od = haze * L + odG;
-  // Hide the final LOD cut in distant mist, including on upward slopes.
-  od += 4.6 * smoothstep(68.,116.,L);
+  // Outdoors the final fade happens after contact shading, in ShaftPass.
+  od += uUnder * 4.6 * smoothstep(68.,116.,L);
   // Colour of the mist: lit by the overcast from above, brighter towards the
   // bright west (forward scattering), cooler and darker away from it and
   // towards the ground.
@@ -136,6 +136,9 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
   scat *= mix(0.012, 0.016, uUnder);
   return mix(col, fogC, 1.0-exp(-od)) + scat;
 }
+vec3 applyAtmos(vec3 col, vec3 wpos){
+  return applyAtmosFrom(col, wpos, cameraPosition);
+}
 `;
 
 // Surface library. MAT is a per-material #define; textured materials get
@@ -143,6 +146,10 @@ vec3 applyAtmos(vec3 col, vec3 wpos){
 // (normal, OpenGL), tM (R ao, G roughness, B height). The ground also gets
 // tA2/tN2/tM2 (Roman basoli) and tA3/tN3/tM3 (mud).
 export const surfaceGLSL = /* glsl */ `
+${basinGLSL}
+#if MAT == 1
+varying vec2 vBank;
+#endif
 struct Surf { vec3 alb; float rough; float ao; vec3 nrm; vec3 emi; float h; float wet; };
 
 uniform sampler2D uTown; // R Roman paving, G street, B gutter on the street / sward off it, A terrain height
@@ -174,7 +181,7 @@ uniform sampler2D tA2; uniform sampler2D tN2; uniform sampler2D tM2;
 #endif
 #if MAT == 1
 uniform sampler2D tA2; uniform sampler2D tN2; uniform sampler2D tM2;
-uniform sampler2D tGrass; uniform sampler2D tGrassN;
+uniform sampler2D tGrass; uniform sampler2D tEarth;
 uniform sampler2D tA3; uniform sampler2D tN3; uniform sampler2D tM3;
 #endif
 
@@ -618,8 +625,14 @@ Surf surface(vec3 p, vec3 n){
   float wave=sin(17.*q.y-7.*q.x+uTime*1.24+1.8*ripple);
   float silt=texture2D(uNoise,q*.31).r;
   s.alb=mix(vec3(.011,.027,.026),vec3(.037,.052,.039),silt);
-  s.wet=1.; s.rough=.16+.085*silt;
-  s.nrm=normalize(n+vec3(ripple,.0,wave)*.039);
+  float rim = 0.;
+  if (uBasin.w > 0.) {
+    float width = uBasin.w > 2.5 ? .12 : .25;
+    rim = 1.-smoothstep(0.,width*(.55+.9*silt),poolMargin(p));
+  }
+  s.alb=mix(s.alb,vec3(.026,.031,.018)*(.58+silt),rim);
+  s.wet=1.-.58*rim; s.rough=.16+.085*silt+.43*rim;
+  s.nrm=normalize(n+vec3(ripple,.0,wave)*.039*(1.-.77*rim));
 #elif MAT == 4
   // Roof: one projection aligned with the slope, tiles running down it.
   // Stable in world space: interpolated normals multiplied by large
@@ -642,6 +655,55 @@ Surf surface(vec3 p, vec3 n){
   float bas = street * smoothstep(0.3, 0.6, tw.r) * smoothstep(0.35, 0.55, nz.r);
   float cob = street - bas;
   float mud = 1.0 - street;
+  // Preserve broad forms, separate the finer layer by height and wear.
+  vec2 warp = p.xz + .22*(nz.rb-.5);
+  vec2 warpDx = dFdx(warp), warpDy = dFdy(warp);
+  vec2 bedUV = (p.xz + .091*(nz.ra-.5)) / 2.68;
+  vec2 mudDx = dFdx(bedUV), mudDy = dFdy(bedUV);
+  vec2 grassUV = (p.xz + .10*(nz.gb-.5)) * .418;
+  vec2 grassDx = dFdx(grassUV), grassDy = dFdy(grassUV);
+  Surf soilSurface = s;
+  if (mud > .01 && under < .5) {
+    vec4 earth = textureGrad(tEarth,warp/7.04,warpDx/7.04,warpDy/7.04);
+    vec3 bed = textureGrad(tA3,bedUV,mudDx,mudDy).rgb;
+    vec2 grain = textureGrad(tN3,bedUV,mudDx,mudDy).xy*2.-1.;
+    vec3 maps = textureGrad(tM3,bedUV,mudDx,mudDy).rgb;
+    float low=.5-maps.b;
+    float wash=vBank.y*smoothstep(-.41,-.025,vBank.x+.21*(nz.b-.5)+.14*low);
+    float film=wash*smoothstep(-.15,.025,vBank.x+.09*(nz.g-.5)+.07*low);
+    float crown=clamp((earth.b-.09)*1.43,0.,1.);
+    float root=earth.a;
+    float turf=smoothstep(.24,.77,tw.b*(1.-street)-.115+.60*(min(.78,crown)-.5)+.68*(nz.g-.5)+.42*(nz.r-.5)-.16*low)*(1.-wash);
+    float edge=4.*turf*(1.-turf);
+    float lift=smoothstep(.28,.72,maps.b);
+    vec3 clay=mix(vec3(.086,.050,.033),vec3(.23,.155,.094),.25+.57*crown+.18*nz.b);
+    vec3 herb=mix(vec3(.052,.052,.022),vec3(.15,.142,.059),.49*nz.r+.51*crown);
+    float range=1.-smoothstep(4.,11.,distance(cameraPosition,p));
+    float detail=mix(.12,.32,range);
+    // Keep the density of the original grass but impose a winter palette.
+    vec3 stalk=textureGrad(tGrass,grassUV,grassDx,grassDy).rgb;
+    float straw=clamp(dot(stalk,vec3(.9,1.8,.5)),.06,.97);
+    vec3 floorTone=mix(clay,herb,turf)*(.61+.56*root+.19*nz.b);
+    vec3 soil=mix(bed,vec3(dot(bed,vec3(.31,.56,.13))),.46)*vec3(1.04,.80,.63);
+    float seam=max(edge,.62*wash);
+    float scatter=(.29+.40*detail+.17*seam)*(1.-.51*turf);
+    vec3 pigment=mix(floorTone,soil,scatter);
+    pigment*=1.+turf*(.50+detail)*1.38*(straw-.37);
+    pigment*=1.+(.29+.48*detail)*(lift-.55);
+    float glint=smoothstep(.83,.99,earth.b)*(1.-turf);
+    pigment=mix(pigment,vec3(.221,.193,.149)*(.66+.52*lift),.48*glint);
+    s.alb=pigment*mix(vec3(1.),vec3(.49,.55,.54),wash);
+    s.h=mix(.39+.26*crown,maps.b,.34+.37*detail);
+    s.ao=mix(.79+.25*root,maps.r,.37+.4*detail+.1*seam);
+    s.rough=mix(.914+.071*maps.g,.70-.33*film,wash);
+    s.wet=.17*wash+.55*film;
+    vec2 crest=(earth.rg-.5)*(1.46+.5*turf)*(1.-.54*wash);
+    vec2 fine=grain*(.32+.72*detail+.16*seam)*(1.-.31*turf);
+    s.nrm=normalize(n+vec3(crest.x+fine.x,0.,crest.y+fine.y)*(1.-.47*film));
+    // Avoid sampling any stone textures on unpaved ground.
+    if (street <= .02) return s;
+    soilSurface = s;
+  }
   // A touch of parallax offset for the stones close by (single step: no layers).
   vec3 vd = normalize(cameraPosition - p);
   float near = 1.0 - smoothstep(4.0, 9.0, length(cameraPosition - p));
@@ -670,7 +732,7 @@ Surf surface(vec3 p, vec3 n){
     float w = bas * (0.6 + c.m.b);
     a += c.a*w*vec3(0.85, 0.85, 0.9); nn += c.n*w; m += c.m*w; wsum += w;
   }
-  if (mud > 0.01) {
+  if (under > .5) {
     Smp c = sampleSet(tA3, tN3, tM3, uv / 3.15);
     float w = mud * (0.4 + c.m.b * 0.6);
     a += c.a*w; nn += c.n*w; m += c.m*w; wsum += w;
@@ -688,22 +750,8 @@ Surf surface(vec3 p, vec3 n){
   float gap = (1.-smoothstep(.12,.42,m.b));
   s.alb *= 1.0 - 0.4 * gap;
   s.rough = mix(s.rough, 0.8, gap * 0.5);
-  // Off the street, B is sward: the turf of the town's meadows, orchards and graveyards,
-  // close-cropped and worn through in patches to the mud.
-  float sward = tw.b * mud * (1.0 - under);
-  if (sward > 0.01) {
-    vec4 nz2 = texture2D(uNoise, p.xz * 0.21);
-    float tuft = smoothstep(0.3, 0.75, nz2.r * 0.7 + nz.r * 0.6 - 0.15 + sward * 0.35);
-    vec2 guv=p.xz*.32+nz.xy*.083;
-    vec3 turf = texture2D(tGrass,guv).rgb * vec3(.69,.78,.61) * (.66+.6*nz.b);
-    vec2 tufts = texture2D(tGrassN,guv).xy*2.-1.;
-    // Broken winter litter and dark roots remain visible beyond the blade LOD.
-    float litter = smoothstep(.37,.74,nz2.g*.58+nz.b*.42);
-    turf *= mix(vec3(.68,.71,.62),vec3(1.06,.97,.82),litter);
-    s.alb = mix(s.alb, turf, sward * (.26+.74*tuft));
-    s.rough = mix(s.rough, 1.0, sward * tuft);
-    s.nrm = normalize(mix(s.nrm, n+vec3(tufts.x,0.,tufts.y), sward * tuft));
-  }
+  float wash = vBank.y * (1.-under) * smoothstep(-.41,-.025,
+    vBank.x + .21*(nz.b-.5) + .14*(.5-m.b));
   // Keep water only in broken pools down in the paved joints.
   // Damp earth absorbs colour but has no sky reflection.
   float rain = smoothstep(.58,.79,nz.g+.16*(nz.a-.5));
@@ -713,10 +761,39 @@ Surf surface(vec3 p, vec3 n){
   s.nrm = normalize(mix(s.nrm,n,.14+.44*wet));
   s.wet = wet;
   s.alb *= 0.88 + 0.24*nz.b;
+  float film = wash * smoothstep(-.15,.025,vBank.x + .09*(nz.g-.5) + .07*(.5-m.b));
+  s.alb *= mix(vec3(1.),vec3(.51,.55,.53),wash);
+  s.rough = mix(s.rough,.67-.31*film,wash);
+  s.wet = max(s.wet,.16*wash+.52*film);
+  s.nrm = normalize(mix(s.nrm,n,.38*film));
+  // Keep the same earth through the transition. B encodes the gutter on
+  // paved stretches, so taper its influence on turf as paving takes over.
+  if (mud > .01 && under < .5) {
+    float coverage = smoothstep(.02,.99,street + (s.h-soilSurface.h)*street*mud);
+    s.alb = mix(soilSurface.alb,s.alb,coverage);
+    s.nrm = normalize(mix(soilSurface.nrm,s.nrm,coverage));
+    s.rough = mix(soilSurface.rough,s.rough,coverage);
+    s.ao = mix(soilSurface.ao,s.ao,coverage);
+    s.h = mix(soilSurface.h,s.h,coverage);
+    s.wet = mix(soilSurface.wet,s.wet,coverage);
+  }
 #elif MAT == 6 || MAT == 7 || MAT == 8 || MAT == 11 || MAT == 15 || MAT == 16 || MAT == 17 || MAT == 18 || MAT == 23 || MAT == 24 || MAT == 25 || MAT == 27 || MAT == 28 || MAT == 29 || MAT == 37 || MAT == 38
   smallSurf(MAT, p, n, s);
 #elif MAT == 20
   smallSurf(int(vMat + 0.5), p, n, s);
+#endif
+#if MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 34
+  // A broken tide mark on the lining, steps and submerged column.
+  float height = p.y-uBasin.y;
+  if (uBasin.w>0. && abs(height)<.5 && all(lessThan(abs(p.xz-uBasin.xz),vec2(12.)))) {
+    float d=poolMargin(p);
+    float stain=textureLod(uNoise, (p.xz+vec2(.3,-.6)*p.y)*.49,0.).g;
+    float dark=(1.-smoothstep(.01,.11+.19*stain,height))
+      *smoothstep(-.5,-.22,height)*smoothstep(-.31,-.06,d);
+    s.alb*=mix(vec3(1.),vec3(.41,.51,.43),dark);
+    s.rough=mix(s.rough,.46,dark);
+    s.wet=max(s.wet,.32*dark);
+  }
 #endif
   return s;
 }

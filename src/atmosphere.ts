@@ -44,3 +44,12 @@ vec3 evening(vec3 rd) {
   return mix(air,base,thickness) + rim*edge;
 }
 `;
+
+// Identical background on the dome and behind a fading silhouette. The
+// fullscreen pass supplies the actual eye, not its orthographic camera.
+export const distantSky = /* glsl */ `
+vec3 skyRadiance(vec3 rd, vec3 eye) {
+  float path = uFogK.w * mix(1., .4, smoothstep(0., .5, rd.y));
+  return applyAtmosFrom(evening(rd), eye + rd * path, eye);
+}
+`;

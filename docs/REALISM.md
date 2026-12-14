@@ -61,9 +61,41 @@ can use the original local bake. Use `?procedural` to exercise that path.
 | Wet only where water lies (gutters, puddles in low spots, film between cobbles, damp wall bases): low roughness and full specular there, matte elsewhere | the "wet street" read of A Plague Tale / TLOU2 without plastic dry stone | free (mask from existing height + town maps) | — | adopted |
 | Decaying lime render over rubble (height-blended patches with a dark lip) | smooth plaster read as clay | +1 planar sample set on plaster only | — | adopted |
 | Less metre-scale geometric displacement on masonry (bulge/lean kept) | smooth-normal dents read as moulded clay | free (load-time) | — | adopted |
-| River: two-fetch drifting ripples, mud-coloured shallows (no shoreline seam), Fresnel (Schlick F0 0.02) reflection of our own sky | invisible / plastic water | 2 fetches | — | adopted |
+| River ripples, depth-dependent silt and reflection of our sky | hard outlines at the waterline | 16 KiB depth texture, no extra draws | — | adopted |
 | Skin: wrapped diffuse with a red-shifted terminator (cheap pre-integrated SSS) | waxy/plastic faces | a few ALU | NVIDIA [GPU Gems ch.16](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-16-real-time-approximations-subsurface-scattering); Penner, [Pre-Integrated Skin Shading](https://www.slideshare.net/slideshow/penner-preintegrated-skin-rendering-siggraph-2011-advances-in-realtime-rendering-course/13966747) | already in `src/npc/scan.ts`; tuned |
 | Cloth: rough dielectric base, energy-compensated Charlie sheen, subtle weave normals | bright artificial rims and exaggerated faceting | physical sheen ALU; no extra draw pass | [Three.js physical lighting](https://github.com/mrdoob/three.js/blob/dev/src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js); [Filament cloth model](https://github.com/google/filament/blob/main/shaders/src/surface_shading_model_cloth.fs) | implemented in `src/npc/fabric.ts`; the controlled comparison (`docs/npc-audit/README.md`) was lost: it was never committed and the workspace that held it failed (see [docs/npc/WARDROBE.md](npc/WARDROBE.md#lost-work)) |
+
+### Worn earth
+
+Run `node tools/bake-worn-earth.cjs` to regenerate the 320 × 320 linear
+PNG. It tiles every 7.04 metres. Red and green hold the slopes, blue
+carries the pigment and limestone flecks, and alpha holds cavity shading.
+The ground uses this in place of the sward normal map. The grass colour
+map still supplies individual fibres. Warped mud and grass samples use
+[explicit derivatives](https://registry.khronos.org/OpenGL-Refpages/es3.0/html/textureGrad.xhtml)
+to select mip levels across branches. Fine grain recedes between 4 and
+11 metres. Unpaved ground exits before the stone texture lookups. A
+height-weighted transition keeps the same earth along paving edges.
+There is no new ground mesh or draw pass.
+
+### Waterlines
+
+The Sabato and Calore extend under dry land. Their visible shores follow the
+intersection with the terrain. Rasterise the same river triangles that face
+upwards in the renderer. Subtract the ground height
+on the fixed terrain grid and keep the top sheet at overlaps. Both materials
+sample the resulting signed depth. The bank loses grass in damp pockets and
+the shallows reveal the lit bed through the first 24 cm of water. Ripples and
+reflections build up farther out. See Mark Finch, [Effective Water Simulation
+from Physical Models](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models),
+GPU Gems, chapter 1, for depth-dependent water shading.
+
+The 128 × 128 R8 window moves after 8 m of travel along either axis. Its
+influence fades between 20 and 30 m. Ground reads depth in the vertex shader.
+The river adds two fragment texture reads for depth and mottling. There is
+no scene-colour copy. The baths, well and cistern use local distances to
+their masonry instead. Keep the steps and fallen shaft in `src/waterline.ts`
+aligned with `src/baths.ts` when changing those shapes.
 
 ## Atmosphere
 
@@ -74,10 +106,29 @@ can use the original local bake. Use `?procedural` to exercise that path.
 | Analytic lamp halos (1/(h²+t²) integrated in closed form) | warm pools in the cold mist | per lamp ALU, skipped for dark lamps | kept |
 | Mist dimmed by sky visibility | interiors not filled with outdoor haze | 1 fetch | adopted |
 
+### Distant riverbanks
+
+The horizon belongs to the same depth-aware pass as the moving banks.
+At a low angle the background is moonlit mist. Higher up, it blends into
+the sky dome's own cloud and moon shader. The compositing pass fades distant
+surfaces toward that background after contact shadows and before adding
+the bank illumination. The light integral stops at the same distance on a
+sky ray and on a fully faded surface, so removing the surface cannot change
+the length of the illuminated path. The outdoor culler keeps a metre of
+margin beyond the full fade at 90 m.
+
+The local river level comes from the nearest surveyed reach. An extra
+layer of mist follows that height, using the existing wind and noise
+samples. It starts 27 m from the eye and thins to zero 3.6 m above the
+water. Its strength falls off with distance from the channel. This is an
+approximation of moisture in the valley and adds no render targets or
+draw calls. The sky calculation costs extra shading on distant elevated
+surfaces. The integration and reconstruction references below also apply
+to this layer.
+
 ### Winter streets
 
-The even haze uses a closed-form integral in `applyAtmos`. The renderer and
-visibility test share its density constants. The extra winter mist moves
+The even haze uses a closed-form integral in `applyAtmosFrom`. The extra winter mist moves
 through the world with the flurries. Previously the noise at the far end of
 each ray controlled all the air in front of it. A change of background
 could change the whole foreground.

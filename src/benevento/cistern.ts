@@ -3,6 +3,7 @@ import { Builder, DETAIL } from '../builder';
 import { Acc, Frame, box, R, voussoirs, withStream } from '../arch/kit';
 import { arcadeGeo } from '../shapes';
 import { lucerna } from '../lights';
+import { registerBasin } from '../waterline';
 import { fastTerrain } from '../displace';
 import { SITES } from './sites';
 import { cisternCastle } from './cistern-castle';
@@ -108,6 +109,7 @@ function chamber(b:Builder,a:Acc){
   }
   // Shallow settling channel along the right aisle. The standing water
   // shares the light model of the surrounding stone, with its own ripple.
+  registerBasin('channel',3.93,-11.07,cisternDatum()+depth+.043,1.58,4.14);
   box(a,'pool',F,3.93,.012,-11.07,1.69,.031,4.337,0,true);
   for(const x of [2.22,5.65])for(let j=0;j<13;j++)
     box(a,'limestone',F,x,.055,-7.05-.668*j,.132,.108,.34,.012);

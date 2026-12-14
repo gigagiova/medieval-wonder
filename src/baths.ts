@@ -4,6 +4,7 @@ import { slump } from './arch/fall';
 import * as THREE from 'three';
 import { Builder, rng } from './builder';
 import type { MatName } from './materials';
+import { registerBasin, basinGLSL, basinUniforms } from './waterline';
 import { shared } from './materials';
 import { noiseGLSL, atmosGLSL } from './shaders';
 import { arcadeGeo, ruin, column, fallenDrum } from './shapes';
@@ -368,6 +369,8 @@ function natatio(b: Builder, scene: THREE.Scene) {
   const wg = new THREE.PlaneGeometry(x1 - x0 + .18, z1 - z0 + .18, 16, 24).rotateX(-Math.PI / 2);
   const water = new THREE.Mesh(wg, waterMaterial());
   water.position.set((x0 + x1) / 2, ty + 0.62, (z0 + z1) / 2);
+  registerBasin('baths',water.position.x,water.position.z,scene.position.y+water.position.y,
+    (x1-x0)*.5-.07,(z1-z0)*.5-.07);
   water.renderOrder = 1;
   scene.add(water);
   const drift = new Acc();
@@ -527,10 +530,10 @@ const fogVert = (sh: THREE.WebGLProgramParametersWithUniforms) => {
 function waterMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0x030404, roughness: 0.12, metalness: 0.0, transparent: true, opacity: 0.96 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared);
+    Object.assign(sh.uniforms, shared, basinUniforms);
     fogVert(sh);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\n${noiseGLSL}\n${atmosGLSL}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\n${basinGLSL}\n${noiseGLSL}\n${atmosGLSL}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 q = vWorldPos.xz;
@@ -538,19 +541,23 @@ function waterMaterial() {
           float h0 = vnoise(vec3(q*2.2, uTime*0.15)) + 0.5*vnoise(vec3(q*6.0, uTime*0.3));
           float hx = vnoise(vec3((q+vec2(e,0.))*2.2, uTime*0.15)) + 0.5*vnoise(vec3((q+vec2(e,0.))*6.0, uTime*0.3));
           float hz = vnoise(vec3((q+vec2(0.,e))*2.2, uTime*0.15)) + 0.5*vnoise(vec3((q+vec2(0.,e))*6.0, uTime*0.3));
-          vec3 nw = normalize(vec3(-(hx-h0)/e*0.03, 1.0, -(hz-h0)/e*0.03));
+          vec3 nw = normalize(vec3(-(hx-h0)/e*0.03*(1.-.8*rim), 1.0, -(hz-h0)/e*0.03*(1.-.8*rim)));
           normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        float grain = texture2D(uNoise,vWorldPos.xz*.44).g;
+        float edge = uBasin.w==1. ? poolMargin(vWorldPos) : 2.;
+        float rim = 1.-smoothstep(.0,.28+.24*grain,edge+.065*(grain-.5));
+        diffuseColor.a *= 1.-.43*rim;
         float scum = smoothstep(0.55, 0.8, fbm(vec3(vWorldPos.xz*0.6, 2.)));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05,0.07,0.035), scum*0.8);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05,0.07,0.035), min(1.,scum*.8+.55*rim*grain));`)
       .replace('#include <fog_fragment>', `{
           // No environment map in the world: reflect the overcast sky by Fresnel.
           vec3 vdir = normalize(cameraPosition - vWorldPos);
           vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
           float fr = 0.03 + 0.97 * pow(1.0 - max(dot(vdir, nw), 0.0), 5.0);
           vec3 sky = mix(vec3(0.2,0.205,0.215), vec3(0.11,0.115,0.13), clamp(reflect(-vdir, nw).y * 1.6, 0., 1.));
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, sky * 1.15, fr * 0.85);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, sky * 1.15, fr * .85*(1.-.86*rim));
         }
         gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWorldPos);`);
   };
