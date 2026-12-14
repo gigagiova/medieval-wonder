@@ -40,6 +40,8 @@ export type Part =
   | 'lamp'
   | 'spinner'
   | 'mother'
+  | 'custodian'
+  | 'novice'
   | 'abbess'
   | 'son';
 export type Direction = { roles: Part[]; focus: number; wide: boolean };

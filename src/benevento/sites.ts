@@ -115,6 +115,41 @@ plateau(SITES.nux.x+4,SITES.nux.z-9,1,5,-.38,{ex:5.3,ez:3.24,rot:0});
 // Include the paving just outside the 4.44 m deep arch in the level bed.
 const arch = SITES.arcusSacramenti;
 plateau(arch.x,arch.z,1,8,0,{ex:5.2,ez:3.8,rot:-arch.rot});
+// The passage fixes the start of the long axis. Anchor the opposite
+// end to the market rather than reconstructing a second square there.
+export const forumAxis:P2[]=[[arch.x,arch.z],siteToWorld(arch,0,-13),
+  [-63,-92],[-53,-119],[-44,-149],[SITES.forum.x,SITES.forum.z]];
+const sill=baseHeight(arch.x,arch.z);
+const north=baseHeight(-53,-119);
+const inward=[-Math.sin(arch.rot),-Math.cos(arch.rot)];
+function ease(t:number) {
+  const x=Math.min(1,Math.max(0,t));
+  return x*x*(3-2*x);
+}
+// The modern survey cuts diagonally through the old square. Model a
+// narrow graded bed between its two measured ends. The hill below the
+// arch, the Iseum and the cathedral remain on their original surfaces.
+export function forumTerrace(x:number,z:number,h:number) {
+  if(x < -92 || x > -30 || z < -146 || z > -54)return h;
+  const depth=(x-arch.x)*inward[0]+(z-arch.z)*inward[1];
+  if(depth<=1.6)return h;
+  let d=Infinity;
+  for(let i=1;i<forumAxis.length;i++){
+    const [u,v]=forumAxis[i-1],[a,b]=forumAxis[i];
+    const dx=a-u,dz=b-v,t=Math.min(1,Math.max(0,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)));
+    d=Math.min(d,Math.hypot(x-u-dx*t,z-v-dz*t));
+  }
+  const bed=sill+(north-sill)*ease((-z-64)/55);
+  const w=4.4+3.6*ease((depth-8)/19);
+  const blend=ease((depth-1.6)/2.5)*ease((z+146)/27)*ease((w+10-d)/10);
+  return h+(bed-h)*blend;
+}
+// Urban San Pietro and its separate Pacca enclosure. Axes follow the
+// surviving hall and Corso Dante respectively. See PIAZZA-PACCA.md.
+export const PETRUS = {x:-142.3,z:-137.6,rot:-.593};
+export const PACCA_COURT = {x:-171,z:-195,rot:-.49};
+plateau(PETRUS.x,PETRUS.z,1,6,0,{ex:13.8,ez:5.8,rot:-PETRUS.rot});
+plateau(PACCA_COURT.x,PACCA_COURT.z,1,4,0,{ex:7.6,ez:5.5,rot:-PACCA_COURT.rot});
 // The gallery and its side rooms sit on the unmodified survey.
 export const PORTICUS_FLOOR = 18.55, PORTICUS_DECK = 5.92;
 // Hide the ground only inside the walls, as for other buried interiors.
@@ -278,7 +313,7 @@ export const DISTRICTS: District[] = [
  * Town houses you can enter, each with something to find. The layout gives
  * each the frontage plot nearest its target; see lore.ts for what is inside.
  */
-export type ExploreKind = 'domus' | 'fabrica' | 'hospitium' | 'horreum' | 'officina' | 'figulina' | 'textrinum' | 'cella' | 'medicus' | 'pistrinum' | 'oratorium' | 'scola' | 'synagoga' | 'ecclesia';
+export type ExploreKind = 'dormitorium' | 'domus' | 'fabrica' | 'hospitium' | 'horreum' | 'officina' | 'figulina' | 'textrinum' | 'cella' | 'medicus' | 'pistrinum' | 'oratorium' | 'scola' | 'synagoga' | 'ecclesia';
 export interface ExploreTarget { id: string; kind: ExploreKind; near: P2 }
 export const EXPLORE_TARGETS: ExploreTarget[] = [
   { id: 'domusAudoini', kind: 'domus', near: [452, -70] },        // an old Lombard's house by the curtis (the viper)

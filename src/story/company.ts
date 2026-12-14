@@ -44,6 +44,8 @@ const costumes: Record<Part, Costume> = {
   lamp: ['womanShawl', 0, 0x602426, 0x30242b, { hair: 0x311f1c, grey: 0.46, scale: 1.02, manner: 'measured' }],
   spinner: ['woman', 1, 0x465554, 0x423a35, { hair: 0x2e1912, manner: 'warm', gown: 'work' }],
   mother: ['womanShawl', 0, 0x393642, 0x88765b, { gown: 'work', grey: 0.87, scale: 0.98, manner: 'dry' }],
+  custodian: ['womanShawl', 0, 0x493d33, 0x302a27, { gown: 'plain', grey: .96, belt: 'cord', manner: 'warm' }],
+  novice: ['womanShawl', 1, 0x655541, 0x433933, { gown: 'plain', hair: 0x392718, belt: 'cord', manner: 'measured', scale: .96 }],
   abbess: ['womanShawl', 1, 0, 0, { belt: 'cord' }, 'petrusAbbess.0'],
   son: ['peasantHood', 0, 0x8b7654, 0x553424, { scale: 0.94, beard: 0, manner: 'warm' }],
 };
@@ -60,6 +62,7 @@ export function castPart(scene: Scene, part: Part) {
       lantern: part === 'lamp' || part === 'attendant' || part === 'priest' || part === 'abbess',
       helmet: part === 'escort',
       cap: part === 'martin',
+      veil: part === 'custodian' ? 0x493e35 : part === 'novice' ? 0xa5977c : undefined,
     },
     {
       name: part,

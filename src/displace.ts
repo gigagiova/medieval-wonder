@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { MatName } from './materials';
 import { baseHeight } from './benevento/geo';
-import { plateausNear } from './benevento/sites';
+import { forumTerrace, plateausNear } from './benevento/sites';
 
 // Nothing medieval is flat. Every vertex in the world is pushed through one
 // continuous world-space vector field, so walls bulge and lean, roofs sag and
@@ -79,7 +79,7 @@ export function worldTerrain(x: number, z: number) {
     const t = d <= p.r0 ? 0 : THREE.MathUtils.smoothstep(d, p.r0, p.r1);
     h = p.h + (h - p.h) * t;
   }
-  return h;
+  return forumTerrace(x,z,h);
 }
 /**
  * Ground height for code positioning things. Inside a site's local frame the

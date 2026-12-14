@@ -1,3 +1,4 @@
+import { bench } from '../arch/bench';
 import { BoxGeometry, CylinderGeometry, LatheGeometry, Vector2 } from 'three';
 import { DETAIL, rng, type Builder } from '../builder';
 import { Acc, Frame, box, R, withStream, coppo } from '../arch/kit';
@@ -153,7 +154,7 @@ function fittings(b:Builder,a:Acc) {
   const random=rng(852);
   // Low tables by the windows, with trestle feet. Collision needs only
   // their outside extent, never the book leaves, lamps or little vessels.
-  function bench(u:number,v:number,len:number,h:number,depth:number,turn=false) {
+  function table(u:number,v:number,len:number,h:number,depth:number,turn=false) {
     const [x,z]=at(u,v),rot=turn?crosswise:yaw;
     const f=Frame.facade(x,z,Math.cos(rot),-Math.sin(rot),Math.sin(rot),Math.cos(rot));
     if(b.mode!=='render')b.collide(new BoxGeometry(len,h,depth).rotateY(rot).translate(x,h/2,z));
@@ -168,10 +169,11 @@ function fittings(b:Builder,a:Acc) {
     }
     box(a,'wood',f,0,h*.4,0,len*.49,.058,.049,.009);
   }
-  for(const u of writingDesks)bench(u,20.77,2.48,.87,.89);
-  bench(15.56,13.25,4.25,.81,.85,true);
-  bench(14.54,13.25,3.67,.43,.39,true);
-  for(const v of [-2.84,2.84])bench(7.24,v,4.09,.435,.395);
+  for(const u of writingDesks)table(u,20.77,2.48,.87,.89);
+  table(15.56,13.25,4.25,.81,.85,true);
+  const refectory=at(14.54,13.25);
+  bench(b,...refectory,crosswise,3.67,.39,.43);
+  for(const v of [-2.84,2.84]) bench(b,...at(7.24,v),yaw,4.09,.395,.435);
   const [x,z]=at(11.6,0);
   b.box('limestone',.73,.92,1.3,x,-.07,z,yaw);
   b.box('marble',1,.19,1.86,x,.82,z,yaw);

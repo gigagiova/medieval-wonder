@@ -5,7 +5,7 @@ import { t } from './copy';
 
 type Words = readonly [italiano: string, english: string];
 export const read = ([it,en]: Words) => t(en,it);
-export type Sound = 'audience' | 'tack' | 'vellum' | 'silver' | 'toll' | 'wick' | 'scratch' | 'oath';
+export type Sound = 'audience' | 'tack' | 'vellum' | 'silver' | 'toll' | 'wick' | 'scratch' | 'oath' | 'knocks';
 export type Beat = { words: Words; actor?: number; latin?: string; sound?: Sound };
 export type Person = { part: Part; name: Words; voice: string };
 export type Episode = {
@@ -45,6 +45,9 @@ const relics = at('Porticus Romanae',person('custos','b','Il vecchio monaco','Th
 const lodging = at('Domus Graeca',person('envoy','m','Leonzio','Leontios'));
 const granary = at('Horreum',person('midwife','f','Agata','Agatha'));
 const audienceHall = at('Curtis Ducis',person('duke','b','Duca Gisulfo','Duke Gisulf'));
+
+const sisters = at('Sanctus Petrus ad Forum',
+  person('custodian','f','Suor Berta','Sister Bertha'), person('novice','s','Suor Ada','Sister Ada'));
 
 export const encounters: Encounter[] = [
   {
@@ -536,6 +539,40 @@ export const encounters: Encounter[] = [
           'He knew the father of one of our men. We would break the news to the families together.'),
       ]),revisit:['Leonzio ha rifatto la lista tre volte. Irene è sempre in cima.',
         'Leontios has copied the list three times. Irene always comes first.']},
+    },
+  },
+  {
+    id:'benedettine', title:['Due colpi','Two Taps'],
+    hook:['È la prima notte di Ada tra le benedettine di San Pietro. Nessuna le ha detto come si sveglia suor Berta.',
+      'It’s Ada’s first night with the Benedictine sisters of San Pietro. Nobody has told her how to wake Sister Bertha.'],
+    scenes:{
+      start:sisters([
+        n('Dopo compieta, a San Pietro, si taceva. Trovai suor Berta in chiesa, con la novizia. Avevano appena sepolto mia zia Agnese.',
+          'After Compline the sisters kept silence at San Pietro. I found Sister Bertha in church with the novice. They had just buried my aunt Agnes.'),
+        n('Berta mi tese la mano. Si diede due colpetti sul dorso e indicò Ada.',
+          'Bertha held out her hand, tapped the back of it twice and pointed to Ada.'),
+        n('Nella Regola di san Benedetto si legge che bisogna svegliarsi a vicenda. Berta non sentiva più la campana. Mia zia le dava due colpi sulla sponda del letto.',
+          'The Rule of Saint Benedict says to help each other wake for prayer. Bertha could no longer hear the bell. My aunt would tap twice on her bed frame.','knocks'),
+      ],reply('hand','Mostro ad Ada il gesto di mia zia.','Show Ada how my aunt did it.'),
+        reply('ear','Accosto l’orecchio alla mano di Berta.','Put my ear to Bertha’s hand.')),
+      hand:{...sisters([
+        n('Battei due volte sul palmo di Ada. Lei fece altrettanto con Berta. La vecchia scosse il capo e mi prese il polso.',
+          'I tapped twice on Ada’s palm. She did the same to Bertha. The old woman shook her head and took my wrist.'),
+        n('Due colpi. Aspettò. Quando le risposi con altri due, mi lasciò andare.',
+          'Two taps. She waited. When I tapped twice in reply, she let go.'),
+        n('A vicenda. Ecco perché mia zia, quando mi leggeva la Regola, ci teneva tanto a quelle due parole. Era lei che si riaddormentava.',
+          'Each other. Now I knew why my aunt always stressed those two words when she read me the Rule. She was the one who kept falling back asleep.'),
+      ]),revisit:['Stavolta Ada aspetta la risposta, con le dita ancora sul polso di Berta.',
+        'This time Ada waits for the answer, her fingers still on Bertha’s wrist.']},
+      ear:{...sisters([
+        n('Sentii una risata. Piano, a bocca chiusa. Berta si appoggiò la guancia al dorso della mano e finse di russare.',
+          'I heard a muffled laugh. Bertha laid her cheek on the back of her hand and pretended to snore.'),
+        n('Riconobbi subito mia zia. A Natale s’era addormentata in piedi, a metà di un salmo.',
+          'I knew my aunt at once. One Christmas she’d fallen asleep on her feet halfway through a psalm.'),
+        n('Ada capì prima di me. Due colpi per svegliare Berta. Altri due, di rimando, per tenere sveglia Agnese.',
+          'Ada understood before I did. Two taps to wake Bertha. Two taps back to keep Agnes awake.','knocks'),
+      ]),revisit:['Ada ha imparato a imitare mia zia. Berta si copre la bocca con tutte e due le mani.',
+        'Ada has learned to do my aunt’s snore. Bertha covers her mouth with both hands.']},
     },
   },
 ];

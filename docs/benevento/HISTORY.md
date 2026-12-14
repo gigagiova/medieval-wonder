@@ -1613,3 +1613,57 @@ Iosef, his family’s journey, their Sabbath gathering and the teaching bench
 are fiction. The child’s tablet recalls the existing Forum errand. The
 cupboard, painted arch, table cloth and lamps are artistic choices
 within the existing lot. No room plan or foundation date is claimed.
+
+## San Pietro, the Pacca graves and the Forum approach · 14 December 2026
+
+**Attested.** The [Ministry’s account of the Pacca investigations](https://cultura.gov.it/evento/indagini-archeologiche-della-soprintendenza-archeologia-belle-arti-e-paesaggio-in-piazza-cardinal-pacca-benevento)
+places the monastic church in an imperial bath hall. It dates written
+knowledge of the community to the eleventh century. The 2023 excavations
+revealed burials within the present square. See the [evidence and limits](PIAZZA-PACCA.md).
+The Benedictine foundation beyond the Sabato remains a different place.
+
+**Inferred.** The [description of the archaeological area](https://www.ntr24.tv/2023/03/28/restauro-reperti-totem-digitali-nuove-luci-e-telecamere-ecco-come-sara-riqualificato-larco-del-sacramento/)
+interprets the honorific arch as the southern approach from the theatre.
+It describes a rectangular hall, engaged piers and brick construction.
+The broad location between Pacca and Orsini remains a hypothesis in the
+Ministry notice. The [photograph of the brickwork](https://www.ntr24.tv/wp-content/uploads/2016/08/arco_sacramento.jpg)
+informs the appearance of the ruins. Their precise seventh-century heights
+and functions are unknown.
+
+**Reconstruction for 700.** This supersedes the small chapel and indoor
+descent described above. The bath hall becomes a three-aisled church with
+seven pairs of reused Roman columns. Their number, dimensions, materials,
+capitals, timber bearings, western door, curved sanctuary and church use
+at this date are interpretive. The worn basalt paving in the nave and apse is a conjectural reuse
+of Roman stone. The game preserves the journal entry
+Sanctus Petrus ad Forum. That title is a convention for this urban site.
+
+The arch stays at the measured passage. A worn strip of paving and
+fragmentary portico lead to the existing market. The model grades the
+inner walking surface between the threshold and the higher northern
+ground, blending into the surrounding hill. The survey file and the
+downhill road towards Triggio are unchanged. The reconstructed Forum
+boundary includes occupied space and represents no excavated property line.
+
+### The Benedictine sisters of urban San Pietro
+
+**Textual evidence.** [The Rule of Benedict, chapters 22 and 42](https://www.ora-et-labora.net/RSB_itlat.html)
+describes separate beds in a common sleeping room, older and younger
+members interspersed, a light kept burning until morning, and gentle
+encouragement when rising for the night office. The community normally
+keeps silence after Compline. The Latin on the dormitory book quotes 22.4.
+These are prescriptions for community life. They cannot date a local house.
+
+**Hypothesis for 700.** The reconstruction places a small group of
+Benedictine women in the urban precinct of San Pietro delle Monache.
+The converted hall serves as their oratory. They sleep in an existing
+building along the path to the burial court. The community's early date,
+observance, benches, sleeping arrangements and responsibility for the
+graves are conjectural. See [the site history](PIAZZA-PACCA.md) and
+[Rotili, *Spazi monastici a Benevento*](https://doi.org/10.1484/J.HAM.5.113717).
+The later convent plan has not been projected back into the seventh century.
+
+**Fiction.** In *Due colpi*, Berta can no longer hear the bell. Ada
+inherits a small duty from Agnese. The women's two taps are their own
+signal, invented for this story. Neither the signal nor the family
+connection is recorded in the Rule or the Pacca excavations.

@@ -288,7 +288,7 @@ export interface EquipHooks {
   /** Hang an object on a bone, given where it sits in the bind pose. */
   on: (bone: string, obj: THREE.Object3D, place: THREE.Matrix4) => void;
 }
-export interface Gear { staff?: boolean; lantern?: boolean; cap?: boolean; helmet?: boolean | 'spangen' | 'lamellar'; shield?: 'back' | 'arm'; spear?: boolean; arms?: boolean; sticks?: boolean; bucket?: boolean; basket?: boolean; jar?: boolean }
+export interface Gear { staff?: boolean; lantern?: boolean; cap?: boolean; veil?: number; helmet?: boolean | 'spangen' | 'lamellar'; shield?: 'back' | 'arm'; spear?: boolean; arms?: boolean; sticks?: boolean; bucket?: boolean; basket?: boolean; jar?: boolean }
 interface Held { obj: THREE.Object3D; kind: 'hang' | 'spear' | 'arm'; drop: number; swing: { a: number; v: number; b: number; w: number }; last: THREE.Vector3 }
 
 const ANIMS: ClipName[] = ['walk', 'idle', 'talk', 'bless', 'kneel'];

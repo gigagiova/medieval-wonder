@@ -125,14 +125,21 @@ still matches the full one piece for piece.
   upper door; the ground floor's height follows the landing. Planned from
   the lot's seed by a pure function, so the collision pass builds the same
   ramp (walkable).
-- **Things in the street**: woodpiles of split logs under a board, stone
-  benches on two blocks or a column drum, storage jars, a two-wheeled cart,
+- **Things in the street**: woodpiles of split logs under a board, timber
+  benches on keyed trestles, storage jars, a two-wheeled cart,
   a ladder of rough poles against the wall, now and then a front under
   repair with a scaffold of poles, putlogs and boards; also planned purely
   and given simple collision (boxes; poles only for the scaffold; none for
   ladders and jars). The cart is a scanned model (see §3a), placed by
   `townProps` (`src/world.ts`) from the same plan; the town's other
   scanned props skip fronts that already have something planned.
+- **Timber seating** (`src/arch/bench.ts`). The shared bench is a
+  reconstruction choice. Each caller supplies its seat height, length and
+  depth. San Pietro uses the stone floor as its datum. Street benches follow
+  the terrain, and pegs on domestic benches move with the planks as the
+  earthen floor deforms. The distant model keeps the bowed seat and trestles
+  and drops the keys and pegs. Run `node --import tsx tools/check-benches.ts`
+  to check both levels, surface coordinates and the fit of the household pegs.
 - **Side and back walls on lanes** (`sideFace`): the plan puts many side
   and back walls on lanes, and they were blank rubble. `makeChunks` finds
   them from the layout raster (`LotData.side`: the wall and the lane's

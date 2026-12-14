@@ -1,4 +1,5 @@
 import { theatreFootprints } from '../src/benevento/theatre-homes';
+import { apse, court, funeraryPath, forumAxis } from '../src/benevento/forum-plan';
 import { cellaruloBeds } from '../src/benevento/cellarulo-streets';
 import {fringeInk} from '../src/benevento/fringe-plan';
 import { cellarulo, atCellarulo, ruins, ruinInk, pottersWay, shelterInk } from '../src/benevento/cellarulo-plan';
@@ -65,7 +66,8 @@ for (const [i, s] of lay.streets.entries()) {
   add({
     type: s.main ? 'road' : 'lane',
     id: s.main ? 'platea' : reference ? 'branch-' + reference.osm : 'lane-' + i,
-    title: s.main
+    title: s.pts[0].x===funeraryPath[0][0] && s.pts[0].y===funeraryPath[0][1] ? 'Path to the burial court' :
+      s.pts[0].x===forumAxis[0][0] && s.pts[0].y===forumAxis[0][1] ? 'Roman Forum approach' : s.main
       ? 'Platea Publica Maior'
       : reference
         ? 'Lane near ' + reference.name
@@ -88,7 +90,12 @@ for (const [i, pts] of westFrontages.entries()) {
   const active = d.westPaths.includes(pts);
   add({ type: active ? 'track' : 'gap', id: 'west-' + i, title: active ? 'Western lane' : 'Abandoned frontage', pts });
 }
+add({type:'plot',id:'pacca-court',title:'Burial court of San Pietro',pts:court,visit:'Ad Sepulcra Sancti Petri'});
 for (const [i, pts] of d.houses.entries()) {
+  if (pts===apse) {
+    add({type:'house',id:'petrus-apse',title:'Apse of San Pietro',pts,visit:'Sanctus Petrus ad Forum'});
+    continue;
+  }
   const home = theatreFootprints.indexOf(pts);
   if (home >= 0) {
     add({ type: 'house', id: 'theatre-home-' + home, pts,
@@ -106,7 +113,7 @@ for (const [i, pts] of d.houses.entries()) {
       ? 'Town house'
       : range === 0
         ? 'Orchard keep'
-        : i >= d.houses.length - theatreFootprints.length - 4
+        : i >= d.houses.length - theatreFootprints.length - 5
           ? 'San Modesto range'
           : 'Monastery range');
   add({

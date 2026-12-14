@@ -1,3 +1,4 @@
+import { bench } from '../arch/bench';
 import * as T from 'three';
 import { Builder, DETAIL, rng } from '../builder';
 import { cookingHearth } from '../arch/hearth';
@@ -58,6 +59,16 @@ export function roomPlan(f: IFrame, kind: string) {
     officina: [L * 0.452, mid + 0.286, 1.581, 0.785, 0.876],
   };
   const prop = (...dims: Footprint) => dims;
+  // Rule 22. Individual beds in one room, a passage down the middle
+  // and one night lamp at the end. Share the plan with collision.
+  if (kind === 'dormitorium') {
+    const bed = (u:number,w:number) => prop(u,w,1.02,2,.32);
+    return {
+      desk: prop(L/2,D-t-.36,.84,.56,.881), jars,
+      first: bed(t+.59,t+1.13), second: bed(L-t-.59,t+1.13),
+      third: bed(t+.59,D-t-1.13), fourth: bed(L-t-.59,D-t-1.13),
+    };
+  }
   return {
     desk: prop(L - t - 0.55, D * 0.55, 0.897, 1.49, 0.881),
     bench: L > 5.72 && !['pistrinum', 'horreum', 'fabrica'].includes(kind) ? prop(L - t - 1.339, D * 0.55, 0.323, 1.4, 0.476) : null,
@@ -584,6 +595,17 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
       cz = D - th - 0.414,
       mid = D / 2;
     const [u, w] = plan.desk;
+    if (plan.first) {
+      for (const [x,z] of [plan.first,plan.second,plan.third,plan.fourth]) bed(x,z);
+      table(...plan.desk);
+      oil(u-.22,.883,w+.025);
+      rail('wood',u+.092,.918,w,.302,.072,.374);
+      rail('bone',u+.092,.96,w,.278,.018,.346);
+      rail('wood',u+.092,1.27,w+.343,.055,.56,.086);
+      rail('wood',u+.092,1.39,w+.305,.329,.056,.048);
+      acc.flush(b);
+      return;
+    }
     if (plan.hearth) hearth(plan.hearth[0], plan.hearth[1]);
     table(...plan.desk);
     if (plan.table) table(...plan.table);
@@ -658,14 +680,10 @@ export function household(b: Builder, f: IFrame, seed: number, kind: string, id:
       if (near) for (let j = 0; j < 7; j++) rail('iron', u - 0.122 + j * 0.036, 0.934, w, 0.006, 0.004, 0.166 + r() * 0.119);
     }
     if (plan.bench) {
-      const seat = plan.bench[0];
-      rail('wood', seat, 0.438, w, 0.323, 0.075, 1.4);
-      for (const s of [-1, 1])
-        for (const v of [-1, 1])
-          rod([
-            [seat + v * 0.126, 0.036, w + 0.546 * s, 0.038],
-            [seat + v * 0.086, 0.416, w + 0.51 * s, 0.045],
-          ]);
+      const [u0, w0, depth, length, height] = plan.bench;
+      const seat = p(u0,0,w0);
+      bench(b, seat.x, seat.z, f.ry + pi/2, length, depth, height-.04,
+        { base: .04, fit: 'earth', collide: false });
     }
     if (plan.chest) {
       rail('wood', cx, 0.218, cz, 1.09, 0.505, 0.623);

@@ -1,3 +1,4 @@
+import { buildSanPietro } from './san-pietro';
 import * as THREE from 'three';
 import { Builder, DETAIL, rng } from '../builder';
 import type { MatName } from '../materials';
@@ -28,7 +29,11 @@ export function interiorFrame(l: LotData): IFrame {
   const D = Math.min(Math.hypot(l.c[3][0] - l.c[0][0], l.c[3][1] - l.c[0][1]), Math.hypot(l.c[2][0] - l.c[1][0], l.c[2][1] - l.c[1][1]));
   const rand = rng(l.seed + 99);
   const dw = 1.15, door = THREE.MathUtils.clamp(L * (0.3 + rand() * 0.4), 1.0 + dw / 2, L - 1.0 - dw / 2);
-  const burial = l.explore?.id === 'sanctusPetrusForum' || l.explore?.id === 'triggioOratory';
+  if (l.explore?.id === 'sanctusPetrusForum')
+    return {a,e,inn,L,D,ry:Math.atan2(-e.y,e.x),door:L/2,dw:2.56,H1:7.1,T:.74};
+  if (l.explore?.kind === 'dormitorium')
+    return {a,e,inn,L,D,ry:Math.atan2(-e.y,e.x),door:L/2,dw:1.12,H1:3.32,T:.48};
+  const burial = l.explore?.id === 'triggioOratory';
   if (burial) return { a,e,inn,L,D,ry:Math.atan2(-e.y,e.x),door:4.57,dw:1.39,H1:3.5,T:.55,burial };
   return { a, e, inn, L, D, ry: Math.atan2(-e.y, e.x), door, dw, H1: 3.5, T: 0.55 };
 }
@@ -40,7 +45,8 @@ export function interiorAnchors(l: LotData) {
   const f = interiorFrame(l);
   const church = urbanChurchLayout(f);
   const prayerRoom = l.explore?.kind === 'synagoga' ? synagogueLayout(f) : undefined;
-  const [x, z] = l.explore?.kind === 'ecclesia' ? church.at(church.altarU, church.altarW) : prayerRoom?.read ?? at(f, f.L - f.T - 0.55, f.D * 0.55);
+  const [x, z] = l.explore?.kind === 'dormitorium' ? at(f, f.L / 2, f.D - f.T - .36)
+    : l.explore?.kind === 'ecclesia' ? church.at(church.altarU, church.altarW) : prayerRoom?.read ?? at(f, f.L - f.T - 0.55, f.D * 0.55);
   const [sx, sz] = at(f, f.door, f.T + 1.2);
   const [ox, oz] = at(f, f.door, -1.6);
   return { prayerRoom, read: [x, 0.95, z] as [number, number, number], ry: f.ry, stand: [sx, sz] as [number, number], outside: [ox, oz] as [number, number], door: at(f, f.door, 0) };
@@ -48,6 +54,7 @@ export function interiorAnchors(l: LotData) {
 
 /** Walls with a door gap, for collision only. */
 export function interiorCollider(b: Builder, l: LotData) {
+  if (l.explore?.id === 'sanctusPetrusForum') return buildSanPietro(b);
   const f = interiorFrame(l);
   const { L, D, T, H1, ry } = f;
   const wall = (u0: number, u1: number, w0: number, w1: number, h = l.h + 0.3) => {
@@ -78,6 +85,7 @@ export function interiorCollider(b: Builder, l: LotData) {
 const KIND_MATS: Record<string, MatName> = { fabrica: 'rubble', figulina: 'brick', pistrinum: 'brick', oratorium: 'plaster', scola: 'plaster', medicus: 'plaster', synagoga: 'plaster', ecclesia: 'plaster' };
 
 export function buildInterior(b: Builder, l: LotData) {
+  if (l.explore?.id === 'sanctusPetrusForum') return buildSanPietro(b);
   const f = interiorFrame(l);
   const rand = rng(l.seed + 7);
   const R = (a: number, c: number) => a + (c - a) * rand();

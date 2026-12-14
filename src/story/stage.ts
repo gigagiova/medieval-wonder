@@ -375,6 +375,17 @@ export class Stage {
             ? 0.066 * accent
             : 0;
     if (key === 'visit:theatre' || key === 'visit:theodora' || key === 'visit:viper') e.tension = 0.58;
+    if (key === 'visit:benedettine') {
+      // After Compline the older sister demonstrates the sign in silence.
+      // The novice mirrors her a moment later.
+      const delay = u - n * .65;
+      const hand = waiting ? 0 : smoothstep(delay, .05, .58) * (1 - smoothstep(delay, 1.85, 2.6));
+      e.hand = n ? 1 : -1;
+      e.reach = .72 * hand;
+      e.lift = .5 * hand;
+      e.open = .38 * hand;
+      e.bow = .1 + .09 * hand;
+    }
     if (this.rite) {
       // Hold a shallow incense burner level. The other women face the
       // statue and the offering independently of the player's position.

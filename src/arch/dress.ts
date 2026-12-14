@@ -1,3 +1,4 @@
+import { bench } from './bench';
 import { upperFrame } from './lombard';
 import * as THREE from 'three';
 import type { Builder } from '../builder';
@@ -57,7 +58,7 @@ export function planFront(fr: FrontLine, street: number, h: number, seed: number
     stair = { end: end.clone().addScaledVector(dir, 0.15), foot: end.clone().addScaledVector(dir, 0.15 + land + run), land, run, depth, hL };
   }
   const items: FrontItem[] = [];
-  // Woodpiles, a stone bench, jars by the door, now and then a handcart, on lanes that have room.
+  // Woodpiles, a timber bench, jars by the door, now and then a handcart, on lanes that have room.
   if (street >= 1.8) {
     const n = Math.floor(R(1.2, 3.8));
     const taken: [number, number][] = [];
@@ -143,7 +144,7 @@ function frontFrame(fr: FrontLine) {
 }
 
 /** Render the stair and the things in front of a house. */
-export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, seed: number) {
+export function buildFront(b: Builder, acc: Acc, fr: FrontLine, p: FrontPlan, seed: number) {
   const r = rng(seed * 7 + 3);
   const R = (a: number, b: number) => a + (b - a) * r();
   const { f } = frontFrame(fr);
@@ -183,9 +184,11 @@ export function buildFront(acc: Acc, fr: FrontLine, p: FrontPlan, seed: number) 
       if (!DETAIL.mid) fuel(acc,f,(u0+u1)/2,D/2,it.len,D,it.h,r);
       else box(acc,'wood',f,(u0+u1)/2,it.h/2,D/2,it.len/2,it.h/2,D/2,.02);
     } else if (it.kind === 'bench') {
-      // A slab on two rough stones (or a reused column drum).
-      box(acc, 'limestone', f, (u0 + u1) / 2, 0.4, D / 2, (u1 - u0) / 2, 0.05, D / 2, 0.01);
-      for (const u of [u0 + 0.2, u1 - 0.2]) box(acc, r() < 0.2 ? 'marble' : 'limestone', f, u, 0.17, D / 2 - 0.02, 0.14, 0.2, D / 2 - 0.05, 0.02);
+      const seat = f.p((u0+u1)/2,0,D/2);
+      // Keep both support draws in the frontage stream so nearby props stay put.
+      const variation = Math.floor(4*r()) + (r() < .5 ? 4 : 0);
+      bench(b, seat.x, seat.z, Math.atan2(-e.y,e.x), it.len, D, it.h,
+        {seed:variation, fit:'street', collide:false});
     } else if (it.kind === 'jars') {
       // Handled storage jars.
       for (let u = u0 + 0.2; u < u1; u += R(0.3, 0.42)) jar(acc, f, u, D / 2 + R(-0.05, 0.05), R(0.42, 0.72), R(0.14, 0.2), r);
@@ -421,7 +424,7 @@ export function sideLine(c: (V2 | [number, number])[], k: number): FrontLine {
  * (flush on the wall: the wall itself is not cut), a pentice, the wall's
  * dressing, and the same street things as a front. All on its own stream.
  */
-export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1: number, m: MatName, seed: number, lamps: (p: THREE.Vector3) => void, lombard=false) {
+export function sideFace(b: Builder, acc: Acc, fr: FrontLine, street: number, h: number, h1: number, m: MatName, seed: number, lamps: (p: THREE.Vector3) => void, lombard=false) {
   const r = rng(seed * 19 + 7);
   const R = (a: number, b: number) => a + (b - a) * r();
   const L = fr.a.distanceTo(fr.b);
@@ -497,5 +500,5 @@ export function sideFace(acc: Acc, fr: FrontLine, street: number, h: number, h1:
   // Washing out of an upper window over a narrow lane.
   const up = holes.filter((o) => o.v0 > 2.5);
   if (up.length && r() < (street < 3.2 ? 0.35 : 0.2)) { const o = up[Math.floor(r() * up.length)]; washing(acc, f, (o.u0 + o.u1) / 2, o.v0 + 0.05, 0.02, street, r); }
-  buildFront(acc, fr, plan, seed);
+  buildFront(b, acc, fr, plan, seed);
 }

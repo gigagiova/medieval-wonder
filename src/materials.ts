@@ -97,9 +97,11 @@ export const MAT = {
   soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
-  thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41,
+  thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41, joinery: 42, beddedBasalt: 43,
 } as const;
 export type MatName = keyof typeof MAT;
+// Only keep a second vertex stream when the town mesh has authored UVs.
+export const townUV = (m: MatName) => m === 'thatch' || m === 'synagoguePaint' || m === 'joinery' || m === 'beddedBasalt';
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
 export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, linen: true, madder: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true, heart:true, beet:true, leek:true };
 
@@ -114,6 +116,7 @@ const CFG: Partial<Record<number, MatCfg>> = {
   1: { set: 'cobble', tile: 3.15 },
   2: { set: 'plaster', tile: 2.3, alb: 0.8, moss: 0.4 },
   3: { set: 'wood', tile: 2.0, alb: 0.9, moss: 0.3 },
+  42: { set: 'wood', tile: 2 },
   4: { set: 'coppi', tile: 1.5, alb: 0.9, moss: 0.0 },
   5: { set: 'tuff', tile: 1.8, alb: 0.95, moss: 0.0, tint: [1.06, 1.0, 0.86] },
   9: { set: 'bigstone', tile: 3.0, alb: 0.85, moss: 0.8 },
@@ -146,8 +149,10 @@ export const texturesReady: Promise<void> = (() => {
 
 export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  const cfg = CFG[id];
-  const defines: Record<string, string | number> = { MAT: id };
+  const surface = id === MAT.beddedBasalt ? MAT.slab : id;
+  const cfg = CFG[surface];
+  const defines: Record<string, string | number> = { MAT: surface };
+  if (id === MAT.beddedBasalt) defines.BEDDED_BASALT = 1;
   const uniforms: Record<string, { value: unknown }> = {};
   if (id === MAT.brick || id === MAT.reticulate || id === MAT.curtain)
     uniforms.uLateres = {value: lateres};
@@ -188,7 +193,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
         .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBank = bankDepth(vWPos.xz);');
     }
     const misc = id === MAT.misc;
-    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.synagoguePaint || id === MAT.thatch || id === MAT.packedEarth;
+    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.synagoguePaint || id === MAT.thatch || id === MAT.packedEarth || id === MAT.joinery || id === MAT.beddedBasalt;
     const courses = id === MAT.reticulate;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (mapped ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
@@ -284,7 +289,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
             glint*=.18;
           }
         #endif
-        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30 || MAT == 32 || MAT == 33 || MAT == 34
+        #if MAT == 0 || MAT == 2 || MAT == 3 || MAT == 9 || MAT == 12 || MAT == 13 || MAT == 14 || MAT == 19 || MAT == 20 || MAT == 21 || MAT == 30 || MAT == 32 || MAT == 33 || MAT == 34 || MAT == 42
           // Signed normal change per metre, before the fine material normal.
           // Rubbed ridges catch local amber light. Concavities hold the wash.
           vec3 dx=dFdx(vWPos),dy=dFdy(vWPos);

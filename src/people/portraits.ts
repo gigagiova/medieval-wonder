@@ -41,6 +41,8 @@ const cast: Record<Exclude<Part, 'guard'>, Design> = {
   mother: { face: [5, 7, -3, -3], features: [1, 4, -5, 1], hair: [-1, 2, 12, 0], acting: [0.28, -0.09, 0.11, 0.86], eye: hazel, flush: 0.32 },
   leo: { face: [2, 3, -7, -4], features: [-5, 4, -4, 2], hair: [-13, 13, 4, 0], acting: [0.06, -0.06, 0.09, 1.22], eye: hazel, freckles: true },
   ermena: { face: [-2, -2, 3, 2], features: [7, -3, 2, 4], hair: [13, 8, 1, 0], acting: [0.33, 0.26, -0.32, 1.08], eye: moss, streak: 37 },
+  custodian: { face: [4, 2, 3, 1], features: [4, -2, -1, 3], hair: [-1, 2, 2, 0], acting: [.31, .19, .1, .73], eye: hazel },
+  novice: { face: [-2, -3, -2, 3], features: [1, 3, 1, -2], hair: [5, 3, 2, 0], acting: [.11, .02, -.18, .89], eye: umber, freckles: true },
   // The abbess counts the boys with a slight smile. The bishop weighs
   // his words. Maurus peers up with one brow still lowered over his work.
   abbess: { face: [1, 4, 1, -1], features: [-1, 0, -2, 3], hair: [0, 4, 2, 0], acting: [0.22, 0.26, 0.06, 0.82], eye: umber },

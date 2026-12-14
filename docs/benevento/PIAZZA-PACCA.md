@@ -67,3 +67,45 @@ furnishings and painted decoration require reconstruction decisions. Keep
 certainty labels and source limitations in development documentation; the
 owner has asked for an uninterrupted in-game experience without hypothesis
 badges.
+
+## Implemented registration · 14 December 2026
+
+The [Ministry notice](https://cultura.gov.it/evento/indagini-archeologiche-della-soprintendenza-archeologia-belle-arti-e-paesaggio-in-piazza-cardinal-pacca-benevento)
+was accessible on this pass. It confirms the bath hall and the later
+monastery and explicitly leaves the Forum location uncertain.
+The [July account of the Corso Dante trench](https://www.ntr24.tv/2023/07/10/corona-contraddizioni-della-soprintendenza-su-sondaggi-in-piazza-cardinal-pacca/)
+is a local report quoting a campaigner. It provides a side of the square,
+without individual grave coordinates.
+
+The owner's aerial study replaces the placeholder parcel. Using the
+game's east/south metre grid, the church reference point is
+(-142.3, -137.6) and the burial court centre is (-171, -195).
+Modern reference areas are [the bath remains](https://www.openstreetmap.org/way/480187862),
+[the square](https://www.openstreetmap.org/way/107424993) and
+[the archaeological area](https://www.openstreetmap.org/way/423814407)
+(© OpenStreetMap contributors, ODbL). These are modern comparison features.
+
+The nave is 22 × 10.8 m with a 3.5 m radius apse. An exterior path bends
+through the existing lane to a 14 × 10 m enclosure. The offset gate gives
+a person room to turn before descending. The family chamber at −3.3 m,
+six slab covers above ground, its administration by San Pietro and this
+route are fictional. No church is built over the trench. The wider modern
+square remains occupied in the reconstruction.
+
+Run the forum, burial-route, pacca-burials, stair-ground, sacramenti,
+house-gaps and petrus-roof checks in tools with node --import tsx.
+
+## Benedictine community in the reconstruction
+
+The game interprets the precursor as a small Benedictine house for women.
+In the Roman hall, four rows of benches face the altar. A central aisle
+divides each row. The existing four corners of lot 20499 define the shared
+sleeping room beside the burial lane. The door faces the lane and the
+four pallets leave a passage to the lamp and book.
+The [historical notes](HISTORY.md#the-benedictine-sisters-of-urban-san-pietro)
+distinguish the monastic customs from the conjectural date and plan.
+
+Use `?chapter=benedettine&lang=it` for *Due colpi*. Enter the west door
+and approach Berta and Ada. The two responses have different return
+memories. Use `?at=Dormitorium` for the dormitory entrance. The separate
+extra-mural San Pietro and its abbess retain their original story.

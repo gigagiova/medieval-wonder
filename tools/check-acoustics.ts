@@ -1,3 +1,4 @@
+import { PETRUS } from '../src/benevento/sites';
 // npx tsx tools/check-acoustics.ts
 import assert from 'node:assert/strict';
 import { BoxGeometry, Vector3 } from 'three';
@@ -57,8 +58,9 @@ for (const site of [SITES.episcopium, SITES.sanctusPetrus]) {
   assert.equal(at(site, -15, -31, site.name), undefined, 'atrium');
   assert.equal(at(site, -7, -50, site.name), undefined, 'library');
 }
+assert.equal(at(PETRUS,0,0,'Beneventum'),'church');
 for (const site of [SITES.triggioBurials, PACCA_SITE]) {
-  assert.equal(at(site, 0, 0, 'Triggio'), 'church');
+  assert.equal(at(site, 0, 0, 'Triggio'), site===PACCA_SITE ? undefined : 'church');
   assert.equal(at(site, 0, 0, 'Triggio', 1), 'crypt');
   assert.equal(at(site, 0, 0, site.name), 'crypt');
 }

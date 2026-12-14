@@ -50,13 +50,23 @@ export function tiledGable(b: Builder, acc: Acc, w: number, d: number, hr: numbe
     return hr+.14-tanA*Math.abs(lz)-sag*bow*(1-.85*q)
       +spring*spring*.45+Math.max(0,Math.abs(lx)-w/2)*.28;
   };
-  // Gable-end walls.
+  // Build only the two end walls. A solid triangular prism along
+  // the ridge cuts through the loaded, sagging roof between them.
+  // Both wall skins follow the same sag and displacement as the boards.
   if (o.gableMat !== null) {
-    const s = new THREE.Shape();
-    s.moveTo(-d / 2, 0); s.lineTo(d / 2, 0); s.lineTo(0, hr); s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false });
-    g.translate(0, 0, -w / 2);
-    b.geo(o.gableMat ?? 'rubble', g, x, y, z, ry + Math.PI / 2, false);
+    const m=o.gableMat ?? 'rubble';
+    for(const sign of [-1,1]) {
+      const a=sign*w/2, b=a-sign*Math.min(.38,w*.15);
+      const inner=P((a+b)/2,hr*.28,0);
+      const profile=(x:number,z:number)=>P(x,Math.max(.005,top(x,z)-.133),z);
+      const intervals=Math.max(2,2*Math.ceil(d/2.4));
+      for(let j=0;j<intervals;j++) {
+        const z=d*(j/intervals-.5), q=d*((j+1)/intervals-.5);
+        for(const x of [a,b])
+          acc.quad(m,P(x,-.075,z),P(x,-.075,q),profile(x,q),profile(x,z),inner);
+        acc.quad(m,profile(a,z),profile(a,q),profile(b,q),profile(b,z),inner);
+      }
+    }
   }
   if (o.thatch) {
     strawCoat(b,acc,P,W,run,hr,tanA,Math.min(.24,sag));

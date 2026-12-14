@@ -242,7 +242,7 @@ export class Resident {
       youth,
       balanced: !!gear.jar,
       beard: whiskers < 0.26 ? 4 : whiskers < 0.68 ? 5 : 6,
-      covered: !!(gear.cap || gear.helmet),
+      covered: !!(gear.cap || gear.helmet || gear.veil),
     });
     this.face = this.study.face;
     this.ownMaterials.push(this.study.face.material);
@@ -271,9 +271,11 @@ export class Resident {
       Props.hangOn(bones[bone], bones[bone].matrixWorld, obj, place);
     const hat = gear.helmet
       ? Props.makeHelmet(measure, gear.helmet === true ? 'spangen' : gear.helmet)
-      : gear.cap
-        ? Props.makeCap(measure, new T.Color(0x604c39))
-        : null;
+      : gear.veil
+        ? Props.makeVeil(measure, gear.veil)
+        : gear.cap
+          ? Props.makeCap(measure, new T.Color(0x604c39))
+          : null;
     if (hat) {
       on('Head', hat.obj, hat.place);
       if (!gear.helmet)

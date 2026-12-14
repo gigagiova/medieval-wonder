@@ -1,14 +1,18 @@
-// Reproduce both interior stair frames from the traced church frontages.
+// Reproduce the Triggio stair from its frontage and Pacca from its court.
 // The aisle runs against the rear wall with room to turn at the head.
 import assert from 'node:assert/strict';
 import { layoutTown } from '../../src/benevento/layout';
 import { inPoly, type P2 } from '../../src/benevento/geo';
 import { siteToWorld, SITES } from '../../src/benevento/sites';
 import { PACCA_SITE } from '../../src/benevento/pacca-burials';
+import { court } from '../../src/benevento/forum-plan';
 import { churchFooting } from '../../src/benevento/burial-aisle';
 
 const town = layoutTown();
-for (const [id,site] of [['sanctusPetrusForum',PACCA_SITE],['triggioOratory',SITES.triggioBurials]] as const) {
+for(const p of churchFooting())
+  assert(inPoly(...siteToWorld(PACCA_SITE,...p),court),'stair bed leaves the burial court');
+{
+  const id='triggioOratory',site=SITES.triggioBurials;
   const lot = town.lots.find(l=>l.explore?.id===id)!;
   const {a,b,out} = lot.front!;
   const o = a.clone().addScaledVector(b.clone().sub(a).normalize(),4.25).addScaledVector(out,-3);

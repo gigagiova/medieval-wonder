@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { PONS, ponsDeckY } from '../benevento/pons';
-import { PORTICUS_FLOOR, PORTICUS_DECK, OX_SITE, OX_LOCAL, SITES, siteToWorld, modestoFrame } from '../benevento/sites';
+import { PORTICUS_FLOOR, PORTICUS_DECK, OX_SITE, OX_LOCAL, PETRUS, SITES, siteToWorld, modestoFrame } from '../benevento/sites';
 import { modestoDatum } from '../benevento/san-modesto';
 import { fastTerrain } from '../displace';
 import type { Teleport } from '../world';
@@ -60,6 +60,9 @@ export function meeting(place: Teleport, key: string): StoryMark {
         return {...mark,arrival:{...mark,x,z,y:fastTerrain(x,z)+1.65}};
       }
       return inside(SITES.theatrum, -6.8, 0.25, -4.45, 0.17, datum(SITES.theatrum) + 1);
+    case 'Sanctus Petrus ad Forum':
+      // Stand to one side between the column bases, facing the west door.
+      return { ...inside(PETRUS, -5.95, -.84, -11, -.84, datum(PETRUS) + .08), arrival: place };
     case 'Sanctus Petrus':
       return inside(SITES.sanctusPetrus, -35, -57.08, -37, -54);
     case 'Sancta Maria':
