@@ -44,6 +44,8 @@ export class FabricStream {
   private midQueue: number[] = [];
   /** Middle chunks that came back from the workers, uploaded one per frame. */
   private midArrived: ChunkResult[] = [];
+  private fullArrived: ChunkResult[] = [];
+  private arrivals = 0;
   stats = { built: 0, ms: 0, ready: 0, building: 0, lodRebuilds: 0, tris: 0, mid: 0, midBuilt: 0, midMs: 0, superMs: 0 };
   private waiters: { x: number; z: number; r: number; res: () => void; prog?: (f: number) => void }[] = [];
 
@@ -78,7 +80,7 @@ export class FabricStream {
         slot.busy = null;
         if (e.data.failed) this.fallback(e.data.key, !!e.data.mid);
         else if (e.data.mid) this.midArrived.push(e.data);
-        else this.arrive(e.data);
+        else this.fullArrived.push(e.data);
         this.pump();
       };
       w.onerror = (e) => {
@@ -179,6 +181,25 @@ export class FabricStream {
         return true;
       });
     }
+    // Workers may finish together. During play admit one upload per frame,
+    // keeping the old geometry visible up to the replacement. Loading screens
+    // pump at 10 Hz and can drain a burst without delaying travel.
+    const interactive = !!dir && !this.waiters.length;
+    this.arrivals = 0;
+    while (this.fullArrived.length || this.midArrived.length) {
+      const mid = !this.fullArrived.length;
+      const r = (mid ? this.midArrived : this.fullArrived).shift()!;
+      const chunk = this.chunks.get(r.key)!;
+      if (rectDist(chunk.it, cam.x, cam.z) > (mid ? R_MID_OUT : R_OUT)) {
+        if (mid) chunk.midStatus = 'none';
+        else chunk.status = 'lod';
+        continue;
+      }
+      if (mid) this.arriveMid(r);
+      else this.arrive(r);
+      this.arrivals++;
+      if (interactive) break;
+    }
     this.pump();
     for (const c of this.residents) {
       if (c.status === 'ready' && rectDist(c.it, cam.x, cam.z) > R_OUT) this.unload(c);
@@ -192,12 +213,14 @@ export class FabricStream {
       if (!c.cell && !c.midCell) this.residents.delete(c);
     }
     this.loadVicinity(cam);
-    // One middle chunk to the GPU per frame: spreads the uploads after a teleport.
-    const r = this.midArrived.shift();
-    if (r) this.arriveMid(r);
-    let budget = 2;
-    for (const s of this.active) if (s.dirty && budget-- > 0) this.rebuildSuper(s);
+    let budget = interactive ? 1 : 2;
+    for (const s of this.active) if (s.dirty) {
+      this.rebuildSuper(s);
+      if (--budget === 0) break;
+    }
   }
+
+  get uploadedThisFrame() { return this.arrivals; }
 
   // Never replace a visible stand-in with a failed, empty bake.
   private fallback(key:number, mid:boolean) {
@@ -211,6 +234,8 @@ export class FabricStream {
       for(const key of this.queue.splice(0)) this.fallback(key,false);
       for(const key of this.midQueue.splice(0)) this.fallback(key,true);
     }
+    // Limit outstanding transfers if the render loop is paused in a room.
+    if (this.fullArrived.length >= this.workers.length) return;
     for (const slot of this.workers) {
       if (slot.busy !== null) continue;
       // Full detail first; middle detail only with a worker to spare.
@@ -222,6 +247,7 @@ export class FabricStream {
         slot.w.postMessage({ items: c.it });
         continue;
       }
+      if (this.midArrived.length >= this.workers.length) break;
       const m = this.midQueue.shift();
       if (m === undefined) break;
       const c = this.chunks.get(m)!;
@@ -332,13 +358,14 @@ export class FabricStream {
     this.dropSuper(s);
     const t0 = performance.now();
     const walls: number[] = [], roofs: number[] = [];
-    const readyRect: [number, number][] = [];
+    let readyMask = 0;
     const showing: ChunkState[] = [];
     for (const k of s.members) {
       const c = this.chunks.get(k)!;
-      if (c.status === 'ready') { readyRect.push([c.it.i, c.it.j]); continue; }
+      const bit = 1 << ((c.it.j-s.sj*SUPER)*SUPER+c.it.i-s.si*SUPER);
+      if (c.status === 'ready') { readyMask |= bit; continue; }
       // Middle detail carries its own ground.
-      if (c.midCell) { showing.push(c); readyRect.push([c.it.i, c.it.j]); continue; }
+      if (c.midCell) { showing.push(c); readyMask |= bit; continue; }
       if (!c.lod) c.lod = lodChunk(c.it);
       for (const v of c.lod.walls) walls.push(v);
       for (const v of c.lod.roofs) roofs.push(v);
@@ -356,7 +383,8 @@ export class FabricStream {
     const H = s.heights;
     const isReady = (x: number, z: number) => {
       const ci = Math.floor(x / CHUNK), cj = Math.floor(z / CHUNK);
-      return readyRect.some(([a, b]) => a === ci && b === cj);
+      const i = ci-s.si*SUPER, j = cj-s.sj*SUPER;
+      return i>=0 && j>=0 && i<SUPER && j<SUPER && !!(readyMask & (1 << (j*SUPER+i)));
     };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = x0 + i * ST, z = z0 + j * ST;
