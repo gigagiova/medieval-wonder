@@ -344,7 +344,12 @@ export class Resident {
     const close = T.MathUtils.smoothstep(blink, 0, 0.078) * (1 - T.MathUtils.smoothstep(blink, 0.106, 0.25));
     this.study.tick(this.motion, this.dist, close);
     this.elapsed = 0;
-    for (const [i, hand] of this.hands.entries()) hand.morphTargetInfluences![0] = this.motion.fingers[i];
+    for (const [i, hand] of this.hands.entries()) {
+      const pinch = i === 1 && this.motion.direction?.parchment;
+      const pose = hand.morphTargetInfluences!;
+      pose[0] = pinch ? 0 : this.motion.fingers[i];
+      pose[1] = pinch ? 1 : 0;
+    }
     return true;
   }
   carry(_dt: number) {

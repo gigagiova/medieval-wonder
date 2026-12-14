@@ -13,7 +13,7 @@ const correction = new T.Quaternion();
 // finger to index the knuckles descend 0.24 mm per mm along local Z.
 // Mirror X only, just as for the hand mesh. Scene scale comes from the bone.
 export function localGrip(size: number, side: Side, out: T.Vector3, kind: 'handle' | 'pinch' = 'handle') {
-  if (kind === 'pinch') out.set(-side * 0.053, -0.0803, 0.021);
+  if (kind === 'pinch') out.set(-side * 0.063, -0.0947, 0.017);
   else out.set(-side * 0.029, -0.079, 0.0007);
   return out.multiplyScalar(size);
 }

@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from 'three';
 import type { Resident } from '../people/resident';
 import { levelGrip, localGrip, localGripAxis } from '../people/grip';
@@ -140,14 +141,29 @@ export function censer(woman: Resident) {
   };
 }
 
-// A single curled membrane, pinched on the right margin by Sabbatius's name.
-export function roll(clerk: Resident, corrected?: () => boolean, letter?: string[]) {
+// The envoy presents the names outward. A reader sees the ink on the inside.
+export function roll(clerk: Resident, corrected?: () => boolean, letter?: string[], outward = false) {
   const sheet = document.createElement('canvas');
-  sheet.width = 192;
+  sheet.width = 384;
   sheet.height = 256;
   const pen = sheet.getContext('2d')!;
+  pen.fillStyle = '#c9ac7a';
+  pen.fillRect(192, 0, 192, 256);
   pen.fillStyle = '#d5b57f';
   pen.fillRect(0, 0, 192, 256);
+  // Slightly darken the deckle and catch the light at two old folds.
+  for (const face of [0, 192]) {
+    for (let i = 0; i < 7; i++) {
+      pen.strokeStyle = 'rgba(104,61,21,0.048)';
+      pen.strokeRect(face + i, i, 192 - 2 * i, 256 - 2 * i);
+    }
+    for (const y of [85, 171]) {
+      pen.fillStyle = 'rgba(94,55,19,0.12)';
+      pen.fillRect(face, y, 192, 1);
+      pen.fillStyle = 'rgba(255,245,187,0.28)';
+      pen.fillRect(face, y + 1, 192, 1);
+    }
+  }
   pen.font = 'italic 12px serif';
   // Court letter with a broken seal, or Paulus's corrected register.
   const entries = corrected
@@ -187,28 +203,34 @@ export function roll(clerk: Resident, corrected?: () => boolean, letter?: string
   }
   const ink = new T.CanvasTexture(sheet);
   ink.colorSpace = T.SRGBColorSpace;
-  const cols = 6,
-    rows = 24,
-    pinRow = 7;
+  const cols = 12, rows = 24;
   const geo = new T.PlaneGeometry(1, 1, cols, rows);
   const { position, uv } = geo.attributes;
   for (let i = 0; i < position.count; i++) {
-    // Concentrate columns at the folded margin. One vertex sits exactly
-    // between the pads, 5 mm from the right edge on the disputed line.
-    const u = 1 - (1 - uv.getX(i)) ** 2,
-      v = uv.getY(i);
-    uv.setX(i, u);
-    const x = 0.184 * (u - 1 + 1 / cols ** 2),
-      y = 0.243 * (v - 1 + pinRow / rows);
-    // The lower edge bends farther out to clear the remaining fingers.
-    const fold = -0.0025 * Math.tanh(x / 0.008) - (y < 0 ? 0.014 : 0.01) * Math.tanh(y / 0.016);
-    const curl = 0.013 * Math.sin(24 * x) ** 2 + 0.028 * (1 - v) ** 14;
-    position.setXYZ(i, x, y, fold + curl);
+    const u = uv.getX(i), v = uv.getY(i);
+    const x = 0.184 * (u - 1) + 0.02;
+    const y = 0.243 * (v - 1) + (corrected ? 0.062 : 0.043);
+    // Keep the pinched margin flat. Let the free corner sag, with
+    // a shallow bow along the grain and a small curl at the loose end.
+    const free = Math.max(0, -x - 0.024) / 0.136;
+    const drop = Math.max(0, -y - 0.06) / 0.14;
+    const curl = 0.036 * free ** 2 + 0.013 * drop ** 2 + 0.013 * (1 - v) ** 18;
+    const crease = 0.003 * (Math.exp(-Math.abs(v - 1 / 3) * 32) - Math.exp(-Math.abs(v - 2 / 3) * 32));
+    position.setXYZ(i, x + 0.005 * free ** 3, y - 0.018 * free ** 2 + 0.008 * drop ** 3, curl + crease * free);
+    uv.setX(i, (outward ? 0 : 0.5) + u * 0.5);
   }
-  geo.computeVertexNormals();
-  const page = new T.Mesh(geo, new T.MeshStandardMaterial({ map: ink, roughness: 1, side: T.DoubleSide }));
+  const other = geo.clone();
+  // Reverse winding and U together so the back never shows mirrored text.
+  other.index!.array.reverse();
+  for (let i = 0; i < uv.count; i++) other.attributes.uv.setX(i, 1 - uv.getX(i));
+  const paper = mergeGeometries([geo, other]);
+  paper.computeVertexNormals();
+  const page = new T.Mesh(paper, new T.MeshStandardMaterial({ map: ink, roughness: 1 }));
   localGrip(clerk.handSize, 1, page.position, 'pinch');
-  page.rotation.set(Math.PI / 2, 0, -0.37);
+  // Match the slope between the pads in the pinch morph (tools/people/bake.py).
+  page.rotation.x = Math.PI / 2 + 0.34;
+  page.scale.setScalar(clerk.handSize);
+  clerk.motion.direction!.parchment = true;
   clerk.rig.bones.LeftHand.add(page);
   let struck = false;
   return {
@@ -223,9 +245,9 @@ export function roll(clerk: Resident, corrected?: () => boolean, letter?: string
         pen.stroke();
         ink.needsUpdate = true;
       }
-      levelGrip(clerk, 1);
     },
     dispose() {
+      clerk.motion.direction!.parchment = false;
       page.removeFromParent();
       page.geometry.dispose();
       page.material.dispose();
