@@ -13,7 +13,7 @@ export const households: Tales = {
       en:'Felix the potter lives down at the fork. Between there and the theatre I’ve only seen two fires.'},
   ],
   'triggioRoof.0': [
-    {ask:'Will any tile do?', la:'Curvum volo, quo duas tegulas iungam. Vides hanc rimam?',
+    {ask:'Will any roof tile do?', la:'Curvum volo, quo duas tegulas iungam. Vides hanc rimam?',
       en:'I need a curved one to cover the join between two flat ones. See that crack?',
       next:[{ask:'How can you tell in this light?',la:'Percute. Audis? Fissa non cantat.',
         en:'Tap it. Hear that? A cracked tile won’t sing.'}]},
@@ -39,11 +39,11 @@ export const households: Tales = {
   ],
   aldius: [
     {
-      ask: 'Who settles the rent?',
+      ask: 'Who decides how much grain you owe?',
       la: 'Gastaldius venit cum modio suo. Ego meum iuxta pono.',
-      en: 'The steward brings his grain measure. I put mine beside it.',
+      en: 'The steward brings his own measure for the grain. I put mine beside it.',
       next: [{
-        ask: 'Do they agree?',
+        ask: 'Do the two measures hold the same amount?',
         la: 'In meo semper plus remanet. Vicinum voco, ut videat.',
         en: 'There’s always some left in mine. I call a neighbour over to see.',
       }],
@@ -77,7 +77,7 @@ export const households: Tales = {
       la: 'Vocem Neapolitanam. Omnes qui inde veniunt de patre meo interrogo.',
       en: 'A voice from Naples. I ask everyone who comes from there about my father.',
       next: [{
-        ask: 'What shall I ask for?',
+        ask: 'Who should I ask for in Naples?',
         la: 'Martinum qui retia sarcit. Dic ei filium adhuc vivere.',
         en: 'Martinus, who mends nets. Tell him his son is still alive.',
       }],
@@ -117,7 +117,7 @@ export const households: Tales = {
       }],
     },
     {
-      ask: 'Do you believe the walnut stories?',
+      ask: 'Do you believe the stories about the walnut tree?',
       la: 'Ita. Soror mea semel illuc ivit. Per tres dies eam tenere debuimus dum sacerdos super eam orabat.',
       en: 'Yes. My sister went there once. For three days we had to hold her down while the priest prayed over her.',
     },
@@ -136,14 +136,14 @@ export const households: Tales = {
     {
       ask: 'What have you got in your fist?',
       la: 'Quattuor talos. Tres meos, unum quem fratri reddere debeo.',
-      en: 'Four knucklebones. Three are mine. I owe my brother the other one.',
+      en: 'Four little bones for our game. Three are mine. I owe my brother the other one.',
     },
   ],
   puella: [
     {
       ask: 'Can you write your name?',
       la: 'Primam litteram scio. In testa scribo, carbone.',
-      en: 'I know the first letter. I write it on a potsherd with charcoal.',
+      en: 'I know the first letter. I write it in charcoal on a piece of broken pottery.',
       next: [{
         ask: 'May I see?',
         la: 'Iam lavi. Cras eadem testa mihi erit tabula.',
@@ -160,13 +160,13 @@ export const households: Tales = {
   'vidua.0': [
     {
       needs: 'pear-hearth',
-      ask: 'Leo warms the pears in the ashes.',
+      ask: 'Your pear tree lives in Ursus’s orchard. Leo bakes its pears in the ashes.',
       la: 'Et maritus meus sic faciebat. Viginti anni sunt. Nunc scio ubi pirus mea floreat.',
-      en: 'My husband did that too. Twenty years gone. Now I know where my pear tree blooms.',
+      en: 'My husband did that too. He’s been dead twenty years. Now I know where the tree we planted together still blooms.',
       next: [{
         ask: 'Shall I ask Ursus for a pear?',
         la: 'Surculum pete. Locum ante ostium habeo.',
-        en: 'Ask him for a cutting. I have room by the door.',
+        en: 'Ask for a branch I can plant. I have room by the door.',
       }],
     },
     {
@@ -176,7 +176,7 @@ export const households: Tales = {
       next: [{
         ask: 'Did any of it survive?',
         la: 'Felix surculum tulit. Quaere eum in via Appia, prope porticus.',
-        en: 'Felix took a cutting. Look for him on the Appian Way by the old galleries.',
+        en: 'Felix took a cutting to grow a new tree. Find him on the Appian Way near the old galleries.',
         gives: 'pear-cutting',
       }],
     },
@@ -189,13 +189,13 @@ export const households: Tales = {
   'farm-appia.0': [
     {
       needs: 'pear-cutting',
-      ask: 'Did the widow’s cutting take?',
+      ask: 'Did the widow’s pear cutting grow?',
       la: 'Ursus eam pirum servavit. Pomarium eius ad laevam est, si via Latina ex urbe exis.',
-      en: 'Ursus saved that tree. Take the Via Latina out of town. His orchard is on the left.',
+      en: 'Ursus saved it. He has an orchard on the Via Latina. Before you go, you’ll need the widow’s name for the tree.',
       next: [{
-        ask: 'How will he know which tree?',
+        ask: 'What did she call it?',
         la: 'Dic ei «pes felis». Sic eam vocabat vidua.',
-        en: 'Say “Cat’s Paw”. That was the widow’s name for it.',
+        en: 'Say “Cat’s Paw”. Take the Via Latina out of town. You’ll find Ursus’s orchard on the left.',
         gives: 'pear-name',
       }],
     },
@@ -218,9 +218,9 @@ export const households: Tales = {
   'farm-latina.0': [
     {
       needs: 'pear-name',
-      ask: 'Does Cat’s Paw still bear?',
+      ask: 'Does the widow’s pear tree, Cat’s Paw, still bear fruit?',
       la: 'Surculum piro silvestri inserui. Leo, extra portam Rufinam, prima pira accepit.',
-      en: 'I grafted it onto a wild pear. Leo, out beyond Porta Rufina, got the first fruit.',
+      en: 'Yes. I joined her branch to a wild pear tree. I gave the first pears to Leo. You’ll find him beyond Porta Rufina.',
       gives: 'pear-fruit',
       next: [{
         ask: 'Why did Leo get the first pears?',
@@ -249,10 +249,10 @@ export const households: Tales = {
       needs: 'pear-fruit',
       ask: 'What did the first pears taste like?',
       la: 'Dura ut lapides. Sub cinere calido dulcia fiunt ut mel. Dic hoc viduae.',
-      en: 'Hard as stones. Under warm ashes they turn sweet as honey. Tell the widow at Domus Viduae.',
+      en: 'Hard as stones. Bake them under warm ashes and they turn sweet as honey. Go tell the widow at Domus Viduae.',
       gives: 'pear-hearth',
       next: [{
-        ask: 'Why call them Cat’s Paw?',
+        ask: 'Why call the pears Cat’s Paw?',
         la: 'Quattuor maculas habent, quasi vestigium in nive.',
         en: 'Four little spots together, like a paw print in snow.',
       }],

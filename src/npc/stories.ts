@@ -11,12 +11,12 @@ export const stories: Record<string, Story> = {
   'triggioPot.0': {
     name:'Livia', title:'mulier Beneventana', manner:'dry',
     body:1, hair:0x41241b, grey:.46, beard:0, dye:0x575443, mantle:0x814834,
-    lines:[{la:'Audi. Etiam post imbrem stillat.',en:'Listen. The rain’s stopped and it’s still dripping.'}],
+    lines:[{la:'Audi. Etiam post imbrem stillat.',en:'Listen. The rain’s stopped and the roof’s still dripping.'}],
   },
   'triggioRoof.0': {
     name:'Felix', title:'figulus', manner:'warm',
     body:0, hair:0x291913, grey:.24, beard:.58, dye:0x794331, mantle:0x57483a,
-    lines:[{la:'Livia me misit. Imbricem integrum quaero.',en:'Livia sent me. I’m looking for a sound cover tile.'}],
+    lines:[{la:'Livia me misit. Imbricem integrum quaero.',en:'Livia sent me. I need a curved roof tile that’s still in one piece.'}],
   },
   'tresceneWell.0': {
     name:'Gisa', title:'vidua', manner:'dry',
@@ -72,7 +72,7 @@ export const stories: Record<string, Story> = {
   'petrusVigil.0': {
     name: 'Soror Iusta', title: 'custos ecclesiae', manner: 'warm',
     body: 1, hair: 0x32271e, grey: .44, beard: 0, dye: 0x584939, mantle: 0x3f3932,
-    lines: [{la: 'Unam lucernam usque ad matutinum servo.', en: 'I keep one lamp burning until the morning office.'}],
+    lines: [{la: 'Unam lucernam usque ad matutinum servo.', en: 'I keep one lamp burning until morning prayers.'}],
   },
   'aquaePorter.0': {
     name: 'Walto', title: 'arimannus', manner: 'bright',
@@ -168,7 +168,7 @@ export const stories: Record<string, Story> = {
     lines: [
       {
         la: 'Pax tibi. Sanctum Petrum quaeris? Hic ad Caballum es. Monasterium foris est.',
-        en: 'Peace be with you. Looking for Saint Peter’s? This is the one at the Horse. The monastery is outside the walls.',
+        en: 'Looking for Saint Peter’s? This is Saint Peter’s at the Horse. For the monastery, go outside the walls.',
         bless: true,
       },
       {
@@ -313,7 +313,7 @@ export const stories: Record<string, Story> = {
     lines: [
       {
         la: 'Antiochia Syriae veni. Cum oculos claudo, adhuc Orontem video.',
-        en: 'I’ve come from Antioch in Syria. When I close my eyes I still see the Orontes.',
+        en: 'I’ve come from Antioch in Syria. When I close my eyes I still see the river Orontes.',
       },
       {
         la: 'Romae calceos novos emi. Utinam veteres servavissem.',

@@ -39,7 +39,7 @@ export const crafts: Tales = {
   ],
   figulus: [
     {
-      ask: 'Can you hear a crack?',
+      ask: 'Can you hear if a pot is cracked?',
       la: 'Percute unguibus. Olla sana cantat. Fissa tussit.',
       en: 'Tap it with your nails. A sound pot sings. A cracked one coughs.',
       next: [{
@@ -90,9 +90,9 @@ export const crafts: Tales = {
   ],
   calcarius: [
     {
-      ask: 'Which stones do you spare?',
+      ask: 'Which stones do you spare from the kiln?',
       la: 'Heri in marmore puerum cum cane vidi. Lapidem verti, ut socius meus non videret.',
-      en: 'Yesterday I saw a boy with a dog carved in marble. I turned the stone over so my mate would miss it.',
+      en: 'Yesterday I found a boy and his dog carved in marble. I turned the stone face down so my mate would miss it.',
       next: [{
         ask: 'Why save that one?',
         la: 'Canis aurem unam demissam habebat. Talem apud patrem meum habuimus.',
@@ -100,7 +100,7 @@ export const crafts: Tales = {
       }],
     },
     {
-      ask: 'Where does the old arena go?',
+      ask: 'What becomes of the old arena?',
       la: 'In calce per omnes domos. Digito parietem tange. Ecce amphitheatrum.',
       en: 'Into every house, as lime. Run a finger down the plaster. There’s your amphitheatre.',
     },
@@ -130,7 +130,7 @@ export const crafts: Tales = {
       next: [{
         ask: 'Can you tell when one breaks?',
         la: 'Statim. Una pars telae sicut venter intumescit.',
-        en: 'At once. One part of the warp swells out like a belly.',
+        en: 'Straight away. The cloth bulges out like a belly where the thread snapped.',
       }],
     },
     {
@@ -154,7 +154,7 @@ export const crafts: Tales = {
     {
       ask: 'What did your mother teach you first?',
       la: 'Duos ictus celeres, unum lentum. Ad eos cantabat. Verba oblitus sum. Paulam in textrino roga.',
-      en: 'Two quick taps, one slow. She sang to that beat. I’ve forgotten the words. Ask Paula at the weaving house.',
+      en: 'Two quick taps, one slow. Mother sang to that beat. I’ve forgotten the words. Ask Paula. She weaves with Lucia.',
       gives: 'forge-beat',
     },
     {
@@ -171,9 +171,9 @@ export const crafts: Tales = {
   'textrinum.1': [
     {
       needs: 'forge-beat',
-      ask: 'Two quick taps, one slow?',
+      ask: 'Two quick taps, one slow. Know the song?',
       la: '“Surge, ferrum, sol iam surgit!” Mater Radoaldi cantabat. Cetera Lucia novit.',
-      en: '“Wake, iron, the sun is rising!” Radoald’s mother used to sing it. Lucia knows the rest.',
+      en: '“Wake, iron, the sun is rising!” Radoald’s mother sang it. Ask my sister Lucia for the last line.',
       gives: 'forge-verse',
     },
     {
@@ -197,11 +197,11 @@ export const crafts: Tales = {
       needs: 'forge-verse',
       ask: 'What follows “Wake, iron”?',
       la: '“Da panem puero.” Haec Radoaldo ad Portam Auream refer. Quaere quis fuerit puer.',
-      en: '“Give the boy his bread.” Take that back to Radoald at the Golden Gate. Ask him who the boy was.',
+      en: '“Give the boy his bread.” Sing that to Radoald, the smith by the Golden Gate. Ask him who the boy was.',
       gives: 'forge-bread',
     },
     {
-      ask: 'Whose name is on the spindle whorl?',
+      ask: 'Whose name is carved on the spindle?',
       la: 'Gisa, avia nostra. Nomen suum in verticillo scripsit, ne soror eum tolleret.',
       en: 'Gisa, our grandmother. She scratched her name on it to keep her sister from taking it.',
       next: [{
