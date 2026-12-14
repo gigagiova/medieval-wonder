@@ -1,3 +1,4 @@
+import { cueFor, LocationScore } from './location-score';
 import type { Acoustics } from './acoustics';
 import { current, timber } from './ambient-buffers';
 
@@ -15,11 +16,12 @@ export class Soundscape {
   private hearth = this.ctx.createGain();
   private snap = 0;
   private wind = this.ctx.createGain();
-  private chant = this.ctx.createGain();
+  private score = new LocationScore(this.ctx, this.master);
   private wet = this.ctx.createGain();
   private dry = this.ctx.createBiquadFilter();
   private noise: AudioBuffer;
-  private nextBell = 6;
+  private tolls = 0;
+  private nextBell = 30 + Math.random() * 25;
   private nextBird = 3 + Math.random() * 6;
 
   constructor() {
@@ -79,21 +81,6 @@ export class Soundscape {
     this.hearth.gain.value = 0;
     fire.connect(band).connect(this.hearth).connect(this.dry);
     fire.start(0, .57);
-    // Chant: an open fifth with slow vowel-like formant sweeps.
-    const form = c.createBiquadFilter();
-    form.type = 'bandpass'; form.frequency.value = 700; form.Q.value = 3;
-    const fl = c.createOscillator(); fl.frequency.value = 0.11;
-    const flg = c.createGain(); flg.gain.value = 300;
-    fl.connect(flg); flg.connect(form.frequency); fl.start();
-    for (const [f, g] of [[98, 0.5], [147, 0.35], [196, 0.25], [98.6, 0.3]]) {
-      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-      const og = c.createGain(); og.gain.value = g;
-      o.connect(og); og.connect(form); o.start();
-    }
-    form.connect(this.chant);
-    this.chant.gain.value = 0;
-    this.chant.connect(this.dry);
-    this.chant.connect(this.wet);
   }
 
   bell(gain: number) {
@@ -148,12 +135,14 @@ export class Soundscape {
     s.start(t, Math.random() * 3, 0.15);
   }
 
-  update(dt: number, under: number, distChurch: number, place: Pick<Acoustics, 'river' | 'pan' | 'room'>, heat: number) {
+  update(dt: number, under: number, region: string, place: Pick<Acoustics, 'river' | 'pan' | 'room' | 'chapel'>, heat: number, speech: boolean) {
     const c = this.ctx, t = c.currentTime;
     // Smooth in audio time. Avoid queuing six or more events per frame.
     if (t >= this.nextMix) {
       this.nextMix = t + .1;
       const { river, pan, room } = place;
+      const cue = cueFor(region, under, river, place.chapel);
+      this.score.update(cue, speech, room);
       const outside = (1 - under) * (1 - .88 * room);
       const gust = .5 + .3 * Math.sin(.37 * t) + .2 * Math.sin(.91 * t + 1.1);
       const wind = (.045 + .135 * gust * gust) * (1 - .68 * river);
@@ -165,17 +154,15 @@ export class Soundscape {
         this.flow.playbackRate.setTargetAtTime(.94 + .095 * Math.sin(.53 * t), t, .6);
       }
       this.hearth.gain.setTargetAtTime(.21 * heat, t, .18);
-      const chant = .058 * Math.max(0, 1 - distChurch / 55);
-      this.chant.gain.setTargetAtTime(chant * (1 - under * .6), t, .45);
       this.walls.gain.setTargetAtTime(room * .49 * (1 - under), t, .18);
       this.wet.gain.setTargetAtTime(under * .6, t, .4);
       this.dry.frequency.setTargetAtTime(2500 + (1 - under) * (15500 - 12100 * room), t, .18);
 
       if (t >= this.nextBird) {
-        if (outside > .8 && river < .65) this.call(t);
+        if (outside > .8 && river < .65 && !cue && !speech) this.call(t);
         this.nextBird = t + 16 + Math.random() * 27;
       }
-      if (room < .55 || under > .15) this.creak = t + 2.5;
+      if (room < .55 || under > .15 || river > .5 || cue === 'vestiges' || cue === 'vespers') this.creak = t + 2.5;
       else if (t >= this.creak) {
         const wood = c.createBufferSource(), gain = c.createGain();
         wood.buffer = this.timber;
@@ -199,11 +186,15 @@ export class Soundscape {
       this.snap=t+.03+Math.random()**2*.71;
     }
     this.nextBell -= dt;
-    if (this.nextBell < 0) {
-      this.nextBell = 45 + Math.random() * 30;
-      let n = 0;
-      const toll = () => { this.bell(0.12 * (1 - under * 0.7)); if (++n < 3) setTimeout(toll, 2600); };
-      toll();
+    if (this.nextBell <= 0) {
+      if (speech || under >= .15 || cueFor(region, under, place.river, place.chapel)) {
+        this.tolls = 0;
+        this.nextBell = 8;
+      } else {
+        this.bell(.12 * (1 - under * .7));
+        this.tolls = (this.tolls + 1) % 3;
+        this.nextBell = this.tolls ? 2.6 : 45 + Math.random() * 30;
+      }
     }
   }
 }

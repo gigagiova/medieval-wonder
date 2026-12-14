@@ -1,12 +1,25 @@
 import { DoubleSide, MathUtils, Ray, Vector3 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 import { riverAt, type P2 } from './benevento/geo';
+import { SITES, PORTICUS_FLOOR, PORTICUS_DECK, siteToWorld } from './benevento/sites';
 import { inRiverBed } from './benevento/river-footprint';
 
 const directions = Array.from({length: 8}, (_, i) => {
   const angle = Math.PI * i / 4;
   return new Vector3(Math.cos(angle), 0, Math.sin(angle));
 });
+
+// These two chapels share a region with the ruins or houses around them.
+// Precompute the nave axes once. The gallery beneath the terrace has its own score.
+function nave(site: typeof SITES.quadraginta, x: number, z: number, halfLength: number) {
+  const [cx, cz] = siteToWorld(site, x, z), c = Math.cos(site.rot), s = Math.sin(site.rot);
+  return (eye: Vector3) => {
+    const dx = eye.x - cx, dz = eye.z - cz;
+    return Math.abs(c * dx - s * dz) < 2.75 && Math.abs(s * dx + c * dz) < halfLength;
+  };
+}
+const terrace = nave(SITES.quadraginta, 26, -9, 5);
+const oratory = nave(SITES.triggioBurials, 0, -1.68, 5.94);
 
 // Use the static walking collider. Several roofs are decorative, so also
 // listen for enclosing walls. A single wall or tree gives little shelter.
@@ -20,6 +33,7 @@ export class Acoustics {
   river = 0;
   room = 0;
   pan = 0;
+  chapel = false;
 
   constructor(private bvh: MeshBVH) {}
 
@@ -30,6 +44,7 @@ export class Acoustics {
     // moving 75 cm. View bob cannot retrigger the probe while standing.
     if (this.last.distanceToSquared(eye) > .75 ** 2) {
       this.last.copy(eye);
+      this.chapel = oratory(eye) || (eye.y > PORTICUS_FLOOR + PORTICUS_DECK && terrace(eye));
       this.ray.origin.copy(eye);
       this.ray.direction.set(0, 1, 0);
       const roof = this.bvh.raycastFirst(this.ray, DoubleSide, .02, 12);

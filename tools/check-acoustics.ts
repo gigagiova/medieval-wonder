@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { BoxGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { cueFor } from '../src/location-score';
+import { GATES, SITES, PORTICUS_FLOOR, PORTICUS_DECK, siteToWorld } from '../src/benevento/sites';
 import { Acoustics } from '../src/acoustics';
 import { DATUM, RIVERS } from '../src/benevento/geo';
 
@@ -38,3 +40,27 @@ assert.equal(room.room,1, 'bounded update frequency');
 room.update(new Vector3(30,0,0), 0, 1.2);
 assert.equal(room.room,0);
 console.log('Both rivers, room transitions, altitude, turning, and probe caching passed.');
+
+for (const key of ['episcopium', 'sanctusHilarius', 'sanctusPetrus', 'sanctusModestus'])
+  assert.equal(cueFor(SITES[key].name, 0, 0), 'vespers', key);
+for (const key of ['theatrum', 'quadraginta', 'amphitheatrum', 'thermae', 'iseum'])
+  assert.equal(cueFor(SITES[key].name, 0, .9), 'vestiges', key);
+for (const gate of GATES)
+  assert.equal(cueFor(gate.name, 0, 0), gate.id === 'sacramenti' ? 'vestiges' : 'threshold');
+const gallery = new Acoustics(open);
+const [cx, cz] = siteToWorld(SITES.quadraginta, 26, -9);
+for (const [floor, expected] of [[0, 'vestiges'], [PORTICUS_DECK, 'vespers']] as const) {
+  gallery.update(new Vector3(cx, PORTICUS_FLOOR + floor + 1.65, cz), 0, floor);
+  assert.equal(cueFor(SITES.quadraginta.name, 0, 0, gallery.chapel), expected);
+}
+const [ox, oz] = siteToWorld(SITES.triggioBurials, 0, 0);
+gallery.update(new Vector3(ox, 0, oz), 0, 10);
+assert.equal(cueFor('Triggio', 0, 0, gallery.chapel), 'vespers');
+assert.equal(cueFor('Triggio', 1, 0, gallery.chapel), 'below');
+assert.equal(cueFor('Sancta Maria de Voto', 0, 0), 'vespers');
+assert.equal(cueFor('Sanctus Petrus ad Forum', 1, 0), 'below');
+assert.equal(cueFor(SITES.necropolis.name, 0, 0), 'below');
+assert.equal(cueFor(SITES.pontesLeprosus.name, 0, 0), 'crossing');
+assert.equal(cueFor('Extra Muros', 0, .82), 'crossing');
+assert.equal(cueFor('Beneventum', 0, 0), undefined);
+console.log('Churches, ruins, gates, crypts, bridges and unscored streets passed.');

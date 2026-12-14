@@ -2,7 +2,7 @@ import { Stage } from './story/stage';
 import { visits } from './story/visits';
 import { entry, encounters } from './story/encounters';
 import { t, selectLanguage } from './story/copy';
-import { connectVoice, followSound } from './story/sound';
+import { connectVoice, followSound, voiceBusy } from './story/sound';
 import { session } from './session';
 import { verge } from './vegetation/verge';
 import * as THREE from 'three';
@@ -21,7 +21,7 @@ import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
 import { terrain, fastTerrain, worldTerrain, field } from './displace';
 import { Acoustics } from './acoustics';
-import { OX_SITE, SITES } from './benevento/sites';
+import { OX_SITE } from './benevento/sites';
 import { burialShelter } from './benevento/burial-light';
 import { updateSecrets, isReadingSecret } from './benevento/secrets';
 import { Player } from './player';
@@ -792,6 +792,7 @@ function adaptResolution(frameDt: number) {
 const look = { key: 1.32, env: 0.083, hemi: 0.68 };
 const clock = new THREE.Clock();
 const acoustics = new Acoustics(bvh);
+let speechPanel: HTMLElement | null = null;
 if (params.has('debug')) Object.assign(window, { __acoustics: acoustics });
 document.addEventListener('visibilitychange',()=>{
   if (!audio) return;
@@ -923,7 +924,7 @@ function frame() {
     let heat=0;
     for(const {l,d} of cand) if(l.intensity>.46)
       heat=Math.max(heat,(1-THREE.MathUtils.smoothstep(Math.sqrt(d),1.3,8))*Math.min(1,l.intensity*1.55));
-    audio.update(dt, under, Math.hypot(player.pos.x - SITES.episcopium.x, player.pos.z - SITES.episcopium.z),acoustics,heat);
+    audio.update(dt, under, region, acoustics, heat, voiceBusy() || !!(speechPanel ??= document.getElementById('speech'))?.classList.contains('open'));
   }
   perfAdd('misc', pt); pt = perfT();
   if (holesView) holesView.render(); else composer.render(dt);
