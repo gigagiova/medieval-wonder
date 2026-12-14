@@ -105,12 +105,14 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
     lost=0;
     const done=status(q)==='done';
     if(aside||done){
-      const greeting=done?returnLine(q.id,house.scene,resident):read(house.neighbours.find(g=>g.index===resident)!.words);
-      house.direct({index:resident,text:greeting});
+      const memory=done && house.episode.revisit;
+      const greeting=memory?read(memory):done?returnLine(q.id,house.scene,resident):read(house.neighbours.find(g=>g.index===resident)!.words);
+      if(memory)house.direct();
+      else house.direct({index:resident,text:greeting});
       stage.engaged=true;stage.listen();
-      actor.textContent=read(house.episode.cast[resident].name);
+      actor.textContent=read(memory?q.title:house.episode.cast[resident].name);
       caption.textContent=greeting;
-      caption.classList.remove('narrated');
+      caption.classList.toggle('narrated',!!memory);
       answers.replaceChildren();
       button(t('Go on','Prosegui'),()=>{
         if(!done && q.id!=='theatre')tracked=q;
@@ -120,7 +122,7 @@ export function visits(player:Player, places:Teleport[], travel:(p:Teleport)=>Pr
       trail.hidden=true;root.hidden=false;
       document.body.classList.add('in-story');
       words.scrollTop=0;
-      void speakCaption(root,house.episode.cast[resident].name[0],stage.speaker);
+      if(!memory)void speakCaption(root,house.episode.cast[resident].name[0],stage.speaker);
       return;
     }
     const p=saves[q.id]??={scene:'start',line:0};

@@ -67,6 +67,12 @@ export class Household {
     return Math.hypot(p.x-player.pos.x,p.z-player.pos.z);
   }
   tick(player:Player,dt:number,follow:boolean,save:()=>void){
+    // The duke already has a permanent town station and his own questions.
+    // Only take over that station for the duration of the audience.
+    if(this.episode.cast[0].part==='duke' && this.q.scenes[this.progress()?.scene??'start'].place!==this.mark.name){
+      this.stage.clear();
+      return;
+    }
     const {stage,neighbours,route}=this, target=this.target;
     const dist=(p:{x:number;z:number})=>Math.hypot(player.pos.x-p.x,player.pos.z-p.z);
     const d=dist(target);

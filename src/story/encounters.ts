@@ -12,6 +12,7 @@ export type Episode = {
   place: string;
   cast: Person[];
   lines: Beat[];
+  revisit?: Words; // A remembered scene in place of a spoken greeting.
   replies?: { label: Words; to: string }[];
 };
 export type Encounter = { id: string; title: Words; hook: Words; scenes: Record<string, Episode> };
@@ -40,6 +41,10 @@ const wood = at('Tugurium',person('lamp','s','La donna col lume','The woman with
   person('spinner','s','La giovane','The young woman'),person('mother','f','L’anziana','The older woman'));
 
 const relics = at('Porticus Romanae',person('custos','b','Il vecchio monaco','The old monk'));
+
+const lodging = at('Domus Graeca',person('envoy','m','Leonzio','Leontios'));
+const granary = at('Horreum',person('midwife','f','Agata','Agatha'));
+const audienceHall = at('Curtis Ducis',person('duke','b','Duca Gisulfo','Duke Gisulf'));
 
 export const encounters: Encounter[] = [
   {
@@ -457,6 +462,80 @@ export const encounters: Encounter[] = [
       tell:chapel([v(0,'Un toro? Era in piedi o disteso? Devo riferire al vescovo esattamente ciò che hai visto.',
         'A bull? Was it standing or lying down? I must tell the bishop exactly what you saw.',
         'Taurus? Stabat an iacebat? Oportet me episcopo narrare omnia quae vidisti.')]),
+    },
+  },
+  {
+    id:'naples', title:['Tre per tre','Three for Three'],
+    hook:['Un notaio greco venuto da Napoli ha preso alloggio alla Domus Graeca. Ha una lettera per Gisulfo e un regalo per te.',
+      'A Greek notary from Naples has taken a room at the Domus Graeca. He has a letter for Gisulf and a present for you.'],
+    scenes:{
+      start:lodging([
+        n('Leonzio scriveva per il duca di Napoli. Gli avevano prestato una stanza sopra il magazzino di un mercante greco. La prima sera cenò da noi.',
+          'Leontios wrote letters for the duke of Naples. A Greek merchant had lent him a room above his storeroom. On his first evening he ate at our house.'),
+        n('Per ringraziarmi del vino mi regalò un pendaglio di bronzo. Una colomba da una parte. Sull’altra mi fece seguire le lettere col dito.',
+          'To thank me for the wine he gave me a bronze pendant. A dove on one side. He guided my finger over the letters on the other.','silver'),
+        n('ΕΙΡΗΝΗ. In greco, pace. A tavola mio padre gli aveva chiesto se a Napoli quella parola si usava ancora.',
+          'ΕΙΡΗΝΗ. Greek for peace. Over supper my father had asked him if they still used that word in Naples.'),
+        n('Al porto arrivavano ancora famiglie da Cartagine, caduta in mano agli Arabi due anni prima. Un ufficiale della flotta mandata a salvarla ora sedeva sul trono a Costantinopoli.',
+          'Families were still coming into port from Carthage. The Arabs had taken it two years ago. An officer from the fleet sent to save it now sat on the throne in Constantinople.'),
+        n('Fino a due anni prima il notaio e l’imperatore si chiamavano tutti e due Leonzio. Mi mostrò il nome nuovo in testa alla lettera. Tiberio.',
+          'Two years ago the notary and the emperor had both been called Leontios. He showed me the new name at the head of the letter. Tiberius.','vellum'),
+        n('Mi pregò di riferire a Gisulfo la proposta di Napoli. All’alba, sul ponte, tre prigionieri nostri in cambio di tre dei loro. I nomi erano già scritti.',
+          'He begged me to take Naples’ offer to Gisulf. At dawn on the bridge, three of our captives in exchange for three of theirs. The names were already written.'),
+        n('Prima di andare a corte dovevo verificare che tutti e tre fossero in grado di camminare. Li tenevano accanto al granaio del duca.',
+          'Before going to court I was to make sure all three could walk. They were being held beside the duke’s granary.'),
+      ],reply('count','Va’ al granaio ducale.','Go to the ducal granary.')),
+      count:granary([
+        n('Alla porta trovai Agata, la levatrice. Dal mio elenco lesse prima i nomi dei due fratelli, poi quello della sorella, Maria. A ogni nome piegava un dito.',
+          'I found Agatha the midwife at the door. From my list she read the names of two brothers and their sister Mary. For each name she folded down a finger.'),
+        n('Dal granaio venne uno strillo. Agata piegò il quarto dito.',
+          'A thin cry came from the granary. Agatha folded down a fourth finger.'),
+        n('Maria aveva partorito nella notte. La guardia aveva ordine di lasciar passare solo chi figurava sulla lista. Agata mi chiese in prestito il pendaglio.',
+          'Mary had given birth in the night. The guard had orders to let through only those on the list. Agatha asked to borrow my pendant.'),
+        n('Tornò col bronzo ancora caldo. Maria sapeva leggere il greco. Aveva scelto il nome per la bambina.',
+          'She brought it back warm. Mary could read Greek. She had chosen a name for her daughter.','silver'),
+      ],reply('petition','Porta a Gisulfo la proposta di Napoli.','Take the offer from Naples to Gisulf.')),
+      petition:audienceHall([
+        n('Riferii al duca le parole di Leonzio. Tre per tre, sul ponte, all’alba. Poi gli dissi di Irene.',
+          'I gave the duke Leontios’ message. Three for three, on the bridge at dawn. Then I told him about Irene.','vellum'),
+        n('Gisulfo mi porse la penna. Se avessimo aggiunto un nome, i suoi uomini avrebbero preteso un quarto prigioniero da Napoli. Come volevo scrivere l’ordine?',
+          'Gisulf handed me the pen. Add another name and his men would demand a fourth captive from Naples. How would I word the order?'),
+      ],reply('arms','«Maria con la figlia in braccio».','“Mary with her daughter in her arms.”'),
+        reply('pledge','Aggiungi Irene. Offriti come garante.','Add Irene. Stand surety for her.'),
+        reply('delay','Chiedi un rinvio e due elenchi nuovi.','Ask for time to draw up two new lists.')),
+      arms:audienceHall([
+        n('Il duca contò le righe. Tre. Fece aggiungere che, se Maria era troppo debole, un fratello poteva portare la piccola per lei.',
+          'The duke counted the lines. Three. He had the clerk add that if Mary was too weak, either brother could carry the baby for her.','scratch'),
+      ],reply('cloak','Riporta l’ordine a Leonzio.','Take the order back to Leontios.')),
+      pledge:audienceHall([
+        n('Gisulfo fece scrivere Irene per esteso. Finché Napoli non avesse liberato un quarto dei nostri, avrei dormito a corte, sotto guardia. Mi lasciò la sera per avvertire mio padre.',
+          'Gisulf had Irene’s name written out in full. Until Naples freed a fourth man I would sleep under guard at court. He gave me the evening to tell my father.','scratch'),
+      ],reply('bond','Porta a Leonzio il tuo impegno.','Take your pledge to Leontios.')),
+      delay:audienceHall([
+        n('Gisulfo trattenne il sigillo. Fece mandare un letto a Maria e affidò a me il compito di avvertire le tre famiglie che aspettavano i nostri al ponte.',
+          'Gisulf withheld his seal. He sent a bed to Mary and left it to me to tell the three families waiting for our people at the bridge.','toll'),
+      ],reply('copy','Chiedi a Leonzio di scrivere a Napoli.','Ask Leontios to write to Naples.')),
+      cloak:{...lodging([
+        n('Leonzio copiò l’ordine in greco. A metà di una riga si fermò. Anche lui aveva scritto «in braccio» e gli era venuto da cullare la penna.',
+          'Leontios copied the order into Greek. Halfway down a line he stopped. He too had written “in her arms” and caught himself rocking the pen.','scratch'),
+        n('Gli lasciai il pendaglio da portare a Maria. Nel suo elenco, accanto al nome della madre, disegnò una colomba.',
+          'I left him the pendant for Mary. On his list, beside her name, he drew a dove.'),
+      ]),revisit:['Accanto a Maria c’è ancora la colomba. Tre righe, quattro persone.',
+        'The dove is still there beside Mary’s name. Three lines, four people.']},
+      bond:{...lodging([
+        n('Leonzio lesse il mio nome sotto quello di Irene. Si sfilò l’anello d’oro e lo avvolse nella lettera per Napoli. Conosceva un uomo che avrebbe accettato l’oro per il riscatto.',
+          'Leontios read my name beneath Irene’s. He slipped off his gold ring and wrapped it in the letter to Naples. He knew a man who would take gold for the ransom.','silver'),
+        n('Gli offrii il pendaglio. Scosse il capo. Sul dito gli era rimasta una striscia bianca. Continuava a farci girare un anello che non c’era più.',
+          'I offered him the pendant. He shook his head. There was a pale band on his finger. He kept turning the ring that was no longer there.'),
+      ]),revisit:['Leonzio aspetta la risposta da Napoli. Il mio nome è ancora sotto quello di Irene.',
+        'Leontios is waiting for word from Naples. My name is still beneath Irene’s.']},
+      copy:{...lodging([
+        n('Sul foglio nuovo Leonzio scrisse per prima Irene. Poi lasciò asciugare l’inchiostro e si mise il mantello.',
+          'On the fresh sheet Leontios wrote Irene’s name first. Then he let the ink dry and put on his cloak.','scratch'),
+        n('Conosceva il padre di uno dei nostri. A dare la notizia alle famiglie saremmo andati insieme.',
+          'He knew the father of one of our men. We would break the news to the families together.'),
+      ]),revisit:['Leonzio ha rifatto la lista tre volte. Irene è sempre in cima.',
+        'Leontios has copied the list three times. Irene always comes first.']},
     },
   },
 ];

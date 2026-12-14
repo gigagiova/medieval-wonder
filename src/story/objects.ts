@@ -2,7 +2,7 @@ import * as T from 'three';
 import { reliquary } from './reliquary';
 import { cupProfile } from './props';
 
-export type ObjectId='relics'|'key'|'coin'|'lead'|'comb'|'chalice'|'plan'|'dove';
+export type ObjectId='pendant'|'relics'|'key'|'coin'|'lead'|'comb'|'chalice'|'plan'|'dove';
 const {sin,cos,PI}=Math;
 type Paint=CanvasRenderingContext2D;
 function canvas(n:number){
@@ -204,8 +204,65 @@ function wood(dove:boolean){
     }
   }));
 }
+// A votive pendant, separate from the struck gold used in the Forum.
+// The reverse is legible when turned about its vertical axis.
+function pendant(){
+  const group=new T.Group(), rand=random();
+  const bronze=new T.MeshStandardMaterial({color:0x986139,metalness:.53,roughness:.55});
+  const rim=new T.Mesh(new T.CylinderGeometry(.824,.824,.103,80),bronze);
+  rim.rotation.x=PI/2;
+  group.add(rim);
+  const loop=new T.Mesh(new T.TorusGeometry(.127,.043,10,36),bronze);
+  loop.position.y=.884;
+  group.add(loop);
+  for(const reverse of [false,true]){
+    const mat=surface('#a96f3d',c=>{
+      const disc=(x:number,y:number,r:number)=>{
+        c.beginPath();c.arc(x,y,r,0,2*PI);c.fill();
+      };
+      for(let i=0;i<1700;i++){
+        c.fillStyle=rand()<.5?'#21382a30':'#fcd68224';
+        disc(rand()*512,rand()*512,rand()**5*17);
+      }
+      c.lineWidth=9;c.lineCap=c.lineJoin='round';
+      for(const [dy,ink] of [[4,'#ecc481'],[0,'#40291b']] as const){
+        c.save();c.translate(0,dy);
+        c.strokeStyle=c.fillStyle=ink;
+        for(let i=0;i<48;i++){
+          const a=i*PI/24;
+          disc(256+220*cos(a),256+220*sin(a),6+rand());
+        }
+        if(reverse){
+          c.font='bold 89px Georgia,serif';c.textAlign='center';
+          c.fillText('ΕΙΡΗΝΗ',256,285,358);
+          c.stroke(new Path2D('M256 96V174 M220 128H292 M194 342Q256 385 318 342'));
+          for(const side of [-1,1]){
+            c.save();c.translate(256,362);c.scale(side,1);
+            c.stroke(new Path2D('M26 -3L48 -33 M45 -11L80 -8 M58 -19L74 -49'));c.restore();
+          }
+        }else{
+          c.stroke(new Path2D('M86 207L196 246Q263 251 295 171Q329 108 375 170L413 188L373 197Q354 360 210 317L106 349L121 294L80 281L102 249Z M150 230Q231 89 313 155 M155 231L242 166 M185 241L269 179 M214 245L273 205 M161 265Q239 318 301 240 M246 328L234 361H267 M290 321L285 361H317 M396 171Q433 227 394 280 M409 232L433 211 M403 257L383 234'));
+          disc(347,170,7);
+        }
+        c.restore();
+      }
+    });
+    mat.metalness=.43;mat.roughness=.56;mat.bumpScale=.55;
+    const face=new T.Mesh(new T.CircleGeometry(.821,80),mat);
+    face.position.z=reverse?-.052:.052;
+    if(reverse)face.rotation.y=PI;
+    group.add(face);
+    const bead=new T.Mesh(new T.TorusGeometry(.798,.024,8,80),bronze);
+    bead.position.z=face.position.z;
+    group.add(bead);
+  }
+  group.position.y=-.095;
+  return group;
+}
+
 export function model(id:ObjectId){
   switch(id){
+    case 'pendant':return pendant();
     case 'relics':return reliquary();
     case 'key':{
       const key=new T.Group();
