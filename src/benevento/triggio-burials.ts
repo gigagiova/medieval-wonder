@@ -97,7 +97,7 @@ function chamber(b: Builder, a: Acc) {
     shell.quad('rubble', s,r,high(r),high(s),west.p(2,2,0));
   }
   // The street runs alongside the head of the passage.
-  box(shell, 'rubble', west, 2, 4.85, -1.33, 1.215, 0.68, 0.18, 0, true);
+  box(shell, 'rubble', west, 2.1575, 4.85, -1.33, 1.0575, 0.68, 0.18, 0, true);
   for (let i=0;i<3;i++) box(a,'block',west,1.46+i*0.72,5.565,-1.32,0.36,0.118,0.22,0.014);
   for (const dir of [-1,1]) {
     const f = Frame.facade(dir > 0 ? 1.1 : -0.42, 0, 0, 1, dir, 0, floor);
@@ -142,7 +142,7 @@ function descent(b: Builder, a: Acc) {
   box(shell,'rubble',room,-0.35,2.68,3.5,1.99,2.85,0.175,0,true);
   for (const dir of [-1,1]) {
     const f = Frame.facade(C.stairX-dir*1.03,0,0,1,dir,0,floor);
-    const end = dir === 1 ? 3.53 : 1.1;
+    const end = dir === 1 ? 3.325 : 1.1;
     box(shell,'rubble',f,(end-5.52)/2,2.68,0,(end+5.52)/2,2.85,0.175,0,true);
     for (const y of [1.5,3.54,5.19]) {
       box(a,'brick',f,(end-5.52)/2,y,0.16,(end+5.52)/2,0.085,0.045,0.008);

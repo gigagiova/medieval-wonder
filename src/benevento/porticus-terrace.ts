@@ -1,6 +1,6 @@
 // Upper works are a reconstruction. See PORTICUS.md for the evidence
 // for the recorded brick columns and interpretation of the marble arcade, opus spicatum and possible position of the chapel.
-import { BoxGeometry, CylinderGeometry, PlaneGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, PlaneGeometry, ShapeUtils, Vector2, type Vector3 } from 'three';
 import { Acc, Frame, box, withStream } from '../arch/kit';
 import { jar } from '../arch/workshop';
 import { cross } from './petrus-caballi';
@@ -150,11 +150,26 @@ function bankArches(a:Acc) {
   const top=deck-.27;
   for(const x of [-30,-21,-13,-5,3,11,19,30]){
     const back=x===30?-1:1;
-    const pier=(from:number,to:number,bottom:number)=>
-      box(a,'reticulate',base,x+.5,(top+bottom)/2,-(from+to)/2,.5,(top-bottom)/2,(to-from)/2,0,true);
-    pier(2.56,3.54,-.54);
-    pier(9.65,10.54,1.38);
-    pier(14.72,19.4,2.51);
+    // The core ends at the outer curve of the brick ring. Continue
+    // only the toes under the two springings, up to their actual beds.
+    // Caps are inside the paving and returns inside the adjacent course.
+    const pier=(from:number,to:number,bottom:number,left?:number,right?:number)=>{
+      const centre=base.p(x+.5,(top+bottom)/2,-(from+to)/2);
+      const strip=(start:number,end:number,h:number)=>{
+        for(const u of [x,x+1]) a.quad('reticulate',base.p(u,bottom,-start),
+          base.p(u,bottom,-end),base.p(u,h,-end),base.p(u,h,-start),centre);
+      };
+      const l=left===undefined?from:from+.31, r=right===undefined?to:to-.31;
+      strip(l,r,top);
+      if(left!==undefined) strip(from,l,left);
+      if(right!==undefined) strip(r,to,right);
+      for(const [d,h] of [[from,left??top],[to,right??top]])
+        a.quad('reticulate',base.p(x,bottom,-d),base.p(x+1,bottom,-d),
+          base.p(x+1,h,-d),base.p(x,h,-d),centre);
+    };
+    pier(2.56,3.53,-.54,undefined,1.15);
+    pier(9.66,10.53,1.38,2.73,3.3);
+    pier(14.73,19.4,2.51,4.64);
     for(const [start,end,sill,rise,curve,count] of [[3.53,9.66,1.15,1.58,2.58,25],[10.53,14.73,3.3,1.34,1.03,19]]){
       const edge=(i:number,offset:number)=>{
         const t=i*Math.PI/count;
@@ -183,9 +198,15 @@ function galleryFloor(a:Acc) {
     const blend=Math.min(1,Math.max(0,(-30-x)/5,(x-41)/4));
     return base.p(x,ramp+(earth-.05-ramp)*blend,z);
   };
-  for(let x=-35;x<45;x++)for(let i=0;i<10;i++){
+  // Split the two junctions at the exact corners of each cross passage.
+  // Both sides of the seam must round to the same world-space vertices.
+  const xs=Array.from({length:81},(_,i)=>i-35);
+  for(const x of [8,26])xs.push(x-2.14,x+2.14);
+  xs.sort((a,b)=>a-b);
+  for(let j=1;j<xs.length;j++)for(let i=0;i<10;i++){
+    const x=xs[j-1], X=xs[j];
     const z=-2.3+i*.46;
-    const corners=[point(x,z),point(x,z+.46),point(x+1,z+.46),point(x+1,z)];
+    const corners=[point(x,z),point(x,z+.46),point(X,z+.46),point(X,z)];
     a.quad('slab',corners[0],corners[1],corners[2],corners[3]);
     // Close the two exposed edges of the approach ramps.
     if((i===0||i===9)&&(x< -30||x>=41)){
@@ -193,8 +214,227 @@ function galleryFloor(a:Acc) {
       a.quad('rubble',l,r,base.p(r.x,-2.55,r.z),base.p(l.x,-2.55,l.z),base.p(x,-2,0));
     }
   }
+  for(const [x,end] of [[8,18.6],[26,13.7]]){
+    const lo=x-2.14, hi=x+2.14;
+    for(let j=1;j<xs.length;j++){
+      if(xs[j-1]<lo || xs[j]>hi) continue;
+      a.quad('slab',point(xs[j-1],-end-.15),point(xs[j-1],-2.3),
+        point(xs[j],-2.3),point(xs[j],-end-.15));
+    }
+  }
   // Footings continue beneath the two walls down to the uneven ground.
   for(const side of [-1,1])box(a,'rubble',base,5.5,-1.2,2.15*side,35.5,1.24,.54,0,true);
+}
+
+// Settlement across the walk, polished hollows at the stair and a few
+// deeper losses at the edge. Keep the chapel, inlaid bricks and column
+// beds level so the furnishing and surviving pavement still sit on stone.
+function wear(x:number,z:number) {
+  const fade = (d:number) => Math.min(1, Math.max(0,d));
+  const exposed = fade(Math.max(Math.abs(x-14)-3.9,Math.abs(z+1)-1.65))
+    * fade(Math.max(Math.abs(x-26)-3,z+3.65,-14.4-z))
+    * fade((.76-z)*2);
+  const path = z + .73 + .33*Math.sin(x*.43);
+  const turn = Math.hypot(x-31.2,(z+4.34)*.4);
+  const settle = .023*Math.sin(x*1.38-z*.83) + .014*Math.sin(z*3.2+x*2.5)
+    + .011*Math.sin(z*6.7-x*4.8);
+  return exposed*(settle-.049*Math.exp(-path*path*1.8)-.034*Math.exp(-turn*turn));
+}
+
+// One continuous paving skin, including the half-metre landing at the
+// stair head. Build the rolled rim from the boundary of the walking mesh.
+const stairHead = 31.52, outer = -6.55, flank = -2.74;
+// Where a flag has spalled away, turn the broken stone down into the
+// worn hollow. Share the perimeter with the four neighbours.
+function wornPocket(a:Acc, corners:Vector3[], random:()=>number) {
+  const centre=corners[0].clone().lerp(corners[2],.5);
+  const lip:Vector3[]=[];
+  for(const [i,p] of corners.entries()){
+    const q=corners[(i+1)%4];
+    for(const t of [.15+.13*random(),.72+.13*random()])
+      lip.push(p.clone().lerp(q,t).lerp(centre,.15+.22*random()));
+  }
+  const bed=lip.map(p=>{
+    const q=p.clone().lerp(centre,.12+.27*random());
+    q.y-=.026+.018*random();
+    return q;
+  });
+  centre.y-=.049;
+  for(let i=0;i<4;i++){
+    const j=2*i, p=corners[i], q=corners[(i+1)%4];
+    a.tri('slab',p,lip[j],lip[(j+7)%8]);
+    a.quad('slab',p,q,lip[j+1],lip[j]);
+  }
+  for(let i=0;i<8;i++){
+    const j=(i+1)%8;
+    a.quad('slab',lip[i],lip[j],bed[j],bed[i]);
+    a.tri('slab',bed[i],bed[j],centre);
+  }
+}
+
+function upperPaving(a: Acc) {
+  const rand = rng(6121);
+  // Denser sampling at the exposed front and the stair return.
+  const axis=(start:number, ...runs:[number,number][])=>{
+    const values=[start];
+    for(const [end,n] of runs){
+      for(let i=1;i<=n;i++) values.push(start+(end-start)*i/n);
+      start=end;
+    }
+    return values;
+  };
+  const xs=axis(-29.5,[23.5,53],[30.5,14],[31,1],[40.5,19]);
+  const zs=axis(-19.2,[-6.2,13],[-2.2,10],[2.12,11]);
+  const grid=zs.map((row,j)=>xs.slice(0,j<13?68:j<23?69:88).map((x,i)=>{
+    let z=row;
+    // Stagger the internal diagonals, leaving the return corners fixed.
+    if((i>0 && i<67 && j>0 && j<34) || (i>68 && i<87 && j>23 && j<34)){
+      x+=(rand()-.5)*.23;
+      z+=(rand()-.5)*.21;
+    }
+    return terrace.p(x,wear(x,z),z);
+  }));
+  const damage=rng(237);
+  for(let j=1;j<grid.length;j++)for(let i=1;i<grid[j-1].length;i++){
+    const l=grid[j-1][i-1], r=grid[j-1][i], p=grid[j][i-1], q=grid[j][i];
+    const diagonal=rand();
+    const broken=(j===24 && [68,69,72,81,85].includes(i))
+      || (i===68 && [16,20].includes(j)) || (j===26 && i===74)
+      || (j===32 && [4,7,28,49,63,77].includes(i));
+    if(broken) wornPocket(a,[l,p,q,r],damage);
+    else if(diagonal<.5) a.quad('slab',l,p,q,r);
+    else a.quad('slab',p,q,r,l);
+  }
+
+  // Plan corner, easing radius and corresponding vertex on the inner walk.
+  const plan = [
+    [-30,-19.8,.36,0,0], [31,-19.8,.31,67,0],
+    [31,outer,.15,67,13], [stairHead,outer,.34,68,13],
+    [stairHead,flank,.57,68,23], [41,flank,.54,87,23],
+    [41,2.69,.43,87,34], [-30,2.69,.32,0,34],
+  ];
+  const corners = plan.map(([x,z]) => new Vector2(x,z));
+  const rim: Vector3[][] = [];
+  // The stair return has lost whole bites of the outer course. Vary
+  // the surviving projection by flag, then cut into the mortar beds.
+  const riven=rng(775);
+  const section = (p: Vector2, tangent: Vector2, anchor: Vector3, corner:boolean,
+    offset=0, cleft=0, crumble=0, guide?:Vector3) => {
+    const {x,y:z} = p;
+    const scuff = .5 + .28*Math.sin(x*2.09+z*1.4) + .22*Math.cos(z*4.7-x*3.6);
+    const chip = corner ? 0 : Math.max(0,rand()-.70)/.30;
+    const inset = .053*Math.sin(1.36*x+z*2.05) + .028*Math.sin(5.27*x-3.3*z)
+      + chip*.11 + offset;
+    const w = .075 + .064*scuff + chip*.071;
+    const level = wear(x,z) - chip*.057 - crumble*.046;
+    const point = (d:number, drop:number) =>
+      terrace.p(x-tangent.y*(inset+d*w), level-drop*w, z+tangent.x*(inset+d*w));
+    const foot = point(.14,0);
+    foot.y = deck-.28;
+    const top=point(1,0);
+    top.y-=cleft*.037;
+    const inner=anchor.clone().lerp(top,.47);
+    if(guide){
+      if(tangent.y) inner.set(31.22,(guide.y+top.y)*.5,z);
+      else inner.set(x,(guide.y+top.y)*.5,-2.32);
+    }
+    inner.y+=.016*scuff-.014*cleft;
+    rim.push([anchor,inner,top,point(.45,.08+cleft*.61),
+      point(.12,.31+cleft*.69),point(0,.73+cleft*.58),foot]);
+  };
+  corners.forEach((p,i) => {
+    const next = (i+1)%plan.length;
+    const incoming = p.clone().sub(corners[(i+plan.length-1)%plan.length]).normalize();
+    const outgoing = corners[next].clone().sub(p).normalize();
+    const start = p.clone().addScaledVector(incoming,-plan[i][2]);
+    const end = p.clone().addScaledVector(outgoing,plan[i][2]);
+    const [, , ,u,v]=plan[i], [, , ,U,V]=plan[next];
+    for(let j=0;j<5;j++){
+      const t=j/5;
+      const left=start.clone().lerp(p,t), right=p.clone().lerp(end,t);
+      section(left.lerp(right,t),incoming.clone().lerp(outgoing,t).normalize(),grid[v][u],true);
+    }
+    const stop = corners[next].clone().addScaledVector(outgoing,-plan[next][2]);
+    const n = Math.abs(U-u)+Math.abs(V-v);
+    const distance = xs[U]-xs[u] || zs[V]-zs[v];
+    for(let j=0;j<n;j++){
+      const X=u+j*Math.sign(U-u), Z=v+j*Math.sign(V-v);
+      const t=(xs[X]-xs[u]+zs[Z]-zs[v])/distance;
+      if(i!==3 && i!==4){
+        section(end.clone().lerp(stop,t),outgoing,grid[Z][X],!j);
+        continue;
+      }
+      // Subdivide only the exposed rim. The inner margin fans from the
+      // original vertices so there are no T-junctions in the walk.
+      const start=grid[Z][X], finish=grid[Z+Math.sign(V-v)][X+Math.sign(U-u)];
+      const phase=riven(), width=i===3?.105:.19;
+      const bite=i===4 && [2,3,9,14,15].includes(j);
+      const reach=bite ? .135 : -.07-width*phase;
+      const lean=(riven()-.5)*.112;
+      for(const [u,joint] of [[0,1],[.13,.16],[.36,0],[.72,0],[.91,.28]]){
+        const f=(j+u)/n;
+        const location=end.clone().lerp(stop,f);
+        const fade=Math.min(1,j+u,n-j-u);
+        const loss=(reach+lean*(u-.5)+.047*Math.sin(13*f)+joint*.053
+          + (riven()-.5)*.047)*fade;
+        const anchor=u<.5?start:finish;
+        section(location,outgoing,anchor,true,loss,joint*fade,
+          (bite?1:phase*.62)*fade,start.clone().lerp(finish,u));
+      }
+    }
+  });
+  // Soften abrupt changes at chipped sections without flattening the roll.
+  const profile=rim.map((row,i)=>row.map((p,j)=>{
+    if(j<2) return p;
+    return p.clone().multiplyScalar(.64)
+      .addScaledVector(rim[(i+rim.length-1)%rim.length][j],.18)
+      .addScaledVector(rim[(i+1)%rim.length][j],.18);
+  }));
+  profile.forEach((row,i) => {
+    const next=profile[(i+1)%profile.length];
+    for(let j=0;j<row.length-1;j++)
+      a.quad('slab',row[j],next[j],next[j+1],row[j+1]);
+  });
+  const ring=profile.map(row=>row[row.length-1]);
+  const faces=ShapeUtils.triangulateShape(ring.map(p=>new Vector2(p.x,p.z)),[]);
+  for(const [i,j,k] of faces) a.tri('slab',ring[i],ring[j],ring[k],terrace.p(0,0,0));
+}
+
+// Sweep the exposed faces of the remaining steps in one flight. The first
+// tread beds under the paving one full rise below it. The far side continues
+// into the uneven vault wall and meets the approach paving at the foot.
+function stairFlight(a: Acc) {
+  const zs=[outer,outer+.055,outer+.15,-5.85,-5.17,-4.57,-3.92,-3.33,-2.81,-2.3];
+  const bottom=.48;
+  const row=(i:number, inset:number, drop:number) => zs.map((z,j)=>{
+    const x=stairHead+.5*i;
+    const worn=Math.exp(-((z+4.55)**2)*.72);
+    const loss=.033*Math.sin(z*3.14+i*2.42)+.065*worn
+      + .035*Math.cos(i*.69+z*1.18);
+    const lip=.045+.021*worn+.009*Math.cos(i*4.1+z*2);
+    const y=deck-i*.18-.013*worn+.005*Math.sin(i*2.73-z);
+    return base.p(x-loss-inset*lip,y-drop*lip-(j===0?.051:j===1?.01:0),
+      z+(j<2?.026*Math.sin(i*2.54):0));
+  });
+  const join=(left:Vector3[],right:Vector3[])=>{
+    for(let j=1;j<zs.length;j++)
+      a.quad('limestone',left[j-1],left[j],right[j],right[j-1]);
+    for(const end of [0,zs.length-1]){
+      const p=left[end], q=right[end];
+      const l=base.p(p.x,bottom,p.z), r=base.p(q.x,bottom,q.z);
+      a.quad('limestone',p,q,r,l,base.p(p.x,1,-4.4));
+    }
+  };
+  let prev=row(1,0,0).map(p=>p.setX(30.98));
+  for(let i=1;i<=23;i++){
+    const back=row(i,1,0), crown=row(i,.31,.12), nose=row(i,0,.75);
+    join(prev,back);
+    join(back,crown);
+    join(crown,nose);
+    // The bottom of each riser is also the start of the next tread.
+    prev=nose.map((p,j)=>base.p(p.x,i===23?bottom:back[j].y-.18,p.z));
+    join(nose,prev);
+  }
 }
 
 export function porticusTerrace(b:Builder) {
@@ -205,20 +445,13 @@ export function porticusTerrace(b:Builder) {
     const mass=(x0:number,x1:number,z0:number,z1:number,lo:number,hi:number,m:MatName='rubble')=>
       box(a,m,base,(x0+x1)/2,(hi+lo)/2,(z0+z1)/2,(x1-x0)/2,(hi-lo)/2,(z1-z0)/2,0,true);
     galleryFloor(a);
-    mass(-30,41,-2.74,2.69,5.22,deck,'slab');
-    // The upper walk continues into the unaltered hillside. Its outer
-    // courses sit on the vault and its inner edge disappears into grade.
-    mass(-30,31,-19.8,-2.74,deck-.28,deck,'slab');
+    upperPaving(a);
+    stairFlight(a);
+    // Backing below the flagstones, set in from the worn drip edge.
+    mass(-29.85,40.85,flank+.13,2.56,5.22,deck-.24,'slab');
     bankArches(a);
     for(const [x,end] of [[8,18.6],[26,13.7]]){
-      mass(x-2.14,x+2.14,-end-.15,-1.97,-.18,0,'slab');
       mass(x-2.69,x+2.69,-end-.4,-2.74,4.03,deck-.28);
-    }
-    // Bed the treads into the irregular gallery flank (nominally z=-2.73).
-    // Carry the same edge out to the side of the approach paving at the foot.
-    for(let i=0;i<24;i++){
-      const edge=43-i*.5;
-      mass(edge-.5,edge,-6.55,-2.3,.48,deck-(23-i)*.18,'limestone');
     }
     mass(-2.16,2.16,-1.32,1.32,-.09,.046,'slab');
     a.flush(b,true,true);

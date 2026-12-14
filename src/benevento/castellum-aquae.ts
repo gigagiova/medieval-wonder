@@ -274,7 +274,7 @@ function link(b:Builder,a:Acc) {
   const landing=new Acc();
   box(landing,'rubble',hall,9.015,2.89,-4.345,1.07,3.807,1.224,0,true);
   box(landing,'rubble',hall,10.235,3.31,-4.338,.184,4.042,1.264,0,true);
-  box(landing,'rubble',hall,9.025,3.31,-5.606,1.373,4.042,.205,0,true);
+  box(landing,'rubble',hall,8.8515,3.31,-5.606,1.1995,4.042,.205,0,true);
   landing.flush(b,true,true);
   steps(b,stair,p(-5.91,deck+.038,-5.4),end,1.21,8,false);
   const tie = new Acc();

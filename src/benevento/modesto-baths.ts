@@ -61,6 +61,9 @@ function stairs(b:Builder,a:Acc) {
   for(let i=0;i<n;i++)for(let j=0;j<4;j++){
     const L=tread(i,j,true), R=tread(i,j+1,true), A=tread(i,j,false), B=tread(i,j+1,false);
     flight.quad('limestone',L,A,B,R);
+    // The last rise meets the continuous bath floor. A tread here
+    // would put a second surface exactly on top of the paving.
+    if(i===n-1) continue;
     flight.quad('limestone',A,tread(i+1,j,true),tread(i+1,j+1,true),B);
     // Return the toe of the stair to the floor where it emerges past
     // the cheeks. The upper treads disappear into the retaining wall.
