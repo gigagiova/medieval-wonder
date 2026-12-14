@@ -344,8 +344,8 @@ export function church(b: Builder, library = false) {
   b.box('slab', 1, .08, .7, stand, .76, z0+7.2);
   for(const [dx,dz,height] of [[-.28,0,.27],[.12,-.12,.36],[.3,.06,.25],[-.08,.15,.17]])
     candle(b,stand+dx,.84,z0+7.2+dz,height,false,dx===.12);
-  candle(b, alx - 0.4, 0.764, alz, 0.42);
-  candle(b, alx + 0.54, 0.764, alz - 0.1, 0.36);
+  candle(b, alx - 0.4, 0.755, alz, 0.42, false, true, 'marble');
+  candle(b, alx + 0.54, 0.755, alz - 0.1, 0.36, false, true, 'marble');
   if (library) ironCrown(b, cx - .42, 2.49, z0 + 8.34, H + 1.54);
   else polykandelon(b, cx - 0.2, 4.3, z0 + 9, H, 9);
   polykandelon(b, cx + 0.3, 4.0, z0 + 17.5, H, 8);

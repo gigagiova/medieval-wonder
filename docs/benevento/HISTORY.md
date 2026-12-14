@@ -1559,3 +1559,22 @@ exchange, the guard’s instructions and all three decisions are inventions.
 The dove pendant, its inscription, costume and letter are artistic designs.
 The lettering on the prop is an abbreviated reading aid. None of these
 objects purports to reproduce an excavated local find.
+
+## Lupa and the weeping wall painting
+
+**Textual evidence.** The closing inscription takes the last three words
+of *Dixit insipiens in corde suo, non est Deus* from the Latin Psalter
+(Vulgate, Psalm 13:1, numbered 14:1 in the Hebrew tradition). Erasing
+the attribution changes the sense of the verse.
+
+**Visual parallels.** The early layers of wall painting at Santa Maria
+Antiqua in Rome offer a comparison for the frontal painted figure. The
+design follows the simplified palette of the game's Votum chapel.
+The Greek alchemical tradition associated with Zosimos of Panopolis
+provides a precedent for the vessels. See M. Mertens, *Zosime de Panopolis,
+Mémoires authentiques* (1995), on the apparatus described in those texts.
+
+**Fiction.** The workshop behind the press, the painting of Pia, Lupa,
+the burial, the fraudulent gift, the painter's intervention and the
+behaviour of the tears are inventions. They make no historical claim
+about the Beneventan clergy, the cathedral or a local cult.

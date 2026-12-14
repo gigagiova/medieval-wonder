@@ -161,38 +161,62 @@ export function ironCrown(b: Builder, x: number, y: number, z: number, top: numb
 
 /** Polykandelon: a pierced bronze disc on three chains, holding glass oil-lamp cups. */
 export function polykandelon(b: Builder, x: number, y: number, z: number, top: number, cups = 10) {
-  const r = 0.55;
-  b.geo('bronze', new THREE.TorusGeometry(r, 0.02, 5, 28), x, y, z, 0, false, Math.PI / 2);
-  b.geo('bronze', new THREE.TorusGeometry(r * 0.45, 0.015, 5, 18), x, y, z, 0, false, Math.PI / 2);
-  for (let i = 0; i < 6; i++) b.box('bronze', 0.02, 0.012, r, x + Math.sin(i * Math.PI / 3) * r / 2, y - 0.006, z + Math.cos(i * Math.PI / 3) * r / 2, i * Math.PI / 3, false);
-  const hang = v(x, y + 1.2, z);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2;
-    const p = v(x + Math.sin(a) * r, y, z + Math.cos(a) * r);
-    const mid = p.clone().add(hang).multiplyScalar(0.5);
-    const len = p.distanceTo(hang);
-    const g = new THREE.BoxGeometry(0.012, len, 0.012);
-    const m = new THREE.Matrix4().lookAt(p, hang, new THREE.Vector3(0, 0, 1));
-    const q = new THREE.Quaternion().setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-    b.add(g, 'iron', new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)), false);
-  }
-  b.box('iron', 0.015, top - hang.y, 0.015, x, hang.y, z, 0, false);
-  for (let i = 0; i < cups; i++) {
-    const a = (i / cups) * Math.PI * 2;
-    const cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r;
-    b.geo('horn', new THREE.CylinderGeometry(0.045, 0.012, 0.09, 8), cx, y - 0.02, cz, 0, false);
-    b.flame('oil', v(cx, y + 0.03, cz), 0.9);
-  }
-  b.lamp('poly', v(x, y + 0.1, z));
+  // Keep the cups, suspension and oil flames in the same displacement field.
+  b.fitting(() => {
+    const r = 0.55;
+    b.geo('bronze', new THREE.TorusGeometry(r, 0.02, 5, 28), x, y, z, 0, false, Math.PI / 2);
+    b.geo('bronze', new THREE.TorusGeometry(r * 0.45, 0.015, 5, 18), x, y, z, 0, false, Math.PI / 2);
+    for (let i = 0; i < 6; i++) b.box('bronze', 0.02, 0.012, r, x + Math.sin(i * Math.PI / 3) * r / 2, y - 0.006, z + Math.cos(i * Math.PI / 3) * r / 2, i * Math.PI / 3, false);
+    const hang = v(x, y + 1.2, z);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const p = v(x + Math.sin(a) * r, y, z + Math.cos(a) * r);
+      const mid = p.clone().add(hang).multiplyScalar(0.5);
+      const len = p.distanceTo(hang);
+      const g = new THREE.BoxGeometry(0.012, len, 0.012);
+      const m = new THREE.Matrix4().lookAt(p, hang, new THREE.Vector3(0, 0, 1));
+      const q = new THREE.Quaternion().setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+      b.add(g, 'iron', new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)), false);
+    }
+    b.box('iron', 0.015, top - hang.y, 0.015, x, hang.y, z, 0, false);
+    for (let i = 0; i < cups; i++) {
+      const a = (i / cups) * Math.PI * 2;
+      const cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r;
+      b.geo('horn', new THREE.CylinderGeometry(0.045, 0.012, 0.09, 8), cx, y - 0.02, cz, 0, false);
+      b.flame('oil', v(cx, y + 0.03, cz), 0.9);
+    }
+    b.lamp('poly', v(x, y + 0.1, z));
+  });
 }
 
-export function candle(b: Builder, x: number, y: number, z: number, h = 0.35, under = false, lit = true) {
-  b.geo('bronze', new THREE.CylinderGeometry(0.06, 0.09, 0.05, 10), x, y + 0.025, z, 0, false);
-  b.geo('bronze', new THREE.CylinderGeometry(0.015, 0.02, h * 0.6, 6), x, y + 0.05 + h * 0.3, z, 0, false);
-  b.geo('bone', new THREE.CylinderGeometry(0.022, 0.025, h * 0.4, 8), x, y + 0.05 + h * 0.6 + h * 0.2, z, 0, false);
-  const bowl = new THREE.LatheGeometry([[.012,0],[.045,.01],[.056,.024],[.055,.03],[.03,.022],[.012,.022]].map(([x,y])=>new THREE.Vector2(x,y)),10);
-  b.geo('bronze',bowl,x,y+.035+h*.6,z,0,false);
-  b.geo('charcoal',new THREE.CylinderGeometry(.003,.005,.019,5),x,y+.054+h,z,0,false);
-  const wick=v(x, y+.061+h,z);
-  if(lit) b.lamp('candle',wick,under); else b.flame('candle',wick);
+export function candle(b: Builder, x: number, y: number, z: number, h = 0.35, under = false, lit = true, support: 'stone' | 'marble' = 'stone') {
+  if (b.mode === 'collide') return;
+  // Sample the support once. The stand, wax and wick are one rigid object.
+  const base = v(x, y, z).add(field(x, y, z, support, v(0, 0, 0)));
+  const [wx, wz] = toWorldXZ(base.x, base.z, [0, 0]);
+  const previous = b.absY;
+  b.absY = previous ?? fastTerrain(wx, wz);
+  try {
+    if (!b.bakedCells) {
+      const add = (material: 'bronze' | 'bone' | 'charcoal', g: THREE.BufferGeometry, height: number) =>
+        b.add(g.translate(base.x, base.y + height, base.z), material, undefined, false, true, true);
+      add('bronze', new THREE.CylinderGeometry(.06, .09, .05, 10), .025);
+      add('bronze', new THREE.CylinderGeometry(.015, .02, h * .6, 6), .05 + h * .3);
+      add('bone', new THREE.CylinderGeometry(.022, .025, h * .4, 8), .05 + h * .8);
+      const bowl = [[.012,0],[.045,.01],[.056,.024],[.055,.03],[.03,.022],[.012,.022]];
+      add('bronze', new THREE.LatheGeometry(bowl.map(([r, y]) => new THREE.Vector2(r, y)), 10), .035 + h * .6);
+      add('charcoal', new THREE.CylinderGeometry(.003, .005, .019, 5), .054 + h);
+    }
+    const wick = v(wx, b.absY + base.y + .061 + h, wz);
+    if (lit) {
+      b.lamp('candle', v(x, y + .061 + h, z), under);
+      const flame = b.flames.at(-1)!;
+      b.lamps.at(-1)!.pos.add(wick.clone().sub(flame.pos));
+      flame.pos.copy(wick);
+    } else {
+      b.flames.push({ kind: 'candle', pos: wick, scale: 1, under: under || y < -2.5 });
+    }
+  } finally {
+    b.absY = previous;
+  }
 }
