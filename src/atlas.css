@@ -7,6 +7,7 @@
 #mapov .close,#mapov .dismiss{font-size:30px;min-width:44px;border-radius:50%}
 #mapov .sheet{position:absolute;inset:0;background:radial-gradient(#493a28,#211c18);overflow:hidden}
 #mapov .sheet:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 45px #52270061;pointer-events:none}
+#mapov .parchment{position:absolute;pointer-events:none;max-width:none}
 #mapov canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;outline-offset:-4px}
 #mapov canvas:active{cursor:grabbing}
 .maptools,.maptools .navigation{display:grid;gap:6px}

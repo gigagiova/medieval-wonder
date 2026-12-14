@@ -14,6 +14,7 @@ export function drawRuins(
   P: (x: number,z: number) => [number,number],
   k: number,
   near: (x:number,z:number,radius:number) => boolean = () => true,
+  Path = Path2D,
 ) {
   ctx.save();
   // Earth wash within the broken rooms, red ochre under surviving tiles.
@@ -25,7 +26,7 @@ export function drawRuins(
   ctx.save();
   ctx.translate(...P(0,0));ctx.scale(k,k);
   // Draw only the footpaths still in use.
-  const tracks = new Path2D();
+  const tracks = new Path();
   for (const [first, ...rest] of d.westPaths) {
     tracks.moveTo(...first);
     for (const point of rest) tracks.lineTo(...point);
@@ -68,7 +69,7 @@ export function drawRuins(
       ctx.restore();continue;
     }
     if(p.fringe){
-      inkRemains(ctx,remainsPath(fringeInk(p)),p.kind,k,attrition(p.x,p.z));
+      inkRemains(ctx,remainsPath(fringeInk(p), Path),p.kind,k,attrition(p.x,p.z));
       ctx.restore();continue;
     }
     const trace=p.kind==='trace',hand=mark()<.5?-1:1;

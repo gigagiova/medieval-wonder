@@ -3,7 +3,7 @@ import { angle, backOf, lowerBays, rows } from './benevento/amphitheatrum-plan';
 
 // Survey coordinates, in metres. Travel points are often at an entrance
 // and can be a full minimap diameter from the far end of the building.
-export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: number, r: number) => boolean = () => true) {
+export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: number, r: number) => boolean = () => true, Path = Path2D) {
   function site(id: string, radius: number, paint: () => void) {
     const s = SITES[id];
     const [x, z] = siteToWorld(s, 0, 0);
@@ -67,7 +67,7 @@ export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: 
   });
   site('quadraginta', 48, () => {
     // The Appia end and both transverse rooms of the Santi Quaranta.
-    const gallery = new Path2D('M-30 0H41 M8 0V-18.6 M26 0V-13.7');
+    const gallery = new Path('M-30 0H41 M8 0V-18.6 M26 0V-13.7');
     c.lineCap = 'butt';
     c.lineWidth = 5.46;
     c.stroke(gallery);
@@ -92,13 +92,13 @@ export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: 
   });
   site('iseum', 36, () => {
     // Preserve the missing central bay in the edge of the podium.
-    const base = new Path2D('M-24.8 -23.5H-13.2V-8.92H-17.26V-11.08H-20.74V-8.92H-24.8Z');
+    const base = new Path('M-24.8 -23.5H-13.2V-8.92H-17.26V-11.08H-20.74V-8.92H-24.8Z');
     c.fill(base);
     c.stroke(base);
   });
   site('thermae', 62, () => {
     // Leave a break at the east entrance, opposite the surviving vault.
-    c.stroke(new Path2D('M-18 27V12H-48V36H-18V32 M-36 12V36 M-26 12V36 M-36 24H-18'));
+    c.stroke(new Path('M-18 27V12H-48V36H-18V32 M-36 12V36 M-26 12V36 M-36 24H-18'));
     c.beginPath();
     c.arc(-22, 17.2, 3.5, 0, 2 * Math.PI);
     c.stroke();

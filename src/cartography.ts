@@ -49,8 +49,8 @@ export function mapRivers([upper, sabato, lower]: River[]) {
 
 // Join the little segments on each worn corner so the pen dashes have
 // one phase around the bend. Never draw across a robbed opening.
-export function remainsPath(lines: P2[][]) {
-  const path = new Path2D();
+export function remainsPath(lines: P2[][], Path = Path2D) {
+  const path = new Path();
   let end: P2 | undefined;
   for (const [a, b] of lines) {
     if (!end || a[0] !== end[0] || a[1] !== end[1]) path.moveTo(...a);
