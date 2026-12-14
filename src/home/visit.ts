@@ -5,9 +5,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildHome, type Relic } from './rooms';
 import { t } from '../story/copy';
 import { Thumbstick } from '../joystick';
+import { EYE, WALK_FOV } from '../first-person';
+import { HouseWalker } from './walker';
 import './visit.css';
 
-export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRenderer) {
+export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRenderer, onStep?: (run: boolean) => void) {
   // The game's existing CC0 Minneapolis Institute of Art scan, scaled to
   // household size. Keep its local material and the original UV unwrap.
   const { scene: figure } = await new GLTFLoader().loadAsync('./models/spolia/isis.json');
@@ -15,17 +17,20 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
   const standalone = !document.getElementById('hud');
   const events = new AbortController(),
     options = { signal: events.signal };
-  const camera = new T.PerspectiveCamera(63, 1, 0.025, 22);
+  const camera = new T.PerspectiveCamera(WALK_FOV, 1, 0.025, 22);
   camera.rotation.order = 'YXZ';
   let pending = 0,
     last = 0;
   function refresh() {
-    if (!pending && !events.signal.aborted) pending = requestAnimationFrame(render);
+    if (pending || events.signal.aborted) return;
+    // Waking after an idle pause must not count the pause as a long first step.
+    if (!last) last = performance.now();
+    pending = requestAnimationFrame(render);
   }
   const { scene, shell, objects, solids } = buildHome(refresh, figure);
 
   // Just inside the entrance. Inspection never changes the player's pose.
-  camera.position.set(-2.02, 1.62, 3.4);
+  camera.position.set(-2.02, EYE, 3.4);
   camera.lookAt(-1.82, 1.16, 0.1);
   let held: Relic | undefined,
     zoom = 1;
@@ -40,10 +45,19 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     info = el('article'),
     base = el('.house-stick');
   const stick = new Thumbstick(base, el('.house-knob'), refresh, events.signal);
-  const keys = new Set<string>();
+  const walker = new HouseWalker(camera, stick, solids);
+  walker.onStep = onStep;
+  const keys = walker.keys;
+  let drag = -1;
+  let gamepad = Array.from(navigator.getGamepads?.() ?? []).some(p => p?.connected);
+  window.addEventListener('gamepadconnected', () => { gamepad = true; refresh(); }, options);
+  window.addEventListener('gamepaddisconnected', () => {
+    gamepad = Array.from(navigator.getGamepads?.() ?? []).some(p => p?.connected);
+  }, options);
   const clear = () => {
-    keys.clear();
-    stick.reset();
+    drag = -1;
+    walker.resetInput();
+    refresh();
   };
   el('footer').textContent = t('Drag to turn', 'Trascina per girare l’oggetto');
   if (standalone && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
@@ -106,7 +120,6 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
         : { id:'home', kind:'codex' as const, latin:'BEATVS VIR QVI NON ABIIT IN CONSILIO IMPIORVM ET IN VIA PECCATORVM NON STETIT ET IN CATHEDRA' };
       const [, , title, , note] = o.entry;
       held = undefined;
-      keys.clear();
       status();
       closeReading = openBook({
         title, first:0, count:2, scroll, original:{text:text.latin, lang:'la'}, description:note,
@@ -217,7 +230,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
         const sign = ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1;
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') rotate(0, sign * 0.18);
         else rotate(sign * 0.18, 0);
-      } else if (!held && /^(Key[WASD]|Arrow(Up|Left|Right|Down))$/.test(e.code)) {
+      } else if (!held && /^(Key[WASD]|ShiftLeft|ShiftRight|Arrow(Up|Left|Right|Down))$/.test(e.code)) {
         e.preventDefault();
         keys.add(e.code);
         refresh();
@@ -227,13 +240,13 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
   );
   window.addEventListener('keyup', (e) => keys.delete(e.code), options);
   function rotate(x: number, y: number) {
-    const r = held ? turn.rotation : camera.rotation;
+    const r = turn.rotation;
     r.y += x;
     r.x = T.MathUtils.clamp(r.x + y, -1.48, 1.48);
     refresh();
   }
 
-  let drag = -1,
+  let startX = 0, startY = 0,
     x = 0,
     y = 0,
     moved = false;
@@ -246,8 +259,8 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     )
       return;
     drag = e.pointerId;
-    x = e.clientX;
-    y = e.clientY;
+    startX = x = e.clientX;
+    startY = y = e.clientY;
     moved = false;
     dialog.setPointerCapture(drag);
   };
@@ -255,14 +268,16 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     if (e.pointerId !== drag) return;
     const dx = e.clientX - x,
       dy = e.clientY - y;
-    if (!moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 7 : 3)) return;
-    moved = true;
-    const k = held
-      ? 4.2 / Math.min(dialog.clientWidth, dialog.clientHeight)
-      : e.pointerType === 'touch'
-        ? -0.00352
-        : -0.003;
-    rotate(dx * k, dy * k);
+    const touch = e.pointerType === 'touch';
+    // The tap tolerance only governs selection. Even a tiny drag steers the view.
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) >= (touch ? 7 : 3)) moved = true;
+    if (held) {
+      const k = 4.2 / Math.min(dialog.clientWidth, dialog.clientHeight);
+      rotate(dx * k, dy * k);
+    } else {
+      walker.look(dx, dy, touch);
+      refresh();
+    }
     x = e.clientX;
     y = e.clientY;
   };
@@ -271,25 +286,14 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     drag = -1;
     if (!moved && !held) pick(e.clientX, e.clientY, e.pointerType === 'touch');
   };
-  dialog.onlostpointercapture = (e) => {
+  dialog.onpointercancel = dialog.onlostpointercapture = (e) => {
     if (e.pointerId === drag) drag = -1;
   };
   dialog.onwheel = (e) => {
-    if (!held) return;
-    zoom = T.MathUtils.clamp(zoom - e.deltaY * 0.001, 0.7, 1.7);
+    if (held) zoom = T.MathUtils.clamp(zoom - e.deltaY * 0.001, 0.7, 1.7);
+    else if (!(e.target instanceof Element && e.target.closest('button,article,.house-stick'))) walker.wheel(e);
     refresh();
   };
-  function walk(forward: number, right: number) {
-    const p = camera.position,
-      s = Math.sin(camera.rotation.y),
-      c = Math.cos(camera.rotation.y);
-    const free = (x: number, z: number) =>
-      Math.abs(x) < 4.63 && Math.abs(z) < 3.73 && !solids.some(([l, t, r, b]) => x > l && x < r && z > t && z < b);
-    const x = p.x + right * c - forward * s,
-      z = p.z - right * s - forward * c;
-    if (free(x, p.z)) p.x = x;
-    if (free(p.x, z)) p.z = z;
-  }
 
   const debug = new URLSearchParams(location.search).has('debug');
   function render(now: number) {
@@ -298,17 +302,17 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     const w = dialog.clientWidth,
       h = dialog.clientHeight;
     if (!w || !h) return;
-    if (!held && (keys.size || stick.x || stick.y)) {
-      const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
-      const f = axis('KeyW', 'ArrowUp') - axis('KeyS', 'ArrowDown') + stick.y;
-      const r = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft') + stick.x;
-      const step = (Math.min(0.05, (now - last) / 1000) * 2.15) / Math.max(1, Math.hypot(f, r));
-      walk(step * f, step * r);
-      refresh();
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    last = 0;
+    if (!held && !closeReading) {
+      walker.update(dt);
+      // Let braking and head motion finish, then stop drawing the idle room.
+      if (stick.x || stick.y || keys.size || walker.vel.lengthSq() || walker.bob > 0.001 || gamepad) {
+        last = now;
+        refresh();
+      }
     }
-    last = now;
     camera.aspect = w / h;
-    camera.fov = Math.min(102, Math.max(56, (2 * Math.atan(0.69 / camera.aspect) * 180) / Math.PI));
     camera.updateProjectionMatrix();
     renderer.info.reset();
     renderer.render(scene, camera);
@@ -352,6 +356,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     dialog.onpointerdown =
       dialog.onpointerup =
       dialog.onpointermove =
+      dialog.onpointercancel =
       dialog.onlostpointercapture =
       dialog.onwheel =
       dialog.oncancel =

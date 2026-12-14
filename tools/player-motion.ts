@@ -99,3 +99,47 @@ crossSlope.keys.add('ShiftLeft');
 for (let i = 0; i < 60; i++) crossSlope.update(1 / 60);
 assert.ok(Math.abs(crossSlope.pos.x) < 0.0001 && crossSlope.pos.z < -5.5, 'no drift running across slope');
 console.log('Player motion passed for 21 ramp/frame-rate combinations, stairs, walls and jumps.');
+
+const { HouseWalker } = await import('../src/home/walker');
+const { Thumbstick } = await import('../src/joystick');
+const { EYE, WALK_FOV } = await import('../src/first-person');
+const stick = new Thumbstick(stub as unknown as HTMLElement, stub as unknown as HTMLElement);
+function room(solids: number[][] = []) {
+  const camera = new T.PerspectiveCamera(WALK_FOV);
+  camera.position.y = EYE;
+  return new HouseWalker(camera, stick, solids);
+}
+
+for (const fps of [20, 60, 120]) {
+  for (const keys of [['KeyW'], ['ArrowLeft', 'KeyW'], ['ShiftRight', 'KeyW']]) {
+    const street = walker(new T.PlaneGeometry(30, 30).rotateX(-Math.PI / 2));
+    const house = room();
+    const steps: boolean[][] = [[], []];
+    for (const [index, p] of [street, house].entries()) {
+      p.onStep = run => steps[index].push(run);
+      keys.forEach(key => p.keys.add(key));
+    }
+    for (let i = 0; i < fps; i++) {
+      for (const p of [street, house]) {
+        if (i === fps / 4) p.look(78, -21, true);
+        if (i === fps * 0.45) p.keys.clear();
+        p.update(1 / fps);
+      }
+      assert.ok(street.pos.distanceTo(house.pos) < 1e-6, 'same stride and braking distance');
+      assert.ok(Math.abs(street.bob - house.bob) < 1e-6, 'same head movement');
+      assert.equal(house.yaw, street.yaw);
+      assert.equal(house.pitch, street.pitch);
+    }
+    assert.deepEqual(steps[0], steps[1]);
+    assert.ok(steps[1].length && house.vel.lengthSq() === 0);
+  }
+}
+const table = room([[-2, -2, 2, -1]]);
+stick.y = 1;
+stick.run = true;
+for (let i = 0; i < 20; i++) table.update(0.05);
+assert.ok(table.pos.z >= -1 && table.pos.z < -0.93 && table.vel.z === 0, 'run stops at furniture');
+table.resetInput();
+assert.equal(stick.y, 0);
+assert.equal(table.bob, 0);
+console.log('House and street agree on turns, walking, running, braking and steps at 20, 60 and 120 Hz.');

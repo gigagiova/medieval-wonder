@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { Joystick, Pad } from './joystick';
+import { Joystick } from './joystick';
+import { EYE, FirstPerson } from './first-person';
 
 const RADIUS = 0.35;
-const EYE = 1.65;
 const GRAVITY = 22;
 const MAX_STEP = 0.245;
 const FLOOR_Y = Math.cos(50 * Math.PI / 180);
@@ -11,32 +11,20 @@ const SKIN = 0.0001;
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
 // First-person capsule controller against a static BVH collider.
-export class Player {
-  pos: THREE.Vector3;
-  vel = new THREE.Vector3();
-  yaw = 0;
-  pitch = 0;
-  onGround = false;
-  enabled = true;
+export class Player extends FirstPerson {
   wheelLook = false;
-  keys = new Set<string>();
-  bob = 0;
-  stepPhase = 0;
-  onStep?: (run: boolean) => void;
   private bvh: MeshBVH;
-  private joy: Joystick;
-  private pad = new Pad();
+  protected joy: Joystick;
   private seg = new THREE.Line3();
   private box = new THREE.Box3();
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
   private normal = new THREE.Vector3();
   private ground = new THREE.Vector3(0, 1, 0);
-  private eyeOffset = 0;
 
-  constructor(collider: THREE.Mesh, spawn: THREE.Vector3, private camera: THREE.PerspectiveCamera, dom: HTMLElement) {
+  constructor(collider: THREE.Mesh, spawn: THREE.Vector3, camera: THREE.PerspectiveCamera, dom: HTMLElement) {
+    super(spawn, camera);
     this.bvh = (collider.geometry as unknown as { boundsTree?: MeshBVH }).boundsTree ?? new MeshBVH(collider.geometry);
-    this.pos = spawn.clone();
     addEventListener('keydown', (e) => { if (this.enabled && !e.repeat) this.keys.add(e.code); });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.resetInput());
@@ -47,10 +35,7 @@ export class Player {
       if (this.enabled && document.pointerLockElement === dom) this.look(e.movementX, e.movementY);
     });
     dom.addEventListener('wheel', (e) => {
-      if (!this.enabled || !this.wheelLook || e.ctrlKey || e.metaKey) return;
-      e.preventDefault();
-      const unit = e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 100;
-      this.look(e.deltaX * unit, e.deltaY * unit);
+      if (this.enabled && this.wheelLook) this.wheel(e);
     }, { passive: false });
     dom.style.touchAction = 'none';
   }
@@ -65,74 +50,22 @@ export class Player {
     return !this.bvh.raycastFirst(this.sight, THREE.DoubleSide, .04, Math.max(.04, range - .18));
   }
 
-  resetInput() {
-    this.keys.clear();
-    this.joy.reset();
-    this.vel.set(0, 0, 0);
-    this.bob = this.eyeOffset = 0;
+  override resetInput() {
+    super.resetInput();
     this.ground.set(0, 1, 0);
-    this.pad = new Pad();
   }
 
-  private look(dx: number, dy: number) {
-    this.yaw -= dx * 0.0022;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0022, -1.45, 1.45);
-  }
-
-  update(dt: number) {
-    const k = this.keys;
-    const pad = this.pad;
-    if (this.enabled) pad.poll();
-    // Look: touch drag (scaled up for small screens) and the right stick.
+  override update(dt: number) {
     const tl = this.joy.takeLook();
-    if (tl.x || tl.y) this.look(tl.x * 1.6, tl.y * 1.6);
-    this.yaw -= pad.lookX * 2.8 * dt;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - pad.lookY * 2.0 * dt, -1.45, 1.45);
-    // Move: keyboard + on-screen stick + gamepad, summed and clamped to 1.
-    const run = k.has('ShiftLeft') || k.has('ShiftRight') || this.joy.run || pad.run;
-    let f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-    let s = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    const kl = Math.hypot(f, s);
-    if (kl > 1) { f /= kl; s /= kl; }
-    f += this.joy.y + pad.y;
-    s += this.joy.x + pad.x;
-    const mag = Math.min(1, Math.hypot(f, s));
-    const speed = mag * (run ? 6.0 : 4.35);
-    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
-    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
-    // A planted foot brakes to an actual stop. In air, retain momentum.
-    const accel = this.onGround ? (mag ? 14 : (run ? 26 : 58)) : 2;
-    const dx = wish.x - this.vel.x, dz = wish.z - this.vel.z;
-    const response = this.onGround && !mag
-      ? Math.min(1, accel * dt / (Math.hypot(dx, dz) || 1))
-      : 1 - Math.exp(-accel * dt);
-    this.vel.x += dx * response;
-    this.vel.z += dz * response;
-    if (this.onGround && (k.has('Space') || pad.jump)) { this.vel.y = 5.5; this.onGround = false; }
+    if (tl.x || tl.y) this.look(tl.x, tl.y, true);
+    super.update(dt);
+    if (DEBUG) (window as unknown as { __player: Player }).__player = this;
+  }
 
-    const { x, y, z } = this.pos;
-    const planted = this.onGround;
+  protected move(dt: number, jump: boolean) {
+    if (this.onGround && jump) { this.vel.y = 5.5; this.onGround = false; }
     const steps = 5;
     for (let i = 0; i < steps; i++) this.substep(dt / steps);
-
-    // The feet follow stair treads exactly. The eyes ease through changes
-    // of height without lagging behind jumps or long drops.
-    if (planted && this.onGround) this.eyeOffset += y - this.pos.y;
-    this.eyeOffset = THREE.MathUtils.clamp(this.eyeOffset, -0.15, 0.15) * Math.exp(-16 * dt);
-    const hs = dt ? Math.min(6, Math.hypot(this.pos.x - x, this.pos.z - z) / dt) : 0;
-    if (this.onGround && hs > 0.5) {
-      const prev = Math.sin(this.stepPhase);
-      this.stepPhase += dt * hs * 2.1;
-      if (prev > 0 && Math.sin(this.stepPhase) <= 0 || prev < 0 && Math.sin(this.stepPhase) >= 0) this.onStep?.(run);
-    }
-    this.bob += (hs / 6 - this.bob) * Math.min(1, dt * 6);
-
-    this.camera.position.copy(this.pos);
-    this.camera.position.y += this.eyeOffset + Math.abs(Math.sin(this.stepPhase)) * 0.06 * this.bob - 0.03 * this.bob;
-    this.camera.rotation.set(this.pitch, this.yaw, Math.sin(this.stepPhase) * 0.004 * this.bob, 'YXZ');
-    if (DEBUG) (window as unknown as { __player: Player }).__player = this;
   }
 
   private substep(dt: number) {

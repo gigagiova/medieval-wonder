@@ -71,7 +71,7 @@ def visit(page):
     page.locator('#homebtn').tap()
     page.locator('#domus[open] .house-stick').wait_for(state='attached')
     page.wait_for_function("document.querySelector('#domus').dataset.draws > 0")
-    page.touchscreen.tap(246, 457)
+    page.touchscreen.tap(279, 480)
     page.locator('#domus article').wait_for()
     title = page.locator('#domus h3').inner_text()
     assert 'pagnotta' in title.lower(), title
