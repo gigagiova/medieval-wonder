@@ -1,3 +1,4 @@
+import { wornEdge } from './worn-stone';
 import { bench } from '../arch/bench';
 // Upper works are a reconstruction. See PORTICUS.md for the evidence
 // for the recorded brick columns and interpretation of the marble arcade, opus spicatum and possible position of the chapel.
@@ -192,6 +193,10 @@ function bankArches(a:Acc) {
 // disappear into the grade outside the portals.
 function galleryFloor(a:Acc) {
   const point=(x:number,z:number)=>{
+    // Recess the ragged edges into their masonry footings. The cross
+    // passages use this same function so their corner vertices coincide.
+    if (x===-35 || x===45) x+=.17*wornEdge(z+x);
+    if (Math.abs(Math.abs(z)-2.3)<1e-6) z-=Math.sign(z)*.13*(1+wornEdge(x));
     const earth=fastTerrain(...siteToWorld(SITES.quadraginta,x,z))-floor;
     const ramp=Math.max(0,Math.min(1,(x-30)/11))*1.57;
     const blend=Math.min(1,Math.max(0,(-30-x)/5,(x-41)/4));

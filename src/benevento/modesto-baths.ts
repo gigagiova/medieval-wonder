@@ -1,3 +1,4 @@
+import { wornEdge } from './worn-stone';
 // The downhill storey below the garden and study at old San Modesto.
 // Dimensions and suggested history of reuse are discussed in MODESTUS.md.
 import { BoxGeometry, CylinderGeometry, LatheGeometry, Vector2 } from 'three';
@@ -27,7 +28,14 @@ function terrace(b:Builder) {
   deck(-5,head,left,end,0);
   deck(right,head,17,end,0);
   deck(-5,end,17,22,0);
-  deck(-5,end,17,22,floor);
+  // The lane reaches the lower arcade. Carry its earth into the bays,
+  // cutting the stone short in uneven sections at the sheltered threshold.
+  const lip=(x:number)=>p(x,front-.21+.24*wornEdge(x),floor);
+  for(let x=-5;x<17;x+=.5) {
+    const a=lip(x), b=lip(x+.5);
+    shell.quad('slab',p(x,end,floor),a,b,p(x+.5,end,floor));
+    shell.quad('ground',a,p(x,22,floor),p(x+.5,22,floor),b);
+  }
   // Uphill fill and its exposed cut faces. Lower room begins at the last
   // tread under the cloister. Build the retaining walls to the soil below.
   const side=(u:number,v:number,U:number,V:number,y:number,top:number)=>{

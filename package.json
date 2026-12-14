@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run check:voices && tsc && vite build",
+    "check:ground": "node --import tsx tools/check-ground-repairs.ts && node --import tsx tools/check-city-paving.ts && node --import tsx tools/check-burial-seams.ts && node --import tsx tools/ground-overlaps.ts",
+    "fix:ground": "node --import tsx tools/ground-overlaps.ts --fix && npm run check:ground",
     "check:voices": "node --import tsx tools/voice-lines.ts --check && node --import tsx tools/check-voice-playback.ts",
     "preview": "vite preview"
   },

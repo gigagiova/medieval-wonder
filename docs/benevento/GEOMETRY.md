@@ -6,6 +6,54 @@ for lower peak memory. The scans stay out of the game's frame loop.
 
 ## Ground, paving and planting
 
+Run `npm run check:ground` to find overlapping ground faces. Run
+`npm run fix:ground` to regenerate `src/benevento/ground-repairs.json`
+and verify the result. Review changes to that file alongside the mesh
+changes. Both commands run offline and can take several minutes.
+
+The scan indexes the landmark and streamed meshes in world coordinates.
+It checks near and middle detail separately, including across chunk edges.
+Bare terrain chunks are regular grids with disjoint interiors. The scan builds
+the terrain for every chunk reached by a candidate face, mask or opening.
+It tests upward-facing stone, paving and soil within 45 degrees of horizontal
+and with a vertex within 50 cm of grade. On the projected intersection,
+the two surfaces must agree within 0.1 mm at every corner and share at
+least 10 mm². A shared edge, an underground floor and an overhead bridge
+should all stay intact.
+
+A repair keeps the earlier surface and subtracts its footprint only from
+the matching triangle, testing all nine world coordinates before clipping.
+The terrain is processed last. The clipper interpolates UVs and normals
+when preparing the mesh. The scan never runs on a player's device.
+For large contiguous conflicts, keep the boundaries shared in the generator.
+The stair paving follows the same footprint as the render and collision
+cuts, and the arena bedding uses the same subdivisions on adjacent rows.
+The Pacca, Triggio and cistern seam tests probe both sides of each edge
+at both resolutions, including points 1 mm from the join.
+
+### Exposed paving edges
+
+The same command also checks straight runs around slab, bedded basalt and
+packed-earth floors. It cancels shared edges, joins collinear segments
+and samples the adjacent terrain 2 cm outside each run at intervals of at
+most 10 cm. A straight edge at least 1.5 m long with a continuous metre
+within 2.5 cm of grade fails the check. The length limit allows individual
+flagstones. A raised stair, sill or platform can have an intentional riser.
+
+Use the world-space ground material on flush landings. If a raised bed
+meets the street, model a broken margin with shared vertices for the top
+and its return. The automatic clipper only subtracts coincident area.
+An exposed join needs a change to the surface generator, then another scan.
+
+The street atlas separates foot traffic from stone coverage. A trodden
+minor lane is usually compacted earth with occasional patches of cobbles.
+The amount of surviving stone is a reconstruction choice. The check counts
+metre cells inside the walls where G is at least half strength, before
+shader wear. It guards against treating all minor lanes as paved again.
+Use `/paving-test.html` on the Vite dev server to test the shader. It
+checks material isolation and feeds perfectly straight borders along both
+axes through the game's noise texture, looking for unbroken lines.
+
 - `npx tsx tools/scan-ground.ts` builds the near and middle meshes of all
   3,225 chunks, including vertical strips at the edges. It checks finite
   attributes, area, upward winding and slopes. Where ground is cut away,

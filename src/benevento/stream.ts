@@ -4,7 +4,7 @@ import type { MatName } from '../materials';
 import type { FireSource } from '../fire';
 import type { Cell, Lamp } from '../builder';
 import { field, fastTerrain } from '../displace';
-import { BOUNDS } from './geo';
+import { BOUNDS, FRATTO_GROUND } from './geo';
 import { newClusters, addBoxes, sortByCluster } from '../clusters';
 import { poolAdd } from './pool';
 import { CHUNK, lodChunk, type Baked, type ChunkItems, type ChunkResult, type Hole } from './fabric';
@@ -382,6 +382,9 @@ export class FabricStream {
     }
     const H = s.heights;
     const isReady = (x: number, z: number) => {
+      // The northern extension owns the ground at Ponte Fratto. Treat it
+      // like a loaded chunk so the neighbouring coarse tiles also add skirts.
+      if (z < FRATTO_GROUND.z1 && z >= FRATTO_GROUND.z0 && x >= FRATTO_GROUND.x0 && x < FRATTO_GROUND.x1) return true;
       const ci = Math.floor(x / CHUNK), cj = Math.floor(z / CHUNK);
       const i = ci-s.si*SUPER, j = cj-s.sj*SUPER;
       return i>=0 && j>=0 && i<SUPER && j<SUPER && !!(readyMask & (1 << (j*SUPER+i)));

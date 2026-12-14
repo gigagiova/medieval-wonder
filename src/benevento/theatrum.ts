@@ -1,3 +1,4 @@
+import { wornEdge } from './worn-stone';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
@@ -107,8 +108,11 @@ function packedFloor(b:Builder, bed:Frame, front:number, side:number, bay:number
     const z=j*(front+1.65)/nz;
     const width=1.67+.55*smooth(z,4.9,5.84);
     for(let i=0;i<=nx;i++){
-      const u=(i*2/nx-1)*width;
-      const w=z+smooth(z,front,front+1.5)*(.22*Math.sin(4*u)+.11*Math.cos(8*u));
+      // Let the packed earth run out unevenly at the sides of each arch.
+      const spread=width+.095*wornEdge(z+bay);
+      const u=(i*2/nx-1)*spread;
+      const w=z+.064*wornEdge(u+bay)*(1-smooth(z,0,.6))
+        +smooth(z,front,front+1.5)*(.22*Math.sin(4*u)+.11*Math.cos(8*u));
       const x=Math.abs(u), edge=Math.min(i,nx-i,j,nz-j);
       const lane=1-smooth(Math.abs(u+.11*Math.sin(2*w)),.23,.98);
       const y=edge===0?-.03:.016+.008*(1-lane)+.004*Math.sin(w*7+u*4);

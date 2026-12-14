@@ -703,15 +703,21 @@ Surf surface(vec3 p, vec3 n){
 #elif MAT == 1
   // Ground: river cobbles in the alleys, Roman basoli surviving on the main
   // lane. Only earth can cover the selected pavement.
-  vec4 tw = townAt(p.xz);
   float under = underAt(p);
   vec4 nz = texture2D(uNoise, p.xz*0.03);
-  float street = smoothstep(0.18, 0.8, tw.g+(nz.b-.5)*.27) * (1.0 - under);
-  // R selects a single bed even where the filtered route mask changes.
-  // Wear exposes a narrow earthen seam, never a second stone pattern.
-  float boundary = tw.r - .23 + .12*(nz.r-.5);
+  vec4 wear = texture2D(uNoise, p.xz*.13);
+  // Break up metre-grid boundaries at two scales in world space, including
+  // across mesh and LOD seams. Never displace elevation or the stones' UVs
+  // with the route mask. Clamp the reach to protect narrow alleys.
+  vec2 drift = clamp(1.40*(nz.gb-.5) + .84*(wear.ra-.5), -.48, .48);
+  vec4 tw = townAt(p.xz + drift);
+  float street = smoothstep(.15,.83,tw.g+.30*(nz.b-.5)+.36*(wear.b-.5)) * (1.0-under);
+  // Pick a single bed. Worn earth widens and thins between the two kinds
+  // of stone, exposing their individual crowns along the ragged edge.
+  float boundary = tw.r - .30 + .14*(nz.r-.5) + .18*(wear.g-.5);
   bool basalt = boundary > 0. && under < .5;
-  street *= smoothstep(.018,.105,abs(boundary));
+  float margin = clamp(.19+.35*(nz.a-.5)+.28*(wear.b-.5),.10,.28);
+  street *= smoothstep(.035,margin,abs(boundary));
   float mud = 1.0 - street;
   // Preserve broad forms, separate the finer layer by height and wear.
   vec2 warp = p.xz + .22*(nz.rb-.5);
@@ -766,7 +772,7 @@ Surf surface(vec3 p, vec3 n){
   vec3 vd = normalize(cameraPosition - p);
   float near = 1.0 - smoothstep(4.0, 9.0, length(cameraPosition - p));
   // Differential settlement bows the borders of paving patches.
-  vec2 uv = p.xz + .126*(nz.rb-.5)+.039*(texture2D(uNoise,p.xz*.13).xy-.5);
+  vec2 uv = p.xz + .126*(nz.rb-.5)+.039*(wear.xy-.5);
   // Branch before sampling. A single projection owns colour, relief and
   // roughness together. Derivatives come from the continuous coordinates.
   vec2 dx = dFdx(uv), dy = dFdy(uv);
