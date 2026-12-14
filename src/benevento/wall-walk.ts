@@ -548,9 +548,13 @@ export function watchRoom(b:Builder,t:TowerSpec,w:number,d:number) {
           segment(trim,'limestone',-.17,.24,-.08,.56);
         }
       }
-      const crown=galleryHeight+(t.roof?0:.114*Math.sin(.73*i));
-      segment(course,'rubble',galleryHeight-.47,crown,-.04,.52);
-      segment(trim,'brick',crown-.12,crown+.084,-.107,.56);
+      // At Panaro the tangential walk removes several whole bays. End the
+      // masonry and its collider at the jambs, leaving the walk open to sky.
+      if(t.id!=='panaro' || !open[i]) {
+        const crown=galleryHeight+(t.roof?0:.114*Math.sin(.73*i));
+        segment(course,'rubble',galleryHeight-.47,crown,-.04,.52);
+        segment(trim,'brick',crown-.12,crown+.084,-.107,.56);
+      }
       const projecting=round ? i%5>=2 : i%8>=2&&i%8<=5;
       if(b.mode!=='collide' && !open[i] && projecting && !left && !right) {
         // Recess the high lights under a shallow brick relieving arch.
