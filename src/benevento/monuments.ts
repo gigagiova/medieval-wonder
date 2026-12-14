@@ -1,3 +1,4 @@
+import caballus from './caballus.json';
 import { catenaFacing } from './catena';
 import { buildCistern } from './cistern';
 export { CISTERN, cisternDatum } from './cistern';
@@ -367,19 +368,19 @@ export { wellHead, placeProp, SITE, toLocalXZ, toWorldXZ, tiledGable, Acc };
  */
 export const CABALLUM = { statue: [-4, -2] as [number, number], church: { x: 7.4, z: 3.0, L: 12.0, W: 7.0 } };
 
-/** A limb from p to q (local, y above the ground), radius r0 at p and r1 at q. */
-function limb(b: Builder, m: MatName, p: THREE.Vector3, q: THREE.Vector3, r0: number, r1: number, seg = 10, collide = false) {
-  const d = q.clone().sub(p), L = d.length();
-  const g = new THREE.CylinderGeometry(r1, r0, L, seg, 1);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), d.clone().normalize()));
-  const c = p.clone().add(q).multiplyScalar(0.5);
-  b.geo(m, g, c.x, c.y, c.z, 0, collide);
-}
-/** An ellipsoid with semi-axes (a, bb, c) at p, turned by ry about y and rz about z. */
-function blob(b: Builder, m: MatName, p: THREE.Vector3, a: number, bb: number, c: number, rz = 0, ry = 0, seg = 14) {
-  const g = new THREE.SphereGeometry(1, seg, Math.max(6, Math.round(seg * 0.6)));
-  g.scale(a, bb, c);
-  b.geo(m, g, p.x, p.y, p.z, ry, false, 0, rz);
+// One closed carving, including the broken foreleg and the remains of
+// the rider. The pedestal still carries the collision and inscription.
+function oldHorse(b: Builder, x: number, y: number, z: number) {
+  if (b.mode === 'collide' || b.bakedCells) return;
+  const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const positions = new Int16Array(bytes(caballus.vertices).buffer);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(Float32Array.from(positions, n => n / 10000), 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(caballus.indices).buffer), 1));
+  g.translate(x, y, z);
+  // Keep the welded vertices through the same displacement as the crown.
+  // Builder then computes smooth normals before merging the marble.
+  b.add(g, 'marble', undefined, false, true);
 }
 
 export function adCaballum(b: Builder) {
@@ -393,31 +394,7 @@ export function adCaballum(b: Builder) {
   b.box(m, 3.1, 1.55, 1.5, sx, 0.2, sz, 0);
   b.box(m, 3.4, 0.28, 1.75, sx, 1.75, sz, 0);
   b.box('limestone', 1.6, 0.6, 0.06, sx, 0.65, sz + 0.77, 0, false);
-  const top = 2.03;
-  const P = (x: number, y: number, z = 0) => V3(sx + x, top + y, sz + z);
-  // Horse, walking to the east (+x), the near foreleg lifted, as the classic equestrian statue.
-  blob(b, m, P(0, 1.38), 1.05, 0.48, 0.42, 0, 0, 18);           // barrel
-  blob(b, m, P(0.78, 1.45), 0.48, 0.5, 0.4, 0.2);                // chest and shoulders
-  blob(b, m, P(-0.78, 1.42), 0.5, 0.48, 0.41, -0.1);             // haunches
-  limb(b, m, P(0.95, 1.6), P(1.38, 2.3), 0.3, 0.19, 12);          // neck
-  blob(b, m, P(1.32, 2.33), 0.2, 0.17, 0.12, 0.6);               // crest/poll
-  limb(b, m, P(1.4, 2.32), P(1.82, 1.98), 0.15, 0.09, 10);        // head, muzzle down
-  for (const s of [-1, 1]) limb(b, m, P(1.42, 2.42, s * 0.07), P(1.4, 2.6, s * 0.08), 0.04, 0.01, 5); // ears
-  // Legs: hind pair and the far foreleg on the plinth; the near foreleg raised and broken at the knee.
-  const leg = (x: number, z: number, kneeDx: number) => {
-    limb(b, m, P(x, 1.12, z), P(x + kneeDx, 0.55, z), 0.13, 0.09, 8);
-    limb(b, m, P(x + kneeDx, 0.55, z), P(x + kneeDx * 0.6, 0.05, z), 0.08, 0.07, 8);
-    blob(b, m, P(x + kneeDx * 0.6, 0.06, z), 0.1, 0.07, 0.09);
-  };
-  leg(-0.9, 0.2, -0.08); leg(-0.85, -0.2, 0.05); leg(0.85, -0.2, 0.04);
-  limb(b, m, P(0.88, 1.15, 0.2), P(1.18, 0.75, 0.2), 0.13, 0.09, 8);  // the lifted near foreleg, stump
-  limb(b, m, P(-1.05, 1.5), P(-1.25, 0.75, 0.04), 0.11, 0.05, 8);     // tail
-  // The rider: thighs along the flanks and the hips; above the waist only a rough break.
-  for (const s of [-1, 1]) limb(b, m, P(0.05, 1.86, s * 0.3), P(0.35, 1.3, s * 0.43), 0.13, 0.09, 8);
-  blob(b, m, P(-0.02, 2.0), 0.32, 0.26, 0.3);
-  b.geo('rubble', new THREE.DodecahedronGeometry(0.24, 0), sx - 0.02, top + 2.2, sz, 0.4, false);
-  // A cloak's edge falling over the horse's quarters.
-  b.box(m, 0.55, 0.06, 0.7, sx - 0.5, top + 1.86, sz, 0, false, 0, 0.35);
+  oldHorse(b, sx, 2.03, sz);
   // The pieces that have fallen: the rider's arm and a hoof in the weeds by the base.
   fallenDrum(b, sx + 2.4, sz + 1.4, 0.12, 0.8, 0.7);
   b.box(m, 0.35, 0.22, 0.3, sx - 2.1, -0.1, sz + 1.3, 0.4, false);
