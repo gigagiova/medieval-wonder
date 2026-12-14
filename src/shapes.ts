@@ -292,12 +292,13 @@ export function archRings(b: Builder, m: MatName, x: number, y: number, z: numbe
   const acc = new Acc();
   // Blend the worn bevels while keeping square joints distinct.
   if (m === 'block') acc.creaseDegrees = 76;
-  const joint = { soffit: [] as THREE.Vector3[] };
+  const joint = { soffit: [] as THREE.Vector3[], jambs: m === 'block' };
   const X = new THREE.Vector3(Math.cos(ry), 0, -Math.sin(ry)), Z = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
   for (const sd of [-1, 1]) {
     const o = new THREE.Vector3(x, y, z).addScaledVector(Z, sd * depth / 2).addScaledVector(X, offU);
     const f = new Frame(o, sd > 0 ? X.clone() : X.clone().negate(), new THREE.Vector3(0, 1, 0), Z.clone().multiplyScalar(sd));
     voussoirs(acc, m, f, 0, spring, openW / 2, openW / 2 + ring, -depth / 2, 0.025, 0, Math.PI, blk, joint);
+    if (joint.jambs) continue;
     // Imposts where the arch springs.
     for (const side of [-1, 1]) kbox(acc, m === 'brick' ? 'limestone' : m, f, side * (openW / 2 + 0.12), spring - 0.08, -0.05, 0.22, 0.08, 0.08, 0.01);
   }

@@ -259,7 +259,7 @@ export function masonry(acc: Acc, m: MatName, f: Frame, x: number, dir: number, 
 /** A continuous band of voussoirs. The small grooves are valleys in
  * the surface, not daylight between a row of unrelated solid wedges. */
 export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number, r0: number, r1: number, w0: number, w1: number,
-  a0 = 0, a1 = Math.PI, blk = 0.2, setting: 'embedded' | 'freestanding' | { soffit: V3[] } = 'embedded') {
+  a0 = 0, a1 = Math.PI, blk = 0.2, setting: 'embedded' | 'freestanding' | { soffit: V3[]; jambs?: boolean } = 'embedded') {
   const span = (a1 - a0) * (r0 + r1) / 2;
   const n = Math.max(5, Math.round(span / blk) | 1);
   // Brick wall openings are complete at the reveal. Do not overlay
@@ -269,24 +269,41 @@ export function voussoirs(acc: Acc, m: MatName, f: Frame, cu: number, cv: number
     return;
   }
   const sag=R(.025,.067),lean=R(-.034,.034), strip:Course[]=[];
-  const section=(i:number,ri:number,ro:number,d:number)=>{
+  const jambs = typeof setting === 'object' && setting.jambs;
+  const section=(i:number,ri:number,ro:number,d:number,drop=0)=>{
     const t=a0+(a1-a0)*i/n;
     const shape=1-sag*Math.sin(t)**4+lean*Math.cos(t)+.009*Math.sin(5*t+cu);
-    const p=(r:number,w:number)=>f.p(cu+Math.cos(t)*r*shape,cv+Math.sin(t)*r*shape,w);
+    const p=(r:number,w:number)=>f.p(cu+Math.cos(t)*r*shape,cv+Math.sin(t)*r*shape-drop,w);
     const a=DETAIL.mid?[p(ri,w0),p(ri,d),p(ro,d),p(ro,w0)]:
       [p(ri+.01,w0),p(ri,d-.027),p(ri+.034,d),p(ro-.042,d+.01),p(ro,d-.024),p(ro+.013,w0)];
     strip.push({outline:a,inside:p((ri+ro)*.5,(w0+d)*.5)});
   };
+  // Carry the very same profile down to the sill on both sides. Traverse
+  // the first jamb bottom-up, then the arch, then the other jamb top-down.
+  const jamb = (end: number) => {
+    const courses = DETAIL.mid ? 2 : 5;
+    const count = courses * (DETAIL.mid ? 1 : 3);
+    for (let j = 1; j <= count; j++) {
+      const k = end ? j : count + 1 - j;
+      const t = DETAIL.mid ? k : Math.floor(k / 3) + [0, .09, .91][k % 3];
+      const seam = Number.isInteger(t);
+      const wear = .012 * Math.sin(4 * t + end);
+      section(end, r0 + (seam ? .006 : wear), r1 - (seam ? .035 : .009 + wear),
+        w1 + (seam ? 0 : .026 + wear), cv * t / courses);
+    }
+  };
+  if (jambs) jamb(0);
   for(let i=0;i<n;i++){
     const ro=r1+(i===(n>>1)?.084:0)+R(-.043,.048), d=w1+R(.017,.062);
     const ri=r0+R(-.017,.016);
-    section(i,r0+.005,r1-.036,i===0?w1-.046:w1+.004);
+    section(i,r0+.005,r1-.036,i===0 && !jambs?w1-.046:w1+.004);
     if(!DETAIL.mid) {
       section(i+.13,ri,ro,d);
       section(i+.871,ri+.009*Math.sin(i*8),ro+.018*Math.cos(i*5),d-.007);
     }
   }
-  section(n,r0,r1-.02,w1-.046);
+  section(n,r0,r1-.02,jambs?w1:w1-.046);
+  if (jambs) jamb(n);
   if (typeof setting === 'object') {
     // Paired door surrounds meet at the wall centre. The opposite frame
     // runs right to left, so reuse the first curve in reverse order.

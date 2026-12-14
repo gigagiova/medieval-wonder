@@ -50,7 +50,7 @@ export function curtainRepairs(b:Builder,from:number[],to:number[],seed:number) 
   });
 }
 
-export function thresholds(acc:Acc,f:Frame,L:number,seed:number,door:[number,number]) {
+export function thresholds(acc:Acc,f:Frame,L:number,seed:number,door:[number,number], dressJambs = true) {
   if(DETAIL.mid)return;
   const r=rng(seed+193);
   withStream(seed+533,()=>{
@@ -62,6 +62,7 @@ export function thresholds(acc:Acc,f:Frame,L:number,seed:number,door:[number,num
       for(let i=0;i<10;i++)chip(acc,f,i<4?'brick':'rubble',anchor+(r()-.5)*.72,.12+r()**2*.62,.03+r()*.095,r);
       box(acc,'rubble',f,anchor,.16,-.08,.28,.18,.18,.028);
     }
+    if (!dressJambs) return;
     for(const side of [0,1]){
       const u=door[side]+(side===0?-.13:.13);
       if(u<.17||u>L-.17)continue;
@@ -83,7 +84,8 @@ export function openLeaves(b:Builder,f:Frame,L:number,u:number,w:number,seed:num
       const edge=u+side*(w*.5+.05);
       if(edge<.62||edge>L-.62)continue;
       const width=w*.49;
-      const leaf=new Frame(f.p(edge,0,.08), f.x.clone().multiplyScalar(side).addScaledVector(f.z,.06+r()*.21),f.y,f.z);
+      // Keep the swung planks clear of the projecting stone lip.
+      const leaf=new Frame(f.p(edge,0,.14), f.x.clone().multiplyScalar(side).addScaledVector(f.z,.06+r()*.21),f.y,f.z);
       for(let i=0;i<5;i++){
         const p=width*(i+.5)/5;
         const top=1.47+Math.sqrt(Math.max(0,width*width-(width-p)**2))-.04;
@@ -97,12 +99,8 @@ export function openLeaves(b:Builder,f:Frame,L:number,u:number,w:number,seed:num
       }
     }
     if(L>3.4) shelter(acc,f,u,2.98,Math.min(3.2,2*u-.06,2*(L-u)-.06),1.23,seed);
-    for(const side of [-1,1]) {
-      const x=u+side*(w*.5+.11);
-      for(let j=0;j<5;j++) box(acc,j===0||j===4?'block':'brick',f,x,.16+j*.29,-.025,.152,.139,.15,.012);
-      box(acc,'limestone',f,x,1.45,.023,.229,.077,.191,.009);
-    }
-    thresholds(acc,f,L,seed,[u-w*.5,u+w*.5]);
+    // The arch already includes continuous stone jambs on these doors.
+    thresholds(acc,f,L,seed,[u-w*.5,u+w*.5],false);
     acc.flush(b);
   });
 }
