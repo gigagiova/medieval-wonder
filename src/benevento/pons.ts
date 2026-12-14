@@ -355,22 +355,36 @@ export function ponsLeprosus(b: Builder) {
 
   // ---- the roadway: earth and gravel, the Appia's basalt slabs, kerbs, the parapets
   const SW = HW - 1.0; // half-width between the kerbs
+  // The ground shader samples the meadow at the same x,z, even above
+  // the river. Use compacted earth on the deck, turf only on the banks.
+  const bed = (s: number, w: number) => at(s, w, deck(s) - .031);
   const below = at(0, 0, -100);
-  for (let s = RAMP_NE; s < RAMP_SW - 0.01; ) {
-    const e = Math.min(RAMP_SW, s + 2.5);
+  // End a strip at each change of grade, or the bed cuts across the
+  // crest and leaves a hollow below the first stones of the level span.
+  const grades = [S0 - 50, S0 - 22, S0, S1, S1 + 22, RAMP_SW];
+  for (let s = RAMP_NE; s < RAMP_SW; ) {
+    const e = Math.min(grades.find(stop => stop > s)!, s + 2.5);
     // Carry the parapet bed right out to the dressed wall, including
     // the gaps left by robbed stones. The old bed stopped 40 cm short.
     for (const side of [-1, 1]) if (s < WALL_SW) {
       const edge = (u: number, w: number) => at(u, side * w, top(u) + .023);
       acc.quad('limestone', edge(s, HW-.55), edge(e, HW-.55), edge(e, HW+.035), edge(s, HW+.035), at(s, 0, 0));
     }
-    acc.quad('ground', at(s, -HW + 0.4, deck(s) - 0.1), at(e, -HW + 0.4, deck(e) - 0.1), at(e, HW - 0.4, deck(e) - 0.1), at(s, HW - 0.4, deck(s) - 0.1), below);
+    const width = HW - .4;
+    acc.quad('soil', bed(s, -width), bed(e, -width), bed(e, width), bed(s, width), below);
     s = e;
   }
   // These basoli are individual stones. Use plain dark grain, since the
   // slab texture would draw a second pavement across their bevels.
   const chip = rng(1889);
-  const inset = () => .026 + .068 * chip() ** 2;
+  const inset = () => .012 + .045 * chip() ** 2;
+  // Adjacent courses share the same wandering joint. The feet of the
+  // bevels sit below the bedding even on the sloping approaches.
+  const joint = (s: number, w: number) => s + .049 * Math.sin(3.7 * s + 1.75 * w);
+  const stone = (u: number, w: number, rise: number) => {
+    const a = joint(u, w);
+    return at(a, w, deck(a) + rise);
+  };
   for (let s = RAMP_NE + 0.4; s < RAMP_SW - 0.6; ) {
     const e = s + R(0.55, 0.85);
     const onBridge = s > S0 - 6 && s < S1 + 6;
@@ -379,13 +393,14 @@ export function ponsLeprosus(b: Builder) {
     ws[ws.length - 1] = SW;
     for (let j = 0; j < ws.length - 1; j++) {
       if (rand() < (onBridge ? 0.04 : 0.4)) continue;
-      const g = 0.015;
-      const s0 = s + g + R(-0.04, 0.04), s1 = e - g + R(-0.04, 0.04), w0 = ws[j] + g, w1 = ws[j + 1] - g;
-      const y0 = deck(s0) + R(-0.02, 0.015), y1 = deck(s1) + R(-0.02, 0.015);
-      const t = [at(s0 + inset(), w0 + inset(), y0), at(s0 + inset(), w1 - inset(), y0 + R(-.01, .01)),
-        at(s1 - inset(), w1 - inset(), y1), at(s1 - inset(), w0 + inset(), y1 + R(-.01, .01))];
-      const lo = [at(s0, w0, y0 - 0.09), at(s0, w1, y0 - 0.09), at(s1, w1, y1 - 0.09), at(s1, w0, y1 - 0.09)];
-      const ins = at((s0 + s1) / 2, (w0 + w1) / 2, (y0 + y1) / 2 - 1);
+      const s0 = s + R(.005, .012), s1 = e - R(.005, .012);
+      const w0 = ws[j] + .008, w1 = ws[j + 1] - .008;
+      const y0 = R(-.014, .006), y1 = R(-.014, .006);
+      const t = [stone(s0 + inset(), w0 + inset(), y0), stone(s0 + inset(), w1 - inset(), y0 + R(-.005, .005)),
+        stone(s1 - inset(), w1 - inset(), y1), stone(s1 - inset(), w0 + inset(), y1 + R(-.005, .005))];
+      const lo = [stone(s0, w0, -.05), stone(s0, w1, -.05), stone(s1, w1, -.05), stone(s1, w0, -.05)];
+      const mid = (s0 + s1) / 2;
+      const ins = stone(mid, (w0 + w1) / 2, -.025);
       acc.quad('block', t[0], t[1], t[2], t[3], ins);
       for (let q = 0; q < 4; q++) acc.quad('block', lo[q], lo[(q + 1) % 4], t[(q + 1) % 4], t[q], ins);
     }
@@ -448,7 +463,7 @@ export function ponsLeprosus(b: Builder) {
       for (const side of [1, -1]) {
         const w = (q: number) => HW - 0.4 + Math.max(0.2, (deck(q) - gr(q, side * HW)) * slope);
         const ga = gr(s, side * w(s)) - 0.3, gb = gr(e, side * w(e)) - 0.3;
-        const a = at(s, side * (HW - 0.4), deck(s) - 0.1), c = at(e, side * (HW - 0.4), deck(e) - 0.1);
+        const a = bed(s, side * (HW - .4)), c = bed(e, side * (HW - .4));
         const a1 = at(s, side * w(s), ga), c1 = at(e, side * w(e), gb);
         acc.quad('ground', a, c, c1, a1, below2.clone().set(at(s, 0, 0).x, deck(s) - 30, at(s, 0, 0).z));
       }
