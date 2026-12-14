@@ -22,45 +22,55 @@ function cut(x:number,y:number) {
         + .021*swell((lip-.535)/.027)+.022*swell((edge-.061)/.036);
   if(lip<.546) {
     const chest=oval(x,y+.34,.49,.505);
-    let cloak=.146*chest;
+    // Carve the figure in the shallow bed inside the moulding. Keep the
+    // highest points of the nose and basket just inside the arch.
+    let cloak=.056*chest;
     if(chest) {
       const fold=y+.08-.92*x*x-.15*x;
-      cloak+=step(chest,.52)*(.032*cos(39*fold)+.014*sin(73*fold));
+      cloak+=step(chest,.52)*(.012*cos(39*fold)+.005*sin(73*fold));
     }
-    depth=max(depth,cloak,.126*oval(u,y-.18,.132,.22));
+    depth=max(depth,cloak,.05*oval(u,y-.18,.132,.22));
     const hair=oval(u,v-.046,.229,.284);
     const head=oval(u,v,.176+.037*v,.243);
-    if(hair) depth=max(depth,.158*hair+.032*hair*(sin(93*u+4*sin(v*32))+sin(66*v+4*cos(u*23))));
+    if(hair) {
+      // Keep curls at the hairline, clear of the eyes and cheeks.
+      const locks=step(.74-head,.28);
+      depth=max(depth,hair*(.038+locks*(.027+.009*(sin(93*u+4*sin(v*32))+sin(66*v+4*cos(u*23))))));
+    }
     if(head) {
       const w=abs(u);
-      const brow=v-.048+.43*w;
-      let f=.234*head+.012*cos(12*u);
-      f-=.058*swell((w-.076)/.083)*swell(brow/.061);
-      f+=.031*swell((w-.067)/.079)*swell((brow-.049)/.043);
-      f+=.058*oval(u,v+.025,.036,.102)+.028*oval(u,v+.087,.057,.036);
-      f+=.023*oval(u,v+.141,.072,.036)-.022*swell((v+.142)/.022)*swell(u/.076);
-      f+=.019*oval(u,v+.20,.081,.066);
+      const brow=v-.018-.08*w;
+      let f=.076*sqrt(head)+.004*cos(12*u);
+      const eye=swell((w-.074)/.068);
+      f-=.021*eye*swell(brow/.052);
+      f+=.011*eye*swell((brow+.012)/.025);
+      f+=.009*swell((w-.067)/.085)*swell((brow-.045)/.042);
+      f+=.006*swell((w-.094)/.063)*swell((v+.042)/.064);
+      f+=.018*swell(u/.048)*swell((v+.024)/.122)+.014*swell(u/.062)*swell((v+.072)/.039);
+      const mouth=v+.133+.8*u*u;
+      f+=swell(u/.079)*(.01*swell(mouth/.046)-.013*swell(mouth/.016));
+      f+=.01*swell(u/.078)*swell((v+.19)/.052);
       depth=max(depth,f);
     }
     // Hands cupping a flared basket, fruit and a bound rim.
     const q=y+.305+.54*x*x;
     const r=.265+q*.39;
     if(abs(q)<.16 && a<r) {
-      const weave=.009*sin(105*x)*cos(118*q)+.006*sin(118*q);
-      const rim=.036*swell((abs(q)-.118)/.038);
-      const bowl=(.24-.8*x*x+weave+rim)*step(r-a,.031)*step(.16-abs(q),.032);
+      const weave=.004*sin(105*x)*cos(118*q)+.002*sin(118*q);
+      const rim=.013*swell((abs(q)-.118)/.038);
+      const bowl=(.089-.30*x*x+weave+rim)*step(r-a,.045)*step(.16-abs(q),.04);
       depth=max(depth,bowl);
     }
     if(q>-.04)for(let i=-2;i<=2;i++){
       const fruit=oval(x-i*.106,q-.159-.023*cos(i*3),.078,.065);
-      depth=max(depth,(.233-.013*i*i)*sqrt(fruit));
+      depth=max(depth,(.087-.005*i*i)*sqrt(fruit));
     }
     const hand=oval(a-.258+.28*(y+.39),y+.399-.22*x,.109,.112);
-    depth=max(depth,hand*(.223+.017*cos(114*y+49*a)));
+    depth=max(depth,hand*(.083+.007*cos(114*y+49*a)));
   }
   // Lost corners and a slight lean in the bedding.
   const wear=.002*sin(x*43+y*19)*sin(y*37)+.001*sin(x*91-y*115);
-  return -.47+(.511+depth+wear)*step(edge+wear,.052);
+  return -.47+(.517+depth+wear*(.18+.82*step(lip-.49,.12)))*step(edge+wear,.052);
 }
 
 /** Bury the entire perimeter in the drum. A rigid relief needs only one
