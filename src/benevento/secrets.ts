@@ -1,12 +1,13 @@
+import { openBook } from '../book';
+import { inscription } from '../inscription';
 import { t as tr, local as gloss } from '../story/copy';
 import { cellaruloFinds } from './cellarulo-plan';
-import { bronze } from './malies';
 import * as THREE from 'three';
 import { PLACED } from './readables';
 import { LORE, VIPER_TRAIL, type Lore } from './lore';
 
 // Reading what the town has to say: walk up to an inscription, a scrap of
-// writing or a relic and a button offers to read it (or press E). The card
+// writing or a relic and a button offers to read it (or press E). The book
 // shows the text as written and its translation. Sources and reconstruction
 // status remain in lore metadata and development notes, outside the game UI.
 // What you have found is remembered (in this browser only) and the map can
@@ -18,10 +19,10 @@ try { found = new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')); } catch { 
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...found])); } catch { /* ignore */ } };
 export const discovered = () => found;
 
-let btn: HTMLButtonElement | null = null, card: HTMLDivElement | null = null;
+let btn: HTMLButtonElement | null = null;
 let target: Lore | null = null;
-let open = false;
-export const isReadingSecret = () => open;
+let dismiss: (() => void) | undefined;
+export const isReadingSecret = () => !!dismiss;
 
 function ui() {
   const style = document.createElement('style');
@@ -33,19 +34,7 @@ function ui() {
     background: radial-gradient(circle at 30% 30%, rgba(70,58,40,0.95), rgba(18,14,9,0.95)); box-shadow: 0 0 18px rgba(0,0,0,0.6);
     touch-action: manipulation; -webkit-tap-highlight-color: transparent; max-width: 86vw; }
   #lorebtn small { font-size: 13px; opacity: 0.75; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #lorecard { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 16px;
-    background: radial-gradient(ellipse at center, rgba(8,7,6,0.55), rgba(2,2,2,0.9)); }
-  #lorecard.open { display: flex; }
-  #lorecard .sheet { position: relative; max-width: 640px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 26px 26px 20px;
-    background: linear-gradient(160deg, #d8c9a3, #c9b68b 60%, #b9a476); color: #2a1d10; border-radius: 4px;
-    box-shadow: 0 0 40px rgba(0,0,0,0.8), inset 0 0 60px rgba(90,60,20,0.35); font-family: 'IM Fell English', Georgia, serif; }
-  #lorecard h2 { margin: 0 0 10px; font-weight: 400; font-size: 22px; color: #5a1a0c; }
-  #lorecard .latin { font-family: 'Cardo', 'IM Fell English', Georgia, serif; font-size: 18px; line-height: 1.45; white-space: pre-wrap; margin: 0 0 14px; letter-spacing: 0.02em; }
-  #lorecard .latin.ins { text-transform: uppercase; letter-spacing: 0.12em; font-size: 16px; }
-  #lorecard .eng { font-size: 16px; line-height: 1.5; margin: 0 0 12px; }
-  #lorecard .trail { margin-top: 12px; font-size: 14px; color: #5a1a0c; }
-  #lorecard .turn { display:flex; flex-direction:column; align-items:center; gap:4px; margin:0 auto 12px; font:italic 16px Cardo,serif; color:#5a1a0c; background:none; border:0; cursor:pointer; }
-  #lorecard button[aria-label="Close"] { position: absolute; top: 8px; right: 10px; border: 0; background: none; font-size: 26px; color: #5a1a0c; cursor: pointer; min-width: 44px; min-height: 44px; }`;
+`;
   document.head.appendChild(style);
   btn = document.createElement('button');
   btn.id = 'lorebtn'; btn.type = 'button'; btn.hidden = true;
@@ -53,50 +42,47 @@ function ui() {
   btn.addEventListener('pointerdown', (e) => e.stopPropagation());
   btn.addEventListener('click', (e) => { e.stopPropagation(); if (target) show(target); });
   document.body.appendChild(btn);
-  card = document.createElement('div');
-  card.id = 'lorecard';
-  card.addEventListener('pointerdown', (e) => e.stopPropagation());
-  card.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === card || (e.target as HTMLElement).closest('button[aria-label="Close"]')) hide(); });
-  document.body.appendChild(card);
-  addEventListener('keydown', (e) => {
-    if (!e.repeat && open && (e.code === 'Escape' || e.code === 'KeyE')) { hide(); e.stopImmediatePropagation(); }
-  }, true);
 }
 
 export function reread(id:string) {
   if (!found.has(id) || !LORE[id]) return;
-  if (!card) ui();
+  if (!btn) ui();
   show(LORE[id]);
 }
 
 function show(l: Lore) {
-  if (!card) return;
-  open = true;
+  hide();
   if (!found.has(l.id)) { found.add(l.id); save(); }
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const t = VIPER_TRAIL.indexOf(l.id);
-  const trail = t >= 0 ? `<p class="trail">${tr('The golden viper','La vipera d’oro')} · ${VIPER_TRAIL.every(id=>found.has(id)) ? tr('All five accounts found.','Hai trovato tutte e cinque le testimonianze.') : VIPER_TRAIL.filter(id=>found.has(id)).length + tr(' of 5 found',' su 5')}</p>` : '';
-  const local=cellaruloFinds.some(([id])=>l.id===id);
-  const count=cellaruloFinds.filter(([id])=>found.has(id)).length;
-  card.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(gloss(l.title))}"><button aria-label="Close">×</button>
-    <h2>${esc(gloss(l.title))}</h2>
-    ${l.id==='malies'?'<button class="turn" type="button"></button>':''}
-    <p lang="${l.language ?? (l.greek ? 'el' : 'la')}" dir="${l.language === 'he' ? 'rtl' : 'ltr'}" class="latin ${l.kind === 'inscription' || l.kind === 'graffito' ? 'ins' : ''}">${esc(l.latin)}</p>
-    <p class="eng">${esc(gloss(l.english))}</p>
-    ${local && count===4?tr('<p class="trail">“Beneventum, given a more fortunate name, was once called Maleventum.”<br>Pliny, <i>Natural History</i> III.105</p>','<p class="trail">«Beneventum, che ebbe un nome più fausto, si chiamava un tempo Maleventum.»<br>Plinio, <i>Storia naturale</i> III.105</p>'):''}
-    ${local?`<p class="trail">${tr('Between the rivers','Tra i fiumi')} · ${count===4?tr('All four objects found.','Hai trovato tutti e quattro i reperti.'):count+tr(' of 4 found',' su 4')}</p>`:trail}</div>`;
-  const coin=card.querySelector<HTMLButtonElement>('.turn');
-  if(coin){
-    let face=false;
-    const draw=()=>{coin.innerHTML=bronze(face)+(face?tr('Turn to the bull','Mostra il toro'):tr('Turn to Apollo','Mostra Apollo'))};
-    coin.onclick=()=>{face=!face;draw()};
-    draw();
+  const title = gloss(l.title);
+  const translation = gloss(l.english);
+  let trail = '';
+  if (VIPER_TRAIL.includes(l.id)) {
+    const n = VIPER_TRAIL.filter(id=>found.has(id)).length;
+    trail = tr('The golden viper','La vipera d’oro') + ' · ' +
+      (n===5 ? tr('All five accounts found.','Hai trovato tutte e cinque le testimonianze.') : n+tr(' of 5 found',' su 5'));
   }
-  card.classList.add('open');
-  card.querySelector('button')?.focus();
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (cellaruloFinds.some(([id])=>l.id===id)) {
+    const n = cellaruloFinds.filter(([id])=>found.has(id)).length;
+    if (n===4) trail = tr(
+      '“Beneventum, given a more fortunate name, was once called Maleventum.”\nPliny, Natural History III.105\n',
+      '«Beneventum, che ebbe un nome più fausto, si chiamava un tempo Maleventum.»\nPlinio, Storia naturale III.105\n'
+    );
+    trail += tr('Between the rivers','Tra i fiumi') + ' · ' +
+      (n===4 ? tr('All four objects found.','Hai trovato tutti e quattro i reperti.') : n+tr(' of 4 found',' su 4'));
+  }
+  dismiss = openBook({
+    title, first: 0, count: 2, close: hide,
+    original: { text:l.latin, lang:l.language ?? (l.greek ? 'el' : 'la') },
+    description: [translation,trail].join(' '),
+    coin: l.id==='malies', scroll: l.kind==='scroll',
+    paint: (index,ctx,face) => inscription(ctx,l,index,title,translation,trail,face),
+  });
 }
-function hide() { open = false; card?.classList.remove('open'); }
+
+function hide() {
+  dismiss?.();
+  dismiss = undefined;
+}
 
 const tmp = new THREE.Vector3(), dir = new THREE.Vector3();
 /** Each frame: offer to read whatever is near and looked at. */
@@ -111,11 +97,12 @@ export function updateSecrets(camera: THREE.Camera) {
     const d = tmp.length(), r = l.range ?? 2.2;
     if (d > r) continue;
     const c = tmp.dot(dir) / Math.max(d, 1e-3);
-    if (c < (d < 1.6 ? 0.2 : r > 5 ? 0.97 : 0.75)) continue;
+    const minimum = d < 1.6 ? 0.2 : r > 5 ? 0.97 : 0.75;
+    if (c < Math.max(minimum, p.facing ?? -1)) continue;
     const s = d / r + (1 - c);
     if (s < bs) { bs = s; best = l; }
   }
-  target = open ? null : best;
+  target = dismiss ? null : best;
   btn!.hidden = !target;
   if (target) {
     btn!.querySelector('span')!.textContent=target.kind==='relic'?tr('Examine','Esamina'):tr('Read','Leggi');

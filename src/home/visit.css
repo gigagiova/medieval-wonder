@@ -1,4 +1,5 @@
-body:has(#domus[open]) > :not(#world, #domus) {
+body:has(#domus[open]) > :not(#world, #domus, dialog.reading),
+body:has(dialog.reading[open]) #domus > * {
   visibility: hidden !important;
 }
 dialog#domus[open] {

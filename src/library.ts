@@ -252,8 +252,15 @@ function openBook(w: number, h: number, t: number) {
 
 // ------------------------------------------------------------ reading
 
-interface Readable { pos: THREE.Vector3; text: Text; page: number; seed: number; open: boolean }
+interface Readable { pos: THREE.Vector3; text: Text; page: number; seed: number; open: boolean; scroll?: boolean }
 const readables: Readable[] = [];
+// Assign existing library texts without consuming the room's seeded
+// random stream. Do not register the moving press as a fixed shelf.
+function registerRoll(pos: THREE.Vector3) {
+  const titles = TEXTS.filter(text => !SECRET_TEXTS.includes(text.id));
+  const seed = Math.abs(Math.round(100*pos.x + 217*pos.z + 79*pos.y));
+  readables.push({pos, text: titles[seed % titles.length], page:0, seed, open:false, scroll:true});
+}
 let btn: HTMLButtonElement | null = null;
 let target: Readable | null = null;
 
@@ -327,7 +334,7 @@ export function updateLibrary(camera: THREE.Camera) {
   } else if (target) {
     label.textContent = tr('Read','Leggi');
     small.textContent = target.text.rubric.replace(/^Incipit (liber )?/, '').split(' ').slice(0, 4).join(' ');
-    btn.setAttribute('aria-label', 'Read the book');
+    btn.setAttribute('aria-label', label.textContent+' '+small.textContent);
   }
 }
 
@@ -335,7 +342,7 @@ let examine = false;
 let room: THREE.Group | null = null;
 function activate() {
   if (examine) { secret.target = secret.target === 0 ? OPEN_ANGLE : 0; return; }
-  if (target) openCodex(target.text, target.page, target.seed);
+  if (target) openCodex(target.text, target.page, target.seed, target.scroll);
 }
 
 // ------------------------------------------------------------ the room
@@ -491,7 +498,7 @@ function shell(b: Builder, sharedAisle: boolean) {
 type Anchor = (x: number, y: number, z: number) => THREE.Vector3;
 
 /** Book piles, leaning books, quires and rolls on one shelf (in the press's local frame). */
-function fillShelf(books: BookInst[], parts: Parts, pm: THREE.Matrix4, W: number, y: number, clear: number, D: number) {
+function fillShelf(books: BookInst[], parts: Parts, pm: THREE.Matrix4, W: number, y: number, clear: number, D: number, fixed: boolean) {
   let x = -W / 2 + 0.05;
   const right = W / 2 - 0.05;
   while (x < right - 0.1) {
@@ -527,7 +534,9 @@ function fillShelf(books: BookInst[], parts: Parts, pm: THREE.Matrix4, W: number
       // A roll lying along the shelf.
       const rl = R(0.25, 0.34), rr = R(0.028, 0.04);
       if (x + rl > right) break;
-      parts.add('parch', new THREE.CylinderGeometry(rr, rr, rl, 12, 1), pm.clone().multiply(M(x + rl / 2, y + rr, R(-0.05, 0.05), 0, 0, Math.PI / 2)));
+      const roll = pm.clone().multiply(M(x + rl / 2, y + rr, R(-0.05, 0.05), 0, 0, Math.PI / 2));
+      parts.add('parch', new THREE.CylinderGeometry(rr, rr, rl, 12, 1), roll);
+      if (fixed) registerRoll(new THREE.Vector3().setFromMatrixPosition(roll));
       x += rl + 0.03;
       continue;
     }
@@ -570,7 +579,7 @@ function armarium(b: Builder, parts: Parts, books: BookInst[], x: number, z: num
   for (let i = 0; i < n; i++) {
     const y = 0.13 + i * sp;
     if (i > 0) P(bx(W - 0.1, 0.03, D - 0.05, 0, y + 0.015, 0.015, 0, 0, R(-0.008, 0.008)));
-    fillShelf(books, parts, pm, W - 0.1, y + 0.03, sp - 0.035, D - 0.06);
+    fillShelf(books, parts, pm, W - 0.1, y + 0.03, sp - 0.035, D - 0.06, collide);
   }
   if (doors) {
     // Leaves hung on iron straps; at least one stands open.
@@ -724,7 +733,9 @@ function capsa(parts: Parts, x: number, z: number, anchor: Anchor) {
     const ang = rand() * Math.PI * 2, r = R(0, 0.12);
     const rr = R(0.025, 0.04), rl = R(0.36, 0.55);
     const lm = M(Math.sin(ang) * r, rl / 2 + 0.02, Math.cos(ang) * r, 0, R(-0.15, 0.15), R(-0.15, 0.15));
-    parts.add('parch', new THREE.CylinderGeometry(rr, rr, rl, 10), pm.clone().multiply(lm));
+    const roll = pm.clone().multiply(lm);
+    parts.add('parch', new THREE.CylinderGeometry(rr, rr, rl, 10), roll);
+    registerRoll(new THREE.Vector3(0,rl/2,0).applyMatrix4(roll));
     parts.add('wood', new THREE.CylinderGeometry(0.008, 0.008, rl + 0.06, 5), pm.clone().multiply(lm));
   }
 }

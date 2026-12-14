@@ -11,7 +11,7 @@ export interface Lore {
   title: string;
   /** The place it belongs to (for explorable houses). */
   place?: string;
-  kind: 'inscription' | 'codex' | 'graffito' | 'charter' | 'label' | 'note' | 'relic';
+  kind: 'inscription' | 'codex' | 'scroll' | 'graffito' | 'charter' | 'label' | 'note' | 'relic';
   latin: string;
   greek?: boolean;
   /** Language of the original text; provenance stays in development metadata. */
@@ -124,7 +124,7 @@ const L: Lore[] = [
     source: 'Matthew 16:19, Vulgate phrase. Church placement uses the San Pietro delle Monache/Piazza Cardinal Pacca area; AD 700 predecessor, ad Forum identification and this compact plan are reconstruction hypotheses, not a measured excavated basilica. See MISSING-CHURCHES.md.',
   },
   {
-    id: 'synagoga', place: 'Synagoga', title: 'The words on the scroll', kind: 'codex', status: 'attested', language: 'he',
+    id: 'synagoga', place: 'Synagoga', title: 'The words on the scroll', kind: 'scroll', status: 'attested', language: 'he',
     latin: 'שמע ישראל יהוה אלהינו יהוה אחד',
     english: '“Hear, O Israel: the Lord our God, the Lord is one.” The scroll lies open on its wooden rollers. The benches are worn smooth where the congregation gathers to listen.',
     source: 'Deuteronomy 6:4, Hebrew consonantal text. The small prayer room and its AD 700 placement are an authorized reconstruction, not a discovered synagogue plan; see docs/benevento/JEWISH-PRESENCE.md.',
@@ -304,6 +304,12 @@ const L: Lore[] = [
     latin: 'In nomine Domini. Temporibus domni nostri Gisulfi summi ducis gentis Langobardorum, anno ducatus eius duodecimo, mense Martio, indictione tertiadecima. Ego Ursus filius quondam Iohanni vindedi tibi Lupo casam meam solariatam infra civitatem Beneventanam ...',
     english: '"In the name of the Lord. In the time of our lord Gisulf, highest duke of the people of the Lombards, in the twelfth year of his dukedom, in March, in the thirteenth indiction. I, Ursus, son of the late John, have sold to you, Lupus, my house with an upper storey within the city of Benevento ..."',
     source: 'In the formulas of Beneventan charters; Gisulf I ruled 689-706.',
+  },
+  {
+    id: 'curtisRolls', place: 'Curtis Ducis', title: 'The granary account', kind: 'scroll', status: 'style', range: 1.8,
+    latin: 'De curte Ducis: modia CCC frumenti, C ordei, LX fabae.',
+    english: '“For the duke’s court, three hundred measures of wheat, a hundred of barley and sixty of beans.” The figures match the tally sticks at the granary.',
+    source: 'An imagined copy of the account at the ducal granary (horreumCurtis).',
   },
   {
     id: 'horreumCurtis', place: 'Horreum', title: 'The tally sticks', kind: 'note', status: 'style',

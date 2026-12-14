@@ -1,3 +1,4 @@
+import { foreground, clearObject } from '../foreground';
 import * as T from 'three';
 import { t } from './copy';
 import { model, type ObjectId } from './objects';
@@ -18,7 +19,8 @@ function subject(id:string,key:string,line:number):ObjectId|undefined{
 export function showcase(root:HTMLElement){
   const box=document.createElement('div');
   box.className='showcase';box.hidden=true;
-  const canvas=document.createElement('canvas');
+  const canvas=document.createElement('div');
+  canvas.className='subject';
   const hint=document.createElement('span');
   canvas.tabIndex=0;
   box.append(canvas,hint);root.append(box);
@@ -70,14 +72,7 @@ export function showcase(root:HTMLElement){
     box.hidden=true;
     if(!current)return;
     current=undefined;drag=-1;
-    pivot.traverse(obj=>{
-      if(!(obj instanceof T.Mesh))return;
-      obj.geometry.dispose();
-      for(const mat of [obj.material].flat()){
-        mat.map?.dispose();mat.bumpMap?.dispose();mat.dispose();
-      }
-    });
-    pivot.clear();
+    clearObject(pivot);
   }
   function show(id:string,key:string,line:number){
     const next=subject(id,key,line);
@@ -93,11 +88,10 @@ export function showcase(root:HTMLElement){
     hide();
     if(!next)return;
     try{
-      if(!renderer){
-        renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true});
-        renderer.setSize(640,640,false);
-        renderer.toneMapping=T.ACESFilmicToneMapping;
-      }
+      renderer=foreground();
+      renderer.setSize(640,640,false);
+      renderer.toneMapping=T.ACESFilmicToneMapping;
+      canvas.append(renderer.domElement);
       current=next;
       pivot.add(model(next));
       underside=flip;

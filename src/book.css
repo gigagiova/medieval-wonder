@@ -1,0 +1,16 @@
+body:has(dialog.reading[open]) > :is(#region,#homebtn,#hint,#hud,#talkbtn,#readbtn,#lorebtn,#trail,#waypoint,#joy,#speech){visibility:hidden}
+dialog.reading{position:fixed;inset:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;border:0;background:none;color:#ffe5b7;user-select:none;-webkit-user-select:none;touch-action:none}
+dialog.reading::backdrop{background:radial-gradient(ellipse,#130c0455,#120c0866 68%,#070403bb)}
+.reading .stage{position:absolute;inset:max(8px,env(safe-area-inset-top)) 0 calc(54px + env(safe-area-inset-bottom));margin:auto;max-width:1500px;max-height:1050px;cursor:grab}
+.reading .stage:active{cursor:grabbing}
+.reading canvas{display:block;width:100%;height:100%;filter:drop-shadow(0 16px 17px #0c0301b3)}
+.reading .accessible{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.reading button{padding:0;cursor:pointer;background:none;border:0;min-height:44px;min-width:44px;touch-action:manipulation;color:inherit;text-shadow:0 2px 4px #000;font:italic 18px 'IM Fell English',serif}
+.reading .close,.reading .turn{position:absolute;top:max(10px,env(safe-area-inset-top));background:#190f09ce;border:1px solid #d9af6880;border-radius:28px}
+.reading .close{right:max(10px,env(safe-area-inset-right));font:30px/1 Georgia,serif;padding-bottom:4px}
+.reading .turn{left:max(10px,env(safe-area-inset-left));padding:0 16px}
+.reading button:focus-visible{outline:2px solid #deb275;outline-offset:2px}
+.reading nav{position:absolute;bottom:max(6px,env(safe-area-inset-bottom));inset-inline:0;display:flex;justify-content:center;align-items:center;gap:6px}
+.reading nav button:disabled{opacity:.3;cursor:default}
+.reading .prev,.reading .next{font:34px Georgia,serif}
+@media(max-width:480px){.reading button{font-size:16px}}
