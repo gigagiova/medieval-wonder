@@ -17,9 +17,14 @@ canvas{display:block;touch-action:none}
 #world{width:100%;height:100%}
 #overlay,#passage{position:fixed;inset:0;z-index:12;display:flex;align-items:center;background:#0f0e0e;overflow:auto}
 #overlay{isolation:isolate;transition:opacity .54s,visibility .54s}
-#overlay:before,#overlay:after{content:"";position:fixed;inset:0;z-index:-1}
-#overlay:before{background:url(/dusk.webp) 67% 55%/cover;filter:saturate(.75) brightness(.76)}
+#overlay .city-preview{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:28% center;z-index:-2;pointer-events:none}
+#overlay:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
 #overlay:after{background:linear-gradient(90deg,#080b10c9,transparent 74%),radial-gradient(ellipse at 28% 50%,#0c0d11b0,transparent 55%),linear-gradient(0deg,#0e0c0bac,transparent 29%)}
+#overlay .film-tools{position:fixed;top:var(--top);right:max(18px,env(safe-area-inset-right));display:flex;gap:8px}
+.film-tools button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#141315a6;border:var(--edge);color:var(--gold)}
+.film-tools button:hover{color:var(--ivory);background:var(--black)}
+.film-tools svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.film-tools [aria-pressed=false] .on,.film-tools [aria-pressed=true] .off{display:none}
 #overlay.hidden{opacity:0;pointer-events:none;visibility:hidden}
 .front{width:55%;text-align:center;padding:28px 0;margin:auto 0;text-shadow:0 2px 12px #000}
 .coin{display:flex;align-items:center;justify-content:center;gap:15px;margin-bottom:24px}
@@ -77,8 +82,8 @@ body > :is(#trail,#talkbtn,#readbtn,#lorebtn,#homebtn){position:fixed;z-index:6;
 body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
 @media(max-aspect-ratio:1/1){
   #overlay{align-items:flex-end}
-  #overlay:before{background-position:79% center}
-  #overlay:after{background:linear-gradient(0deg,#07080afc 4%,#090a0ce8 34%,#0a0b0e77 58%,#0b0c0e0d 84%)}
+  #overlay .city-preview{object-position:center;height:min(100%,max(74%,100vw))}
+  #overlay:after{background:linear-gradient(0deg,#07080a 6%,#090a0c 26%,#0a0b0ea8 46%,#0b0c0e0d 76%)}
   .front{width:100%;margin:auto 0 0;padding-bottom:max(8dvh,var(--bottom))}
   .coin{margin-bottom:14px}.coin img{width:48px;height:48px}
   h1{font-size:11.1vw}
