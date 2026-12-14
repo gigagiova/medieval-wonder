@@ -119,7 +119,7 @@ export function marketStall(b:Builder, x:number,z:number,yaw:number, i:number) {
 }
 
 // One rigid, local-axis assembly. No per-frame mesh rebuild or deformation.
-export function millWheel(group:T.Group) {
+export function millWheel(group:T.Group, x:number, axle:number) {
   const parts:T.BufferGeometry[]=[];
   for(const s of [-1,1]){
     parts.push(new T.TorusGeometry(1.52,.081,6,40).rotateY(PI/2).translate(s*.31,0,0));
@@ -143,7 +143,7 @@ export function millWheel(group:T.Group) {
       'Smp t = biplanar(p, n);','Smp t=biplanar(vLocal,normalize(vNormalLocal)); t.n=mat3(modelMatrix)*t.n;');
   };
   const wheel=new T.Mesh(mergeGeometries(parts),oak);
-  wheel.position.set(6.2,1.77,0);
+  wheel.position.set(x,axle,0);
   wheel.onBeforeRender=()=>{wheel.rotation.x=-shared.uTime.value*.42; wheel.updateMatrixWorld();};
   group.add(wheel);
 }
