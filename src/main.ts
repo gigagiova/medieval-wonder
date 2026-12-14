@@ -84,6 +84,8 @@ function front() {
   document.documentElement.lang = t('en','it');
   document.querySelector('.epoch')!.textContent=t('Lombard Italy  ✦  AD 700','Italia longobarda  ✦  700 d.C.');
   for(const id of ['mapbtn','mapov'])document.getElementById(id)!.setAttribute('aria-label',t('Map and stories','Mappa e storie'));
+  document.getElementById('film-sound')!.setAttribute('aria-label', t('Preview sound', 'Audio del filmato'));
+  document.getElementById('film-pause')!.setAttribute('aria-label', t('Pause preview', 'Pausa filmato'));
   languages.forEach(b=>b.setAttribute('aria-pressed',String(b.lang===document.documentElement.lang)));
   if(!start.disabled) enterEl.textContent=t('Explore the city','Esplora la città');
   document.getElementById('capture-hint')!.textContent=t('Mouse capture unavailable. Click to retry or swipe with two fingers to turn.','Puntatore libero. Fai clic per riprovare o scorri con due dita per girarti.');

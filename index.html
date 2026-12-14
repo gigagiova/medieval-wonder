@@ -6,11 +6,28 @@
 <meta name="theme-color" content="#100f0e">
 <title>Beneventum · AD 700</title>
 <link rel="icon" href="/seal.svg">
-<link rel="preload" as="image" href="/dusk.webp">
+<link rel="preload" as="image" href="/city-dusk.webp">
 <link rel="stylesheet" href="/src/shell.css">
 </head>
 <body>
 <main id="overlay">
+  <video class="city-preview" poster="/city-dusk.webp" muted loop playsinline
+    aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
+  <div class="film-tools" hidden>
+    <button id="film-sound" aria-label="Audio del filmato" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+        <path class="off" d="m16 10 5 5m0-5-5 5"/>
+        <path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+      </svg>
+    </button>
+    <button id="film-pause" aria-label="Pausa filmato" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="off" d="M8 5v14m8-14v14"/>
+        <path class="on" d="M7 5v14l11-7Z"/>
+      </svg>
+    </button>
+  </div>
   <div class="front">
     <div class="coin"><img src="/seal.svg" width="62" height="62" alt=""></div>
     <div class="epoch">Italia longobarda &nbsp; ✦ &nbsp; 700 d.C.</div>
@@ -19,6 +36,70 @@
     <div class="languages"><button lang="en">English</button><span>✦</span><button lang="it">Italiano</button></div>
   </div>
 </main>
+<script>
+  // Start independently of the 3D engine, which can take a while to initialise.
+  (() => {
+    const params = new URLSearchParams(location.search)
+    if (params.has('shot') || params.has('chapter') || navigator.connection?.saveData) return
+    const title = document.getElementById('overlay')
+    const film = title.querySelector('video')
+    const tools = title.querySelector('.film-tools')
+    const sound = document.getElementById('film-sound')
+    const pause = document.getElementById('film-pause')
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    film.muted = true
+    let held = false
+    const reflect = () => {
+      sound.setAttribute('aria-pressed', String(!film.muted))
+      pause.setAttribute('aria-pressed', String(film.paused))
+    }
+    film.addEventListener('volumechange', reflect)
+    film.addEventListener('play', reflect)
+    film.addEventListener('pause', reflect)
+    film.addEventListener('error', () => { tools.hidden = true })
+    const sync = () => {
+      if (title.classList.contains('hidden')) {
+        film.pause()
+        observer.disconnect()
+        reduced.removeEventListener('change', sync)
+        document.removeEventListener('visibilitychange', sync)
+        // Keep the current frame through the menu fade, then release the decoder.
+        setTimeout(() => {
+          film.removeAttribute('src')
+          film.load()
+        }, 600)
+      } else if (document.hidden || reduced.matches || held) {
+        tools.hidden = reduced.matches || !!film.error || !film.hasAttribute('src')
+        film.pause()
+      } else {
+        // The portrait edit follows the subjects across the wide shots.
+        // Choose once so rotation never interrupts or restarts the film.
+        if (!film.hasAttribute('src')) {
+          film.src = matchMedia('(max-aspect-ratio: 1/1)').matches
+            ? './city-dusk-portrait.mp4' : './city-dusk.mp4'
+        }
+        tools.hidden = !!film.error
+        film.play().catch(reflect) // Manual play remains available in Low Power Mode.
+      }
+    }
+    sound.onclick = () => {
+      film.muted = !film.muted
+      if (!film.muted && film.paused) {
+        held = false
+        sync()
+      }
+    }
+    pause.onclick = () => {
+      held = !film.paused
+      sync()
+    }
+    const observer = new MutationObserver(sync)
+    observer.observe(title, { attributes: true, attributeFilter: ['class'] })
+    document.addEventListener('visibilitychange', sync)
+    reduced.addEventListener('change', sync)
+    sync()
+  })()
+</script>
 <button id="trail" hidden></button>
 <section id="story" class="dialogue" role="region" aria-label="Dialogue" hidden>
   <div class="words">
