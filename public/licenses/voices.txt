@@ -1,8 +1,10 @@
 Beneventum AD 700 • Storie della città
 
-The eleven stories use written dialogue. The theatre effect in
-sound/audience.mp3 layers short fragments of existing synthetic town voices
-with a generated cough and rustling. No new dialogue was recorded.
+Spoken dialogue in speech/ uses original Latin adaptations and synthetic
+ElevenLabs performances rendered offline with stock voices. These are AI performances. No voice models are distributed.
+
+The theatre effect in sound/audience.mp3 layers short fragments of
+earlier Piper town voices with a generated cough and rustling.
 
 The horse movement cue in sound/tack.mp3 combines edited audio from the
 game with Mixkit “Horse fast walking on dirt ground” and “Hard big horse
@@ -10,10 +12,7 @@ snort” (items 78 and 80), under the Mixkit Sound Effects Free License.
 https://mixkit.co/free-sound-effects/horse/
 https://mixkit.co/license/
 
-The earlier campaign and the free-roaming town dialogue use original synthetic performances rendered offline with Piper.
-These MP3s contain new dialogue with custom Latin pronunciations, edited
-pauses, filtering, dynamics and compression. No model weights or recordings
-from the training corpora are distributed with the game.
+The original Piper sources used in the crowd effect are credited below.
 
 Serena (it_IT, medium)
 Dataset by committa, serena-synthetic-it-27h, CC BY 4.0
@@ -32,5 +31,3 @@ DaveFX (es_ES, medium)
 https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/davefx/medium/MODEL_CARD
 Faber (pt_BR, medium)
 https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/faber/medium/MODEL_CARD
-
-The short fallback fragments in voices/ use Paola and Thorsten.

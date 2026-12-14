@@ -21,7 +21,7 @@ export const LINES: Record<Speaker, Line[]> = {
     { la: 'Benedicat te omnipotens Deus, Pater, et Filius, et Spiritus Sanctus.', en: 'May almighty God bless you: Father, Son and Holy Spirit.', bless: true },
     { la: 'In bibliotheca armarium est quod non recte stat. Pavimentum ante illud abrasum est… sed abbati ne dixeris.', en: 'One cupboard in the library leans to one side. Look at the grooves in the floor in front of it. Don’t tell the abbot I told you.' },
     { la: 'Extra muros porticus antiquae adhuc stant. Caute ambula: lapides cadunt.', en: 'Outside the walls, ancient galleries still stand. Walk carefully: stones fall.' },
-    { la: 'Otiositas inimica est animae.', en: 'As Saint Benedict told his monks, idleness is the enemy of the soul.' },
+    { la: 'Ut sanctus Benedictus monachis dixit, otiositas inimica est animae.', en: 'As Saint Benedict told his monks, idleness is the enemy of the soul.' },
     { la: 'Frater Theodorus libros Graecos describit. Dicit eos de auro faciendo loqui, et lucernam eius usque ad matutinum ardere.', en: 'Brother Theodore copies Greek books. Says they tell you how to make gold. His lamp burns till the first prayers of the morning.' },
     { la: 'Signum ad vesperas mox pulsabitur. Festina; nox venit.', en: 'The bell will soon ring for Vespers. Hurry; night is coming.' },
     { la: 'Deo gratias. Panem habemus, et lucernam, et silentium.', en: 'Thanks be to God. We have bread, and a lantern, and silence.' },

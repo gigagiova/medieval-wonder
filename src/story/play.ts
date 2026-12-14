@@ -2,7 +2,7 @@ import type { Teleport } from '../world';
 import type { Player } from '../player';
 import { t } from './copy';
 import { tale, startFrom } from './tale';
-import { hush, murmur, score, silenceScene, audible, voiceBusy } from './sound';
+import { hush, speakCaption, score, silenceScene, audible } from './sound';
 import { rememberEnding } from './aftermath';
 import { meeting, approach } from './marks';
 import type { Stage } from './stage';
@@ -42,9 +42,7 @@ export function story(
     staged = false,
     started = false;
   let destination: Teleport,
-    elapsed = 0,
-    outOfSight = 0,
-    automatic = 0;
+    outOfSight = 0;
   let ready = false,
     greeted = false,
     canTravel = false;
@@ -109,15 +107,9 @@ export function story(
     trail.hidden = true;
     stage.engaged = true;
     stage.listen();
-    elapsed = outOfSight = 0;
+    outOfSight = 0;
     const l = line();
-    if (l.who)
-      murmur(
-        l.who,
-        l.text,
-        /^(Galla|Ermena|Abbess|Badessa|The woman|La donna|A mother|Una madre)/.test(l.who),
-        stage.speaker,
-      );
+    if (l.who) void speakCaption(root, l.who, stage.speaker);
     if (!started) {
       started = true;
       score(key, index, stage.speaker, l.cue);
@@ -131,7 +123,6 @@ export function story(
     puzzle.replaceChildren();
     puzzle.className = 'trial';
     started = false;
-    automatic = 0;
     name.textContent = l.who || titles[key]?.() || stop.place;
     caption.textContent = l.text;
     caption.classList.toggle('narrated', !l.who);
@@ -148,8 +139,6 @@ export function story(
       for (const { label, to } of l.choices) button(label, () => visit(to));
     } else if (index + 1 < stop.lines.length) {
       next();
-      // Leave room to read. Choices and tactile tasks never time out.
-      if (!inspect) automatic = Math.max(l.who ? 3.6 : 4.1, 0.95 + l.text.split(/\s+/).length * 0.31);
     } else {
       rememberEnding(key, seen);
       button(t('Stay in Benevento', 'Resta a Benevento'), leave);
@@ -230,18 +219,7 @@ export function story(
     if (!root.hidden) {
       outOfSight = visible ? 0 : outOfSight + dt;
       if (range > 6.3 || outOfSight > 1.1) pause();
-      else {
-        elapsed += dt;
-        if (
-          automatic &&
-          elapsed >= automatic &&
-          !voiceBusy() &&
-          visible &&
-          !words.matches(':focus-within,:active')
-        )
-          answers.querySelector<HTMLButtonElement>('.further')?.click();
-        return;
-      }
+      else return;
     }
     ready = visible && range <= 5.1;
     if (ready && !greeted && audible()) {

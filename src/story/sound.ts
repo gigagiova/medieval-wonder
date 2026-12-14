@@ -1,3 +1,4 @@
+import { voiceKey } from './voice-key';
 import speech from './voice-index.json';
 import type { Vector3 } from 'three';
 import type { Player } from '../player';
@@ -42,6 +43,7 @@ export function followSound(player: Player) {
   for (const part of playing) locate(part, player);
 }
 export function silenceScene() {
+  hush();
   generation++;
   for (const part of playing) part.level.gain.setTargetAtTime(0, part.level.context.currentTime, 0.08);
   playing.clear();
@@ -177,7 +179,11 @@ let ctx: AudioContext | undefined;
 const cache = new Map<string, Promise<AudioBuffer>>();
 const voices = new Map<string, AudioBuffer>();
 const clips: Record<string, string> = speech.clips;
-const actors: Record<string, string> = speech.actors;
+let watch: MutationObserver | undefined;
+function unwatch() {
+  watch?.disconnect();
+  watch = undefined;
+}
 let voice: { src: AudioBufferSourceNode; gain: GainNode; start: number; samples: Float32Array } | undefined;
 let pending: AbortController | undefined;
 let voiced = false;
@@ -186,6 +192,8 @@ export function audible() {
 }
 export function connectVoice(c: AudioContext) {
   ctx = c;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
+  window.addEventListener('pagehide', hush);
 }
 export function voiceBusy() {
   return audible() && !!(pending || voice);
@@ -204,54 +212,65 @@ export function voiceMouth() {
   return Math.min(1, Math.sqrt(energy * 8 / Math.max(1, end - i)) * 5.2);
 }
 export function hush() {
+  unwatch();
   pending?.abort();
   pending = undefined;
   voiced = false;
   if (voice) {
     const { src, gain } = voice;
-    const now = src.context.currentTime;
-    gain.gain.setTargetAtTime(0, now, 0.006);
-    src.stop(now + 0.03);
+    gain.disconnect();
+    src.stop();
     voice = undefined;
   }
 }
-export function voiceHash(text: string) {
-  let n = 17;
-  for (let i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) >>> 0;
-  return n;
-}
-export async function murmur(name: string, line: string, female = false, position?: Vector3) {
+// A caption owns just one take, including the time spent fetching and decoding.
+// Changes outside the dialogue controller (map, travel, overlays) revoke it too.
+export async function speakCaption(panel: HTMLElement, speaker: string, position?: Vector3, latin = '') {
   hush();
   const c = ctx;
-  if (!c) return;
-  const clip = clips[voiceHash(line)];
-  // Unbaked lines (e.g. a new character in development) can still murmur.
-  const path = clip ? 'speech/' + clip : 'voices/' + (female ? 'f' : 'm') + voiceHash(line) % 16;
+  const caption = panel.querySelector('.caption');
+  const text = caption?.textContent;
+  const actor = panel.querySelector('.actor')?.textContent;
+  if (!c || !text || !actor) return;
+  const clip = clips[voiceKey(speaker, text, latin)];
+  if (!clip) return;
+  const hud = document.getElementById('hud');
+  const map = document.getElementById('mapov');
+  const visible = () => !document.hidden && !hud?.inert && (!map || map.hidden) &&
+    panel.isConnected && !panel.hidden && panel.querySelector('.caption')?.textContent === text &&
+    panel.querySelector('.actor')?.textContent === actor;
+  if (!visible()) return;
+  const path = 'speech/' + clip;
   const request = pending = new AbortController();
-  const timeout = setTimeout(() => request.abort(), 3000);
+  watch = new MutationObserver(() => { if (!visible()) hush(); });
+  watch.observe(panel, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  if (map) watch.observe(map, { attributes: true, attributeFilter: ['hidden'] });
+  if (hud) watch.observe(hud, { attributes: true, attributeFilter: ['inert'] });
+  const timeout = setTimeout(() => { if (pending === request) hush(); }, 6000);
   voiced = true;
   try {
     let data = voices.get(path);
     if (!data) {
-      const response = await fetch(import.meta.env.BASE_URL + path + '.mp3', { signal: request.signal });
+      const response = await fetch((import.meta.env?.BASE_URL ?? './') + path + '.mp3', { signal: request.signal });
       if (!response.ok) throw new Error(path);
-      data = await c.decodeAudioData(await response.arrayBuffer());
+      const bytes = await response.arrayBuffer();
+      if (request.signal.aborted) return;
+      data = await c.decodeAudioData(bytes);
     }
-    if (request.signal.aborted || c.state !== 'running') return;
+    if (pending !== request || request.signal.aborted || c.state !== 'running' || !visible()) return;
     voices.delete(path);
     voices.set(path, data);
     if (voices.size > 6) voices.delete(voices.keys().next().value!);
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = data;
-    src.playbackRate.value = 0.96 + (voiceHash(actors[name] || name) % 17) * 0.005;
-    gain.gain.value = clip ? 0.78 : 0.4;
+    gain.gain.value = 0.78;
     src.connect(gain);
     const release = position && spatial(c, position, gain);
     if (!position) gain.connect(c.destination);
     src.onended = () => {
       release?.();
       gain.disconnect();
-      if (voice?.src === src) voice = undefined;
+      if (voice?.src === src) { voice = undefined; unwatch(); }
     };
     const start = c.currentTime;
     const samples = data.getChannelData(0);
@@ -264,6 +283,7 @@ export async function murmur(name: string, line: string, female = false, positio
     if (pending === request) {
       pending = undefined;
       voiced = !!voice;
+      if (!voice) unwatch();
     }
   }
 }

@@ -4,7 +4,8 @@
   "description": "Whimsy",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "npm run check:voices && tsc && vite build",
+    "check:voices": "node --import tsx tools/voice-lines.ts --check && node --import tsx tools/check-voice-playback.ts",
     "preview": "vite preview"
   },
   "repository": {

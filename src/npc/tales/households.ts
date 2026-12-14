@@ -194,7 +194,7 @@ export const households: Tales = {
       en: 'Ursus saved it. He has an orchard on the Via Latina. Before you go, you’ll need the widow’s name for the tree.',
       next: [{
         ask: 'What did she call it?',
-        la: 'Dic ei «pes felis». Sic eam vocabat vidua.',
+        la: 'Dic ei «pes felis». Per viam Latinam exi. Ad sinistram pomarium Ursi invenies.',
         en: 'Say “Cat’s Paw”. Take the Via Latina out of town. You’ll find Ursus’s orchard on the left.',
         gives: 'pear-name',
       }],
