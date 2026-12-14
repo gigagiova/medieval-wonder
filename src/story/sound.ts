@@ -4,21 +4,20 @@ import type { Vector3 } from 'three';
 import type { Player } from '../player';
 
 type Cue = 'tack' | 'wick' | 'vellum' | 'scratch' | 'silver' | 'toll' | 'seal' | 'oath';
-type Mix = 'effect' | 'crowd' | 'dialogue';
-type Source = { mix: Mix; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
+type Source = { broad: boolean; point: Vector3; pan: StereoPannerNode; level: GainNode; filter: BiquadFilterNode };
 const playing = new Set<Source>();
 let generation = 0;
 let origin: Player | undefined;
 
 // Positions stay in town coordinates. Equal-power stereo leaves the
 // browser's global listener untouched and avoids HRTF work on phones.
-function spatial(c: AudioContext, point: Vector3, source: AudioNode, mix: Mix = 'effect') {
+function spatial(c: AudioContext, point: Vector3, source: AudioNode, broad = false) {
   const pan = c.createStereoPanner(),
     level = c.createGain(),
     filter = c.createBiquadFilter();
   filter.type = 'lowpass';
   source.connect(filter).connect(pan).connect(level).connect(c.destination);
-  const part = { mix, point, pan, level, filter };
+  const part = { broad, point, pan, level, filter };
   playing.add(part);
   if (origin) locate(part, origin, true);
   return () => {
@@ -33,13 +32,10 @@ function locate(part: Source, player: Player, snap = false) {
   const time = part.pan.context.currentTime;
   const front = -(dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw)) / d;
   const pan = (dx * Math.cos(player.yaw) - dz * Math.sin(player.yaw)) / d;
-  // A dialogue partner can be 6 m away, or off to one side of a group.
-  // Keep both ears audible at the edge of interaction range.
-  const gain = part.mix === 'dialogue' ? Math.max(.86, 1 - .035 * Math.max(0, d - 2)) :
-    part.mix === 'crowd' ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
+  const gain = part.broad ? 1 : Math.min(1, 2.3 / d) * (0.88 + 0.12 * front);
   const smooth = snap ? 0.001 : 0.052;
-  part.pan.pan.setTargetAtTime((part.mix === 'dialogue' ? .32 : part.mix === 'crowd' ? .46 : .83) * pan, time, smooth);
-  part.filter.frequency.setTargetAtTime(part.mix === 'dialogue' ? 9800 : 5600 + 3500 * front, time, smooth);
+  part.pan.pan.setTargetAtTime((part.broad ? .46 : .83) * pan, time, smooth);
+  part.filter.frequency.setTargetAtTime(5600 + 3500 * front, time, smooth);
   part.level.gain.setTargetAtTime(gain, time, smooth);
 }
 export function followSound(player: Player) {
@@ -94,7 +90,7 @@ export function audience(point: Vector3): () => Listening {
       src.connect(gain);
       // The tiers are a broad source. Keep the pan but hold a steady
       // level across the room instead of attenuating like a distant NPC.
-      const release = spatial(c, point, gain, 'crowd');
+      const release = spatial(c, point, gain, true);
       src.onended = () => {
         release();
         gain.disconnect();
@@ -234,6 +230,35 @@ export function hush() {
     voice = undefined;
   }
 }
+// Bound each attempt independently. Some browsers leave decodeAudioData
+// pending even after a fetch abort. Only the caller can start a source.
+async function loadTake(c: AudioContext, url: string, owner: AbortSignal, retry: boolean) {
+  const attempt = new AbortController();
+  const cancel = () => attempt.abort();
+  owner.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(cancel, retry ? 3500 : 1800);
+  const { signal } = attempt;
+  try {
+    const response = await fetch(url, { signal, priority: 'high', cache: retry ? 'reload' : 'default' });
+    if (!response.ok) throw new Error(`Speech HTTP ${response.status}`);
+    const bytes = await response.arrayBuffer();
+    if (signal.aborted) throw signal.reason;
+    const data = await Promise.race([
+      c.decodeAudioData(bytes),
+      new Promise<never>((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      }),
+    ]);
+    // A failed decode can also resolve to zeroes. Don't cache silence.
+    const pcm = data.getChannelData(0);
+    if (!pcm.some(sample => Math.abs(sample) > .001)) throw new Error('Empty speech');
+    return data;
+  } finally {
+    clearTimeout(timer);
+    owner.removeEventListener('abort', cancel);
+  }
+}
+
 // A caption owns just one take, including the time spent fetching and decoding.
 // Changes outside the dialogue controller (map, travel, overlays) revoke it too.
 export async function speakCaption(panel: HTMLElement, speaker: string, position?: Vector3, latin = '') {
@@ -258,7 +283,8 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
   watch.observe(panel, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   if (map) watch.observe(map, { attributes: true, attributeFilter: ['hidden'] });
   if (hud) watch.observe(hud, { attributes: true, attributeFilter: ['inert'] });
-  const timeout = setTimeout(() => { if (pending === request) hush(); }, 6000);
+  const current = () => pending === request && !request.signal.aborted && visible();
+  const timeout = setTimeout(() => { if (pending === request) hush(); }, 10000);
   // On iOS a resume can complete *after* a short clip decodes. Request
   // it inside the gesture and let decoding and device startup overlap.
   voiced = true;
@@ -267,24 +293,24 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     const ready = c.state === 'running' ? undefined : c.resume().catch(() => {});
     let data = voices.get(path);
     if (!data) {
-      const response = await fetch(url, { signal: request.signal });
-      if (!response.ok) return;
-      const bytes = await response.arrayBuffer();
-      if (request.signal.aborted) return;
-      data = await c.decodeAudioData(bytes);
+      try {
+        data = await loadTake(c, url, request.signal, false);
+      } catch {
+        if (!current()) return;
+        data = await loadTake(c, url, request.signal, true);
+      }
     }
     if (ready) await ready;
-    if (pending !== request || request.signal.aborted || !visible()) return;
+    if (!current()) return;
     if (c.state !== 'running') throw new Error('Audio device suspended');
     voices.delete(path);
     voices.set(path, data);
     if (voices.size > 6) voices.delete(voices.keys().next().value!);
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = data;
-    // Takes peak below .75. Lift speech above the river and wind.
-    gain.gain.value = 1.22;
+    gain.gain.value = 0.78;
     src.connect(gain);
-    const release = position && spatial(c, position, gain, 'dialogue');
+    const release = position && spatial(c, position, gain);
     if (!position) gain.connect(c.destination);
     src.onended = () => {
       release?.();
@@ -296,7 +322,7 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     src.start(start);
     voice = { src, gain, start, samples };
   } catch (error) {
-    if (request.signal.aborted || pending !== request || !visible()) return;
+    if (!current()) return;
     // Some embedded browsers support MP3 in a media element only. The
     // *same* take stays under the same caption and cancellation rules.
     console.warn('Using media playback for dialogue', error);

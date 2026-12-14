@@ -104,7 +104,11 @@ async function check() {
   await loading;
   assert(signal!.aborted);
   fail = true;
-  await show();
+  const warn = console.warn;
+  try {
+    console.warn = () => {};
+    await show();
+  } finally { console.warn = warn; }
   assert(!voiceBusy());
   assert.equal(started.length, count, 'unexpected fallback speech');
   // A cached line can arrive before an embedded browser unlocks its output.
@@ -122,6 +126,54 @@ async function check() {
   resume();
   await stale;
   assert.equal(started.length, count+1, 'late audio after opening the map');
+
+  // The monk's first and third replies must not mask a lost second reply.
+  const monk = encounters.find(q => q.id === 'dianare')!.scenes.start;
+  const who = monk.cast[0].name[0];
+  actor.textContent = who;
+  function reply(i: number) {
+    const line = monk.lines[i];
+    caption.textContent = line.words[0];
+    return speakCaption(panel as unknown as HTMLElement, who, undefined, line.latin);
+  }
+  const urls: string[] = [];
+  Object.assign(globalThis, {
+    fetch: async (url: string, init: RequestInit) => {
+      urls.push(url);
+      if (urls.length === 2) return { ok: false, status: 503 };
+      if (urls.length === 3) assert.equal(init.cache, 'reload');
+      return { ok: true, arrayBuffer: () => new ArrayBuffer(8) };
+    },
+  });
+  let decodes = 0;
+  context.decodeAudioData = async () => ++decodes === 3
+    ? { getChannelData: () => new Float32Array(1024) } : pcm;
+  map.hidden = true;
+  const before = started.length;
+  for (let i=1; i<=3; i++) {
+    await reply(i);
+    assert.equal(started.length, before + i);
+    assert(voiceMouth()! > 0);
+    started.at(-1)!.onended();
+  }
+  assert.equal(urls.length, 5);
+  assert.equal(new Set(urls).size, 3);
+  assert.equal(urls[1], urls[2], 'download retry changed take');
+  assert.equal(urls[3], urls[4], 'silent decode retry changed take');
+
+  // Cancel a retry mid-decode, then complete it after a new speaker starts.
+  let retryCount = 0;
+  context.decodeAudioData = () => ++retryCount === 1 ? Promise.reject(new Error('decode'))
+    : new Promise(resolve => { finishDecode = () => resolve(pcm); });
+  const retry = show();
+  await tick();
+  assert.equal(retryCount, 2);
+  await show(1);
+  const owner = started.at(-1);
+  finishDecode();
+  await retry;
+  assert.equal(started.at(-1), owner);
+  assert(voiceBusy());
 
   // Native media recovery must use the exact same URL and stop on dismissal.
   map.hidden = true;
@@ -141,7 +193,6 @@ async function check() {
     },
   });
   context.decodeAudioData = () => Promise.reject(new Error('decoder unavailable'));
-  const warn = console.warn;
   try {
     console.warn = () => {};
     await show();
@@ -150,6 +201,6 @@ async function check() {
   panel.hidden = true;
   changed();
   assert(paused && !voiceBusy());
-  console.log('Caption ownership, interruptions, device startup and media recovery passed');
+  console.log('Caption ownership, interruptions, device startup, failed downloads, silent decodes and media recovery passed');
 }
 check().catch(e => { console.error(e); process.exitCode = 1; });
