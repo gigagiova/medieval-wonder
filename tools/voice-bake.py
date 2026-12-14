@@ -66,7 +66,11 @@ def direction(row):
         ("dominus", "dòminus"), ("domino", "dòmino"),
     ]:
         text = text.replace(a, b)
-    return {"voice_id": CAST[row["role"]], "text": f"[{DIRECTIONS[mood]}] " + text.rstrip(",")}
+    delivery = DIRECTIONS[mood]
+    if row["role"] == "Frate Deusdedit":
+        # Keep the elder's register across replies and return greetings.
+        delivery = "voce anziana, bassa e grave, a mezza voce, tutto legato"
+    return {"voice_id": CAST[row["role"]], "text": f"[{delivery}] " + text.rstrip(",")}
 
 
 def sample(t):
