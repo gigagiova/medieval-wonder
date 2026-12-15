@@ -6,7 +6,7 @@ The house builder now passes the actual upper-storey outline to the roof. The sl
 
 The five farmhouses retain their thatch. Independent rectangular spans still take gables, shingles and single pitches. The sag of a gable diminishes at the wall plate. Single pitches rise from the low supporting wall, with short panels following the slope at each end. The building plan, ground elevations and collision outlines are unchanged. These are construction and rendering choices for the existing [architectural reconstruction](benevento/ARCHITECTURE.md). The individual roof lines are conjectural.
 
-The standard enterable houses trim their gables at shared walls. Door and balcony pentices fall away from the facade and are omitted where they would cut into a projecting upper storey or the eaves. The open plot sheds keep their original collision boxes while the ends and front posts meet the underside of the sloping boards.
+The standard enterable houses trim their gables at shared walls. Door and balcony pentices fall away from the facade and are omitted where they would cut into a projecting upper storey or the eaves. Where a tile canopy fits, a second cloth awning is excluded. Lamp hooks are mounted on clear wall beyond the covering. The open plot sheds keep their original collision boxes while the ends and front posts meet the underside of the sloping boards.
 
 ## Reproducing the geometry
 
@@ -20,7 +20,7 @@ node --import tsx tools/check-roofs.ts
 node --import tsx tools/check-pentices.ts
 ```
 
-An unfamiliar outline gets a temporary triangulated covering. The first check reports missing entries so the full tile work can be rebuilt. It checks all 819 standing, non-enterable houses, including towers and the five farms. The separate hand-built interiors and plot shelters use other builders. The second check covers displaced tile geometry, undersides, the thatch texture and ridge silhouettes. The third checks the pitch, wall inset and height of canopies on 160 rotated facades at each detail level.
+An unfamiliar outline gets a temporary triangulated covering. The first check reports missing entries so the full tile work can be rebuilt. It checks all 819 standing, non-enterable houses, including towers and the five farms. The separate hand-built interiors and plot shelters use other builders. The second check covers displaced tile geometry, undersides, the thatch texture and ridge silhouettes. The third checks the pitch, wall inset and height of canopies as well as lamp clearance on 160 rotated facades at each detail level.
 
 ## Measurements
 

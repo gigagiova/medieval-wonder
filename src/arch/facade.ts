@@ -416,14 +416,24 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   const peaked = framedDoor && !jetty && s.street>2.05 && du>.48 && door.u1<L-.48 &&
     !up.some(o=>o.u1>du-.57 && o.u0<door.u1+.57 && o.v0<tie+1.06);
   if (framedDoor) porch(acc,f,du+dw/2,dw/2,tie,peaked ? Math.min(1.18,s.street*.39) : .205,s.seed??1);
+  // Reserve clear wall beside the canopy for the hook, chain and bowl.
+  const lampSeat = (left:number, right:number) => [right+.38,left-.38].find(u =>
+    u>.1 && u<L-.1 && ops.every(o=>u<o.u0-.09 || u>o.u1+.09));
+  let lampU: number | undefined;
+  let tiledDoor = false;
   // ---- pentice over the street door
   if (!s.lombard && !underPassage && ops.includes(door) && !balcony && chance(0.4) && s.street > 1.5) {
     const c = (door.u0 + door.u1) / 2, run = Math.min(0.85, s.street * 0.4);
     const yTop = doorTop + R(0.5, 0.7);
-    const fits = pentice(c,dw+.9,run,yTop,.35,jetty ? lowTop-.2 : s.h);
+    const width = dw+.9;
+    const centre = THREE.MathUtils.clamp(c,width/2,L-width/2);
+    const seatU = lampSeat(centre-width/2,centre+width/2);
+    const limit = s.lamp && seatU===undefined ? 0 : jetty ? lowTop-.2 : s.h;
+    tiledDoor = pentice(centre,width,run,yTop,.35,limit);
+    if (tiledDoor) lampU = seatU;
     const end = run-.12, seat = yTop-.35*(end+.025)/run-.14;
-    if (fits) for (const side of [-1, 1]) {
-      const u = c + side * (dw / 2 + 0.3);
+    if (tiledDoor) for (const side of [-1, 1]) {
+      const u = centre + side * (dw / 2 + 0.3);
       const p0 = f.p(u - 0.03, yTop - 0.75, 0), p1 = f.p(u + 0.03, yTop - 0.75, 0), p2 = f.p(u + 0.03, seat, end), p3 = f.p(u - 0.03, seat, end);
       const l = v3(0, 0.07, 0);
       acc.hexa('wood', [p0, p1, p2, p3, p0.clone().add(l), p1.clone().add(l), p2.clone().add(l), p3.clone().add(l)]);
@@ -489,24 +499,28 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     }
   }
 
+  // Pegged outriggers over street doors. Leave clear air for balconies,
+  // raised landings and jetties. Only the shelter itself needs brackets.
+  if(s.seed!==undefined) withStream(s.seed*13+1,()=>{
+    if(!tiledDoor&&!s.lombard&&!underPassage&&!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
+      const u=du+dw/2;
+      const w=Math.min(2*u-.12,2*(L-u)-.12, R(2.32,3.47));
+      const seatU = lampSeat(u-w/2,u+w/2);
+      if(w>1.64 && (!s.lamp || seatU!==undefined)) {
+        lampU = seatU;
+        shelter(acc,f,u,Math.max(2.94,doorTop+.61),w,R(.92,1.44),s.seed!);
+      }
+    }
+  });
   // ---- a lamp by the door
   if (s.lamp && ops.includes(door)) {
     const offset = framedDoor ? .64 : .4;
     const right = door.u1 + offset + .05 < L;
-    const p = f.p(right ? door.u1+offset : Math.max(.15,door.u0-offset), 0, .02);
+    const p = f.p(lampU ?? (right ? door.u1+offset : Math.max(.15,door.u0-offset)), 0, .02);
     const ry = Math.atan2(s.out.x, s.out.y);
     if (chance(0.84) || framedDoor) bracketLantern(b, p.x, framedDoor ? 2.02 : 2.2, p.z, ry);
     else torch(b, p.x, 2.4, p.z, ry);
   }
-  // Pegged outriggers over street doors. Leave clear air for balconies,
-  // raised landings and jetties. Only the shelter itself needs brackets.
-  if(s.seed!==undefined) withStream(s.seed*13+1,()=>{
-    if(!s.lombard&&!underPassage&&!st&&!shop&&!balcony&&!jetty&&ops.includes(door)&&s.street>2.1&&L>3&&s.h>3.26&&chance(.69)) {
-      const u=du+dw/2;
-      const w=Math.min(2*u-.12,2*(L-u)-.12, R(2.32,3.47));
-      if(w>1.64) shelter(acc,f,u,Math.max(2.94,doorTop+.61),w,R(.92,1.44),s.seed!);
-    }
-  });
   // ---- decoration on its own stream, full detail only: lacing courses,
   // render patches, washing out of an upper window.
   if (!DETAIL.mid && s.seed !== undefined) {

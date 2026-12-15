@@ -18,7 +18,7 @@ for (const mid of [false, true]) {
     const h = seed%2 ? 6.6 : 5.3;
     const jetty = facade(b,acc,{
       a:new Vector2(), b:new Vector2(out.y,-out.x).multiplyScalar(6), out,
-      base:-.3, h1:3.1, h, lower:'brick', upper:'plaster', street:3.8, lamp:false, seed,
+      base:-.3, h1:3.1, h, lower:'brick', upper:'plaster', street:3.8, lamp:true, seed,
     });
     acc.flush(b,false,true);
     for (const g of b.parts.get('roof') ?? []) {
@@ -37,6 +37,17 @@ for (const mid of [false, true]) {
       if (inside>4) balconies++;
       else {
         assert(!jetty || inside<3, 'door roof under jetty at seed '+seed);
+        assert(!b.parts.has('cloth'), 'double canopy at seed '+seed);
+        const light = b.flames.find(f=>f.kind==='oil');
+        assert(light);
+        const u = light.pos.x*out.y-light.pos.z*out.x;
+        let min = Infinity, max = -Infinity;
+        for (let i=0; i<p.count; i++) {
+          const x = p.getX(i)*out.y-p.getZ(i)*out.x;
+          min = Math.min(min,x);
+          max = Math.max(max,x);
+        }
+        assert(u<min-.15 || u>max+.15, 'chain through tiles at seed '+seed);
         doors++;
       }
     }
