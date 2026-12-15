@@ -1,4 +1,5 @@
 import { SACRAMENTI_TOP as top } from './sacramenti-dimensions';
+import { wornTurn } from './forum-masonry';
 import { ShapeUtils, Vector2, Vector3 } from 'three';
 import { Acc, withStream } from '../arch/kit';
 import { stoneFace } from '../arch/stone-face';
@@ -30,19 +31,25 @@ function podium(a:Acc,side:number) {
   for(let row=1;row<levels.length;row++){
     const cap=row===levels.length-1, lip=cap?.12:.02;
     const lo=bed(levels[row-1],lip), hi=bed(levels[row],lip);
+    const round=(points:Vector3[])=>points.map((p,i)=>wornTurn(points[(i+3)%4],p,points[(i+1)%4],
+      .21+.056*Math.sin(p.y*4+side+i*7)));
+    const lower=round(lo),upper=round(hi);
+    const core=v(cx,(levels[row-1]+levels[row])/2,0);
     for(let i=0;i<4;i++){
       const j=(i+1)%4;
+      for(let l=0;l<2;l++)
+        a.quad('limestone',lower[i][l],lower[i][l+1],upper[i][l+1],upper[i][l],core);
       const out=lo[j].clone().sub(lo[i]).cross(v(0,1,0)).normalize();
       const count=(i%2?3:2)+(row%2);
       const fraction=(k:number)=>k===0||k===count?k/count:
         (k+.18*Math.sin(row*4+side*3+i+k))/count;
-      const at=(points:Vector3[],k:number)=>points[i].clone().lerp(points[j],fraction(k));
-      for(let k=0;k<count;k++)stoneFace(a,at(lo,k),at(lo,k+1),at(hi,k+1),at(hi,k),
+      const at=(points:Vector3[][],k:number)=>points[i][2].clone().lerp(points[j][0],fraction(k));
+      for(let k=0;k<count;k++)stoneFace(a,at(lower,k),at(lower,k+1),at(upper,k+1),at(upper,k),
         out,row*547+i*37+k+side*13,cap?1.17:1.45);
     }
-    if(cap){
-      a.quad('limestone',hi[0],hi[1],hi[2],hi[3],v(cx,2,0));
-      a.quad('limestone',lo[0],lo[1],lo[2],lo[3],v(cx,3,0));
+    if(cap)for(const ring of [lower.flat(),upper.flat()]){
+      const centre=ring[0].clone().lerp(ring[6],.5);
+      ring.forEach((p,i)=>a.tri('limestone',p,ring[(i+1)%ring.length],centre,core));
     }
   }
 }
@@ -163,16 +170,16 @@ export function sacramentiGate(b:Builder) {
   }
   if(b.mode==='collide'||b.bakedCells)return;
   const a=new Acc();
-  a.creaseDegrees=44;
+  a.creaseDegrees=65;
   const seat=7.88, rise=8.46, width=2.32, rear=-.46;
   // The two exposed edges turn into one stripped brick crown. Both
   // faces share the same stations across its width.
   const centre=v(0,spring,0);
   const rim=(z:number)=>Array.from({length:57},(_,k)=>{
-    const x=edge*(1-k/28);
-    const corner=Math.max(0,Math.abs(x)-4.23);
+    const x=(edge-.29)*(1-k/28);
+    const corner=Math.max(0,Math.abs(x)-3.82);
     const damage=.054+.041*Math.sin(x*4+z)+.036*Math.sin(27*x+3*z)
-      +.156*Math.exp(-((x+2.8)**2)/.21)+.097*Math.exp(-((x-3.65)**2)/.19)+corner*.55;
+      +.156*Math.exp(-((x+2.8)**2)/.21)+.097*Math.exp(-((x-3.65)**2)/.19)+.76*corner**2;
     return v(x,top-Math.max(.025,damage),z);
   });
   const passage=(z:number)=>{
@@ -191,7 +198,12 @@ export function sacramentiGate(b:Builder) {
         const shoulder=outer?Math.max(0,Math.min(1,(y-6.15)/1.3)):0;
         const lost=Math.sin(t*Math.PI)**.45*(.054+wave+chip)+
           shoulder*(.105+.077*Math.sin(2.9*y+side)+chip*1.25)*Math.sin(t*Math.PI);
-        return v(side*(outer?edge-lost:radius+lost*.63),y,z);
+        // The exposed corner rounds over towards the top. Leave the
+        // springing exactly on the first brick of the arch.
+        const turn=outer?.126+.164*t**8:.094*(1-t**4);
+        // Leave a continuous strip outside the 0.99 m niche ring.
+        const flank=Math.max(4.94-shoulder,edge-turn-lost);
+        return v(side*(outer?flank:radius+turn+lost*.63),y,z);
       });
     };
     const left=jamb(-1,true),right=jamb(1,true);
@@ -217,15 +229,25 @@ export function sacramentiGate(b:Builder) {
     const core=outside||cap?centre:v(key==='west'?-4:4,4,0);
     const shoulder=(p:Vector3,i:number,row:Vector3[])=>{
       const z=Math.sign(p.z)*(face-.31);
-      const corner=Math.max(0,(Math.abs(p.x)-4.22)/.855);
+      const corner=Math.max(0,(Math.abs(p.x)-3.82)/.965);
       if(cap || outside && p===row.at(-1)){
         const dip=Math.max(0,Math.abs(p.x)-1.4)*.046;
-        return v(p.x,top-.027-.17*corner**2-dip*(1+.65*Math.sin(3*p.x+z)),z);
+        const x=p.x+Math.sign(p.x)*corner**3*.175;
+        return v(x,top-.027-.47*corner**2-dip*(1+.65*Math.sin(3*p.x+z))+.041*Math.sin(5*x+z),z);
       }
       const loss=outside?.37*(edge-Math.abs(p.x)):0;
       return v(Math.sign(p.x)*(outside?edge-loss:radius),p.y,z);
     };
-    const rows=[front[key],front[key].map(shoulder),back[key].map(shoulder),back[key]];
+    // Ease the turn from each facade into the return. Both the crown
+    // and outer jamb use the very same corner points.
+    const turn=(p:Vector3,i:number,row:Vector3[])=>{
+      const q=shoulder(p,i,row);
+      const bend=p.clone().lerp(q,.73);
+      bend.z=p.z*.72+q.z*.28;
+      return bend;
+    };
+    const f=front[key],r=back[key];
+    const rows=[f,f.map(turn),f.map(shoulder),r.map(shoulder),r.map(turn),r];
     for(let j=1;j<rows.length;j++)for(let i=1;i<rows[j].length;i++)
       a.quad('brick',rows[j-1][i-1],rows[j-1][i],rows[j][i],rows[j][i-1],core);
   }

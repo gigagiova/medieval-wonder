@@ -135,6 +135,15 @@ for(const mid of [false,true]){
     assert(depth(0,7.14,sign)===Infinity,'passage too low');
     assert(depth(0,11.23,sign)<.85,'missing upper rim');
     for(const x of [-3.85,3.85]){
+      // Rounding the outer turn too far can cut into the niche. Check
+      // the narrow web from the sill through the arch on both faces.
+      for(let i=0;i<=32;i++){
+        const y=2.96+i*.096, u=Math.sign(x)*4.907;
+        const origin=probe(u,y,sign*3);
+        const ray=new THREE.Ray(origin,probe(u,y,0).sub(origin).normalize());
+        assert(tower.raycastFirst(ray,THREE.FrontSide,0,.81),
+          'open masonry beside the niche at '+[u,y,sign,mid]);
+      }
       assert(depth(x,1.32,sign)<.79,'missing stone base');
       // The downhill pier must continue into the ground.
       const y=ground(siteToWorld(site,x,sign*2.3))-fastTerrain(site.x,site.z);

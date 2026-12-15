@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Builder } from '../builder';
+import { DETAIL, type Builder } from '../builder';
 import { Acc, Frame, R, box, withStream } from '../arch/kit';
 import { brickBay } from '../arch/brick-bay';
 import { spall } from './forum-masonry';
@@ -63,15 +63,33 @@ function pavement(b:Builder,p:Panel) {
       const loss=.08+stripped*.98+erosion+.95*Math.max(0,(Math.abs(d)-radius+.63)/1.21);
       if(R(0,1)>loss){
         const centre=pt(.5,.5,h),inside=pt(.5,.5,-1);
-        const corners=[[.026,.12],[.11,.023],[.89,.023],[.976,.09],
-          [.976,.91],[.91,.976],[.1,.976],[.026,.9]].map(([u,s])=>{
-          const loss=R(.007,.076);
-          return [pt(u,s,-.041),pt(lerp(u,.5,loss),lerp(s,.5,loss),h-R(.002,.021))];
-        });
-        corners.forEach(([a,c],i)=>{
-          const [d,e]=corners[(i+1)%8];
-          stones.tri('limestone',c,e,centre,inside);
-          stones.quad('limestone',a,d,e,c,inside);
+        // Round each corner through a different radius. Use the same
+        // four draws per corner at both detail levels so wear never
+        // changes which paving survives further along the lane.
+        const rim:Vector3[][]=[];
+        for(let k=0;k<4;k++){
+          const cut=R(.132,.282),bite=R(.019,.054),chip=R(.009,.034),bow=R(.017,.049);
+          const point=(x:number,y:number,dy:number)=>{
+            if(k===0)return pt(x,y,dy);
+            if(k===1)return pt(1-y,x,dy);
+            if(k===2)return pt(1-x,1-y,dy);
+            return pt(y,1-x,dy);
+          };
+          const lip=(x:number,y:number,wear:number)=>{
+            const edge=point(x,y,h-wear);
+            const crown=point(lerp(x,.5,bite*2),lerp(y,.5,bite*2),h-.17*wear);
+            rim.push([point(x,y,-.085),edge,crown]);
+          };
+          lip(bow,cut,chip);
+          if(!DETAIL.mid)lip(bow+.22*cut,bow+.16*cut,chip+.009);
+          lip(cut,bow,chip*.81);
+          if(!DETAIL.mid)lip(.5,bite*.72,chip*.55);
+        }
+        rim.forEach(([base,edge,crown],i)=>{
+          const [b,e,c]=rim[(i+1)%rim.length];
+          stones.quad('limestone',base,b,e,edge,inside);
+          stones.quad('limestone',edge,e,c,crown,inside);
+          stones.tri('limestone',crown,c,centre,inside);
         });
       }
       v=V;
@@ -160,9 +178,35 @@ function retain(b:Builder,p:Panel,side:number) {
     const width=R(.34,.56);
     course(t,T,0,.68,width,'rubble');
     course(t,T,.68,.88,width+.029,'rubble');
-    course(t+.007,T-.007,.88,1+R(-.055,.097),width+R(-.04,.044),R(0,1)<.28?'limestone':'rubble');
+    const gap=Math.min(.007,(T-t)*.085);
+    course(t+gap,T-gap,.88,1+R(-.055,.097),width+R(-.04,.044),R(0,1)<.28?'limestone':'rubble');
   }
   wall.flush(b,true,true);
+}
+
+// Cut back the leading edge of each tread. The high corners sit under
+// the cheek walls. The centre of the flight is worn by passing feet.
+function tread(a:Acc,f:Frame,mat:'block'|'limestone',u:number,z:number,
+    half:number,run:number,foot:number,h:number){
+  const r=Math.min(.058,run*.19);
+  const section=(t:number)=>{
+    const x=u+half*t,y=h-.03*(1-t*t);
+    const wear=r*(.93+.16*Math.sin(5*x+z));
+    const toe=z-run/2;
+    return [f.p(x,foot,toe),f.p(x,y-wear,toe),f.p(x,y-.22*wear,toe+.28*wear),
+      f.p(x,y,toe+wear),f.p(x,h,z+run/2),f.p(x,foot,z+run/2)];
+  };
+  const core=f.p(u,(h+foot)/2,z);
+  let prev=section(-1);
+  for(const t of [-.45,.12,.55,1]){
+    const q=section(t);
+    for(let k=0;k<5;k++)a.quad(mat,prev[k],q[k],q[k+1],prev[k+1],core);
+    prev=q;
+  }
+  for(const side of [-1,1]){
+    const q=section(side);
+    for(let i=1;i<5;i++)a.tri(mat,q[0],q[i],q[i+1],core);
+  }
 }
 
 // A stair between the surviving rooms and the upper pavement, with
@@ -182,7 +226,7 @@ function stairs(b:Builder,hall:Frame,uphill:boolean) {
     const t=(i+.5)/count;
     const turn=.42*Math.sin(Math.PI*t)*Math.sin(4.1*t+.21);
     const centre=mid+turn,span=1.28+.16*Math.sin(8.2*t)*Math.sin(t*Math.PI);
-    box(stairs,i%5===2?'block':'limestone',hall,centre,(h+footing)/2,v,span,(h-footing)/2,run/2,0,true);
+    tread(stairs,hall,i%5===2?'block':'limestone',centre,v,span,run,footing,h);
     for(const u of [centre-span,centre+span]){
       const top=Math.max(h+.24+.47*Math.sin(u*2+v*.93)**4,baseHeight(...bathPoint(u,v))+.16);
       box(cheeks,'rubble',hall,u,(top+footing)/2,v,.177,(top-footing)/2,run/2,0,true);
@@ -235,7 +279,7 @@ export function forumTerrace(b:Builder,hall:Frame) {
       const north=new Acc();
       for(let i=0;i<7;i++){
         const y=lerp(baseHeight(...bathPoint(43.65,1)),streetHeight(...bathPoint(43.65,west+.01)),(i+1)/7);
-        box(north,'limestone',hall,43.65,(y+30)/2,west-(6.5-i)*.46,1.65,(y-30)/2,.23,0,true);
+        tread(north,hall,'limestone',43.65,west-(6.5-i)*.46,1.65,.46,30,y);
       }
       north.flush(b,true,true);
       // Arched substructures behind the aula. A recessed rubble backing

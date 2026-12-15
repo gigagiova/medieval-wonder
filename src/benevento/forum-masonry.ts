@@ -2,6 +2,14 @@ import { BoxGeometry, Vector3 as V } from 'three';
 import { Acc, Frame } from '../arch/kit';
 import { type Builder, DETAIL, rng } from '../builder';
 
+// Tangent to both adjoining faces. The quadratic passes inside the
+// surveyed outline and shares its endpoints with the straight beds.
+export function wornTurn(prev:V,corner:V,next:V,r:number) {
+  const toward=(q:V)=>corner.clone().lerp(q,Math.min(.32,r/corner.distanceTo(q)));
+  const a=toward(prev),b=toward(next);
+  return [a,a.clone().lerp(b,.5).lerp(corner,.5),b];
+}
+
 // A fragment of aggregate or limestone, embedded on a broad fractured
 // bed. Weathering leaves one steep broken face and a shallow shoulder.
 export function spall(a:Acc,c:V,w:number,h:number,d:number,seed:number){
@@ -58,36 +66,56 @@ export function bathWall(b:Builder,a:Acc,hall:Frame,u:number,v:number,U:number,e
     if(b.mode==='collide')return;
   }
   const detail=rng(seed+171);
-  const step=(j:number)=>{
-    const t=j/n,x=t*L,y=heights[j];
-    const lean=tilt*t+.032*Math.sin(4*x);
-    const width=thick*(.46+.09*random());
+  const reach=Math.min(.23,.38*L/n);
+  // Roll each exposed end through a narrow extra section. Use the same
+  // crest on both returns, so even a steep fracture has no pointed fin.
+  const step=(j:number,tip=false)=>{
+    const t=j/n,x=t*L;
     const edge=j===0?1:j===n?-1:0;
-    const crest=(side:number)=>at(x+edge*.126,y-.13*random(),lean+side*width*.49);
-    const lip=(side:number)=>at(x+edge*.054,y-.18-random()*.115,lean+side*width*.93);
-    return [at(x,-.46,width+.06),at(x,.05,width),lip(1),crest(1),
-      crest(-1),lip(-1),at(x,.05,-width),at(x,-.46,-width-.06)];
+    const lean=tilt*t+.044*Math.sin(4*x);
+    const width=thick*(.46+.04*Math.sin(seed+x*7));
+    const y=heights[j], depth=Math.min(.36,y*.61);
+    const side=(sign:number)=>{
+      const chip=.5+.5*Math.sin(seed+7*x+sign);
+      const rim=(level:number,scale:number,cut:number)=>{
+        const f=Math.max(0,level/y);
+        const retreat=tip?(.06+.15*chip)*scale:1;
+        return at(x+edge*reach*(retreat+cut),
+          level-(tip?.39*depth*f:0),
+          lean*f+sign*width*scale*(tip?.58:1));
+      };
+      return [rim(-.46,1.09,0),rim(.04,1,0),
+        rim(y-depth,.97,.14),rim(y-depth*(.32+.16*chip),.78,.39),
+        rim(y-depth*.12*chip,.37,.71)];
+    };
+    return [...side(1),...side(-1).reverse()];
   };
-  let prev=step(0);
-  const cap=(q:V[],x:number)=>{
-    const c=at(x,.1,0),inside=at(L/2,.13,0);
+  const cap=(q:V[])=>{
+    const c=q[1].clone().lerp(q[8],.5);
+    const inside=at(L/2,.13,0);
     for(let i=0;i<q.length;i++)a.tri('rubble',q[i],q[(i+1)%q.length],c,inside);
   };
-  cap(prev,0);
+  const join=(p:V[],q:V[],core:V)=>{
+    for(let k=0;k<q.length-1;k++)a.quad('rubble',p[k],q[k],q[k+1],p[k+1],core);
+  };
+  let prev=step(0);
+  const start=step(0,true);
+  cap(start);
+  join(start,prev,at(reach*1.5,.1,0));
   for(let j=1;j<=n;j++){
     const q=step(j),core=at((j-.5)*L/n,.1,0);
-    for(let k=0;k<7;k++){
-      a.quad('rubble',prev[k],q[k],q[k+1],prev[k+1],core);
-    }
+    join(prev,q,core);
     if(!DETAIL.mid || j%2===0){
-      const p=q[3].clone().lerp(q[4],detail()).addScaledVector(hall.y,-.046);
-      spall(a,p,.13+detail()*.13,.092+detail()*.16,.19,seed+j);
+      const p=q[4].clone().lerp(q[5],detail()).addScaledVector(hall.y,-.075);
+      spall(a,p,.12+detail()*.11,.08+detail()*.14,.16,seed+j);
       if(!DETAIL.mid && j%3!==0){
-        const i=detail()<.5?2:5;
-        spall(a,q[i].clone().lerp(prev[i],.53).lerp(core,.13),.154,.136,.144,seed+773*j);
+        const i=detail()<.5?3:6;
+        spall(a,q[i].clone().lerp(prev[i],.53).lerp(core,.09),.154,.136,.144,seed+773*j);
       }
     }
     prev=q;
   }
-  cap(prev,L);
+  const last=step(n,true);
+  join(prev,last,at(L-reach*1.5,.1,0));
+  cap(last);
 }

@@ -36,11 +36,31 @@ export function bathRanges(b:Builder,hall:Frame){
         const d=sign*(half+w)+tilt*rake;
         return hall.p(u+d*dx,a+rake*sign*.062,v+d*dz);
       });
-      return [ring(base-.69,.105),ring(top-.34,0,.5),ring(top-.19,.013,.55),ring(top,-.075,1)];
-    });
-    for(let i=1;i<faces.length;i++){
-      const section=(k:number)=>[faces[i-1][k][0],faces[i][k][0],faces[i][k][1],faces[i-1][k][1]];
-      for(let k=0;k<3;k++)solid.hexa('rubble',[...section(k),...section(k+1)],false,true);
+      // Round off the projecting ends in plan, and draw the final bed
+      // inward in two stages. Cap only the actual ends of the range.
+      const end=j===0 || j===points.length-1;
+      const inset=end ? Math.min(.165,half*.34) : 0;
+      const lip=Math.min(.38,(top-base)*.75);
+      const rows=[ring(base-.69,.075-inset),ring(top-lip,-inset,.47),
+        ring(top-.32*lip,-inset-.059,.74),ring(top,-inset-half*.38,1)];
+      if(!end)return [rows];
+      const near=points[j===0?1:j-1];
+      const shift=hall.p(near[0],0,near[1]).sub(hall.p(u,0,v)).multiplyScalar(.34);
+      const shoulder=rows.map(pair=>pair.map((p,i)=>p.clone().add(shift)
+        .addScaledVector(hall.x,(i?1:-1)*dx*inset).addScaledVector(hall.z,(i?1:-1)*dz*inset)));
+      return j===0?[rows,shoulder]:[shoulder,rows];
+    }).flat();
+    const strip=faces.map(row=>[...row.map(pair=>pair[0]),...row.map(pair=>pair[1]).reverse()]);
+    for(let i=1;i<strip.length;i++){
+      const prev=strip[i-1],next=strip[i];
+      const core=prev[0].clone().lerp(next[7],.5);
+      for(let k=0;k<7;k++)solid.quad('rubble',prev[k],next[k],next[k+1],prev[k+1],core);
+      for(const end of [prev,next]){
+        if(end!==strip[0] && end!==strip.at(-1))continue;
+        for(let k=0;k<3;k++)solid.quad('rubble',end[k],end[k+1],end[6-k],end[7-k],core);
+      }
+    }
+    for(let i=1;i<points.length;i++){
       const [u,v,h]=points[i];
       if(!DETAIL.mid && b.mode!=='collide' && !b.bakedCells && i%3!==0){
         const y=(upper?floor(u,v):baseHeight(...bathPoint(u,v)))+Math.max(.22,h);
@@ -71,23 +91,25 @@ export function bathRanges(b:Builder,hall:Frame){
   // shell. The springings bear on both side walls of each chamber.
   function vault(u:number,U:number,v:number,r:number,h:number,breakage:number){
     const base=baseHeight(...bathPoint((u+U)/2,v));
-    const n=DETAIL.mid?15:30;
+    const n=DETAIL.mid?20:40;
     const slice=(i:number)=>{
       const t=i/n*Math.PI;
       const rough=.12*Math.sin(t*9+u)+.09*Math.sin(t*17.43);
       const length=U-breakage*Math.sin(t)**1.4+rough*1.73;
       const point=(s:number,d:number)=>hall.p(s,base+h+Math.sin(t)*d,v+Math.cos(t)*d);
       const outer=r+.54+rough*.58;
-      return [point(u+rough*.5,r),point(length-.28,r),point(length,r),
-        point(length+rough,outer),point(length-.28,outer),point(u+rough*.5,outer)];
+      const heel=u+rough*.5;
+      return [point(heel+.14,r),point(length-.23,r),point(length-.05,r+.063),
+        point(length+.02,r+.18),point(length+rough*.6,outer-.125),
+        point(length-.22,outer),point(heel+.16,outer),point(heel,outer-.11),point(heel,r+.095)];
     };
     let prev=slice(0);
     for(let i=1;i<=n;i++){
       const next=slice(i);
-      const core=prev[0].clone().lerp(next[3],.5);
-      for(let k=0;k<6;k++){
-        const j=(k+1)%6;
-        skin.quad(k===1||k===5?'brick':'rubble',prev[k],prev[j],next[j],next[k],core);
+      const core=prev[0].clone().lerp(next[5],.5);
+      for(let k=0;k<prev.length;k++){
+        const j=(k+1)%prev.length;
+        skin.quad(k===1||k===7?'brick':'rubble',prev[k],prev[j],next[j],next[k],core);
       }
       prev=next;
     }
@@ -103,7 +125,8 @@ export function bathRanges(b:Builder,hall:Frame){
       const t=k*Math.PI/n,f=j/steps;
       const bite=Math.max(0,Math.sin(t*1.14-.08));
       const tear=breach*bite**.68+.39*Math.cos(t*6.73+U)+.19*Math.sin(17*t);
-      const x=u+f*(U-u)-tear*f**4;
+      // Preserve the order of the ribs even at the deepest loss.
+      const x=u+f*(U-u-tear);
       const y=spring+rise*Math.sin(t)+.061*Math.sin(1.12*x+t*1.7);
       const w=(right-left)*.5,v=left+w-w*Math.cos(t);
       const cover=.53+.11*Math.cos(t*4+x)+.12*Math.sin(3*x+t*7);
@@ -114,8 +137,19 @@ export function bathRanges(b:Builder,hall:Frame){
       const inside=a.clone().lerp(D,.5);
       skin.quad(j%4===0?'brick':'plaster',a,c,d,e,inside);
       skin.quad('rubble',A,C,D,E,inside);
-      if(j===0)skin.quad('brick',a,A,C,c,inside);
-      if(j===steps-1)skin.quad('rubble',e,E,D,d,inside);
+      // Roll both lips back into the vault along a continuous fracture.
+      if(j===0 || j===steps-1){
+        const near=j===0,mat=near?'brick':'rubble';
+        const rim=(p:typeof a,q:typeof a)=>{
+          const shift=(near?-1:1)*(.12+.036*Math.sin(p.y*4+p.z));
+          return [p,p.clone().lerp(q,.27).addScaledVector(hall.x,shift),
+            p.clone().lerp(q,.71).addScaledVector(hall.x,shift*.95),q];
+        };
+        const l=near?rim(a,A):rim(e,E),r=near?rim(c,C):rim(d,D);
+        for(let i=0;i<3;i++)skin.quad(mat,l[i],l[i+1],r[i+1],r[i],inside);
+        if(k===0)skin.quad(mat,l[0],l[1],l[2],l[3],inside);
+        if(k===n-1)skin.quad(mat,r[0],r[1],r[2],r[3],inside);
+      }
       if(k===0)skin.quad('brick',a,e,E,A,inside);
       if(k===n-1)skin.quad('brick',c,C,D,d,inside);
     }
@@ -274,14 +308,19 @@ export function bathRanges(b:Builder,hall:Frame){
       const jamb=hall.p(7.16,0,-1.35);
       const f=Frame.facade(jamb.x,jamb.z,.948,.316,-.316,.948);
       const y=baseHeight(...bathPoint(7.16,-1.35));
-      brickBay(b,f,0,0,y-.38,5.02,5.52,1.38,3.11,2.79,'rubble','returns');
-      box(skin,'rubble',f,0,y+5.12,0,2.53,.23,.75,.084,true);
-      skin.flush(b,false,true);
+      // The deformation field works in metres above the footing. Using
+      // absolute elevation here used to shear the arch off its coping.
+      b.absY=y;
+      brickBay(b,f,0,0,-.38,5.02,5.52,1.38,3.11,2.79,'rubble','ruin');
+      // Preserve the seeded layout following the former eight jittered corners.
+      for(let i=0;i<24;i++)R(0,1);
+      b.absY=0;
       // Rooms on the upper level turn around the road as the route
       // narrows. Remain clear of the stair crossings and colonnade.
       run([[-11.74,10.67,4.31],[-12.97,9.51,3.28],[-13.61,8.2,2.02],[-13.04,6.81,1.17],[-11.68,6.61,1.03]],.86,true);
       run([[-6.25,4.7,3.12],[-6.36,5.74,1.21]],.81,true);
-      run([[-3.64,10.6,2.32],[-2.17,10.33,1.02],[-1.53,9.71,.45]],.76,true);
+      // Taper the broken tip before the walking line through the breach.
+      run([[-3.64,10.6,2.32],[-2.63,10.33,1.02],[-2.12,9.71,.28]],.76,true);
       run([[1.79,8.79,1.32],[2.41,9.12,2.13],[3.07,8.72,1.03]],.84,true);
       run([[12.45,16.8,1.63],[11.45,15.92,2.61],[10.16,16.07,2.12],[9.19,17.29,1.01]],.88,true);
       run([[19.37,8.19,1.93],[18.8,6.9,2.69],[18.48,5.41,1.1]],.8,true);

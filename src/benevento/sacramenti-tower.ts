@@ -2,6 +2,7 @@
 // to the gate, including the wall entrance, not to the sloping field.
 import { Vector3 as V } from 'three';
 import { Acc, box, coppo, Frame, withStream } from '../arch/kit';
+import { wornTurn } from './forum-masonry';
 import { stroke } from '../arch/workshop';
 import { stoneFace } from '../arch/stone-face';
 import { DETAIL, type Builder } from '../builder';
@@ -22,18 +23,20 @@ const inner=(p:V)=>new V(entry+(p.x-entry)*.71,0,1.23+(p.z-1.23)*.92);
 function shaft(a:Acc){
   const beds=[-2.8,-.42,.22,.87,1.41,1.94,2.51,3.06,3.23,3.72,4.23,
     4.79,5.25,5.76,6.25,6.41,6.9,7.38,7.92,8.34,8.65,floor];
-  // Chamfer the point and shoulders, keeping a short bed across each
-  // corner instead of carrying a knife edge through twenty courses.
+  // A broad worn nose and shoulders, with the rear bedded in the wall.
+  // Curve the courses continuously across the turn, without vertical
+  // seams that would make a stack of tiny blocks at every bend.
   const ring=outline.flatMap((p,i)=>{
-    if(i===0 || i===outline.length-1)return [p];
-    const towards=(q:V)=>p.clone().addScaledVector(q.clone().sub(p).normalize(),.145);
-    return [towards(outline[i-1]),towards(outline[i+1])];
+    if(i<2 || i>4)return [p];
+    return wornTurn(outline[i-1],p,outline[i+1],i===3?.66:.5);
   });
   const rows=beds.map((y,j)=>ring.map((p,i)=>{
     const foot=Math.max(0,(3.1-y)*.054);
-    const projection=foot+(j===19?.065:j===20?.14:j===21?.105:.035*Math.sin(i*7+j*1.83));
+    const phase=p.x*2.6+p.z*1.72;
+    const projection=foot+(j===19?.065:j===20?.14:j===21?.105:.053*Math.sin(phase+j*1.83))
+      +.055*Math.sin(phase*.56+y*1.4);
     const dir=p.clone().sub(centre).normalize();
-    return p.clone().addScaledVector(dir,projection).setY(y+(j===21?0:.044*Math.sin(i*4.3+j*1.25)));
+    return p.clone().addScaledVector(dir,projection).setY(y+(j===21?0:.044*Math.sin(phase+j*1.25)));
   }));
   for(let i=0;i<ring.length;i++){
     const k=(i+1)%ring.length;
@@ -41,14 +44,15 @@ function shaft(a:Acc){
     const out=ring[k].clone().sub(ring[i]).cross(up).normalize();
     for(let j=1;j<rows.length;j++){
       const band=j===8||j===15;
-      const n=band||length<.4?1:Math.max(2,Math.round(length/.84)+(j%2));
+      const n=band||length<.62?1:Math.max(2,Math.round(length/.84)+(j%2));
       const fraction=(m:number)=>m===0||m===n?m/n:
         (m+.16*Math.sin(3*m+5*j+i)+(j%2?.16:-.16))/n;
       const point=(r:number,m:number)=>rows[r][i].clone().lerp(rows[r][k],fraction(m));
       for(let m=0;m<n;m++){
         const p=point(j-1,m),q=point(j-1,m+1),r=point(j,m+1),s=point(j,m);
         const quoin=(m===0 && j%2===0)||(m===n-1 && j%2===1);
-        if(!band && (length<.4 || j<=4 || j>=20 || quoin && j%5!==1))
+        if(length<.62)a.quad(band?'brick':'limestone',p,q,r,s);
+        else if(!band && (j<=4 || j>=20 || quoin && j%5!==1))
           stoneFace(a,p,q,r,s,out,1261*i+23*j+m,1.42);
         else a.quad(band?'brick':Math.sin(j*.76+i*4+m*.5)>.46?'rubble':'curtain',p,q,r,s);
       }
@@ -66,8 +70,23 @@ function room(body:Acc,trim:Acc){
     const span=p.distanceTo(q),dx=(q.x-p.x)/span,dz=(q.z-p.z)/span;
     const f=Frame.facade(p.x,p.z,dx,dz,-dz,dx,floor);
     const next=inner(q),prev=inner(p);
-    const ring=(h:number)=>[p,q,next,prev].map(v=>v.clone().setY(floor+h));
-    body.hexa('rubble',[...ring(-.08),...ring(.98)],true,true);
+
+    // Carry the eased shoulder of the shaft up to the gallery sill.
+    // Split the outer face along the curve and retain the inner reveal.
+    const course=(y:number)=>{
+      const R=next.clone().setY(floor+y),L=prev.clone().setY(floor+y);
+      const end=(j:number)=>j<2 || j>4 ? [outline[j].clone().setY(floor+y)] :
+        wornTurn(outline[j-1],outline[j],outline[j+1],j===3?.51:.4)
+          .map(v=>v.setY(floor+y));
+      return [...end(i).slice(-2),...end(i+1).slice(0,2),R,L];
+    };
+    const low=course(-.14),high=course(.98);
+    const core=f.p(span/2,.42,-.2);
+    for(let k=0;k<low.length;k++){
+      const j=(k+1)%low.length;
+      body.quad('rubble',low[k],low[j],high[j],high[k],core);
+      body.tri('rubble',high[k],high[j],f.p(span/2,.98,-.2),core);
+    }
     const n=Math.ceil(span/.85);
     for(let j=0;j<n;j++)
       box(trim,'limestone',f,(j+.5)*span/n,.99,-.19,span/(2*n),.106,.294,.014);
@@ -122,19 +141,24 @@ function roof(a:Acc){
     const axis=q.clone().sub(p).normalize();
     const n=Math.ceil(p.distanceTo(q)/.29);
     const underside=(v:V)=>v.clone().addScaledVector(up,-.126);
-    a.quad('roof',p,q,r,s,centre);
-    a.quad('wood',underside(p),underside(q),underside(r),underside(s),s.clone().add(up));
-    a.quad('wood',p,q,underside(q),underside(p),centre.clone().setY(floor+2.7));
+    // Tiles, rafters and soffit all follow the same settled timber plate.
+    const eave=(t:number)=>p.clone().lerp(q,t).addScaledVector(up,
+      Math.sin(t*Math.PI)*(-.108+.04*Math.sin(9*t+i)));
+    const crown=(t:number)=>s.clone().lerp(r,t);
     for(let j=0;j<n;j++){
       const t=(j+.5)/n;
-      const toe=p.clone().lerp(q,t),head=s.clone().lerp(r,t);
+      const left=eave(j/n),right=eave((j+1)/n),a0=crown(j/n),a1=crown((j+1)/n);
+      a.quad('roof',left,right,a1,a0,centre);
+      a.quad('wood',underside(left),underside(right),underside(a1),underside(a0),a0.clone().add(up));
+      a.quad('wood',left,right,underside(right),underside(left),centre.clone().setY(floor+2.7));
+      const toe=eave(t),head=crown(t);
       if(j%2===0)stroke(a,'wood',[underside(toe),underside(head)],.085,.082,5);
       if(DETAIL.mid)continue;
       const courses=Math.ceil(head.distanceTo(toe)/.56);
       const radius=(f:number)=>.091*(1-f*(1-r.distanceTo(s)/p.distanceTo(q)));
       for(let l=0;l<courses;l++){
         const f=l/courses,F=(l+1)/courses;
-        coppo(a,'roof',toe.clone().lerp(head,f-.009),toe.clone().lerp(head,F),up,axis,radius(f),radius(F)*.91);
+        coppo(a,'roof',toe.clone().lerp(head,f-(l===0?.026+.013*Math.sin(j*2.32):.009)),toe.clone().lerp(head,F),up,axis,radius(f),radius(F)*.91);
       }
     }
     stroke(a,'roof',[p,s],.116,.12,6);
