@@ -31,7 +31,9 @@ silhouettes of heads and hands.
 A lower pier uses 40 × 40 cells, each passage wall 52 × 32 and each higher
 panel 20 × 20. From either approach the panel draw submits at most 16,256
 triangles up close, 4,064 beyond 16 m and 16 beyond 40 m. Inside the vault
-the two passage walls submit 6,656 together, up from 4,096. The upper order
+the two passage walls submit at most 6,656 together, up from 4,096. The renderer
+uses each panel’s local bounds to trim off-screen panels from the two ends
+of the draw. No index buffer changes or extra draws are needed. The upper order
 retains its own draw and distance levels. The mouldings now turn back under
 the panel edges, costing 864 triangles across the entire arch.
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fastTerrain, worldTerrain } from '../displace';
 import { SITES, siteToWorld } from './sites';
-import { carvedStone, slabAxis } from './trajan-stone';
+import { carvedStone, slabAxis, trimCarvings } from './trajan-stone';
 
 interface ReliefField { rect: number[]; slot: string; cols: number; rows: number; depth: number[] }
 
@@ -57,25 +57,13 @@ export async function addTrajanReliefs(group: THREE.Group): Promise<THREE.Mesh> 
   fields.sort((a,b) => faceOrder(a)-faceOrder(b));
   const lod = new THREE.LOD();
   for (const step of [1, 2, 0] as const) {
-    const counts = [0,0,0];
-    const parts = fields.map(f => {
-      const g = reliefGeometry(f, step);
-      counts[faceOrder(f)] += g.index!.count;
-      return g;
-    });
-    const geometry = mergeGeometries(parts);
+    const parts = fields.map(f=>reliefGeometry(f,step));
+    const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+    trimCarvings(mesh,parts,fields.map(f=>faceOrder(f)-1),2.94);
     parts.forEach(g => g.dispose());
-    const mesh = new THREE.Mesh(geometry, material);
     mesh.name = 'Arch of Trajan photographic reliefs';
     mesh.castShadow = step !== 0;
     mesh.receiveShadow = true;
-    const eye = new THREE.Vector3();
-    mesh.onBeforeRender = (_renderer,_scene,camera) => {
-      const z = mesh.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)).z;
-      const start = z < -2.94 ? 0 : counts[0];
-      const end = z > 2.94 ? geometry.index!.count : counts[0]+counts[1];
-      geometry.setDrawRange(start, end-start);
-    };
     lod.addLevel(mesh, step === 1 ? 0 : step === 2 ? 16 : 40);
   }
   lod.addLevel(new THREE.Object3D(), 100);

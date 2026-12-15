@@ -40,3 +40,30 @@ export async function carvedStone(url: string) {
   m.customProgramCacheKey = () => 'trajan-carving';
   return m;
 }
+
+// The arch surrounds the camera at the threshold. Its combined bounds
+// can fill the screen with both piers and the entire attic out of view.
+// Trim only whole panels at the ends of the existing indexed draw.
+export function trimCarvings(mesh: THREE.Mesh, panels: THREE.BufferGeometry[], faces:number[], limit:number) {
+  let offset=0;
+  const ranges=panels.map((panel,i)=>{
+    panel.computeBoundingBox();
+    const start=offset;
+    offset+=panel.index!.count;
+    return {start,end:offset,box:panel.boundingBox!,face:faces[i]};
+  });
+  const eye=new THREE.Vector3(), clip=new THREE.Matrix4(), frustum=new THREE.Frustum();
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    const z=mesh.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)).z;
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+    frustum.setFromProjectionMatrix(clip);
+    let start=offset,end=0;
+    for (const r of ranges) {
+      if (r.face && r.face*z<=limit) continue;
+      if (!frustum.intersectsBox(r.box)) continue;
+      start=Math.min(start,r.start);
+      end=r.end;
+    }
+    mesh.geometry.setDrawRange(start,Math.max(0,end-start));
+  };
+}

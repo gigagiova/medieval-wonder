@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { carvedStone, slabAxis } from './trajan-stone';
+import { carvedStone, slabAxis, trimCarvings } from './trajan-stone';
 import { fastTerrain, worldTerrain } from '../displace';
 import { SITES, siteToWorld } from './sites';
 
@@ -58,16 +58,11 @@ export async function addOrder(group: T.Group, base: string) {
     const front = order(1, fields[0], mid),
       rear = order(-1, fields[1], mid);
     const geo = mergeGeometries([front, rear]);
-    const count = front.index!.count;
+    const mesh = new T.Mesh(geo,m);
+    mesh.name = 'Trajan sculpted order';
+    trimCarvings(mesh,[front,rear],[1,-1],3);
     front.dispose();
     rear.dispose();
-    const mesh = new T.Mesh(geo, m),
-      eye = new T.Vector3();
-    mesh.name = 'Trajan sculpted order';
-    mesh.onBeforeRender = (_renderer, _scene, camera) => {
-      const z = mesh.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)).z;
-      geo.setDrawRange(z < 0 ? count : 0, Math.abs(z) < 3 ? 0 : count);
-    };
     lod.addLevel(mesh, mid ? 25 : 0);
   }
   lod.addLevel(new T.Object3D(), 90);
