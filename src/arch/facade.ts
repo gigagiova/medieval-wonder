@@ -375,6 +375,16 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     }
   }
 
+  // tiledLeanTo falls from -Z to +Z. Point +Z into the street so the
+  // short roof drains away from the house, with the high board in the wall.
+  // Where a projecting storey or the main roof already shelters the door
+  // leave the tiles out. Consume the same kit stream for subsequent details.
+  const pentice = (u:number, width:number, run:number, high:number, fall:number, limit:number) => {
+    const fits = high + .21 < limit && width <= L;
+    const pc = f.p(THREE.MathUtils.clamp(u,width/2,L-width/2),0,run/2-.025);
+    tiledLeanTo(fits ? acc : new Acc(),width,run,high,high-fall,pc.x,pc.z,Math.atan2(s.out.x,s.out.y));
+    return fits;
+  };
   // ---- balcony: cantilevered beams on brackets, plank floor, pole railing, a pentice
   if (balcony) {
     const o = up[up.length - 1];
@@ -396,10 +406,7 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
     // Railing of split poles.
     for (let u = bu0 + 0.05; u <= bu1; u += R(0.5, 0.7)) box(acc, 'wood', f, u, fy + 0.45, depth - 0.06, 0.035, 0.45, 0.035, 0.015);
     for (const hv of [0.92, 0.5]) box(acc, 'wood', f, (bu0 + bu1) / 2, fy + hv, depth - 0.06, (bu1 - bu0) / 2 + 0.05, 0.03, 0.03, 0.02);
-    if (chance(0.5)) {
-      const pc = f.p((bu0 + bu1) / 2, 0, (depth + 0.3) / 2);
-      tiledLeanTo(acc, bu1 - bu0 + 0.5, depth + 0.3, fy + 2.35, fy + 1.95, pc.x, pc.z, Math.atan2(s.out.x, s.out.y) + Math.PI);
-    }
+    if (chance(0.5)) pentice((bu0+bu1)/2,bu1-bu0+.5,depth+.3,fy+2.35,.4,s.h);
   }
 
   if (s.lombard && !underPassage) upperFrame(acc,f,L,lowTop,s.h,upFace,up,s.seed??1);
@@ -412,12 +419,12 @@ export function facade(b: Builder, acc: Acc, s: FacadeSpec): number {
   // ---- pentice over the street door
   if (!s.lombard && !underPassage && ops.includes(door) && !balcony && chance(0.4) && s.street > 1.5) {
     const c = (door.u0 + door.u1) / 2, run = Math.min(0.85, s.street * 0.4);
-    const pc = f.p(c, 0, run / 2);
     const yTop = doorTop + R(0.5, 0.7);
-    tiledLeanTo(acc, dw + 0.9, run, yTop, yTop - 0.35, pc.x, pc.z, Math.atan2(s.out.x, s.out.y) + Math.PI);
-    for (const side of [-1, 1]) {
+    const fits = pentice(c,dw+.9,run,yTop,.35,jetty ? lowTop-.2 : s.h);
+    const end = run-.12, seat = yTop-.35*(end+.025)/run-.14;
+    if (fits) for (const side of [-1, 1]) {
       const u = c + side * (dw / 2 + 0.3);
-      const p0 = f.p(u - 0.03, yTop - 0.75, 0), p1 = f.p(u + 0.03, yTop - 0.75, 0), p2 = f.p(u + 0.03, yTop - 0.2, run - 0.1), p3 = f.p(u - 0.03, yTop - 0.2, run - 0.1);
+      const p0 = f.p(u - 0.03, yTop - 0.75, 0), p1 = f.p(u + 0.03, yTop - 0.75, 0), p2 = f.p(u + 0.03, seat, end), p3 = f.p(u - 0.03, seat, end);
       const l = v3(0, 0.07, 0);
       acc.hexa('wood', [p0, p1, p2, p3, p0.clone().add(l), p1.clone().add(l), p2.clone().add(l), p3.clone().add(l)]);
     }
