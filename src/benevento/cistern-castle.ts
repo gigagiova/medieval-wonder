@@ -1,3 +1,4 @@
+import { cisternPaving } from './stair-paving';
 // A conjectural fortified house over the stair in the ducal orchard.
 // See docs/benevento/CISTERNA.md for the separate Castellum Aquae site.
 import { CylinderGeometry, Vector3 } from 'three';
@@ -16,12 +17,7 @@ const {sin,cos,PI}=Math;
 // render. The cistern supplies the edging and the first tread itself.
 function court(b:Builder) {
   const floor=new Acc();
-  const slab=(x:number,z:number,u:number,v:number)=>
-    box(floor,'slab',F,(x+u)/2,-.32,(z+v)/2,(u-x)/2,.32,(v-z)/2,0,true);
-  slab(-5.5,-6.5,-1.36,5.75);
-  slab(1.36,-6.5,5.5,5.75);
-  slab(-1.36,-6.5,1.36,-4.55);
-  slab(-1.36,3,1.36,5.75);
+  cisternPaving.pave(floor,F);
   floor.flush(b,true,true);
 }
 

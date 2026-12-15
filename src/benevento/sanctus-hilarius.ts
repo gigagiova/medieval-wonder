@@ -1,3 +1,4 @@
+import { wornEdge } from './worn-stone';
 // Sant'Ilario at Porta Aurea. Keep the two distinct tiburia and semicircular
 // apse. The liturgical furnishings and burial court are reconstructions.
 // The analogue at the Horse shares the bowed reveals and stone mouldings.
@@ -161,8 +162,18 @@ function hall(b: Builder, a: Acc) {
 // the street. The slabs turn into the wall so the ground stays underneath.
 function foundation(b: Builder) {
   const slab = (left: number, right: number, half: number, y: number) => {
+    const foot = y === 0.014;
+    const g = new T.BoxGeometry(right - left, y + 0.64, 2 * half, 1, 1, foot ? 8 : 1);
+    if (foot) {
+      // First tread level with the lane. Keep its back under the next riser.
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i);
+        p.setX(i, x + .045 * (wornEdge(p.getZ(i)) + (x > 0 ? 1 : 0)));
+      }
+    }
     b.add(
-      new T.BoxGeometry(right - left, y + 0.64, 2 * half).translate((right + left) / 2, (y - 0.64) / 2, 0),
+      g.translate((right + left) / 2, (y - 0.64) / 2, 0),
       'slab',
       undefined,
       true,

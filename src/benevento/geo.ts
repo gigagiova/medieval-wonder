@@ -52,6 +52,9 @@ const G = RAW as unknown as Raw;
 /** Heights are stored above sea level; the game works DATUM metres lower (better float precision). */
 export const DATUM = 100;
 export const BOUNDS = { x0: G.bounds[0], z0: G.bounds[1], x1: G.bounds[2], z1: G.bounds[3] };
+// The northern extension owns this land at every streaming resolution.
+// All sides fall on the four-metre stand-in grid.
+export const FRATTO_GROUND = { x0: -1460, x1: -1240, z0: -1080, z1: BOUNDS.z0 };
 export const WALL700 = CORRECTED_WALL700;
 // Register the whole tracing as one sheet. Every copy of an edge gets
 // exactly the same displacement, including the raster used for collision.

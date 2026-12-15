@@ -2,26 +2,14 @@ import { flag } from './worn-stone';
 import { Acc, Frame, box, R, voussoirs, withStream } from '../arch/kit';
 import type { Builder } from '../builder';
 import { lucerna, candle } from '../lights';
-import type { P2 } from './geo';
+import { burialPaving } from './stair-paving';
 
-// In the burial frame the 6 x 11.87 m church runs from z=-7.62 to
-// z=4.25. The boundary of the terrain is buried within the walls.
-// Four continuous lengths of paving carry the floor to the stair cheeks.
-// Keep the opening identical in the render and collision meshes.
-export function churchFooting(): P2[] {
-  return [[-2.72,-7.34],[2.72,-7.34],[2.72,3.97],[-2.72,3.97]];
-}
+export const churchFooting = burialPaving.footprint;
 
 export function burialAisle(b:Builder, pietro:boolean) {
   const f=Frame.facade(0,0,1,0,0,1);
   const floor=new Acc(), dress=new Acc();
-  const bed=(x0:number,z0:number,x1:number,z1:number)=>{
-    box(floor,'slab',f,(x0+x1)/2,-.116,(z0+z1)/2,(x1-x0)/2,.116,(z1-z0)/2,0,true);
-  };
-  bed(-3,-7.61,-2.25,4.24);
-  bed(-.24,-7.61,2.99,4.24);
-  bed(-2.25,-7.61,-.24,-5.27);
-  bed(-2.25,3.53,-.24,4.24);
+  burialPaving.pave(floor,f);
   // Stone returns at the landing where the underground doorway interrupts
   // the long wall. Keep the last tread and the side passage clear.
   box(floor,'rubble',f,-.19,-.24,2.25,.133,.27,1.26,0,true);

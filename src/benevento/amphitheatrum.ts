@@ -243,6 +243,13 @@ function pavement(
     const d = from + ((to - from) * row) / courses,
       end = from + ((to - from) * (row + 1)) / courses;
     const count = Math.max(2, Math.round(p(d, -1, 0).distanceTo(p(d, 1, 0)) / 1.03));
+    // The flag joints stagger. Their bedding must instead share the exact
+    // same vertices on both sides of every curved course, including the kerb.
+    if (atGrade) {
+      const edge = (t: number, j: number) => corner(t, j / 3 - 1, bed);
+      for (let j = 0; j < 6; j++)
+        a.quad('soil', edge(d, j), edge(d, j+1), edge(end, j+1), edge(end, j), p(d, 0, bed-1));
+    }
     const offset = row % 2 ? 0.14 : -0.14;
     const joint = (j: number) => (j === 0 ? -1 : j === count ? 1 : -1 + (2 * (j + offset + rand() * 0.38 - 0.19)) / count);
     let l = -1;
@@ -255,10 +262,8 @@ function pavement(
         return [v(d, l, 1, 1), v(d, r, 1, -1), v(end, r, -1, -1), v(end, l, -1, 1)];
       };
       const mid = p((d + end) / 2, (l + r) / 2, bed - 0.12);
-      if (atGrade) {
-        const [a0, a1, a2, a3] = slab(bed, 0);
-        a.quad('soil', a0, a1, a2, a3, mid);
-      }
+      // Preserve the eight draws previously consumed by the bedding quad.
+      if (atGrade) for (let k = 0; k < 8; k++) rand();
       if (rand() >= loss) {
         // Submerge the skirt. A convex crown rolls softly into the joint.
         const foot = slab(bed - 0.009, 0.003);
@@ -763,7 +768,11 @@ export function buildArena(b: Builder) {
     b.collideShape(g, 'stone');
   }
   b.absY = previous;
-  if (draw) paths.flush(b, false, true);
+  if (draw) {
+    paths.flush(b, false, true);
+    for (const m of ['block', 'limestone'] as const)
+      b.parts.get(m)!.at(-1)!.name = 'arena-paving';
+  }
   // Rounded fallen stones. Make the same low-cost collision proxies in
   // both modes. Erosion and the small scree on each mound are visual only.
   const rock = new THREE.SphereGeometry(1, 7, 4);

@@ -9,6 +9,7 @@ import { Acc, Frame, box, withStream } from '../arch/kit';
 import { DETAIL, type Builder } from '../builder';
 import { fastTerrain, worldTerrain } from '../displace';
 import { type P2, distPolyline } from './geo';
+import { rufinaOpening } from './rufina';
 import { gateSize } from '../arch/city-gate';
 import { SITES, siteToWorld } from './sites';
 import { AUREA_WALK, TRAJAN_DIMENSIONS } from './arcus-traiani-dimensions';
@@ -30,7 +31,7 @@ export interface Walk {
   capEnd?: {outer:boolean; inner:boolean};
   elbow?: {x:number;z:number;r:number;path:P2[]};
   outer:boolean; inner:boolean; flight?:Flight;
-  over?: {a:P2;b:P2;from:WalkSection;depth:number; throughAttic?:boolean};
+  over?: {a:P2;b:P2;from:WalkSection;depth:number; throughAttic?:boolean; rufina?:GateSpec};
 }
 interface Approach { x:number; z:number; high:boolean; s:number }
 export interface Gallery { level:number; path:P2[]; approaches:Approach[] }
@@ -127,7 +128,7 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     if(gate) {
       // Gate skins and collision follow the terrain across their full
       // width. Leave the paving above the high corner even on a slope.
-      const {x,z,dx,dz}=gate,{half,top}=gateSize(gate.main);
+      const {x,z,dx,dz}=gate,{half,top}=gateSize(gate);
       for(let i=-4;i<=4;i++)for(const v of [-1.5,0,1.5]){
         const u=i*half/4;
         const ground=fastTerrain(x+u*dx-v*dz,z+u*dz+v*dx);
@@ -240,7 +241,8 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
         w.a=siteToWorld(site,4.86,.12);
         west.walk!.end.normal=w.walk.start.normal=[Math.sin(site.rot),Math.cos(site.rot)];
       }else{
-        w.walk.over={a:pieces[j].b,b:w.a,from:pieces[j].walk?.end ?? join(ranges[j][1]),depth:1.95,throughAttic:gap.id==='aurea'};
+        w.walk.over={a:pieces[j].b,b:w.a,from:pieces[j].walk?.end ?? join(ranges[j][1]),depth:1.95,throughAttic:gap.id==='aurea',
+          rufina:gap.id==='rufina'?gates.find(g=>g.id===gap.id):undefined};
       }
     }
   }
@@ -511,7 +513,7 @@ function repairedLift(mesh:Acc,p:T.Vector3,q:T.Vector3,r:T.Vector3,d:T.Vector3,
   }
 }
 
-function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
+function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number,rufina?:GateSpec,joined?:Acc) {
   const {start,end,inner,outer}=w;
   const length=Math.hypot(c[0]-a[0],c[1]-a[1]);
   let skin=false;
@@ -542,8 +544,11 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     flushProxy(b,body);
     if(b.mode==='collide')return;
   }
+  // Over Rufina the same wall profiles extend down to the road. Only
+  // the collision bridge uses the shallow rectangular section.
+  if (rufina) depth=undefined;
   skin=true;
-  const mesh=new Acc();
+  const mesh=joined ?? new Acc();
   mesh.creaseDegrees=74;
   const bend=curve?.some(([x,z])=>Math.hypot(x,z)>.064);
   const count=Math.max(1,Math.round(length/(DETAIL.mid?1.3:bend?.68:.89)));
@@ -615,6 +620,7 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     }
     for(let j=1;j<p.length;j++) {
       if((outer && j>rows && j<=pavement)||(inner && j>town && j<=townFace))continue;
+      if (rufina && (j<=rows || j>townFace)) continue;
       // Carry the same mortared river stone over the walk and down the town side.
       const courseIndex=j<=rows?j:p.length-j;
       if(!depth && courseIndex>=2 && courseIndex<=4 && length/count>.29){
@@ -642,7 +648,8 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
   // Break the joints on the middle lift without shearing any of the
   // blocks into trapezoids. Split the mortar edge at the neighbours'
   // joints, so even on tight turns it follows their exact silhouette.
-  if(!depth && count>1 && length/count>.29)for(const j of [3,last.length-3]){
+  if (rufina) rufinaOpening(mesh,rufina,profiles,rows);
+  if(!rufina && !depth && count>1 && length/count>.29)for(const j of [3,last.length-3]){
     const joint=(i:number,k:number)=>{
       if(i===0)return profiles[0][k];
       if(i===count+1)return profiles[count][k];
@@ -657,7 +664,7 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
   }
   // Only the outward skin of long, solid stretches. Reuse the actual
   // curved surface and its changing elevation, never the collision mesh.
-  if(!depth && outer && length>4.6 && Math.sin(start.s*.38)+Math.cos(start.s*.061)>.1){
+  if(!rufina && !depth && outer && length>4.6 && Math.sin(start.s*.38)+Math.cos(start.s*.061)>.1){
     const vines=new Acc(), seed=Math.floor(start.s*73);
     const centre=.5+.13*Math.sin(start.s);
     runners(vines,seed,length*.61,2.8+1.7*Math.sin(start.s*.73)**2,(x,y,d)=>{
@@ -667,15 +674,15 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     });
     vines.flush(b,false,true);
   }
-  mesh.flush(b,false,true);
+  if (!joined) mesh.flush(b,false,true);
 }
 
-export function wallWalk(b:Builder,wall:WallPiece) {
+export function wallWalk(b:Builder,wall:WallPiece,joined?:Acc) {
   const walk=wall.walk!;
   const old=b.absY;
   b.absY=0;
-  span(b,wall.a,wall.b,walk);
-  if(walk.over && !walk.over.throughAttic) span(b,walk.over.a,walk.over.b,{start:walk.over.from,end:walk.start,inner:true,outer:true},walk.over.depth);
+  span(b,wall.a,wall.b,walk,undefined,undefined,joined);
+  if(walk.over && !walk.over.throughAttic) span(b,walk.over.a,walk.over.b,{start:walk.over.from,end:walk.start,inner:true,outer:true},walk.over.depth,walk.over.rufina,joined);
   if(walk.flight) flight(b,walk.flight);
   if(walk.elbow){
     const {x,z,r,path}=walk.elbow;

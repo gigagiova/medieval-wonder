@@ -9,7 +9,7 @@ import { field, fastTerrain } from '../displace';
 import { placeProp } from '../props';
 import { buildForest } from '../forest';
 import { markReadableWorld } from './readables';
-import { DATUM, RIVERS, type P2 } from './geo';
+import { DATUM, RIVERS, FRATTO_GROUND as GROUND, type P2 } from './geo';
 const CALORE_REAL=RIVERS[2], CALORE_W=CALORE_REAL.w;
 
 // Ponte Fratto: the Roman bridge of the Via Latina (the branch from Telesia)
@@ -30,9 +30,6 @@ const rand = rng(17001);
 const R = (a: number, b: number) => a + (b - a) * rand();
 
 // ---------------------------------------------------------------- where
-/** Ground this module draws (world x/z): around the bridge, out to where the fog closes. */
-const GROUND = { x0: -1460, x1: -1240, z0: -1080, z1: -800 };
-
 /** The crossing: where the real course passes z = -962 (the OSM site of the ruins). */
 const CROSS = (() => {
   const P = CALORE_REAL.pts;
@@ -75,7 +72,10 @@ function ground(b: Builder) {
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), nor = new Float32Array((nx + 1) * (nz + 1) * 3), idx: number[] = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const k = (j * (nx + 1) + i) * 3;
-    pos[k] = GROUND.x0 + i * st; pos[k + 2] = GROUND.z0 + j * st; nor[k + 1] = 1;
+    // The nominal step overshoots the town by 32 cm in the last row.
+    pos[k] = i === nx ? GROUND.x1 : GROUND.x0 + i * st;
+    pos[k + 2] = j === nz ? GROUND.z1 : GROUND.z0 + j * st;
+    nor[k + 1] = 1;
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * (nx + 1) + i, c = a + 1, d = a + nx + 1, e = d + 1;
@@ -86,6 +86,22 @@ function ground(b: Builder) {
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setIndex(idx);
   b.add(g, 'ground', undefined, false, true);
+  // Close the join with the streamed height grids (see fabric.ground).
+  const skirt: number[] = [];
+  function edge(a: number, b: number) {
+    const x=pos[a], z=pos[a+2], u=pos[b], v=pos[b+2];
+    skirt.push(x,0,z, u,0,v, u,-.8,v, x,0,z, u,-.8,v, x,-.8,z);
+  }
+  const row = (nx+1)*3;
+  for(let i=0;i<nx;i++) edge(nz*row+3*(i+1), nz*row+3*i);
+  for(let j=0;j<nz;j++) {
+    edge((j+1)*row,j*row);
+    edge(j*row+3*nx,(j+1)*row+3*nx);
+  }
+  const seam = new THREE.BufferGeometry();
+  seam.setAttribute('position', new THREE.Float32BufferAttribute(skirt,3));
+  seam.computeVertexNormals();
+  b.add(seam, 'ground', undefined, false, true);
   // Collision: a 2 m grid on the same surface.
   const cs = 2, cx = Math.round((GROUND.x1 - GROUND.x0) / cs), cz = Math.round((GROUND.z1 - GROUND.z0) / cs);
   const gv = new THREE.Vector3();
