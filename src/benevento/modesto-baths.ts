@@ -47,6 +47,14 @@ function terrace(b:Builder) {
   side(17,end,17,22,-6.6,floor);
   side(17,22,-5,22,-6.6,floor);
   shell.flush(b,true,true);
+  // The west lane falls below the cloister. Turn the outer threshold
+  // into a landing with steps down to the surveyed lane.
+  const step=(u:number,length:number,top:number)=>{
+    const t=p(u,6.2,0);
+    b.box('limestone',length,top+2.1,2.02,t.x,-2.1,t.z,yaw);
+  };
+  step(-5.85,1.7,0);
+  for(let i=1;i<=8;i++)step(-6.7-(i-.5)*.36,.36,-i*.176);
 }
 
 function stairs(b:Builder,a:Acc) {

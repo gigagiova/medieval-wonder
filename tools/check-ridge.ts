@@ -35,23 +35,27 @@ const data = Buffer.from(terrain.dm,'base64');
 assert.equal(terrain.step,5);
 assert.equal(terrain.unitsPerMetre,100);
 assert.equal(data.length,terrain.nx*terrain.nz*2);
-let foundation=0,maxChange=0, cacheError=0;
+let samples=0;
 const d = new Vector3();
 for(let i=0;i<terrain.nx*terrain.nz;i++){
   const x=terrain.x0+(i%terrain.nx)*terrain.step;
   const z=terrain.z0+Math.floor(i/terrain.nx)*terrain.step;
   const height=data.readInt16LE(2*i)/terrain.unitsPerMetre;
   const base=baseHeight(x,z)+DATUM;
-  assert(Math.abs(height-base)<.00001);
-  const delta=Math.abs(worldTerrain(x,z)+DATUM-height);
-  if(delta>.01)foundation++;
-  maxChange=Math.max(maxChange,delta);
+  assert.equal(base,height);
+  assert.equal(worldTerrain(x,z),baseHeight(x,z));
+  assert.equal(fastTerrain(x,z),baseHeight(x,z));
   assert.equal(field(x,0,z,'ground',d).lengthSq(),0);
-  cacheError=Math.max(cacheError,Math.abs(worldTerrain(x,z)-fastTerrain(x,z)));
+  // Also sample between nodes, where narrow adjustments can be hidden.
+  if(i%terrain.nx!==terrain.nx-1 && i<terrain.nx*(terrain.nz-1)){
+    const sum=[i,i+1,i+terrain.nx,i+terrain.nx+1].reduce((s,n)=>s+data.readInt16LE(2*n),0);
+    const expected=sum/(4*terrain.unitsPerMetre)-DATUM;
+    for(const sample of [worldTerrain,fastTerrain])
+      assert(Math.abs(sample(x+2.5,z+2.5)-expected)<1e-12);
+    samples++;
+  }
 }
-assert(cacheError<.00001);
-console.log({surveySamples:data.length/2,foundation,maxChange,cacheError});
-
+console.log({surveyNodes:data.length/2,cellCentres:samples});
 // Sample both the DTM and the displaced surface. Follow the measured
 // street to the left after leaving Porta Summa. No significant reverse
 // ridge should appear along the northward descent.
@@ -59,7 +63,7 @@ const street:P2[] = [[682.3,87.5],[677.6,40.2],[676.5,26],[675.5,14.8],
   [671.1,-44.5],[670.4,-76.7],[674.2,-105],[680.7,-132.9],[686.6,-158.1]];
 const sample=(x:number,z:number)=>{
   const d=field(x,0,z,'ground',new Vector3());
-  return {x,z,old:before(x,z),grid:baseHeight(x,z)+DATUM,terrace:worldTerrain(x,z)+DATUM,
+  return {x,z,old:before(x,z),grid:baseHeight(x,z)+DATUM,world:worldTerrain(x,z)+DATUM,
     ground:fastTerrain(x+d.x,z+d.z)+d.y+DATUM};
 };
 const points=street.map(([x,z])=>sample(x,z));
@@ -83,7 +87,7 @@ console.log('Largest local uphill variation along the descent',worst.toFixed(3),
 for(const distance of [-10,-5,0,5,10,15,20,25,30,45,60,80]){
   const p=sample(...siteToWorld(SITES.arcusSacramenti,0,distance));
   console.log('Sacramenti',distance,p.grid.toFixed(2),p.ground.toFixed(2));
-  if (distance>=11 && distance<=30)assert(Math.abs(p.grid-p.ground)<.1);
+  assert.equal(p.grid,p.ground);
 }
 for(const id of ['castellumAquae','episcopium','arcusTraiani','arcusSacramenti','curtis','sanctusHilarius','sanctusPetrus']) {
   const s=SITES[id];

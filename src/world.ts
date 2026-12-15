@@ -1,3 +1,4 @@
+import { forumCuts, streetHeight } from './benevento/forum-levels';
 import { home } from './home/site';
 import { atCellarulo, cellarulo, cellaruloFinds } from './benevento/cellarulo-plan';
 import {innerCourt} from './benevento/frontages';
@@ -99,7 +100,7 @@ export const STAIR_ZONES: { x: number; z: number; r: number }[] = [];
 export interface Teleport { name: string; x: number; y: number; z: number; yaw: number }
 const tp = (name: string, x0: number, z0: number, lookX: number, lookZ: number): Teleport => {
   const [x, z] = openSpot(x0, z0);
-  return { name, x, z, y: worldTerrain(x, z) + 2.2, yaw: Math.atan2(-(lookX - x), -(lookZ - z)) };
+  return { name, x, z, y: streetHeight(x, z) + 2.2, yaw: Math.atan2(-(lookX - x), -(lookZ - z)) };
 };
 /**
  * A travel point never lands inside a building: a point the traced plan has put under a house
@@ -500,7 +501,7 @@ function holes(): Hole[] {
   const S = SITES;
   const rect = (s: SiteDef, x0: number, z0: number, x1: number, z1: number): Hole => ({ pts: [sw(s, x0, z0), sw(s, x1, z0), sw(s, x1, z1), sw(s, x0, z1)] });
   const c = M.CISTERN;
-  const list = [...porticusRooms,rect(S.hortusSophiae, -5.26,-6.24,5.26,5.5),
+  const list = [...forumCuts,...porticusRooms,rect(S.hortusSophiae, -5.26,-6.24,5.26,5.5),
     { pts: churchFooting().map(([x, z]) => sw(S.triggioBurials, x, z)) },
     { pts: churchFooting().map(([x,z])=>sw(PACCA_SITE,x,z)) },
     { pts: MODESTO_FLOOR.map(([x,z])=>sw(S.sanctusModestus,x,z)) }];
@@ -662,10 +663,10 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   // Readables in the houses one can enter.
   for (const l of lay.lots) if (l.explore) {
     const a = interiorAnchors({ c: l.c.map((p) => [p.x, p.y] as P2), front: { a: [l.front!.a.x, l.front!.a.y], b: [l.front!.b.x, l.front!.b.y], out: [l.front!.out.x, l.front!.out.y] }, h: l.h, street: 2, seed: 1000 + l.id * 7919, explore: l.explore });
-    markReadableWorld(explorableLore(l.explore!.id), a.read[0], a.read[1], a.read[2]);
+    markReadable(explorableLore(l.explore!.id), ...a.read, a.prayerRoom?.datum);
     for (const find of a.prayerRoom?.finds ?? []) {
       const [x,z] = a.prayerRoom!.at(find.u,find.w);
-      markReadableWorld(find.id,x,find.y,z);
+      markReadable(find.id,x,find.y,z,a.prayerRoom!.datum);
     }
   }
   await progress('Water in the valleys', 0.76);
@@ -684,7 +685,7 @@ export function groundCollider(b: Builder, items: Map<number, ChunkItems>, hl: H
     const cut = it.holes.length > 0;
     const triangles = cut ? [] : pos;
     // A 4 m triangle spans almost the entire gateway. Sample its paved
-    // threshold and approaches at the resolution of the height cache.
+    // threshold and approaches at one-metre intervals.
     const gate = SITES.arcusSacramenti;
     const byGate = Math.max(Math.abs(x0+16-gate.x), Math.abs(z0+16-gate.z)) < 30;
     const st = it.holes.length ? 0.5 : byGate ? 1 : near ? 4 : 8;
@@ -954,6 +955,23 @@ function townTexture(L: Layout): THREE.DataTexture {
   clear(SITES.forum,0,0,26,24);
   clear(SITES.curtis,40,-23,40,44);
   clear(SITES.arcusTraiani,0,0,14,18);
+  // Continue the actual street earth up onto the exposed approach.
+  // Clear procedural paving under the individual stones and taper it
+  // back into the town lane beyond the last scattered slabs.
+  const gate=SITES.arcusSacramenti;
+  const c=Math.cos(gate.rot),s=Math.sin(gate.rot);
+  for(let j=-4;j<26;j++)for(let i=-24;i<11;i++){
+    const col=Math.floor(gate.x-T.x0)+i,row=Math.floor(gate.z-T.z0)+j;
+    const x=T.x0+col+.5-gate.x,z=T.z0+row+.5-gate.z;
+    const u=x*c-z*s,v=x*s+z*c;
+    if(v<0 || v>24)continue;
+    const edge=Math.abs(u-.51*Math.sin(v*.71))+.31*Math.cos(1.3*v+u);
+    const fade=THREE.MathUtils.smoothstep(Math.max(edge-7,v-20),0,3);
+    const k=4*(row*T.w+col);
+    data[k+1]=Math.round(data[k+1]*fade);
+    data[k+2]=Math.round(data[k+2]*THREE.MathUtils.smoothstep(edge,2.6,6.8));
+  }
+  clear({x:-79,z:-82,rot:Math.atan2(3,1)},19,12,67,18);
   clear(SITES.caballus,4,2,24,10);
   clear(OX_SITE,0,.18,6.3,5.4);
   clear(SITES.nux,4,-9,11.6,6.35);

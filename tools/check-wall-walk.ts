@@ -4,9 +4,10 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder } from '../src/builder';
 import { buildChunk,wallPlan,makeChunks,CHUNK } from '../src/benevento/fabric';
-import { SITES } from '../src/benevento/sites';
+import { SITES, siteToWorld } from '../src/benevento/sites';
 import { fastTerrain, setSite } from '../src/displace';
 import { arcusTraiani, arcusSacramenti } from '../src/benevento/monuments';
+import { buildForum } from '../src/benevento/forum';
 
 const plan=wallPlan();
 // Front and rear sweeps use the same bounded offsets across every
@@ -40,7 +41,7 @@ if(process.argv.includes('--city')) {
   console.log('Loaded',near.size,'perimeter chunks');
 } else for (const {toe} of flights) b.collideWorld(new T.BoxGeometry(5,.6,5).translate(toe[0],fastTerrain(...toe)-.3,toe[1]));
 console.log(plan.pieces.length,plan.pieces.filter(p=>p.walk?.over).length,'bridges',flights.length,'stairs',plan.towers.length,'towers');
-assert.equal(plan.pieces.filter(p=>p.walk?.over).length,8);
+assert.equal(plan.pieces.filter(p=>p.walk?.over).length,7);
 assert(flights.length>=10);
 assert(plan.towers.every(t=>t.gallery));
 for (const w of plan.pieces) if(w.walk?.over) {
@@ -50,6 +51,7 @@ for (const w of plan.pieces) if(w.walk?.over) {
 }
 setSite(SITES.arcusTraiani);arcusTraiani(b);
 setSite(SITES.arcusSacramenti);arcusSacramenti(b);setSite(null);
+buildForum(b);
 const mesh=new T.Mesh(mergeGeometries(b.colliders,false)!);
 const target={addEventListener() {}}, stub={...target,style:{},classList:{remove(){}}};
 Object.assign(globalThis,{...target,location:{search:''},matchMedia:()=>({matches:false}),
@@ -92,11 +94,47 @@ for(const w of plan.pieces)if(w.walk?.flight){
   }else start(x,low+.16,z);
   for(const [X,Y,Z] of [[u,high,v],[u-2.12*a,high,v-2.12*c],[u,high,v],[x,low+.16,z]]) reach(X,Y,Z,'stair '+w.walk.start.s);
 }
-const [x,z]=plan.pieces[0].a;
-start(x,plan.pieces[0].walk!.start.level,z);
-for(const w of plan.pieces) {
-  const y=w.walk!.end.level;
-  reach(w.b[0],y,w.b[1],'wall '+w.walk!.end.s.toFixed(1));
+const west=plan.pieces.findIndex(w=>w.walk?.pier==='west');
+assert(west>0);
+const approach=plan.pieces.slice(west-3,west+1);
+const low=approach.at(-1)!.walk!.end.level;
+const rise=low-approach[0].walk!.start.level;
+assert(Math.abs(rise-1)<.05,'Sacramento west wall rise '+rise);
+for(const {walk} of approach) {
+  const slope=(walk!.end.level-walk!.start.level)/(walk!.end.s-walk!.start.s);
+  assert(slope>=0 && slope<.16,'abrupt west wall slope '+slope);
 }
+const east=plan.pieces[west+1].walk!;
+assert(east.pier==='east' && !east.over);
+console.log('Sacramento west approach rise',rise.toFixed(2),'m');
+// The brick monument interrupts the circuit. Walk the long way around
+// from the eastern pier to the western pier and check both end stops.
+const [x,z]=siteToWorld(SITES.arcusSacramenti,5.96,.12);
+start(x,east.start.level,z);
+function stop(sign:number){
+  const site=SITES.arcusSacramenti;
+  const [a,b]=siteToWorld(site,0,.16);
+  player.yaw=Math.atan2(player.pos.x-a,player.pos.z-b);
+  player.keys.add('KeyW');
+  for(let j=0;j<28;j++)player.update(1/30);
+  player.keys.clear();
+  const u=sign*((player.pos.x-site.x)*Math.cos(site.rot)-(player.pos.z-site.z)*Math.sin(site.rot));
+  assert(player.onGround && u>5.3 && u<5.6,'missing pier stop '+u);
+}
+stop(1);
+// Walk through the opening, past the jambs to the projecting nose,
+// then back onto the same stretch of curtain.
+for(const [a,d] of [[8.63,.24],[8.63,2.16],[8.7,5.4],[9.07,7.2],[8.63,2.16],[8.63,.24]]){
+  const [X,Z]=siteToWorld(SITES.arcusSacramenti,a,d);
+  reach(X,east.start.level,Z,'Sacramento tower '+a+','+d);
+}
+
+for(let i=1;i<plan.pieces.length;i++) {
+  const w=plan.pieces[(west+i)%plan.pieces.length];
+  reach(w.b[0],w.walk!.end.level,w.b[1],'wall '+w.walk!.end.s.toFixed(1));
+}
+const [u,v]=siteToWorld(SITES.arcusSacramenti,-5.96,.2);
+reach(u,low,v,'west abutment');
+stop(-1);
 assert.equal(failures,0);
-console.log('Passed',plan.perim,'m');
+console.log('Passed from pier to pier along the rest of the perimeter');

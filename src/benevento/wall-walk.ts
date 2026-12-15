@@ -2,6 +2,7 @@
 // Heights are measured in world coordinates. Following the terrain separately
 // at each corner of a parapet left steps at every change of bearing.
 import * as T from 'three';
+import { SACRAMENTI_ENTRY, SACRAMENTI_WALK } from './sacramenti-dimensions';
 import { runners } from './west-growth';
 import { stoneFace } from '../arch/stone-face';
 import { Acc, Frame, box, withStream } from '../arch/kit';
@@ -21,6 +22,8 @@ interface Flight {
 }
 export interface Walk {
   start:WalkSection; end:WalkSection;
+  // Sacramento has two separate abutments and no crossing.
+  pier?:'west'|'east';
   curve?:P2[];
   wrapEnd?:boolean;
   capStart?: {outer:boolean; inner:boolean};
@@ -89,11 +92,14 @@ export function walkCuts(nearest:Nearest,towers:TowerSpec[],at:Sample,gaps:Cut[]
   for(const t of towers)pair(nearest(t.x+t.ox*2.4,t.z+t.oz*2.4).s,(t.radius??3.1)+.24);
   for(const [,s] of flights)pair(s,1.6);
   for(const elbow of elbows)pair(elbow.s,elbow.span);
+  // Split just the outer parapet at the throat of the pentagonal room.
+  const watch=nearest(...siteToWorld(SITES.arcusSacramenti,SACRAMENTI_ENTRY,.25)).s;
+  pair(watch,.91);
   pair(link,2);
-  return {openings,flights,elbows,link};
+  return {openings,flights,elbows,link,watch};
 }
 export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],gaps:Cut[],gates:GateSpec[],
-  at:Sample, nearest:Nearest,perim:number,{flights,elbows,link}:ReturnType<typeof walkCuts>) {
+  at:Sample, nearest:Nearest,perim:number,{flights,elbows,link,watch}:ReturnType<typeof walkCuts>) {
   const diff=(x:number,y:number)=>Math.min(Math.abs(x-y),perim-Math.abs(x-y));
   const base=(s:number)=>worldTerrain(...at(s).p);
   const seat=(s:number)=>8+.25*base(s-6)+.5*base(s)+.25*base(s+6);
@@ -113,11 +119,11 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     // A short level stretch over each portal, longer graded shoulders
     // leading up to the taller Roman arches. No masonry in the passages.
     const {s,id}=g;
+    if(id==='sacramenti')continue;
     const gate=gates.find(q=>q.id===id);
-    const h=id==='aurea'?AUREA_WALK.floor:id==='sacramenti'?10.5:gate?.main?9.92:8;
-    // The two Roman gates use the actual monument centre as datum.
-    const arch=id==='aurea'?SITES.arcusTraiani:SITES.arcusSacramenti;
-    let level=(id==='sacramenti'||id==='aurea'?fastTerrain(arch.x,arch.z):base(s))+h;
+    const h=id==='aurea'?AUREA_WALK.floor:gate?.main?9.92:8;
+    const arch=SITES.arcusTraiani;
+    let level=(id==='aurea'?fastTerrain(arch.x,arch.z):base(s))+h;
     if(gate) {
       // Gate skins and collision follow the terrain across their full
       // width. Leave the paving above the high corner even on a slope.
@@ -132,7 +138,19 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
   }
   // Buttress and upper landing of the Castellum Aquae.
   stations.push({s:link,level:fastTerrain(623.55,172.64)+8,flat:4,blend:5});
+  const sac=gaps.find(g=>g.id==='sacramenti');
+  // Two independent wall heads. The western walk eases up one metre.
+  // The higher eastern run settles below the brick shoulder, with its
+  // usual terrain-following level restored before the existing stairs.
+  const foot=sac?sac.s-18:0;
+  const low=seat(foot);
+  const east=SITES.arcusSacramenti;
+  const eastHead=fastTerrain(east.x,east.z)+SACRAMENTI_WALK;
   const level=(s:number)=>{
+    if(sac && s>=foot && s<sac.s)
+      return low+T.MathUtils.smoothstep(s,foot,sac.s-8.2);
+    if(sac && s>=sac.s && s<sac.s+21)
+      return lerp(eastHead,seat(sac.s+21),T.MathUtils.smoothstep(s-sac.s,12.1,21));
     let y=seat(s);
     for(const k of stations) {
       const d=diff(s,k.s)-k.flat;
@@ -181,7 +199,7 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     // The walk skirts the drum at Panaro. Only its outward parapet
     // enters a tower opening. The town side remains an unbroken wall.
     const inner=(outer || room?.t.id==='panaro') && diff(c,link)>2 && flights.every(([,s])=>diff(c,s)>1.6);
-    w.walk={start,end,outer,inner};
+    w.walk={start,end,outer:outer && diff(c,watch)>.91,inner};
     // Roll the wall around a bend over several metres. Sample on both
     // sides of each station, across chunk boundaries and short survey
     // segments. The measured trace, collision and landings stay fixed.
@@ -212,7 +230,18 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     const gap=gaps.find(g=>Math.abs(a-g.s-g.half)<.06);
     if(gap) {
       const j=(i+pieces.length-1)%pieces.length;
-      w.walk.over={a:pieces[j].b,b:w.a,from:pieces[j].walk?.end ?? join(ranges[j][1]),depth:gap.id==='sacramenti'?2.8:1.95,throughAttic:gap.id==='aurea'};
+      if(gap.id==='sacramenti'){
+        // Bury the end of each return inside the corresponding solid
+        // pier. Both the walkable bed and the coping stop here.
+        const west=pieces[j],site=SITES.arcusSacramenti;
+        west.walk!.pier='west';
+        w.walk.pier='east';
+        west.b=siteToWorld(site,-4.86,.2);
+        w.a=siteToWorld(site,4.86,.12);
+        west.walk!.end.normal=w.walk.start.normal=[Math.sin(site.rot),Math.cos(site.rot)];
+      }else{
+        w.walk.over={a:pieces[j].b,b:w.a,from:pieces[j].walk?.end ?? join(ranges[j][1]),depth:1.95,throughAttic:gap.id==='aurea'};
+      }
     }
   }
   // Return a parapet only where it stops. The passages above gates
@@ -227,6 +256,8 @@ export function registerWalk(pieces:WallPiece[],ranges:P2[], towers:TowerSpec[],
     };
     if(!w.over)w.capStart=cap(prev);
     if(!next.over)w.capEnd=cap(next);
+    if(w.pier==='west')w.capEnd={outer:true,inner:true};
+    if(w.pier==='east')w.capStart={outer:true,inner:true};
     // Remember where the two skins actually end, including the curved
     // offsets. A radius alone cannot describe an oblique gallery entrance.
     for(const start of [false,true]){
@@ -439,6 +470,47 @@ function returnFace(mesh:Acc,edge:T.Vector3[],next:T.Vector3[],high:boolean,star
 // Sweep the body and both upstands together. No sawtooth boundary
 // between tessellated stone and the treadable cap. Coarser resolution
 // follows the same end profiles at each chunk boundary.
+// Local rebuilding against the gate. Each lift shares the original
+// survey edges. Recesses for scaffold ends are cut into the face,
+// including their jambs and a back, rather than drawn as dark decals.
+function repairedLift(mesh:Acc,p:T.Vector3,q:T.Vector3,r:T.Vector3,d:T.Vector3,
+    out:T.Vector3,s:number,j:number){
+  const width=p.distanceTo(q),height=(p.distanceTo(d)+q.distanceTo(r))*.5;
+  const at=(u:number,v:number,depth:number)=>p.clone().lerp(q,u)
+    .lerp(d.clone().lerp(r,u),v).addScaledVector(out,depth);
+  const surround=(a:T.Vector3[],b:T.Vector3[],stone:boolean)=>{
+    for(let k=0;k<4;k++){
+      const l=(k+1)%4;
+      mesh.quad(stone?'limestone':'curtain',a[k],a[l],b[l],b[k]);
+    }
+  };
+  const rim=(x:number,y:number,w:number,h:number,z:number)=>
+    [at(x-w,y-h,z),at(x+w,y-h,z),at(x+w,y+h,z),at(x-w,y+h,z)];
+  const host=[p,q,r,d];
+  const phase=wear(s,3.4,j*9);
+  if((j===6||j===8) && width>.47 && Math.floor(s/1.77)!==Math.floor((s-width)/1.77)){
+    const x=.5+.061*phase,y=.58+.047*phase;
+    const mouth=rim(x,y,.112/width,.114/height,0);
+    const back=rim(x,y,.091/width,.085/height,-.39);
+    surround(host,mouth,false);
+    surround(mouth,back,false);
+    mesh.quad('rubble',back[0],back[1],back[2],back[3]);
+  }else if(j===5 || j===7 && phase>.09 || phase>.62){
+    // Salvaged ashlar and smaller stones embedded among rough courses.
+    const offset=j===5?.21:.6+.12*phase;
+    const h=Math.min(.19,.218/height);
+    const edge=rim(.5,offset,.487,h,-.014);
+    surround(host,edge,false);
+    const face=rim(.5,offset,.431,h*.83,.082+.043*phase);
+    surround(edge,face,true);
+    const centre=at(.49,offset,.105+.045*phase);
+    for(let k=0;k<4;k++)mesh.tri('limestone',face[k],face[(k+1)%4],centre);
+  }else{
+    const centre=at(.46,.47,.081*phase);
+    for(let i=0;i<4;i++)mesh.tri(phase<-.32?'rubble':'curtain',host[i],host[(i+1)%4],centre);
+  }
+}
+
 function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
   const {start,end,inner,outer}=w;
   const length=Math.hypot(c[0]-a[0],c[1]-a[1]);
@@ -475,6 +547,7 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
   mesh.creaseDegrees=74;
   const bend=curve?.some(([x,z])=>Math.hypot(x,z)>.064);
   const count=Math.max(1,Math.round(length/(DETAIL.mid?1.3:bend?.68:.89)));
+  const gate=SITES.arcusSacramenti;
   const profiles:T.Vector3[][]=[];
   const rows=depth?2:8;
   let last:T.Vector3[]=[];
@@ -496,7 +569,9 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
       const bed=(k:number)=>base+[0,1.62,2.36,3.05,3.71][k]+(k?.032*Math.sin(s*1.32+k)+.017*Math.cos(s*2.4+.68*k)+.051*Math.sin(s*.83):0);
       return j<=4?bed(j):lerp(bed(4),end,(j-4)/(rows-4));
     };
-    const bulge=(j:number)=>depth?0:.056*wear(s,1.84,33+j)+.049*wear(s,4.6,37);
+    const pos=at(t,0,0);
+    const erosion=1-T.MathUtils.smoothstep(Math.hypot(pos.x-gate.x,pos.z-gate.z),11,26);
+    const bulge=(j:number)=>depth?0:(.056+.083*erosion)*wear(s,1.84,33+j)+(.049+.048*erosion)*wear(s,4.6,37);
     const foot=(y:number)=>depth?0:(.112+.027*Math.sin(s*2+y))*Math.max(0,Math.min(1,(base+3.31-y)*.74));
     // Interlock the bed joints without moving the ends of a wall run.
     const stagger=(j:number)=>depth || !i || i===count || j<1 || j>4 ? t :
@@ -520,6 +595,13 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
     const town=pavement+2;
     if(inner)p.splice(town+1,0,...crest(inside,p[town+1],s,false,!!endCap?.inner));
     const townFace=p.length-1-rows;
+    // Close the two wall heads where they enter the piers. The raised
+    // parapets themselves are returned separately by returnFace.
+    if((w.pier==='west' && i===count) || (w.pier==='east' && i===0)){
+      const rim=[...p.slice(0,rows+1),...p.slice(pavement,town+1),...p.slice(townFace)];
+      const middle=at(t,0,base*.5),inside=at(i?.95:.05,0,base*.5);
+      for(let j=0;j<rim.length;j++)mesh.tri('curtain',rim[j],rim[(j+1)%rim.length],middle,inside);
+    }
     profiles.push(p);
     if(!i){last=p;continue;}
     for(const [first,limit,high] of [[rows,pavement,true],[town,townFace,false]] as const){
@@ -539,6 +621,19 @@ function span(b:Builder,a:P2,c:P2,w:Walk,depth?:number) {
         if(courseIndex===3 && count>1)continue;
         const out=at(t,j<=rows?1:-1,0).sub(at(t,0,0)).normalize();
         stoneFace(mesh,last[j-1],p[j-1],p[j],last[j],out,s+j*17,.79);
+      }else if(!depth && j>=5 && j<=rows && erosion>.035 && length/count>.4){
+        const out=at(t,1,0).sub(at(t,0,0)).normalize();
+        repairedLift(mesh,last[j-1],p[j-1],p[j],last[j],out,s,j);
+      }else if(!depth && erosion>.54 && courseIndex>4 && courseIndex<8 &&
+          wear(s,2.8,courseIndex+6)+.53*wear(s,3.7,4)>.67){
+        // Torn facing exposes mortar and pieces of embedded spolia.
+        const a=last[j-1],b=p[j-1],c=p[j],d=last[j];
+        const out=at(t,j<=rows?1:-1,0).sub(at(t,0,0)).normalize();
+        const patch=a.clone().lerp(c,.48).addScaledVector(out,-.091);
+        mesh.tri('curtain',a,b,patch);
+        mesh.tri('rubble',b,c,patch);
+        mesh.tri('rubble',c,d,patch);
+        mesh.tri('curtain',d,a,patch);
       }else mesh.quad('curtain',last[j-1],p[j-1],p[j],last[j]);
     }
     if(i && depth)mesh.quad('rubble',last.at(-1)!,p.at(-1)!,p[0],last[0]);

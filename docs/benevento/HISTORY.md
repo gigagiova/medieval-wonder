@@ -1271,22 +1271,73 @@ descends farther south by steps. The [parish history](https://sanmodestobn.wixsi
 places the former church on Via Episcopio. See [the conflicting dates](MISSING-CHURCHES.md)
 for the uncertainty over its status in 700.
 
-**Vertical alignment.** The first ground model smoothed out the break
-of slope here. A subsequent hand-shaped approach imposed an elevation
-difference at this particular gate. The terrain now comes from [the regional
-height model](TERRAIN.md) across this whole road. An eyewitness description
-of a 5–10 m descent provides a comparison point for the model.
-No seventh-century street levels have been established. Run
-`npx tsx tools/check-sacramenti.ts` to sample the profile and walk the route.
+**Surveyed terrain.** The former gate foundation and the Forum approach
+in #51 imposed a level cross section on a hillside. In a 10 m section
+at Z = −90 from X = −80 to −70, the resulting rise was 5.02 m. The
+regional grid rises 1.37 m along that section. The grid and bilinear interpolation are
+preserved. The game cuts the rendered ground inside the masonry and
+supplies a distinct paved surface and staircases there. The two aerial
+views help locate the archaeological fabric but cannot determine
+seventh-century elevations. See [Terrain](TERRAIN.md).
+
+**Reconstructed street.** The modern retaining wall beside the arch
+and its exposed stone bases in the frontal views support separating
+the grade of the road from the adjacent hillside. The bedding rises
+through the opening without a crossfall. Two landings behind
+the gate serve rooms above the surviving baths. A row of stone
+bays supports the lower landing beside the hall. Outside the arch,
+the flanks of the street fall away into the lower field on the west
+and meet the higher ground around the tower on the east. The taper
+of the earth banks and the surviving patches of limestone paving on
+the approach from Triggio are interpretations.
+The extent and levels of the terrace, the five bays, the side stairs,
+the condition of the paving and the alignment of the retaining walls
+are hypotheses for AD 700. The mapped positions of both piers are fixed.
+
+### Arco del Sacramento • the two elevations
+
+**Visible fabric.** The [older downhill view](https://commons.wikimedia.org/wiki/File:Benevento-Arco_Sacramento.jpg)
+and the [frontal photograph](https://commons.wikimedia.org/wiki/File:Arco_del_Sacramento_03.JPG)
+show a single barrel-vaulted street passage, tall pale stone bases, flanking
+niches and a second, blind arch above the passage. The [oblique view](https://commons.wikimedia.org/wiki/File:Arco_del_Sacramento,_Benevento.jpg)
+shows its depth. [Looking from the forum](https://commons.wikimedia.org/wiki/File:Arco_del_Sacramento_da_nord,_Benevento.jpg)
+the upper wall is solid and the side recesses are partly filled. Brick
+repairs and replacement stone in the modern views obscure earlier surfaces.
+
+**Inferred proportions.** Scaling the south elevation to the existing
+10.15 × 4.44 m plan gives an opening about 4.5 m wide. The model places
+the stone cap at 2.72 m, the spring at 5 m and the upper sill at 7.88 m.
+The worn crown below 11.36 m, the depths and the rounding of the niches are
+visual estimates. These are not survey elevations.
+
+**Hypothesis for 700.** The model carries the surviving asymmetry back
+to the gate phase, with empty niches and weathered limestone courses.
+The extent of stripping and the blocked northern niches are conjectural
+for this date. Modern patching and adjacent
+buildings are omitted. The southern face is local +Z.
+
+**Reconstructed wall junctions.** The low western curtain rises about a
+metre before meeting the pier. Both walks end against the sides of the arch,
+leaving its brick crown exposed. East of the gate, the five mapped
+corners of the surviving tower guide its outline. Reused blocks,
+tile levelling beds and filled or open scaffold sockets suggest
+successive building campaigns.
+
+**Tower hypothesis.** The upper room is conjectural. The mapped
+remains establish a projecting footprint. They provide no elevation
+or evidence for a particular roof in 700. The model assumes a tower
+in use, with a timber gallery, a low stone sill and a pitched tile
+roof. A 1.82 m break in the outer parapet leads from the eastern walk
+at 8.92 m above the threshold into the room. The roof, boards, joinery,
+masonry repairs and opening dimensions are visual estimates.
 
 ## The walk above the Lombard curtain
 
 The game connects the registered towers by a raised walk along the
 [traced perimeter](PLAN-TRACE.md). Inside the walls the garrison can
 climb stone stairs, cross the gateways and enter upper watch rooms.
-The staircase sites, the particular height profile and the continuous
-passage over the ancient arches are interpretive. The model assumes a
-serviceable circuit for AD 700. The surviving tower footprints alone
+The stair locations, height profile and crossing at Porta Aurea are
+interpretive. The walk stops at each pier of the Arco del Sacramento. The surviving tower footprints alone
 cannot establish this degree of continuity. See [TOWERS.md](TOWERS.md)
 for the inventory and tests.
 
@@ -1638,12 +1689,73 @@ at this date are interpretive. The worn basalt paving in the nave and apse is a 
 of Roman stone. The game preserves the journal entry
 Sanctus Petrus ad Forum. That title is a convention for this urban site.
 
-The arch stays at the measured passage. A worn strip of paving and
-fragmentary portico lead to the existing market. The model grades the
-inner walking surface between the threshold and the higher northern
-ground, blending into the surrounding hill. The survey file and the
-downhill road towards Triggio are unchanged. The reconstructed Forum
-boundary includes occupied space and represents no excavated property line.
+**Reconstructed extent of the Forum.** Following the owner's account,
+the public space runs from the registered Arco del Sacramento through
+the crossing lanes to the existing market. The exposed baths form only
+one part of its western margin. The extent of surviving limestone
+paving, the spacing and survival of the western colonnade and the reuse
+of two bays by vendors are hypotheses for AD 700. Successive spans
+stand on separate footings. The broken brick walls, column bases and
+gaps leave routes into the former halls and across the square. The
+reconstructed boundary includes occupied space and represents no
+excavated property line.
+
+### Bath remains west of the Arco del Sacramento
+
+**Reported features.** The [account of the works and excavations](https://www.ntr24.tv/2023/03/28/restauro-reperti-totem-digitali-nuove-luci-e-telecamere-ecco-come-sara-riqualificato-larco-del-sacramento/)
+describes brick halls with attached piers, raised floors, traces of
+suspensurae and a polygonal room with a marble-lined basin. It also
+reports a 1633–35 alteration of the arch's crown and substantial
+twentieth-century repairs. The fragmentary brick edge in the model
+is an interpretation of the stripped gate before those campaigns.
+See also the [photograph of the ruins](https://commons.wikimedia.org/wiki/File:Area_Archeologica_Arco_Del_Sacramento,_Benevento,_Italy_(PPL2-Enhanced)_julesvernex2.jpg).
+
+**Visible fabric.** The [courtyard photograph](https://www.ntr24.tv/wp-content/uploads/2016/08/arco_sacramento.jpg)
+and [view from the opposite side of the court](https://www.ntr24.tv/wp-content/uploads/2015/09/news_foto_55770_arco_del_sacramento_02.jpg)
+show a deep vault, a lower blind recess, short piers and a ragged
+rubble core. The [inner court](https://www.ntr24.tv/wp-content/uploads/2017/12/arco_sacramento.jpg)
+shows a blocked opening with a brick surround. The model uses those
+features at the transverse passage. The [vault photograph](https://commons.wikimedia.org/wiki/File:Area_Archeologica_Arco_Del_Sacramento,_Benevento,_Italy_(PPL1-Corrected)_julesvernex2.jpg)
+also shows stone in the reveals. In the model, most exposed walls have
+lost their facing. Rough aggregate, a scattering of larger pale stones
+and broken wall heads predominate. Brick survives in selected vaults,
+the blocked opening, levelling courses and the small hypocaust piers.
+Neither the extent of facing loss in 700 nor the dressed surround
+of the passage can be established from the modern photographs.
+Modern railings, ramps, event
+seating and recent supports are excluded.
+
+**Hypothesis for 700.** The two aerial views supplied by the owner show
+the extent of the exposed fabric and its orientation relative to the
+gateway. The new remains run about 83 m along their long axis, with a gap
+for the cross-lane. Their individual outlines, breaches, heights,
+partly exposed floor supports, surviving basin and the visible state of
+the complex in 700 are conjectural. The modern excavation cuts, steel
+walkways and visitor buildings are omitted. The two earlier conjectural
+rows of houses here are replaced by these rooms.
+
+**Ruin state in the game.** A common gallery wall carries the upper
+rooms over the southern range of the baths. The lower hall, hypocaust
+and stair share returns at different heights. The west wing retains
+the ends of two barrel vaults. Much of the crown has fallen between
+them. The opposite side preserves short jambs and piled fragments.
+The heap locations, courses of tile and mortar, eroded outlines and
+degree of vault survival are visual hypotheses. The modern street and
+excavation images do not establish when the masonry collapsed. The
+winding route represents reuse and loss of paving in the model. The
+Roman construction lines remain visible beneath that damage.
+
+**Northern extent.** Regione Campania’s [CTR 2020 polygon
+2248137](https://geomaps.regione.campania.it/federated/rest/services/Amministrativo/CTR2020/MapServer/4/2248137)
+records a ruined building. Its northern corner lies 14.79 m east
+and 87.22 m north of the arch centre. In the coordinate frame of
+the aula this is approximately (67.4, −2.5) m. The model places
+the return behind the shops here and follows the oblique eastern
+edge in fragments, leaving a breach for the market street. The western
+rooms stop short of the occupied houses. The mapped polygon records
+surviving fabric today. It cannot establish the function of every room
+or the ancient Forum boundary. The upper doorways, room divisions,
+landings and the reuse of the northern range are hypotheses.
 
 ### The Benedictine sisters of urban San Pietro
 

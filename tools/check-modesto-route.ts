@@ -26,9 +26,9 @@ for(const it of chunks.values())buildChunk(b,it);
 groundCollider(b,chunks,holes);
 setSite(site);buildSanModesto(b);setSite(null);
 const mesh=new THREE.Mesh(mergeGeometries(b.colliders,false)!);
-const path=[[-6.2,6.2],[-3.48,6.2],[-3.48,4.96],[-.31,4.96],[-.31,16.3,-4.86],
+const path=[[-10.2,6.2,-1.17],[-6.2,6.2],[-3.48,6.2],[-3.48,4.96],[-.31,4.96],[-.31,16.3,-4.86],
    [11.6,16.3,-4.86],[11.6,19.78,-4.86],[-2.85,19.78,-4.86],[-2.85,23.3,-5.08]];
-const [x,z]=siteToWorld(modestoFrame,-6.2,6.2);
+const [x,z]=siteToWorld(modestoFrame,-10.2,6.2);
 const player=new Player(mesh,new THREE.Vector3(x,modestoDatum()+1.84,z),new THREE.PerspectiveCamera(),stub as unknown as HTMLElement);
 for(let i=0;i<60;i++)player.update(1/60);
 for(const [u,v,h=0] of [...path.slice(1),...path.slice(0,-1).reverse()]){

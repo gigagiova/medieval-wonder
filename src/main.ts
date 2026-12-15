@@ -1,3 +1,4 @@
+import { streetHeight } from './benevento/forum-levels';
 import { ResolutionController } from './resolution';
 import { Stage } from './story/stage';
 import { visits } from './story/visits';
@@ -20,7 +21,7 @@ import { NLAMP } from './shaders';
 import { LightField } from './lightfield';
 import { ShaftPass } from './shafts';
 import { buildWorld, SPAWN, SPAWN_YAW, STAIR_ZONES, TOWN_TEX, siteGroups, regionName, getTeleports, getMapData, type Teleport } from './world';
-import { terrain, fastTerrain, worldTerrain, field } from './displace';
+import { fastTerrain } from './displace';
 import { Acoustics } from './acoustics';
 import { home } from './home/site';
 import { OX_SITE } from './benevento/sites';
@@ -335,10 +336,6 @@ const summonTownsfolk = () => setTimeout(async () => {
     }
     npcStatus.hidden = !params.has('debug');
     say('The townsfolk are dressing…', true);
-    // Townsfolk stand on the ground as drawn (the hill, its bumps and the
-    // gutters), not on the bare hill or the coarse collision grid: the
-    // hill's height plus the ground's displacement field.
-    const gv = new THREE.Vector3();
     // Lanes in the town and roads outside it; who is about is decided near the player as they go.
     const md = cityPlan;
     const phoneLike = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 500;
@@ -346,7 +343,7 @@ const summonTownsfolk = () => setTimeout(async () => {
     // against: nothing solid (a well's rim, a basin, a bench, a brazier, a
     // wall) rises 30 cm to 1.6 m above the ground within 60 cm of the feet,
     // and the ground under them is not a hole (a well's shaft).
-    const ground = (x: number, z: number) => terrain(x, z) + field(x, 0, z, 'ground', gv).y;
+    const ground = streetHeight;
     const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
     const top = (x: number, z: number, g: number) => { ray.origin.set(x, g + 1.9, z); const h = bvh.raycastFirst(ray, THREE.DoubleSide, 0, 2.6); return h ? h.point.y : null; };
     const standable = (x: number, z: number) => {
@@ -421,7 +418,7 @@ Object.assign(window, {
   __teleports: getTeleports,
   __map: getMapData,
   __setPitch: (p: number) => { player.pitch = p; },
-  __groundY: (x: number, z: number) => worldTerrain(x, z),
+  __groundY: (x: number, z: number) => streetHeight(x, z),
 });
 /** First floor below (x, y, z) within `depth` m, or null. */
 const downRay = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
@@ -706,7 +703,7 @@ const tmp = new THREE.Vector3();
 if (params.has('shot') && !params.has('at')) {
   const [x, y0, z, yaw, pitch] = params.get('shot')!.split(',').map(Number);
   // y may be left out ('-'): stand on the ground there.
-  const y = Number.isFinite(y0) ? y0 : fastTerrain(x, z) + 1.65;
+  const y = Number.isFinite(y0) ? y0 : streetHeight(x, z) + 1.65;
   player.pos.set(x, y, z); player.yaw = yaw; player.pitch = pitch ?? 0;
   overlay.classList.add('hidden');
   if (params.has('lantern')) setLantern(true);
@@ -874,7 +871,7 @@ function frame() {
   const camY = camera.position.y;
   sky.position.copy(camera.position);
   updateWaterlines(camera.position.x, camera.position.z);
-  const groundHere = fastTerrain(camera.position.x, camera.position.z);
+  const groundHere = streetHeight(camera.position.x, camera.position.z);
   const camLocal = camY - groundHere;
   const shelter = burialShelter(camera.position.x, camY, camera.position.z);
   const under = Math.max(shelter, THREE.MathUtils.smoothstep(-camLocal, 1.0, 4.0));

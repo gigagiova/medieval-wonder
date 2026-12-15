@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { MatName } from './materials';
 import { baseHeight } from './benevento/geo';
-import { forumTerrace, plateausNear } from './benevento/sites';
 
 // Nothing medieval is flat. Every vertex in the world is pushed through one
 // continuous world-space vector field, so walls bulge and lean, roofs sag and
@@ -35,11 +34,11 @@ function noise(x: number, y: number, z: number) {
   return y1 + (y2 - y1) * w;
 }
 
-// The ground is real: the ridge of Benevento between the Calore and the
-// Sabato, from the DEM (see benevento/geo.ts), flattened into terraces where
-// a landmark needs level footing (PLATEAUS). Geometry is authored with y = 0
-// at the local ground; the Builder lifts every vertex by the terrain under it
-// (a vertical shear, so walls stay plumb), see lift().
+// Both placement and collision sample the same 5 m grid. The source
+// interpolates continuously between adjacent measurements. Give level
+// buildings their own structural datum instead of reshaping the terrain.
+export const worldTerrain = baseHeight;
+export const fastTerrain = baseHeight;
 export { DATUM } from './benevento/geo';
 
 /**
@@ -70,20 +69,9 @@ export function toLocalXZ(x: number, z: number, out: number[]) {
   return out;
 }
 
-/** Terrain height (game units, DATUM below sea level) at a world point. */
-export function worldTerrain(x: number, z: number) {
-  let h = baseHeight(x, z);
-  for (const p of plateausNear(x, z)) {
-    const d = p.ex ? Math.max(Math.abs((x - p.x) * p.ca + (z - p.z) * p.sa) / p.ex, Math.abs(-(x - p.x) * p.sa + (z - p.z) * p.ca) / p.ez!) * p.r0 : Math.hypot(x - p.x, z - p.z);
-    if (d >= p.r1) continue;
-    const t = d <= p.r0 ? 0 : THREE.MathUtils.smoothstep(d, p.r0, p.r1);
-    h = p.h + (h - p.h) * t;
-  }
-  return forumTerrace(x,z,h);
-}
 /**
  * Ground height for code positioning things. Inside a site's local frame the
- * ground is its terrace, which the site's own lift supplies: 0 there.
+ * builder supplies the elevation when the geometry is placed.
  */
 export function terrain(x: number, z: number) {
   return SITE.on ? 0 : worldTerrain(x, z);
@@ -258,43 +246,18 @@ export function displace(g: THREE.BufferGeometry, m: MatName) {
 }
 
 // ---------------------------------------------------------------- lifting onto the terrain
-// The terrain is smooth: sample it once per metre in 64 m tiles, then
-// interpolate. Millions of vertices are lifted per chunk.
-const TILE = 64, TN = TILE + 1;
-const tiles = new Map<number, Float32Array>();
-function tileOf(ti: number, tj: number) {
-  const key = ti * 4096 + tj;
-  let t = tiles.get(key);
-  if (!t) {
-    t = new Float32Array(TN * TN);
-    for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) t[j * TN + i] = worldTerrain(ti * TILE + i, tj * TILE + j);
-    tiles.set(key, t);
-  }
-  return t;
-}
-/** Terrain height, from the per-metre tiles (bilinear). */
-export function fastTerrain(x: number, z: number) {
-  const ti = Math.floor(x / TILE), tj = Math.floor(z / TILE);
-  const t = tileOf(ti, tj);
-  const fx = x - ti * TILE, fz = z - tj * TILE;
-  const i = Math.min(TILE - 1, Math.floor(fx)), j = Math.min(TILE - 1, Math.floor(fz));
-  const u = fx - i, v = fz - j, o = j * TN + i;
-  return (t[o] * (1 - u) + t[o + 1] * u) * (1 - v) + (t[o + TN] * (1 - u) + t[o + TN + 1] * u) * v;
-}
 /** Gradient of fastTerrain (central differences over 1 m). */
 export function fastGrad(x: number, z: number, out: number[]) {
   out[0] = (fastTerrain(x + 0.5, z) - fastTerrain(x - 0.5, z));
   out[1] = (fastTerrain(x, z + 0.5) - fastTerrain(x, z - 0.5));
   return out;
 }
-/** Drop cached terrain tiles (after plateaus change). */
-export function resetTerrainCache() { tiles.clear(); }
 
 const _g = [0, 0];
 /**
  * Lift world-x/z geometry onto the terrain: y += h(x, z), a vertical shear,
  * with normals sheared to match (n' ∝ (nx - hx·ny, ny, nz - hz·ny)).
- * `dy` is a constant added on top (a site's terrace already includes it).
+ * `dy` is a constant added on top (a raised floor already includes it).
  */
 export function liftGeometry(g: THREE.BufferGeometry) {
   const pos = g.attributes.position as THREE.BufferAttribute;

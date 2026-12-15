@@ -74,7 +74,7 @@ export const DECUMANUS = corso.spine as P2[];
 const TT = G.terrain;
 const H = (() => {
   const bin = atob(TT.dm);
-  const a = new Float32Array(TT.nx * TT.nz);
+  const a = new Float64Array(TT.nx * TT.nz);
   for (let i = 0; i < a.length; i++) {
     let v = bin.charCodeAt(i * 2) | (bin.charCodeAt(i * 2 + 1) << 8);
     if (v & 0x8000) v -= 0x10000;
@@ -85,7 +85,7 @@ const H = (() => {
 
 const hAt = (i: number, j: number) => H[Math.min(TT.nz - 1, Math.max(0, j)) * TT.nx + Math.min(TT.nx - 1, Math.max(0, i))];
 /** Bilinear interpolation has no overshoot between measured heights.
- * The one-metre collision cache divides the five-metre grid exactly. */
+ * Rendering, collision and the map use this same interpolation. */
 export function baseHeight(x: number, z: number) {
   const fx = (x - TT.x0) / TT.step, fz = (z - TT.z0) / TT.step;
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;

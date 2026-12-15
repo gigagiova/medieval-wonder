@@ -9,9 +9,10 @@ import { petrusCaballi } from './petrus-caballi';
 import { buildArena } from './amphitheatrum';
 import { marketStall, millWheel } from './craft';
 import * as THREE from 'three';
-import { Builder, rng } from '../builder';
+import { Builder, rng, wornBox } from '../builder';
 import type { MatName } from '../materials';
-import { brickBay } from '../arch/brick-bay';
+import { sacramentiTower } from './sacramenti-tower';
+import { sacramentiGate } from './arcus-sacramenti';
 import { arcadeGeo, ruin, column, fallenDrum, pyramidRoof, gable, ringGeo, wellHead } from '../shapes';
 import { Acc, Frame } from '../arch/kit';
 import { dedication } from '../arch/carve';
@@ -62,56 +63,13 @@ export { arcusTraiani } from './arcus-traiani';
 /** Passage along local z. Brick core, its marble long since prised away. */
 export function arcusSacramenti(b: Builder) {
   seed(77);
-  const W = 10.15, D = 4.44, OW = 4.4, SP = 4.4;
-  // The threshold and the walk above it have one architectural datum.
   const previous = b.absY;
   const datum = fastTerrain(SITE.x,SITE.z);
   b.absY = datum;
-  // Keep the original collision volume. The rendered brick courses
-  // turn into the soffit, with no second arch hanging below the vault.
-  const mode=b.mode;
-  if(mode!=='render'){
-    b.mode='collide';
-    b.geo('brick', arcadeGeo(W, 11.2, D, 1, OW, SP + 3), 0, -3.3, 0, 0);
-    b.mode=mode;
-  }
-  brickBay(b,Frame.facade(0,0,1,0,0,1),0,0,-3.3,W,11.2,D,OW,SP+3,'brick');
-  ruin(b, 'brick', W, 2.4, D, 0, 7.8, 0, 0, 0.75);
-  b.box('marble', 1.6, 2.1, .34, -(OW / 2 + 1.3), 0.4, D / 2 - .035, 0, false);
-  torch(b, -(OW / 2 + 0.3), 3.0, -D / 2 - 0.3, Math.PI);
-  markReadable('sacramentum', -(OW / 2 + 1.3), 1.4, D / 2 + 0.25, datum);
-  b.absY = previous;
-  // Follow the actual surviving polygon (way 423814415). The sloping
-  // ground meets the buried foot. The worn courses share a level datum.
-  const ring=[[-71.15,-52.37],[-73.17,-49.49],[-72.74,-47.04],[-70.33,-46.76],[-69.12,-50.47]];
-  const tower=new Acc(), cx=-71.30, cz=-49.23;
-  const pt=(x:number,z:number,h:number)=>{
-    const dx=x-SITE.x, dz=z-SITE.z;
-    return new THREE.Vector3(dx*SITE.c-dz*SITE.s,h,dx*SITE.s+dz*SITE.c);
-  };
-  b.absY=fastTerrain(cx,cz);
-  const core=pt(cx,cz,2);
-  const sections=[-3,.1,.76,1.37,1.49,2.15,3.14,3.27,4.36,5.4,6.2,6.48];
-  let prev:THREE.Vector3[]=[];
-  for(const y of sections){
-    const rim=ring.flatMap(([x,z],i)=>{
-      const [u,v]=ring[(i+1)%ring.length];
-      return [.045,.32,.68,.953].map(t=>{
-        const X=x+(u-x)*t, Z=z+(v-z)*t;
-        const k=1-.019*y+.026*Math.sin(X*3+y*2+Z);
-        const wear=.05*Math.sin(X*2+Z+y)+(y>6 ? (.27*Math.sin(X+Z)+.1*Math.sin(3*Z)) : 0);
-        return pt(cx+(X-cx)*k,cz+(Z-cz)*k,y+wear);
-      });
-    });
-    if(prev.length)for(let i=0;i<rim.length;i++){
-      const j=(i+1)%rim.length;
-      const m=y===1.49||y===3.27?'brick':i%4===3?'block':'curtain';
-      tower.quad(m,prev[i],prev[j],rim[j],rim[i],core);
-    }
-    prev=rim;
-  }
-  for(let i=0;i<prev.length;i++)tower.tri('rubble',prev[i],prev[(i+1)%prev.length],pt(cx,cz,6.29),core);
-  tower.flush(b,true,true);
+  sacramentiGate(b);
+  torch(b, -2.69, 3, -2.22, Math.PI);
+  markReadable('sacramentum', -3.5, 1.4, 2.47);
+  sacramentiTower(b);
   b.absY=previous;
 }
 
@@ -209,7 +167,9 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   seed(721);
   const previous = b.absY;
   const [cx,cz] = toWorldXZ(0,0,[]);
-  const floor = fastTerrain(cx,cz);
+  const bank = fastTerrain(cx,cz);
+  const [ux,uz] = toWorldXZ(-3.5,-3.58,[]);
+  const floor = fastTerrain(ux,uz)+.04;
   const wheelX = 6.2;
   const [wx,wz] = toWorldXZ(wheelX,0,[]);
   const water = riverAt(wx,wz)!.level - floor;
@@ -217,6 +177,15 @@ export function molendinum(b: Builder, group?: THREE.Group) {
   const axle = water + 1.61;
   b.absY = floor;
   const W = 7, D = 5.4, H = 4.2, T = 0.6;
+  // A dry stone footing carries the mill over the sloping bank. Keep
+  // the wheel on its river datum and descend to the lane in four rises.
+  const course=(width:number,depth:number,z:number,drop:number)=>{
+    const h=1.36-drop;
+    b.add(wornBox(width,h,depth,.024,1).translate(0,-drop-h/2,z),
+      drop?'limestone':'rubble',undefined,true,true,true);
+  };
+  course(W,D+.88,-.44,0);
+  for(let i=1;i<=4;i++)course(2.18,.36,-3.58-(i-.5)*.36,i*.166);
   b.box('rubble', W, H, T, 0, -0.4, D / 2 - T / 2);
   b.box('rubble', T, H, D, -W / 2 + T / 2, -0.4, 0);
   b.box('rubble', T, H, D, W / 2 - T / 2, -0.4, 0);
@@ -253,12 +222,16 @@ export function molendinum(b: Builder, group?: THREE.Group) {
     b.box('limestone',.2,R(.29,.55),.68,W/2,-.09,z,R(-.045,.045),false);
   }
   if(group) {
-    placeProp(null,'wicker_basket_02',1.48,0,-3.43,.45,.91);
-    placeProp(null,'wooden_bucket_01',-2.1,0,-3.23,.32,.96);
+    const lift=(x:number,z:number)=>{
+      const [u,v]=toWorldXZ(x,z,[]);
+      return floor-fastTerrain(u,v);
+    };
+    placeProp(null,'wicker_basket_02',1.48,lift(1.48,-3.26),-3.26,.45,.91,{raw:true});
+    placeProp(null,'wooden_bucket_01',-2.1,lift(-2.1,-3.23),-3.23,.32,.96,{raw:true});
   }
   // The masonry cheeks follow the current. Both bearings and the
   // rotating hub share one level shaft, independent of the bank slope.
-  if(group) millWheel(group,wheelX,axle);
+  if(group) millWheel(group,wheelX,axle+floor-bank);
   for(const sign of [-1,1]) {
     const x = wheelX + sign*.91;
     b.box('rubble',.68,1.16,5.6,x,water-1,0);
