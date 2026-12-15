@@ -14,9 +14,134 @@ const at=({a,b}:Panel,t:number,v:number,dy=0)=>{
   return new Vector3(x,y+dy,z);
 };
 
+function flag(stones:Acc,pt:(r:number,s:number,h:number)=>Vector3,h:number) {
+  const centre=pt(.5,.5,h),inside=pt(.5,.5,-1);
+  // Round each corner through a different radius. Use the same
+  // four draws per corner at both detail levels so wear never
+  // changes which paving survives further along the lane.
+  const rim:Vector3[][]=[];
+  for(let k=0;k<4;k++){
+    const cut=R(.118,.416),bite=R(.021,.096),chip=R(.009,.041),bow=R(.014,.104);
+    const point=(x:number,y:number,dy:number)=>{
+      if(k===0)return pt(x,y,dy);
+      if(k===1)return pt(1-y,x,dy);
+      if(k===2)return pt(1-x,1-y,dy);
+      return pt(y,1-x,dy);
+    };
+    const lip=(x:number,y:number,wear:number)=>{
+      const edge=point(x,y,h-wear);
+      const crown=point(lerp(x,.5,bite*2),lerp(y,.5,bite*2),h-.17*wear);
+      rim.push([point(x,y,-.085),edge,crown]);
+    };
+    lip(bow,.43,chip);
+    if(!DETAIL.mid)lip(bow+.14*cut,.13+cut*.39,chip+.009);
+    lip(bow+cut*.49,bite+cut*.27,chip*.81);
+    if(!DETAIL.mid)lip(.37,bite*.6,chip*.55);
+  }
+  joinRim(stones,rim,centre,inside);
+}
+
+function joinRim(stones:Acc,rim:Vector3[][],centre:Vector3,inside:Vector3){
+  rim.forEach(([base,edge,crown],i)=>{
+    const [b,e,c]=rim[(i+1)%rim.length];
+    stones.quad('limestone',base,b,e,edge,inside);
+    stones.quad('limestone',edge,e,c,crown,inside);
+    stones.tri('limestone',crown,c,centre,inside);
+  });
+}
+
+// On the Triggio side the steeper part of the climb has a broken footway
+// cut into one bank. Fade its stone bedding back into the undisturbed road.
+const seam=(z:number)=>.42+.43*Math.sin(z*.53-1.8)+.23*Math.cos(z*.82);
+const edge=(z:number)=>seam(z)+1.77+.19*Math.sin(z*1.19)+.24*Math.cos(.59*z);
+function bedding(x:number,z:number) {
+  return .061*Math.max(0,Math.min(1,z-3.5,15.3-z,(x-seam(z)) * 2.4,(edge(z)-x)*2.4));
+}
+
+function approach(b:Builder) {
+  if(b.mode==='collide'||b.bakedCells)return;
+  const stones=new Acc();
+  stones.creaseDegrees=54;
+  const point=(x:number,z:number,h:number)=>{
+    const [X,Z]=siteToWorld(SITES.arcusSacramenti,x,z);
+    return new Vector3(X,streetHeight(X,Z)+h,Z);
+  };
+  // Two remnants of shallow steps. The front of one stone follows the
+  // back of the next. Broken ends disappear into the bank at varying depths.
+  for(const rows of [[4.63,5.14,5.64,6.07,6.56,7.05,7.48,8,8.46],
+      [9.36,9.87,10.34,10.82,11.38,11.93,12.43,12.97,13.57,14.07,14.7]]){
+    const joint=(z:number,x:number)=>z+.099*Math.sin(1.26*z+2.13*x)+.115*Math.sin(.93*z)*(x-1);
+    for(let j=1;j<rows.length;j++){
+      const toe=rows[j],heel=rows[j-1];
+      const cut=R(.22,.77),skew=R(-.21,.21);
+      const split=R(0,1)<.53;
+      const start=R(-.095,.09),end=R(.85,1.11);
+      for(let i=0;i<(split?2:1);i++){
+        const rise=R(.067,.082);
+        flag(stones,(r,s,h)=>{
+          const z=lerp(toe,heel,r),fracture=cut+skew*(r-.5);
+          const f=lerp(i?fracture:start,split&&!i?fracture:end,s);
+          const x=lerp(seam(z),edge(z),f);
+          const wear=.013*Math.sin(Math.PI*f)**2+.064*(2*f-1)**6;
+          return point(x,lerp(joint(toe,x),joint(heel,x),r),h-.124*r-wear);
+        },rise);
+      }
+    }
+  }
+  // Islands of surviving paving, separated by bare soil. Pack fragments
+  // of decreasing size into the hollows, without laying out rows of tiles.
+  const placed:{x:number;z:number;r:number}[]=[];
+  for(let i=0;i<740;i++){
+    const x=R(-3.25,2.71),z=R(3,18.4),r=R(.23,.59)*(1-.62*i/740);
+    const inStair=z>4.28-r && z<15.05+r;
+    if(z-r<3 || (inStair && x+r>seam(z)-.28))continue;
+    const loss=.42*Math.sin(1.49*x+.81*z)+.31*Math.sin(2.08*z-1.3*x);
+    if(loss+(z-4)*.065+Math.max(0,Math.abs(x+.46)-1.24)*.48>R(.38,.93))continue;
+    if(placed.some(p=>(p.x-x)**2+(p.z-z)**2<(p.r+r)**2))continue;
+    placed.push({x,z,r});
+  }
+  // Grow each edge up to the dividing line with its neighbour, leaving
+  // more of the joint exposed where the surface has crumbled away.
+  for(const p of placed){
+    const {x,z,r}=p,angle=R(0,6.28);
+    const h=R(.008,.049),tilt=R(-.024,.024);
+    const centre=point(x,z,h),inside=point(x,z,-.065),rim:Vector3[][]=[];
+    const count=14;
+    for(let i=0;i<count;i++){
+      const t=angle+(i+R(-.22,.22))*2*Math.PI/count;
+      const c=Math.cos(t),s=Math.sin(t);
+      let d=r*(1.38+.22*Math.sin(3*t+x)+.18*Math.cos(2*t+z));
+      for(const q of placed){
+        const dx=q.x-x,dz=q.z-z,dot=c*dx+s*dz;
+        if(dot>0)d=Math.min(d,(dx*dx+dz*dz+r*r-q.r*q.r)/(2*dot));
+      }
+      d*=R(.89,.99);
+      if(DETAIL.mid && i%2)continue;
+      if(s<0)d=Math.min(d,(z-3.015)/-s);
+      if(c>0 && z>4.28-r && z<15.05+r)d=Math.min(d,(seam(z)-.23-x)/c);
+      const lip=point(x+d*c,z+d*s,h+tilt*c);
+      const crown=lip.clone().lerp(centre,.11);
+      lip.y-=.019+.012*Math.cos(7*t);
+      rim.push([lip.clone().setY(lip.y-.13),lip,crown]);
+    }
+    joinRim(stones,rim,centre,inside);
+  }
+  stones.flush(b,false,true);
+}
+
 // A continuous mortar bed with chipped, staggered slabs. Share all bed
 // vertices across courses, even where the approach fans into the court.
 function pavement(b:Builder,p:Panel) {
+  // Full builders need both surfaces, just as in the separate streaming passes.
+  if(p.a.s<-23 && b.mode==='full' && !b.bakedCells){
+    try {
+      b.mode='collide';
+      pavement(b,p);
+      b.mode='render';
+      pavement(b,p);
+    } finally { b.mode='full'; }
+    return;
+  }
   const bed=new Acc(),stones=new Acc();
   const n=Math.ceil(Math.max(at(p,0,0).distanceTo(at(p,1,0)),at(p,0,1).distanceTo(at(p,1,1)))/.96);
   const cols=32;
@@ -28,13 +153,21 @@ function pavement(b:Builder,p:Panel) {
       stones.flush(b,false,true);
     }
     const t=j/n,T=(j+1)/n;
+    // Only recess the visible bed. The smooth walking surface passes
+    // through the middle of each worn tread, avoiding camera jolts.
+    const surface=(row:number,v:number)=>{
+      const q=at(p,row,v);
+      if(p.a.s<-23 && b.mode==='render')
+        q.y-=bedding(acrossGate(q.x,q.z),-20-lerp(p.a.s,p.b.s,row));
+      return q;
+    };
     for(let k=0;k<cols;k++){
       const v=k/cols,V=(k+1)/cols;
-      const q=at(p,t,v);
+      const q=surface(t,v);
       const field=p.a.s<-23 || p.a.bank && Math.abs(acrossGate(q.x,q.z))>3;
-      bed.quad(field?'ground':'soil',at(p,t,v),at(p,t,V),at(p,T,V),at(p,T,v),at(p,t,v,-1));
+      bed.quad(field?'ground':'soil',q,surface(t,V),surface(T,V),surface(T,v),at(p,t,v,-1));
     }
-    if(b.mode==='collide'||b.bakedCells||p.a.s<-39)continue;
+    if(b.mode==='collide'||b.bakedCells||p.a.s<-23)continue;
     const w=at(p,t,0).distanceTo(at(p,t,1));
     // Follow the worn track, including the two turns at the mouths.
     // Both sides of a course use the same bowed joint so stones cannot
@@ -59,38 +192,9 @@ function pavement(b:Builder,p:Panel) {
       };
       const d=bank((v+V)/2);
       const erosion=.12*Math.sin(.93*u+1.77*d)+.11*Math.cos(.77*u-d*.67);
-      const stripped=Math.min(1,Math.max(0,(-u-23)/13));
-      const loss=.08+stripped*.98+erosion+.95*Math.max(0,(Math.abs(d)-radius+.63)/1.21);
+      const loss=.08+erosion+.95*Math.max(0,(Math.abs(d)-radius+.63)/1.21);
       if(R(0,1)>loss){
-        const centre=pt(.5,.5,h),inside=pt(.5,.5,-1);
-        // Round each corner through a different radius. Use the same
-        // four draws per corner at both detail levels so wear never
-        // changes which paving survives further along the lane.
-        const rim:Vector3[][]=[];
-        for(let k=0;k<4;k++){
-          const cut=R(.132,.282),bite=R(.019,.054),chip=R(.009,.034),bow=R(.017,.049);
-          const point=(x:number,y:number,dy:number)=>{
-            if(k===0)return pt(x,y,dy);
-            if(k===1)return pt(1-y,x,dy);
-            if(k===2)return pt(1-x,1-y,dy);
-            return pt(y,1-x,dy);
-          };
-          const lip=(x:number,y:number,wear:number)=>{
-            const edge=point(x,y,h-wear);
-            const crown=point(lerp(x,.5,bite*2),lerp(y,.5,bite*2),h-.17*wear);
-            rim.push([point(x,y,-.085),edge,crown]);
-          };
-          lip(bow,cut,chip);
-          if(!DETAIL.mid)lip(bow+.22*cut,bow+.16*cut,chip+.009);
-          lip(cut,bow,chip*.81);
-          if(!DETAIL.mid)lip(.5,bite*.72,chip*.55);
-        }
-        rim.forEach(([base,edge,crown],i)=>{
-          const [b,e,c]=rim[(i+1)%rim.length];
-          stones.quad('limestone',base,b,e,edge,inside);
-          stones.quad('limestone',edge,e,c,crown,inside);
-          stones.tri('limestone',crown,c,centre,inside);
-        });
+        flag(stones,pt,h);
       }
       v=V;
     }
@@ -244,17 +348,18 @@ function verge(b:Builder){
   const a=new Acc();
   for(const [x,z,w,d,n] of [[-8,2.57,2.83,.82,34],[5.79,3.08,1.02,.76,22],
       [-5.9,5.13,1.29,1.36,18],[6.63,6.24,.51,1.91,19],[-4.3,10.86,1.23,1.51,14],
-      [-10.25,5.34,1.23,1.38,17],[4.33,8.93,.98,.93,11],[10.14,9.21,1.25,.97,15]]){
+      [-10.25,5.34,1.23,1.38,17],[4.33,8.93,.98,.93,11],[10.14,9.21,1.25,.97,15],
+      [3.49,6.31,.56,1.77,17],[2.93,10.95,.48,2.37,21],[-3.18,8.58,.93,2.2,16]]){
     for(let j=0;j<n;j++){
       const r=Math.sqrt(R(0,1)),t=j*2.4;
       const [X,Z]=siteToWorld(SITES.arcusSacramenti,x+w*r*Math.cos(t),z+d*r*Math.sin(t));
       const y=streetHeight(X,Z);
-      const size=R(.089,.39)*(1.2-r*.85);
+      const size=R(.089,Math.abs(x)<4?.24:.39)*(1.2-r*.85);
       if(j%3!==0)spall(a,new Vector3(X,y-.037,Z),size,size*.82,size*.91,Math.floor(81*X+211*Z));
       if(j%2===0)continue;
       for(let k=0;k<7;k++){
         const f=Frame.facade(X,Z,Math.cos(k*2.4),Math.sin(k*2.4),-Math.sin(k*2.4),Math.cos(k*2.4),y);
-        const h=R(.14,.43),w=R(.09,.28);
+        const h=R(.14,Math.abs(x)<4?.24:.43),w=R(.09,.28);
         const l=f.p(w*.52,h,-.022),q=f.p(w*.52,h,.024);
         a.quad('leaf',f.p(.01,-.13,-.017),l,q,f.p(.02,-.13,.018));
         a.tri('leaf',l,f.p(w,h*.85,.028),q);
@@ -268,6 +373,7 @@ export function forumTerrace(b:Builder,hall:Frame) {
   const saved=b.absY;
   b.absY=0;
   try {
+    withStream(24813,()=>approach(b));
     withStream(31277,()=>verge(b));
     withStream(70518,()=>{
       for(const [i,p] of panels.entries()){

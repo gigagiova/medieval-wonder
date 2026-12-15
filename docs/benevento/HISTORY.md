@@ -1294,6 +1294,15 @@ The extent and levels of the terrace, the five bays, the side stairs,
 the condition of the paving and the alignment of the retaining walls
 are hypotheses for AD 700. The mapped positions of both piers are fixed.
 
+**Triggio footway (hypothesis).** The [description of the southern Forum
+entrance](https://www.ntr24.tv/2023/03/28/restauro-reperti-totem-digitali-nuove-luci-e-telecamere-ecco-come-sara-riqualificato-larco-del-sacramento/)
+connects the theatre district and the Forum and identifies the street axis
+of Via Carlo Torre. Neither the account nor the photographs below establish
+the surface at the gate in 700. The mapped steps on Calata Olivella are
+farther downhill. The model keeps a continuous track through the opening
+and imagines two short remnants of worn limestone steps on the tower side
+of the steepest stretch. Their position, form and material are conjectural.
+
 ### Arco del Sacramento • the two elevations
 
 **Visible fabric.** The [older downhill view](https://commons.wikimedia.org/wiki/File:Benevento-Arco_Sacramento.jpg)

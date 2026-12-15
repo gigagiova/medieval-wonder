@@ -176,7 +176,7 @@ const mesh = new THREE.Mesh(mergeGeometries(b.colliders,false)!);
 const probeFloor=(bvh:MeshBVH,label:string)=>{
   const ray=new THREE.Ray(new THREE.Vector3(),new THREE.Vector3(0,-1,0));
   let count=0,maxTilt=0;
-  for(let i=-48;i<=52;i++){
+  for(let i=-48;i<=74;i++){
     const z=i/4, row=[];
     for(let k=-20;k<=20;k++){
       const [x,w]=siteToWorld(site,k/10,z);
@@ -324,8 +324,11 @@ tick();
 assert.equal(doors.action(player.pos,player.yaw),'close','gate failed to reopen for a pedestrian');
 console.log('Safe swing at 38 starting positions and frame times, pedestrian clearance passed');
 const branch=ROADS.find(r=>r.name==='Ad Sanctum Modestum')!.pts;
+// Descend the surviving treads and return by the worn strip beside them.
+const climb = [[1.25,3],[1.78,6],[1.49,9],[.86,12],[1.44,15],[.2,17.5],
+  [-.9,14],[-1.54,11],[-.74,7],[-1.09,3]].map(([x,z])=>siteToWorld(site,x,z));
 const path = [section(-9.5),section(0),...branch,siteToWorld(church,...interiorAnchors(MODESTO_LOT).stand)];
-for(const p of [...path.slice(1),...path.slice(0,-1).reverse(),section(0),section(30),section(-9.5)]) {
+for(const p of [...path.slice(1),...path.slice(0,-1).reverse(),section(0),section(30),section(-9.5),...climb,section(-9.5)]) {
   let frames=0;
   for(;frames<1200;frames++) {
     const dx=p[0]-player.pos.x,dz=p[1]-player.pos.z;
