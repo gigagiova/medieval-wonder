@@ -42,6 +42,11 @@ export function romanText(p: Plan) {
  <small>${fig} · ${source('APPIA', 'Method and discrepancies')}</small>`;
 }
 const sites: Record<string, [string, string, string?]> = {
+  pontesNicola: ['Surviving crossing', 'The Via Traiana crosses the San Nicola here. Meomartini measured a 5.05 m arch. The tuff vault follows the Roman phases and omits the later brick widening. The upstream path and winter water level are inferred.', 'HISTORY'],
+  portaPagana: ['Earlier gateway', 'A brick arch on stone corbels survives inside Torre Pagana. The plan follows the later tower footprint. The gate’s purpose, height and state in 700 are uncertain.', 'HISTORY'],
+  sanctusMarcianus: ['Possible early chapel', 'San Marciano is known by 724. Earlier temple masonry may have belonged to Hercules. The chapel, its position on this bank and the painted sanctuary in 700 are conjectural.', 'HISTORY'],
+  arenaBurials: ['Excavated reuse', 'Late Roman and early medieval graves occurred in groups in the amphitheatre area. The individual graves and the visitor are imagined.', 'HISTORY'],
+  bishopBurials: ['Later testimony', 'Barbatus died in 682. A later account records the discovery of his burial under an altar in 1124. The memorial here is an interpretation.', 'HISTORY'],
   theatrum: [
     'Surviving monument',
     'The Roman theatre stood outside the earlier circuit. Archaeology supports occupation of its arches. The broken seating, patched roofs and individual households show one possible stage of that reuse.',

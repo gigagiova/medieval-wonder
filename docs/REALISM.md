@@ -503,3 +503,34 @@ Run `npx tsx tools/check-shoes.ts` to check winding, closed soles at both detail
 ### The crown of lamps
 
 The iron ring hangs in the cathedral throughout free exploration and story play. The bowed glass cups, stays and small bronze crosses share one rigid terrain datum with their wicks. The nave mesh batches the existing materials, with one shared light for six oil flames. The metalwork sits above walking height and adds no collision surface. Compare the same approach with `?chapter=bishop&lang=en`. On a 390 × 844 mobile viewport in Chromium, the bishop's first spoken line drew 227,710 triangles in 71 calls after the change, compared with 224,762 triangles in 71 calls before. These are frame counters from a software-rendered test, independent of phone frame rate.
+
+### Automatic masonry contact
+
+The game shades visible joints between steep masonry and upward-facing stone,
+pavement or earth. No per-building data or bake is needed. Surface materials
+use the geometric normal to mark beds (2) and uprights (3) in the alpha channel
+of the opaque half-float buffer. The current [N8AO](https://github.com/N8python/n8ao)
+composite preserves that channel. Keep it floating point until the atmospheric
+composite restores opaque alpha. Viewers without the composite leave the tags off.
+
+In `src/masonry-contact.ts` the atmospheric pass checks eight nearby pixels on
+eligible surfaces. For an opposite tag it reconstructs the neighbour from depth
+and rejects distant geometry in metres. See [Bavoil and Sainz, SIGGRAPH 2008](https://developer.download.nvidia.com/presentations/2008/SIGGRAPH/HBAO_SIG08b.pdf)
+for the underlying depth reconstruction and bounded neighbourhood approach.
+Here the closest contact response wins, with world-anchored noise varying the
+dust on both faces. The original stone pattern stays intact. This costs texture
+reads and arithmetic, with no extra render targets, geometry or draw calls.
+
+Screen-space shading needs both surfaces in view and can fade at screen
+edges or behind an occluder. It fades out between 7 and 12 metres. This is
+a lighting effect and cannot close actual gaps in a mesh. With Vite running,
+open `/contact-test.html` for the isolated WebGL test and `/paving-test.html`
+for the road material check. Check a production view too after any change to
+AO, alpha handling or the render target format.
+
+In matched production builds at 390 × 844 in Chromium (software WebGL), the
+seven settled frames around San Marciano held at 64–86 calls and 142,446–191,220
+triangles. The first teleport drew 432,285 triangles in 107 calls in both builds,
+above the steady-state triangle budget. Each frame used one fewer texture.
+These counts do not measure shader cost on a physical phone. The Forum temple
+bases provide a comparison outside the former nine floor sections.

@@ -20,6 +20,9 @@ export function riverRibbon(r: River): Ribbon {
     // A high river wets more of the floodplain. Extend *each* side into
     // its own bank, with margin for the lower-detail ground triangles.
     const shore = (sign:number) => {
+      // Short sections through the ravine must not flare across a bend
+      // into the Calore floodplain, where its own sheet takes over.
+      if (r.name === 'San Nicola') return 14;
       let d = r.w / 2 + 2.5;
       for (; d < 85; d++) {
         const x=P[k][0]+nx*d*sign, z=P[k][1]+nz*d*sign;

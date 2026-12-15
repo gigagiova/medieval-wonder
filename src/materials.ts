@@ -1,4 +1,6 @@
+import { contactTag } from './masonry-contact';
 import { SUN } from './light-grid';
+import { oratoryPaint } from './benevento/oratory-paint';
 import { synagoguePaint } from './benevento/synagogue-paint';
 import { votumPaint } from './benevento/votum-paint';
 import { obeliskSigns } from './benevento/iseum-signs';
@@ -59,6 +61,7 @@ const noiseTex = load('textures/noise.png', false);
 noiseTex.anisotropy = 1;
 
 export const shared = {
+  uContactTags: { value: false },
   uTime: { value: 0 },
   uLampPos: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3(0, -999, 0)) },
   uLampCol: { value: Array.from({ length: NLAMP }, () => new THREE.Vector3()) },
@@ -97,11 +100,13 @@ export const MAT = {
   soil: 26, heart: 27, beet: 28, leek: 29, granite: 30, pool: 31, reticulate: 32, curtain: 33,
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
-  thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41, joinery: 42, beddedBasalt: 43,
+  thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41, joinery: 42, beddedBasalt: 43, oratoryPaint: 44,
 } as const;
+const masonry=new Set<number>([MAT.granite,MAT.carvedMarble,MAT.reticulate,MAT.curtain,MAT.rubble,MAT.brick,MAT.marble,MAT.limestone,
+  MAT.stone,MAT.block,MAT.bigstone,MAT.plaster,MAT.firedBlock]);
 export type MatName = keyof typeof MAT;
 // Only keep a second vertex stream when the town mesh has authored UVs.
-export const townUV = (m: MatName) => m === 'thatch' || m === 'synagoguePaint' || m === 'joinery' || m === 'beddedBasalt';
+export const townUV = (m: MatName) => m === 'thatch' || m === 'synagoguePaint' || m === 'oratoryPaint' || m === 'joinery' || m === 'beddedBasalt';
 /** Materials merged into 'misc' in town chunks and landmark cells (their shading needs no textures). */
 export const SMALL: Partial<Record<MatName, true>> = { bone: true, iron: true, window: true, cloth: true, linen: true, madder: true, ember: true, horn: true, clay: true, bronze: true, leaf: true, straw: true, gilt:true, heart:true, beet:true, leek:true };
 
@@ -149,11 +154,13 @@ export const texturesReady: Promise<void> = (() => {
 
 export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  const surface = id === MAT.beddedBasalt ? MAT.slab : id;
+  const surface = id === MAT.beddedBasalt ? MAT.slab : id === MAT.oratoryPaint ? MAT.synagoguePaint : id;
+  const contact = masonry.has(surface) || surface === MAT.slab || surface === MAT.ground || surface === MAT.packedEarth || surface === MAT.soil;
   const cfg = CFG[surface];
   const defines: Record<string, string | number> = { MAT: surface };
   if (id === MAT.beddedBasalt) defines.BEDDED_BASALT = 1;
   const uniforms: Record<string, { value: unknown }> = {};
+  if (masonry.has(surface)) defines.CONTACT_MASONRY = 1;
   if (id === MAT.brick || id === MAT.reticulate || id === MAT.curtain)
     uniforms.uLateres = {value: lateres};
   if (id === MAT.reticulate) uniforms.uTufelli = {value: tufelli};
@@ -164,6 +171,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     Object.assign(defines, { TILE: f(cfg.tile), ALB_K: f(cfg.alb ?? 0.75), ROUGH_K: f(cfg.rough ?? 1), NRM_K: f(cfg.nrm ?? 1.5), MOSS: f(cfg.moss ?? 0.5) });
     if (cfg.tint) defines.TINT = `vec3(${cfg.tint.map(f).join(',')})`;
     Object.assign(uniforms, { tA: { value: t.a }, tN: { value: t.n }, tM: { value: t.m } });
+    if (id === MAT.oratoryPaint) uniforms.uPaint = { value: oratoryPaint() };
     if (id === MAT.synagoguePaint) uniforms.uPaint = { value: synagoguePaint() };
     if (id === MAT.votive) uniforms.uPaint = { value: votumPaint() };
     if (id === MAT.granite) {
@@ -193,7 +201,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
         .replace('#include <fog_vertex>', '#include <fog_vertex>\nvBank = bankDepth(vWPos.xz);');
     }
     const misc = id === MAT.misc;
-    const mapped = id === MAT.granite || id === MAT.votive || id === MAT.synagoguePaint || id === MAT.thatch || id === MAT.packedEarth || id === MAT.joinery || id === MAT.beddedBasalt;
+    const mapped = id === MAT.granite || id === MAT.votive || surface === MAT.synagoguePaint || id === MAT.thatch || id === MAT.packedEarth || id === MAT.joinery || id === MAT.beddedBasalt;
     const courses = id === MAT.reticulate;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;' + (courses ? '\nvarying vec2 vCourse;' : '') + (mapped ? '\nvarying vec2 vSignsUv;' : '') + (misc ? '\nattribute float matId;\nvarying float vMat;' : ''))
@@ -221,7 +229,7 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;${misc ? '\nvarying float vMat;' : ''}\n${noiseGLSL}\n${atmosGLSL}\n${surfaceGLSL}\n${paperGLSL}`,
+        `#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;${misc ? '\nvarying float vMat;' : ''}\n${noiseGLSL}\n${atmosGLSL}\n${surfaceGLSL}\n${contact ? 'uniform bool uContactTags;' : ''}\n${paperGLSL}`,
       )
       .replace(
         '#include <map_fragment>',
@@ -302,7 +310,8 @@ export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
         #endif
         outgoingLight = mix(body+glint,outgoingLight,S.wet*.85);
         outgoingLight = onPaper(outgoingLight,vWPos*.117,facing,.15*(1.-S.wet));
-        #include <opaque_fragment>`)
+        #include <opaque_fragment>
+        ${contact ? contactTag : ''}`)
       .replace('#include <fog_fragment>', 'gl_FragColor.rgb = applyAtmos(gl_FragColor.rgb, vWPos);');
   };
   return m;

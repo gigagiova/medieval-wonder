@@ -67,7 +67,8 @@ assert.deepEqual(cal.pts,RAW.rivers[0].pts.slice(0,236));
 assert(Math.abs(riverAt(-85.7,-372.1)!.level-11.55)<.02);
 assert(Math.abs(RIVERS[1].level[141]-111.57)<.02);
 const receiverStart=RIVERS.slice(0,2).reduce((sum,r)=>sum+Math.ceil((r.pts.length-1)/16),0);
-const receivingWater=scene.children.slice(receiverStart) as T.Mesh[];
+const receivingWater=[...scene.children.slice(0,Math.ceil((cal.pts.length-1)/16)),
+  ...scene.children.slice(receiverStart,receiverStart+Math.ceil((RIVERS[2].pts.length-1)/16))] as T.Mesh[];
 function submerged(p:T.Vector3) {
   const beam=new T.Raycaster(new T.Vector3(p.x,p.y+2,p.z),down,0,1.97);
   return beam.intersectObjects(receivingWater,false).length>0;
@@ -80,14 +81,15 @@ for(const r of RIVERS) {
   const points=waterGeo.attributes.position, stride=points.count/r.pts.length;
   let checked=0;
   let worst=100;
+  const samples=r.name==='San Nicola'?48:12;
   for(let k=0;k<r.pts.length-1;k++)for(const sign of [0,stride-1]){
     const j=k*stride+sign;
-    for(let i=0;i<12;i++){
-      const p=new T.Vector3().fromBufferAttribute(points,j).lerp(new T.Vector3().fromBufferAttribute(points,j+stride),i/12);
+    for(let i=0;i<samples;i++){
+      const p=new T.Vector3().fromBufferAttribute(points,j).lerp(new T.Vector3().fromBufferAttribute(points,j+stride),i/samples);
       // The centreline extends past the rendered terrain at each end.
       if(![BOUNDS,CELLARULO].some(b=>p.x>=b.x0&&p.x<=b.x1&&p.z>=b.z0&&p.z<=b.z1)) continue;
       const margin=fastTerrain(p.x,p.z)-p.y;
-      if(margin<=.05 && r===RIVERS[1] && submerged(p)) continue;
+      if(margin<=.05 && (r===RIVERS[1] || r.name==='San Nicola') && submerged(p)) continue;
       worst=Math.min(worst,margin);
       assert(margin>.05,'visible water edge at '+[r.name,k,i,margin]);
       checked++;
@@ -96,7 +98,7 @@ for(const r of RIVERS) {
   assert(checked>1000);
   console.log(r.name,{minimumBankMargin:worst,checked});
 }
-assert.equal(river.colliders.length,3);
+assert.equal(river.colliders.length,RIVERS.length);
 // Exercise the real capsule at walking pace, on the bridge plus a 4 m
 // terrain mesh at both approaches, in each direction.
 const target = { addEventListener() {} };

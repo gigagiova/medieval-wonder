@@ -1,3 +1,4 @@
+import { atPonticello, PONTICELLO } from './ponticello-plan';
 import { bridgeApproach, fork as triggioFork } from './triggio';
 import { WALL700, GEO_STREETS, type P2 } from './geo';
 import { AUREA_CENTER } from './aurea-perimeter';
@@ -35,6 +36,9 @@ export const OX_LOCAL = { x:.3, z:-1.1 };
 // ---------------------------------------------------------------- the sites
 // Module-authored sites carry their old local origin (lx, lz).
 export const SITES: Record<string, SiteDef> = {
+  pontesNicola: { id:'pontesNicola', name:'Ponticello', ...PONTICELLO, clear:13 },
+  portaPagana: { id:'portaPagana', name:'Arcus Paganus', x:-467.75, z:-6.94, rot:-.525, clear:6 },
+  sanctusMarcianus: { id:'sanctusMarcianus', name:'Sanctus Marcianus', x:-43, z:-344, rot:-1.53, clear:8 },
   // Old Triggio San Modesto parcel, not the modern Rione Libertà church.
   sanctusModestus: { id: 'sanctusModestus', name: 'Sanctus Modestus', x: -22.98, z: 6.81, rot: 0 },
   // Back aisle of the reconstructed oratory within the traced Triggio
@@ -183,7 +187,7 @@ export const ROADS: Road[] = [
     [-44.3,-21.9], [-36.8,-16.4], [-33.1,-10.2], [-31.9,1.7], [-29.49,5.21]] },
   // The Traiana: through the Arch of Trajan, past S. Ilario, on the town-side terrace above the Calore.
   // Inferred eastern bend, above the steep bank on the regional DTM.
-  { name: 'Via Traiana', w: 3.2, pts: [[AUREA_CENTER[0] + 3.2, AUREA_CENTER[1] - 2.4], [AUREA_CENTER[0] + 19.2, AUREA_CENTER[1] - 14.4], [452, -268], [500, -300], [560, -342], [622, -390], [679, -429], [714, -449], [752, -459], [793, -460], [835, -450], [869, -431], [900, -411]] },
+  { name: 'Via Traiana', w: 3.2, pts: [[AUREA_CENTER[0] + 3.2, AUREA_CENTER[1] - 2.4], [AUREA_CENTER[0] + 19.2, AUREA_CENTER[1] - 14.4], [452, -268], [500, -300], [560, -342], [622, -390], [679, -429], [714, -449], [752, -459], [790, -455], [821, -442], [845, -426], [861, -419], [872, -418], atPonticello(-17,0), atPonticello(0,0), atPonticello(17,0), [941, -458], [975, -469]] },
   // Porta Gloriosa down to the bridge of S. Onofrio and the road north (the old Latina).
   { name: 'Via Latina', w: 3.0, pts: [g('gloriosa'), [-80, -330], [-84, -350], [-90, -398], [-98, -428], [-118, -480], [-150, -560], [-200, -680], [-240, -800]] },
   // South from Porta Rufina past the Lombard cemetery to the Sabato ford.

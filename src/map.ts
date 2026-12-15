@@ -202,6 +202,7 @@ function rivers(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number,
       }
       ctx.restore();
     }
+    if (r.name === 'San Nicola') continue; // brook runs directly under the bridge label
     const mid = r.pts[Math.floor(r.pts.length * 0.35)], nx = r.pts[Math.floor(r.pts.length * 0.35) + 3];
     const [lx, ly] = P(mid[0], mid[1]);
     label(ctx, r.name === 'Calor' ? 'Calor fluvius' : 'Sabbatus fluvius', lx, ly - r.w * k, Math.max(10, k * 22), Math.atan2(nx[1] - mid[1], nx[0] - mid[0]), true, 'center');
@@ -586,6 +587,11 @@ const places: Record<string,string> = {
   Forum:'Market stalls among Roman columns',
   Theatrum:'The surviving seats of the Roman theatre',
   Thermae:'The old baths',
+  Ponticello:'Via Traiana over the San Nicola',
+  'Arcus Paganus':'The old gateway above the Sabato',
+  'Sanctus Marcianus':'Riverside chapel',
+  'Sepulcra Amphitheatri':'Burials among the seats',
+  'Memoria Barbati':'The bishop’s grave',
   Amphitheatrum:'The ruined arena',
   'Porticus Romanae':'Roman galleries beyond the walls',
   'Casa Felicis':'Felix’s garden beside the Via Appia',

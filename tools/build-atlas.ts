@@ -210,6 +210,10 @@ for (const s of [...Object.values(SITES), PACCA_SITE]) {
   const visit = d.teleports.find((t) => s.name === t.name || s.name.startsWith(t.name + ' '));
   site(s.id, s.name, s.x, s.z, visit?.name);
 }
+for (const [id, name] of [['arenaBurials','Sepulcra Amphitheatri'],['bishopBurials','Memoria Barbati']]) {
+  const t = d.teleports.find(p => p.name === name)!;
+  site(id, name, t.x, t.z, name);
+}
 // Keep the house and the relic selectable, even before the in-game discovery.
 const votumAt = (x:number,z:number): Point => [SITES.nux.x+x,SITES.nux.z+z];
 add({id:'votum', type:'house', title:'Sancta Maria de Voto', visit:'Nux Sacra',

@@ -5,7 +5,7 @@ import { Acc, Frame } from './kit';
 // meet the reveal directly. No independent ring or trim on the curve.
 export function brickBay(b:Builder,f:Frame,cx:number,z:number,base:number,
     span:number,h:number,depth:number,width:number,spring:number,face:'rubble'|'plaster'|'brick',
-    joint?: {foot:number, left?:number, right?:number} | 'returns' | 'ruin') {
+    joint?: {foot:number, left?:number, right?:number} | 'returns' | 'ruin', loss?:(x:number)=>number) {
   const sill=typeof joint==='object' ? joint : undefined;
   const broken=joint==='ruin';
   if(b.mode==='collide')return;
@@ -22,7 +22,7 @@ export function brickBay(b:Builder,f:Frame,cx:number,z:number,base:number,
   const lip=broken ? .083:.018;
   const crest=(x:number)=>{
     const drop=broken ? .11+.054*Math.cos(x*6+phase)+.038*Math.sin(9*x)
-      +.28*(Math.abs(x)*2/span)**5:0;
+      +.28*(Math.abs(x)*2/span)**5+(loss?.(x)??0):0;
     return [edge(x,h-drop,-1),edge(x,h-drop,1)];
   };
   const ridge=(x:number)=>{

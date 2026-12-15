@@ -1,3 +1,4 @@
+import { atPonticello } from './ponticello-plan';
 import corso from './blocks.json';
 import { CELLARULO_COURSE } from './cellarulo';
 import { planPoint } from './plan-registration';
@@ -51,7 +52,7 @@ const G = RAW as unknown as Raw;
 
 /** Heights are stored above sea level; the game works DATUM metres lower (better float precision). */
 export const DATUM = 100;
-export const BOUNDS = { x0: G.bounds[0], z0: G.bounds[1], x1: G.bounds[2], z1: G.bounds[3] };
+export const BOUNDS = { x0: G.bounds[0], z0: G.bounds[1], x1: 975 /* east bank of Ponticello, inside the CTR grid */, z1: G.bounds[3] };
 // The northern extension owns this land at every streaming resolution.
 // All sides fall on the four-metre stand-in grid.
 export const FRATTO_GROUND = { x0: -1460, x1: -1240, z0: -1080, z1: BOUNDS.z0 };
@@ -146,7 +147,20 @@ export const RIVERS = (() => {
   const n=tributary.level.length-1, end=n-7, start=end-8;
   const drop=tributary.level[start]-join+.06;
   for(let i=start+1;i<=n;i++) tributary.level[i]=join-.06+drop*Math.max(0,(end-i)/(end-start));
-  return [upper,tributary,lower];
+  // San Nicola. Cross-section lows of the CTR grid, upstream to mouth.
+  // The high winter stage is inferred. Ease it below the Calore at the join.
+  const brook: P2[] = [[1010,-279],[999,-293],[989,-304],[983,-314],[974,-325],
+    [965,-334],[956,-342],[949,-352],[943,-363],[936,-376],[932,-388],
+    [925,-397],[916,-406],[909,-416],
+    ...[10,5,0,-5,-10].map(v=>atPonticello(0,v)),
+    [881,-454],[874,-465],[868,-477],[868,-485],[868,-490],[868,-518]];
+  const [mx,mz]=brook[brook.length-1];
+  const mouth=upper.pts.map(([x,z])=>Math.hypot(mx-x,mz-z));
+  const stage=upper.level[mouth.indexOf(Math.min(...mouth))];
+  const nicola: River = {name:'San Nicola',pts:brook,w:4.1,
+    level:brook.map(([,z])=>z<=-490 ? stage-.065 : z===-485 ? DATUM+13.56 :
+      DATUM+(z>=-435 ? 16.85+(z+435)*.004 : 16.85+(z+435)*.053))};
+  return [upper,tributary,lower,nicola];
 })();
 
 /** Point in polygon (even-odd). */

@@ -2,6 +2,7 @@ import { miniature } from './atlas/miniature';
 
 // Map names are also the travel API. A miniature never changes an arrival.
 const sights: Record<string,string> = {
+  Ponticello:'pontesNicola', 'Sanctus Marcianus':'sancta-maria', 'Memoria Barbati':'necropolis',
   'Curtis Ducis':'curtis', 'Episcopium':'episcopium', 'Sancta Maria':'sancta-maria',
   'Sanctus Modestus':'sanctusModestus', 'Sanctus Petrus':'sanctusPetrus',
   'Sanctus Hilarius':'sanctusHilarius', 'Sanctus Petrus ad Forum':'sancta-maria',
