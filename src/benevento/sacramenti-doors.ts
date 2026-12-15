@@ -87,7 +87,15 @@ export function sacramentiDoors(site:Group, wood:Material, iron:Material) {
   gate.add(frame(wood),...leaves);
   site.add(gate);
   const local=new Vector3(), inverse=site.matrixWorld.clone().invert();
-  let progress=0, opening=false, traffic=false;
+  let progress=1, opening=true, traffic=false;
+  function pose(){
+    const angle=Math.PI*.5*progress*progress*(3-2*progress);
+    for(let i=0;i<2;i++)leaves[i].rotation.y=sides[i]*angle;
+    return angle;
+  }
+  // Distant approaches skip the animation update. Start with both leaves
+  // against the jambs even before the player reaches the gate.
+  pose();
   const inSweep=(q:Vector3)=>Math.abs(q.x)<2.32 && q.z>plane-.6 && q.z<plane+hinge+.58;
   function action(pos:Vector3,yaw:number) {
     const q=local.copy(pos).applyMatrix4(inverse);
@@ -115,8 +123,7 @@ export function sacramentiDoors(site:Group, wood:Material, iron:Material) {
     const nearby=q.y>0 && q.y<6 && Math.abs(q.z-plane)<3 && Math.abs(q.x)<2.4;
     if(traffic || (progress>0 && nearby && inSweep(q)))opening=true;
     progress=Math.min(1,Math.max(0,progress+(opening?1:-1)*dt/1.65));
-    const angle=Math.PI*.5*progress*progress*(3-2*progress);
-    for(let i=0;i<2;i++)leaves[i].rotation.y=sides[i]*angle;
+    const angle=pose();
     if(!nearby)return;
     // Nearest point on each swinging leaf in the registered arch frame.
     // Inflate by a walking capsule plus the door thickness and fittings.

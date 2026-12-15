@@ -262,6 +262,28 @@ function useGate(command:'open'|'close'){
   doors.toggle(player.pos,player.yaw);
   for(let i=0;i<110;i++)tick();
 }
+// The initial view and collision must agree even outside the update radius.
+doors.update(1/60,probe(0,1.65,40),()=>[]);
+const passageClear=()=>{
+  frame.updateMatrixWorld(true);
+  return [-1.35,-.6,.6,1.35].every(x=>{
+    const origin=probe(x,1.65,-6);
+    const ray=new THREE.Raycaster(origin,probe(x,1.65,6).sub(origin).normalize(),0,12);
+    return ray.intersectObject(frame,true).length===0;
+  });
+};
+assert(passageClear(),'gate starts visibly shut');
+for(const side of [-1,1]){
+  player.yaw=site.rot+(side>0?0:Math.PI);
+  player.keys.add('KeyW');
+  for(let i=0;i<210 && (localZ()+.85)*side>-3.16;i++)tick();
+  player.keys.clear();
+  assert((localZ()+.85)*side<-3,'default passage required an interaction');
+}
+player.yaw+=Math.PI;
+useGate('close');
+assert(!passageClear(),'gate still looks open after closing');
+console.log('Gate starts open at distance and on foot from both sides');
 for(const side of [-1,1]){
   player.yaw=site.rot+(side>0?0:Math.PI);
   player.keys.add('KeyW');
