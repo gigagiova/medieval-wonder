@@ -55,15 +55,14 @@ export function arcusTraiani(b: Builder) {
   const {floor,ceiling,half}=AUREA_WALK;
   add(arcadeGeo(W, floor, D, 1, OW, SP), 0, 0, 0, 0, 0, 0, 'carvedMarble', true);
 
-  // Panel borders surround recessed fields; the licensed photographic relief
-  // attachment supplies narrative scenes without primitive figure stand-ins.
+  // Every register is located by its bottom edge, including the passage.
   const panel = (cx: number, y: number, z: number, w: number, h: number, face: number) => {
-    // Return the inner lip into the edge of the photographic field.
-    const profile=[[.082,-.091],[.055,.052],[.012,.12],[-.041,.103],[-.058,.038]];
+    // Return both lips into solid stone to hide the rim at grazing angles.
+    const profile=[[.082,-.16],[.055,.052],[.012,.12],[-.041,.103],[-.058,.038],[-.058,-.045]];
     sheet(24,profile.length-1,(i,j)=>{
       const [d,depth]=profile[j],angle=i*Math.PI/12;
-      const curve=(v:number)=>Math.abs(v)<1e-6?0:Math.sign(v)*Math.pow(Math.abs(v),.17);
-      return [cx+(w/2+d)*curve(Math.cos(angle)),y+(h/2+d)*curve(Math.sin(angle)),z+face*depth];
+      const curve=(v:number)=>Math.abs(v)<1e-6?0:Math.sign(v)*Math.pow(Math.abs(v),.064);
+      return [cx+(w/2+d)*curve(Math.cos(angle)),y+h/2+(h/2+d)*curve(Math.sin(angle)),z+face*depth];
     },face<0);
   };
 

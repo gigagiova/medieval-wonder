@@ -3,13 +3,11 @@
 // Rectify each band separately. In the lower band the V coordinate runs
 // from the architrave to the curved lip of the vault, not to a straight line.
 import sharp from 'sharp';
-import { writeFile } from 'node:fs/promises';
 
 const W = 1024,
   H = 256,
-  output = 'public/models/trajan/';
+  output = 'tools/trajan/';
 const atlas = Buffer.alloc(W * H * 2);
-const heights = [];
 const mix = (x, y, t) => x + t * (y - x);
 function sample(keys, x) {
   for (let i = 2; i < keys.length; i += 2)
@@ -49,10 +47,7 @@ for (const [index, src] of process.argv.slice(2, 4).entries()) {
   }
   const img = sharp(atlas.subarray(index * W * H, (index + 1) * W * H), { raw: { width: W, height: H, channels: 1 } });
   const low = await img.clone().blur(14).greyscale().raw().toBuffer();
-  // Suppress photographic lighting. The compressed low-pass field is an
-  // artistic approximation of relief for raking light, not measured depth.
-  const h = await img.clone().blur(3).resize(113, 27, { fit: 'fill' }).greyscale().raw().toBuffer();
-  heights.push(Array.from(h));
+  // Suppress photographic lighting before inference in bake-trajan-panels.py.
   for (let k = 0; k < W * H; k++) {
     const n = index * W * H + k;
     atlas[n] = Math.min(247, Math.max(67, 165 + 0.65 * (atlas[n] - low[k]) + 0.26 * (low[k] - 138)));
@@ -61,4 +56,3 @@ for (const [index, src] of process.argv.slice(2, 4).entries()) {
 await sharp(atlas, { raw: { width: W, height: H * 2, channels: 1 } })
   .webp({ quality: 93 })
   .toFile(output + 'order.webp');
-await writeFile(output + 'order.json', JSON.stringify(heights) + '\n');
