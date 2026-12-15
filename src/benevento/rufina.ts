@@ -205,6 +205,9 @@ export function rufinaOpening(a: Acc, g: GateSpec, profiles: Vector3[][], rows: 
     const course = Math.min(k,last-1-k);
     const footing = course>=1 && course<=3;
     const start = previous;
+    // Close each spandrel against the single edge shared with the wall
+    // walk. Only the inner arch ring subdivides at the worn stone joints.
+    const inner:Vector3[][]=[[],[]];
     const steps = DETAIL.mid ? [0,1] : footing ? [0,.5,1] : [0,.14,.81,1];
     for (let i=0;i<count;i++) for (const t of steps) {
       if ((k || i) && t===0) continue;
@@ -241,8 +244,20 @@ export function rufinaOpening(a: Acc, g: GateSpec, profiles: Vector3[][], rows: 
               continue;
             }
             const p=before[j], q=after[j], r=after[j+1], v=before[j+1];
-            if (index===0) a.quad(j<4?'limestone':'curtain',p,q,r,v);
-            else a.quad(j<4?'limestone':'curtain',q,p,v,r);
+            if (j===4) {
+              const lip=inner[index];
+              if (!lip.length) lip.push(v,p);
+              lip.push(q);
+              if (h===1) {
+                lip.push(r);
+                if (index) lip.reverse();
+                const centre=lip[0].clone().set(0,0,0);
+                for (const point of lip) centre.add(point);
+                centre.divideScalar(lip.length);
+                for (let l=0;l<lip.length;l++) a.tri('curtain',lip[l],lip[(l+1)%lip.length],centre);
+              }
+            } else if (index===0) a.quad('limestone',p,q,r,v);
+            else a.quad('limestone',q,p,v,r);
           }
         }
         a.quad('limestone',previous[1][0],ring[1][0],ring[0][0],previous[0][0]);
