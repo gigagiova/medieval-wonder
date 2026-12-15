@@ -1316,6 +1316,12 @@ The extent of stripping and the blocked northern niches are conjectural
 for this date. Modern patching and adjacent
 buildings are omitted. The southern face is local +Z.
 
+**Gate doors (hypothesis).** The two photographs of the passage above
+establish the shape of the opening. They do not establish the timberwork
+in 700. The reconstruction assumes a pair of iron-strapped plank leaves,
+a timber lintel and a fixed grille above. The pivots sit on the Forum
+side of the barrel so the leaves can swing downhill over the sloping road.
+
 **Reconstructed wall junctions.** The low western curtain rises about a
 metre before meeting the pier. Both walks end against the sides of the arch,
 leaving its brick crown exposed. East of the gate, the five mapped

@@ -1,3 +1,4 @@
+import { sacramentiDoors } from './benevento/sacramenti-doors';
 import { streetHeight } from './benevento/forum-levels';
 import { ResolutionController } from './resolution';
 import { Stage } from './story/stage';
@@ -593,7 +594,8 @@ await progress('Building the lanes about you', 0.9);
 }
 await progress('Lighting the candles', 0.97);
 try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first frame instead */ }
-const input = session(player, renderer.domElement, params.has('shot'));
+const gate = sacramentiDoors(siteGroups.arcusSacramenti, mat('joinery'), mat('iron'));
+const input = session(player, renderer.domElement, params.has('shot'), gate);
 input.door.onclick=async()=>{
   if(input.house.open || input.door.hidden || input.suspended())return;
   input.house.setAttribute('aria-label',t('My home','Casa mia'));
@@ -860,6 +862,10 @@ function frame() {
   guardFall(dt);
   pushOutOfSecretDoor(player.pos);
   pushOutOfTownsfolk(player.pos);
+  const priorX=player.pos.x, priorZ=player.pos.z;
+  gate.update(dt,player.pos,streetPeople);
+  camera.position.x+=player.pos.x-priorX;
+  camera.position.z+=player.pos.z-priorZ;
   updateLibrary(libCam());
   perfAdd('player', pt); pt = perfT();
   campaign.frame(dt);

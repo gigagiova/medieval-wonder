@@ -1,3 +1,4 @@
+import { sacramentiDoors } from '../src/benevento/sacramenti-doors';
 import { MeshBVH } from 'three-mesh-bvh';
 import { SACRAMENTI_ENTRY, SACRAMENTI_WALK } from '../src/benevento/sacramenti-dimensions';
 import { hall } from '../src/benevento/forum-baths';
@@ -247,6 +248,59 @@ const { Player }=await import('../src/player');
 const start = new THREE.Vector3(travel.x,streetHeight(...section(-9.5))+1.8,travel.z);
 const player = new Player(mesh,start,new THREE.PerspectiveCamera(),stub as unknown as HTMLElement);
 for(let i=0;i<60;i++) player.update(1/60);
+// Same site transform and moving collision as the game, including in builds
+// where the stationary masonry has already been compiled.
+const frame=new THREE.Group();
+frame.position.copy(probe(0,0,0));
+frame.rotation.y=site.rot;
+frame.updateMatrixWorld();
+const doors=sacramentiDoors(frame,model.material,model.material);
+const tick=()=>{ player.update(1/60); doors.update(1/60,player.pos,()=>[]); };
+const localZ=()=>frame.worldToLocal(player.pos.clone()).z;
+function useGate(command:'open'|'close'){
+  assert.equal(doors.action(player.pos,player.yaw),command);
+  doors.toggle(player.pos,player.yaw);
+  for(let i=0;i<110;i++)tick();
+}
+for(const side of [-1,1]){
+  player.yaw=site.rot+(side>0?0:Math.PI);
+  player.keys.add('KeyW');
+  for(let i=0;i<160;i++)tick();
+  player.keys.clear();
+  assert((localZ()+.85)*side>.48,'walked through closed gate');
+  useGate('open');
+  player.keys.add('KeyW');
+  for(let i=0;i<130 && (localZ()+.85)*side>-3.16;i++){
+    tick();
+    if(Math.abs(localZ()+.85)<.4)assert.equal(doors.action(player.pos,player.yaw),null);
+  }
+  player.keys.clear();
+  assert((localZ()+.85)*side<-3,'open gate blocked player');
+  player.yaw+=Math.PI;
+  useGate('close');
+}
+useGate('open');
+console.log('Opened, passed and closed from both approaches');
+// Starting against either leaf on the downhill side must never sweep
+// the player sideways through a pier, even at the frame time cap.
+for(const dt of [1/60,.05])for(let i=-9;i<=9;i++){
+  useGate('close');
+  const p=probe(i*.2,1.65,-.32);
+  doors.toggle(p,site.rot);
+  for(let f=0;f<2/dt;f++){
+    doors.update(dt,p,()=>[]);
+    const local=frame.worldToLocal(p.clone());
+    assert(Math.abs(local.x-i*.2)<.01 && local.z<1.6,'gate swept player into pier');
+  }
+}
+doors.toggle(player.pos,player.yaw);
+for(let i=0;i<25;i++)tick();
+const passer=probe(0,0,0);
+for(let i=0;i<110;i++)doors.update(1/60,player.pos,()=>[passer]);
+assert.equal(doors.action(player.pos,player.yaw),null);
+tick();
+assert.equal(doors.action(player.pos,player.yaw),'close','gate failed to reopen for a pedestrian');
+console.log('Safe swing at 38 starting positions and frame times, pedestrian clearance passed');
 const branch=ROADS.find(r=>r.name==='Ad Sanctum Modestum')!.pts;
 const path = [section(-9.5),section(0),...branch,siteToWorld(church,...interiorAnchors(MODESTO_LOT).stand)];
 for(const p of [...path.slice(1),...path.slice(0,-1).reverse(),section(0),section(30),section(-9.5)]) {
@@ -256,7 +310,7 @@ for(const p of [...path.slice(1),...path.slice(0,-1).reverse(),section(0),sectio
     if(Math.hypot(dx,dz)<.2)break;
     player.yaw=Math.atan2(-dx,-dz);
     player.keys.add('KeyW');
-    player.update(1/60);
+    tick();
   }
   player.keys.clear();
   console.log(p.map(round),frames,'frames, reached',player.pos.toArray().map(round));

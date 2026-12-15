@@ -68,6 +68,8 @@ export function arcusSacramenti(b: Builder) {
   b.absY = datum;
   sacramentiGate(b);
   torch(b, -2.69, 3, -2.22, Math.PI);
+  // Beyond the sweep of the gate leaves, over the downhill threshold.
+  torch(b, 2.48, 3.12, 2.12, -.46);
   markReadable('sacramentum', -3.5, 1.4, 2.47);
   sacramentiTower(b);
   b.absY=previous;

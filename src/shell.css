@@ -78,7 +78,7 @@ kbd{position:absolute;bottom:-4px;right:-2px}
 /* Keep prompts and replies on the same baseline, including while a guide walks. */
 body{--dialogue-bottom:calc(var(--bottom) + 18px)}
 body.touch{--dialogue-bottom:calc(var(--bottom) + 138px)}
-body > :is(#trail,#talkbtn,#readbtn,#lorebtn,#homebtn){position:fixed;z-index:6;left:50%;transform:translateX(-50%);border:var(--edge);background:#151310ed;bottom:var(--dialogue-bottom);min-height:48px;box-sizing:border-box}
+body > :is(#trail,#talkbtn,#readbtn,#lorebtn,#homebtn,#gatebtn){position:fixed;z-index:6;left:50%;transform:translateX(-50%);border:var(--edge);background:#151310ed;bottom:var(--dialogue-bottom);min-height:48px;box-sizing:border-box}
 body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
 @media(max-aspect-ratio:1/1){
   #overlay{align-items:flex-end}
@@ -123,9 +123,9 @@ body.locked .questions [aria-current],.answers button:hover,.trial button:hover{
 .answers .further{font:14px Cinzel,serif;letter-spacing:.1em}
 #trail{display:flex;align-items:center;gap:8px;width:max-content;max-width:85vw;font:italic 17px 'IM Fell English',serif;padding:8px 13px;color:#f6dcb1;border-radius:24px}
 #trail:hover{border-color:var(--gold)}
-#homebtn{border-radius:24px;padding:8px 18px;color:#f6dcb1;font-style:italic}
-body:not(.touch) #homebtn:before{content:"E";font:14px Georgia;border:var(--edge);padding:2px 5px;margin-right:10px}
-body:has(#hud[inert]) #homebtn{visibility:hidden}
+:is(#homebtn,#gatebtn){border-radius:24px;padding:8px 18px;color:#f6dcb1;font-style:italic}
+body:not(.touch) :is(#homebtn,#gatebtn):before{content:"E";font:14px Georgia;border:var(--edge);padding:2px 5px;margin-right:10px}
+body:has(#hud[inert]) :is(#homebtn,#gatebtn){visibility:hidden}
 #domus{border:0;padding:0;background:#15120e;color:var(--ivory)}
 #domus::backdrop{background:transparent}
 body:not(.touch) #trail.near:before{content:"E"}
@@ -133,7 +133,7 @@ body:not(.touch) #trail.follow:before{display:none}
 #trail.follow{pointer-events:none;color:#ffe2a0;opacity:1}
 body:has(#hud[inert],#speech.open) #trail{visibility:hidden}
 /* A local interaction takes precedence over travel and follow directions. */
-body:has(> :is(#waypoint,#talkbtn,#readbtn,#lorebtn,#homebtn):not([hidden])) #trail:not(.near){visibility:hidden}
+body:has(> :is(#waypoint,#talkbtn,#readbtn,#lorebtn,#homebtn,#gatebtn):not([hidden])) #trail:not(.near){visibility:hidden}
 .touch .dialogue .words{max-height:45dvh}
 .trial:not(:empty){padding-bottom:6px;counter-reset:reply}
 body:not(.touch) .trial.wax:after{content:'E';display:block;color:var(--gold);font:14px Georgia}
