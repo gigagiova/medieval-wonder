@@ -28,10 +28,10 @@ export async function carvedStone(url: string) {
       'Surf S = surface(vWPos, nW);',
       `Surf S = surface(vWPos, nW);
        vec3 cut = texture2D(map, vMapUv).rgb;
-       vec2 xy = cut.rg * 2.0 - 1.0;
+       vec2 xy = (cut.rg * 2.0 - 1.0) * .94;
        vec3 up = vec3(0.,1.,0.);
        vec3 carved = vRight*xy.x + up*xy.y + cross(vRight,up)*sqrt(max(.015,1.-dot(xy,xy)));
-       S.nrm = normalize(mix(nW, carved, .79) + .50*(S.nrm-nW));
+       S.nrm = normalize(mix(nW, carved, .73) + .50*(S.nrm-nW));
        S.ao *= min(1., .36+.84*cut.b);
        S.alb *= .59+.58*cut.b;
        S.rough = max(.9, S.rough);`,

@@ -1,4 +1,6 @@
-import { sacramentiDoors } from './benevento/sacramenti-doors';
+import { AUREA_POSTS } from './benevento/arcus-traiani-dimensions';
+import { siteToWorld, SITES } from './benevento/sites';
+import { archDoors } from './benevento/sacramenti-doors';
 import { streetHeight } from './benevento/forum-levels';
 import { ResolutionController } from './resolution';
 import { Stage } from './story/stage';
@@ -435,7 +437,11 @@ function startPoint(){
   const want = params.get('at')?.toLowerCase();
   if (!want) return;
   // A speaking distance from the inner post, looking back along the gate.
-  if (want === 'ansprand') return { name: 'Ansprand', x: 387.13, y: fastTerrain(387.13,-224.05)+1.65, z: -224.05, yaw: 2.0732 };
+  if (want === 'ansprand') {
+    const [u,v]=AUREA_POSTS[1], site=SITES.arcusTraiani;
+    const [x,z]=siteToWorld(site,u+1.8,v-.15);
+    return { name:'Ansprand',x,y:fastTerrain(x,z)+1.65,z,yaw:site.rot+Math.atan2(1.8,-.15) };
+  }
   const places = getTeleports();
   return places.find(q=>q.name.toLowerCase()===want) ?? places.find(q=>q.name.toLowerCase().includes(want));
 }
@@ -595,7 +601,7 @@ await progress('Building the lanes about you', 0.9);
 }
 await progress('Lighting the candles', 0.97);
 try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first frame instead */ }
-const gate = sacramentiDoors(siteGroups.arcusSacramenti, mat('joinery'), mat('iron'));
+const gate = archDoors(siteGroups.arcusSacramenti, siteGroups.arcusTraiani, mat('joinery'), mat('iron'));
 const input = session(player, renderer.domElement, params.has('shot'), gate);
 input.door.onclick=async()=>{
   if(input.house.open || input.door.hidden || input.suspended())return;

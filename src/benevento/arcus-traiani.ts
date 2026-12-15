@@ -177,9 +177,9 @@ export function arcusTraiani(b: Builder) {
   markReadable('arcusInscriptio', 0, 13.5, -D / 2 - 0.2);
   markReadable('arcusInscriptio', 0, 13.5, D / 2 + 0.2);
   // A watch fire on the inner side of the arch. Keep the passage open.
-  brazier(b, 2.55, 4.55);
+  brazier(b, 3.55, 4.85);
   brazier(b, -3.05, -6.0);
-  torch(b, OW/2, 2.72, 1.7, -Math.PI/2);
+  torch(b, OW/2, 2.72, -2.65, -Math.PI/2);
   torch(b, -W / 2 - 0.1, 3.2, -D / 2 + 0.6, -Math.PI / 2);
   traianaYard(b);
   markReadable('sesualdus', W / 2 + 0.2, 1.6, -D / 2 - 0.3);

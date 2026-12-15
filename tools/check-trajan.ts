@@ -57,6 +57,13 @@ for (const step of [1,2,0] as const) {
       if (i%stride===0 || i%stride===stride-1 || i<stride || i>=position.count-stride)
         assert(Math.abs(z)<1e-5,'open rim '+slot);
       if (i%stride) diff += Math.abs(z+base-point.fromBufferAttribute(position,i-1).dot(d));
+      // A single outlier in the bake produces a spike at grazing angles.
+      if (step===1) {
+        for (const j of [i%stride ? i-1 : -1, i-stride]) {
+          if (j>=0) assert(Math.abs(z+base-point.fromBufferAttribute(position,j).dot(d))<.088,
+            slot+' relief spike between '+j+' and '+i);
+        }
+      }
       peak = Math.max(peak,z);
       assert(point.fromBufferAttribute(normal,i).dot(d)>0,'backward winding '+slot);
       assert(uv.getX(i)>0 && uv.getX(i)<1 && uv.getY(i)>0 && uv.getY(i)<1,slot);

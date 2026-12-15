@@ -1,4 +1,4 @@
-import type { sacramentiDoors } from './benevento/sacramenti-doors';
+import type { archDoors } from './benevento/sacramenti-doors';
 import { atHome } from './home/site';
 import { t } from './story/copy';
 import type { Player } from './player';
@@ -7,7 +7,7 @@ import { isReadingSecret } from './benevento/secrets';
 
 // Each action uses the very same button on keyboard and touch. Only the
 // foremost layer receives a key. Losing mouse capture simply frees the cursor.
-export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean, gate: ReturnType<typeof sacramentiDoors>) {
+export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean, gate: ReturnType<typeof archDoors>) {
   const element = (id: string) => document.getElementById(id)!;
   const title = element('overlay');
   const start = title.querySelector<HTMLButtonElement>('.enter')!;

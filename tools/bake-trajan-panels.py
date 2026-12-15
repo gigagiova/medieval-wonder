@@ -36,6 +36,29 @@ def modelled_height(session, tile):
     return np.mean(estimates, axis=0)
 
 
+def round_forms(z, projection, framed):
+    # Round the coarse silhouette without blurring the fine tool marks in
+    # the lighting atlas. Attic panels have half as many samples per metre.
+    rows, cols = np.subtract(z.shape, 1)
+    span = 255 / (projection * 1000)  # encoded steps per millimetre
+    soft = blur(z.astype(float), .74 if framed else .68)
+    if not framed:
+        return np.rint(soft).astype('uint8')
+    soft[[0, -1], :] = soft[:, [0, -1]] = 0
+    # Enforce a slope limit along the actual mesh edges. Move neighbouring
+    # samples together around their mean, preserving mass in the broad forms.
+    dx, dy = (4500/cols, 2800/rows) if cols == 52 else (2200/cols, 2580/rows)
+    for _ in range(24):
+        for grid, step in ((soft, dx), (soft.T, dy)):
+            jump = np.diff(grid, axis=1)
+            cap = span * min(86, .93 * step)
+            shift = (jump - np.clip(jump, -cap, cap)) * .5
+            grid[:, :-1] += shift
+            grid[:, 1:] -= shift
+            grid[:, [0, -1]] = 0
+    return np.rint(soft).astype('uint8')
+
+
 def carve(tile, estimate, columns, rows, projection, framed):
     h, w = estimate.shape
     depth = np.clip(.44 + .24 * estimate, 0, 1)
@@ -64,6 +87,7 @@ def carve(tile, estimate, columns, rows, projection, framed):
     z = np.rint(np.clip(z / projection, 0, 1)*255).astype('uint8')
     if framed:
         z[[0, -1], :] = z[:, [0, -1]] = 0
+    z = round_forms(z, projection, framed)
     return np.rint(np.clip(pack, 0, 1)*255).astype('uint8'), z.ravel().tolist()
 
 

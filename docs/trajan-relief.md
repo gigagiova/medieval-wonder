@@ -44,6 +44,21 @@ from `tools/.cache` so WebP compression cannot affect the KTX2 result. Close vie
 sample the existing marble set. Draw and triangle counts alone cannot establish
 frame time on an iPhone.
 
+## Profile and gate
+
+The offline bake rounds the coarse depth samples and limits the change from
+one sample to the next along each row and column of a framed relief. The
+full-resolution geometry check allows 88 mm including quantization. The
+lighting maps retain the smaller cuts. This costs no extra panel vertices.
+
+The gate's oak leaves, arched heads, fittings and hinge positions are an
+interpretation for play. The leaves stand open on the town side, clear of
+the interior sculpture. The two guard posts also stand clear of the swing.
+Approach from town or from inside the passage and use the same interaction
+as at Sacramenti. The six other gates already have fixed pairs of leaves.
+The door check covers both detail levels of those gates and tests both ways
+through each working gate, including collisions and pedestrian traffic.
+
 ## Rebuild and check
 
 The game needs only the assets under `public/models/trajan`. For an offline
@@ -58,6 +73,7 @@ npm install --prefix /tmp/trajan ktx2-encoder@0.6.0
 TRAJAN_ENCODER_MODULE=/tmp/trajan/node_modules/ktx2-encoder/dist/node/index.js node tools/encode-trajan-reliefs.mjs
 node --import tsx tools/check-trajan.ts
 node --import tsx tools/check-aurea-curtain.ts
+node --import tsx tools/check-gate-doors.ts
 ```
 
 The geometry check samples the actual frame with rays at each register's
