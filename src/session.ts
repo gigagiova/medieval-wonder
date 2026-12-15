@@ -1,3 +1,4 @@
+import type { sacramentiDoors } from './benevento/sacramenti-doors';
 import { atHome } from './home/site';
 import { t } from './story/copy';
 import type { Player } from './player';
@@ -6,7 +7,7 @@ import { isReadingSecret } from './benevento/secrets';
 
 // Each action uses the very same button on keyboard and touch. Only the
 // foremost layer receives a key. Losing mouse capture simply frees the cursor.
-export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean) {
+export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean, gate: ReturnType<typeof sacramentiDoors>) {
   const element = (id: string) => document.getElementById(id)!;
   const title = element('overlay');
   const start = title.querySelector<HTMLButtonElement>('.enter')!;
@@ -18,7 +19,11 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
   door.id='homebtn';door.hidden=true;
   const house=document.createElement('dialog');
   house.id='domus';
-  document.body.append(door,house);
+  const gateButton = document.createElement('button');
+  gateButton.id='gatebtn';
+  gateButton.hidden=true;
+  gateButton.onclick=()=>{ if(active() && !gateButton.hidden)gate.toggle(player.pos,player.yaw); };
+  document.body.append(door,house,gateButton);
   const paused = () => house.open || !loading.hidden || !map.hidden || isReading() || isReadingSecret();
   const active = () => title.classList.contains('hidden') && !paused();
   // Preserve the player's choice across the map, books and travel. Escape
@@ -114,6 +119,13 @@ export function session(player: Player, canvas: HTMLCanvasElement, shot: boolean
       if (showDoor) door.textContent = t('Enter my home', 'Entra in casa');
     }
     if (showDoor) buttons.unshift(door);
+    const command = story.hidden && !speaking && gate.action(player.pos,player.yaw);
+    if(gateButton.hidden===!!command)gateButton.hidden=!command;
+    if(command) {
+      const label = command==='open' ? t('Open gate','Apri la porta') : t('Close gate','Chiudi la porta');
+      if(gateButton.textContent!==label)gateButton.textContent=label;
+      buttons.unshift(gateButton);
+    }
     const trail=element('trail') as HTMLButtonElement;
     if(trail.classList.contains('near')) buttons.unshift(trail);
     action = buttons.find(b=>b && !b.hidden) ?? null;

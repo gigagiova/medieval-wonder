@@ -17,7 +17,7 @@ import { bake, CHUNK, type LotData } from '../src/benevento/fabric';
 import { getTeleports, setLayoutForTools, groundCollider } from '../src/world';
 import { approach, meeting } from '../src/story/marks';
 import { walks, neighbours } from '../src/story/walks';
-import { distPolyline, inPoly, type P2 } from '../src/benevento/geo';
+import { baseHeight, distPolyline, inPoly, type P2 } from '../src/benevento/geo';
 import { PLANNED, plotSolids } from '../src/benevento/plotfill';
 
 const town = layoutTown();
@@ -35,7 +35,7 @@ interiorCollider(b,data);
 const collider=b.build(new T.Scene()).collider;
 const eye=(u:number,w:number,h:number)=>{
   const [x,z]=plan.at(u,w);
-  return new T.Vector3(x,fastTerrain(x,z)+h,z);
+  return new T.Vector3(x,(w<0?fastTerrain(x,z):plan.datum)+h,z);
 };
 for(const offset of [-.27,0,.27]) for(const h of [.25,.85,1.53]) {
   const origin=eye(f.door+offset,-1.6,h);
@@ -57,11 +57,12 @@ const chunks: Parameters<typeof groundCollider>[1] = new Map();
 for(const j of [-3,-2]) chunks.set(j,{i:11,j,holes:[]} as import('../src/benevento/fabric').ChunkItems);
 groundCollider(ground,chunks,[]);
 const surface=ground.build(new T.Scene()).collider;
-const down=new T.Vector3(0,-1,0), datum=fastTerrain(x,z);
+const down=new T.Vector3(0,-1,0), datum=plan.datum;
+assert(datum+.052-fastTerrain(...plan.at(f.door,0))<.245,'Passable threshold');
 let samples=0;
 for(let u=f.T+.03;u<f.L-f.T;u+=.08) for(let w=f.T+.03;w<f.D-f.T;w+=.08){
   const from=eye(u,w,.16);
-  assert(Math.abs(from.y-.16-datum)<.001,'Level terrain');
+  assert.equal(fastTerrain(from.x,from.z),baseHeight(from.x,from.z),'Survey ground');
   const ray=new T.Raycaster(from,down,0,1);
   assert(ray.intersectObject(surface)[0].point.y < datum+.037,'Ground stays under the mortar bed');
   // Near the wall, the ray can graze the side of an irregular block.

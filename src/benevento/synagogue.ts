@@ -14,18 +14,21 @@ export function synagogueLayout(f: IFrame) {
   const mid = f.L/2, back = f.D-f.T, desk = 1.76, bench = f.T+.265;
   const tablet = { id:'synagogaWax', u:bench, w:1.37, y:.57 };
   const letter = { id:'synagogaLetter', u:f.L-bench, w:2.47, y:.55 };
-  return { at,mid,back,desk,bench,tablet,letter,shrine:{u:mid,w:back-.37},
+  // Seat the mortar bed at the high corner. The low side is carried by
+  // the foundation, leaving the Vico Santo Stefano surface untouched.
+  const datum=Math.max(...[f.T,f.L-f.T].flatMap(u=>[f.T,back].map(w=>fastTerrain(...at(u,w)))));
+  return { at,datum,mid,back,desk,bench,tablet,letter,shrine:{u:mid,w:back-.37},
     finds:[tablet,letter],reader:at(1.54,2.44),read:at(mid,desk) };
 }
 
 export function buildSynagogue(b: Builder, f: IFrame, collision=false) {
-  const {at,mid,back,desk,bench,tablet,letter,shrine} = synagogueLayout(f);
+  const {at,datum,mid,back,desk,bench,tablet,letter,shrine} = synagogueLayout(f);
   const room=Frame.facade(f.a.x,f.a.y,f.e.x,f.e.y,f.inn.x,f.inn.y);
   const p=room.p.bind(room);
   const near=!DETAIL.mid;
   const a=new Acc(), random=rng(2317);
   const old=b.absY;
-  b.absY=fastTerrain(...at(mid,f.D/2));
+  b.absY=datum;
   try {
     if (collision) {
       const solid=(u:number,w:number,x:number,z:number,h:number)=>{
@@ -89,7 +92,7 @@ export function buildSynagogue(b: Builder, f: IFrame, collision=false) {
     // with individual eased limestone pieces flush with the walking plane.
     const width=f.L-2*f.T+.15, depth=f.D-2*f.T+.14, strip=.254;
     const left=mid-width/2, front=(f.D-depth)/2;
-    block('rubble',mid,.017,f.D/2,width,.04,depth,0);
+    block('rubble',mid,-.163,f.D/2,width,.40,depth,0);
     block('slab',mid,.041,f.D/2,width-2*strip-.009,.022,depth-2*strip-.009,0);
     for (const s of [-1,1]) {
       for(let i=0;i<8;i++){

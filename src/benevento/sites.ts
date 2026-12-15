@@ -1,5 +1,5 @@
 import { bridgeApproach, fork as triggioFork } from './triggio';
-import { baseHeight, WALL700, GEO_STREETS, type P2 } from './geo';
+import { WALL700, GEO_STREETS, type P2 } from './geo';
 import { AUREA_CENTER } from './aurea-perimeter';
 
 // Places in Benevento, AD 700, registered to real ground (metres, x east,
@@ -10,19 +10,8 @@ import { AUREA_CENTER } from './aurea-perimeter';
 
 /** A landmark's frame: module code authored at (lx, lz) in its own coordinates lands at (x, z), turned by rot. */
 export interface Frame2 { x: number; z: number; rot: number; lx?: number; lz?: number }
-export interface Plateau { x: number; z: number; r0: number; r1: number; h: number; ex?: number; ez?: number; ca: number; sa: number }
-
 /** The Roman grid of the eastern town (decumanus along the later Via Magistrale, ~21.5° south of east). */
 export const GRID_ROT = -0.375;
-
-const pl: Plateau[] = [];
-/** Level a terrace: circular (r0 flat, r1 blended) or rectangular (half-extents ex, ez, turned by rot). */
-function plateau(x: number, z: number, r0: number, r1: number, dh = 0, rect?: { ex: number; ez: number; rot: number }) {
-  const p: Plateau = { x, z, r0, r1, h: baseHeight(x, z) + dh, ca: 1, sa: 0 };
-  if (rect) { p.ex = rect.ex; p.ez = rect.ez; p.ca = Math.cos(rect.rot); p.sa = Math.sin(rect.rot); p.r0 = 1; p.r1 = r1 / Math.max(rect.ex, rect.ez) + 1; }
-  pl.push(p);
-  return p;
-}
 
 export interface SiteDef extends Frame2 {
   id: string;
@@ -92,64 +81,18 @@ export const SITES: Record<string, SiteDef> = {
     reserve: [[-12, -10], [16.5, -10], [16.5, 10], [-12, 10]] },
 };
 
-// Only occupied foundations need a level floor. The old vegetation
-// clearance radii spanned whole hillsides (70 m at the galleries).
-// Ruins, roads, the theatre and open ground follow the DTM directly.
-for (const [site, radius, edge] of [
-  [SITES.curtis,18,24], [SITES.episcopium,22,27], [SITES.sanctusPetrus,25,31],
-  [SITES.thermae,23,28], [SITES.sanctusHilarius,8,11], [SITES.caballus,10,13],
-  [SITES.hortusSophiae,8,11], [SITES.castellumAquae,12,16],
-] as const) plateau(site.x,site.z,radius,edge);
-// The prayer room sits on a single bed, level through the reveal. These
-// are the measured centre and bearing of the fitted Vico Santo Stefano lot.
-// Blend outside the walls. check-synagoga samples the actual chosen room.
-plateau(370.18,-64.97,1,3.5,0,{ex:3.12,ez:2.82,rot:2.70944});
-// Sabato town bank. Level only the occupied footprint and sill, fading
-// back into the natural slope before the paddles at local x = 6.2.
+// The road and gate follow the survey directly. Level masonry uses
+// its own datum and buried feet without lifting the surrounding ground.
 const mill = SITES.molendinum;
-plateau(mill.x,mill.z,1,1.7,0,{ex:3.66,ez:3.56,rot:-mill.rot});
-// The small chapel alone has a level bed. Keep the descent to the walnut.
-plateau(SITES.nux.x+4,SITES.nux.z-9,1,5,-.38,{ex:5.3,ez:3.24,rot:0});
-// The built threshold sits at the DTM height of the footprint centre.
-// The 5 m grid smears the adjacent retaining walls through the opening.
-// Include the paving just outside the 4.44 m deep arch in the level bed.
 const arch = SITES.arcusSacramenti;
-plateau(arch.x,arch.z,1,8,0,{ex:5.2,ez:3.8,rot:-arch.rot});
 // The passage fixes the start of the long axis. Anchor the opposite
 // end to the market rather than reconstructing a second square there.
 export const forumAxis:P2[]=[[arch.x,arch.z],siteToWorld(arch,0,-13),
   [-63,-92],[-53,-119],[-44,-149],[SITES.forum.x,SITES.forum.z]];
-const sill=baseHeight(arch.x,arch.z);
-const north=baseHeight(-53,-119);
-const inward=[-Math.sin(arch.rot),-Math.cos(arch.rot)];
-function ease(t:number) {
-  const x=Math.min(1,Math.max(0,t));
-  return x*x*(3-2*x);
-}
-// The modern survey cuts diagonally through the old square. Model a
-// narrow graded bed between its two measured ends. The hill below the
-// arch, the Iseum and the cathedral remain on their original surfaces.
-export function forumTerrace(x:number,z:number,h:number) {
-  if(x < -92 || x > -30 || z < -146 || z > -54)return h;
-  const depth=(x-arch.x)*inward[0]+(z-arch.z)*inward[1];
-  if(depth<=1.6)return h;
-  let d=Infinity;
-  for(let i=1;i<forumAxis.length;i++){
-    const [u,v]=forumAxis[i-1],[a,b]=forumAxis[i];
-    const dx=a-u,dz=b-v,t=Math.min(1,Math.max(0,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)));
-    d=Math.min(d,Math.hypot(x-u-dx*t,z-v-dz*t));
-  }
-  const bed=sill+(north-sill)*ease((-z-64)/55);
-  const w=4.4+3.6*ease((depth-8)/19);
-  const blend=ease((depth-1.6)/2.5)*ease((z+146)/27)*ease((w+10-d)/10);
-  return h+(bed-h)*blend;
-}
 // Urban San Pietro and its separate Pacca enclosure. Axes follow the
 // surviving hall and Corso Dante respectively. See PIAZZA-PACCA.md.
 export const PETRUS = {x:-142.3,z:-137.6,rot:-.593};
 export const PACCA_COURT = {x:-171,z:-195,rot:-.49};
-plateau(PETRUS.x,PETRUS.z,1,6,0,{ex:13.8,ez:5.8,rot:-PETRUS.rot});
-plateau(PACCA_COURT.x,PACCA_COURT.z,1,4,0,{ex:7.6,ez:5.5,rot:-PACCA_COURT.rot});
 // The gallery and its side rooms sit on the unmodified survey.
 export const PORTICUS_FLOOR = 18.55, PORTICUS_DECK = 5.92;
 // Hide the ground only inside the walls, as for other buried interiors.
@@ -164,29 +107,10 @@ const modesto = SITES.sanctusModestus;
 const angle = Math.atan2(.206705,.978402);
 export const modestoFrame = { x:modesto.x, z:modesto.z, rot:-angle };
 const [mx,mz] = siteToWorld(modestoFrame,6,9);
-const [doorX,doorZ] = siteToWorld(modestoFrame,-5,3.2);
-plateau(doorX,doorZ,1,4,0,{ex:2.3,ez:4.6,rot:angle}).h = baseHeight(modesto.x,modesto.z);
 export function inModesto(x:number,z:number,margin=0) {
   const dx=x-mx, dz=z-mz, c=Math.cos(angle), s=Math.sin(angle);
   return Math.abs(dx*c+dz*s)<11+margin && Math.abs(dz*c-dx*s)<13+margin;
 }
-// Spatial hash so the terrain does not scan every terrace per vertex.
-const HC = 64;
-const hash = new Map<number, Plateau[]>();
-for (const p of pl) {
-  const r = p.ex ? Math.hypot(p.ex, p.ez!) * p.r1 / p.r0 : p.r1;
-  for (let i = Math.floor((p.x - r) / HC); i <= Math.floor((p.x + r) / HC); i++)
-    for (let j = Math.floor((p.z - r) / HC); j <= Math.floor((p.z + r) / HC); j++) {
-      const k = i * 4096 + j;
-      if (!hash.has(k)) hash.set(k, []);
-      hash.get(k)!.push(p);
-    }
-}
-const none: Plateau[] = [];
-export function plateausNear(x: number, z: number): Plateau[] {
-  return hash.get(Math.floor(x / HC) * 4096 + Math.floor(z / HC)) ?? none;
-}
-
 /** Local site point to world. */
 export function siteToWorld(s: Frame2, lx: number, lz: number): P2 {
   const dx = lx - (s.lx ?? 0), dz = lz - (s.lz ?? 0), c = Math.cos(s.rot), sn = Math.sin(s.rot);

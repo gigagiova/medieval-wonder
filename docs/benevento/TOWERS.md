@@ -95,14 +95,14 @@ no longer apply: Biffa 0.6 m, OSM 1016982302 0.2 m, OSM 480303640 0.8 m, OSM 101
 The procedural 40-55 m towers are removed. The world builds only the eight towers traced
 from projections on the plan's outer line (table in PLAN-TRACE.md): Biffa, N02, N04, N05,
 N06, N07, Panaro, E01. N03 is a building on the wall (traced as a footprint), S01 a
-building corner. The late-antique tower by the Sacramento arch is 6.8 m outside the
-inferred edge under triangle 4 and is not added (it would be detached, or need an invented
-link). Torre della Catena stays a separate landmark; the Civitas Nova and Rocca towers are
+building corner. The late-antique tower beside Sacramento is part of the gate model.
+Its flank walls return into the curtain. A covered gallery opens onto
+the east walk at the level of the pier, as described in [HISTORY.md](HISTORY.md). Torre della Catena stays a separate landmark; the Civitas Nova and Rocca towers are
 not part of the circuit of 700.
 
 ## Walking the curtain
 
-The continuous parapet follows the circuit in [PLAN-TRACE.md](PLAN-TRACE.md).
+The parapet follows the circuit in [PLAN-TRACE.md](PLAN-TRACE.md).
 The inventory of towers and the wall line come from that registration. The
 walk, stairs, raised gate crossings, watch rooms and their openings are
 reconstructions. We do not have a survey of the individual stair flights or
@@ -112,9 +112,8 @@ connection to the waterworks is discussed in [HISTORY.md](HISTORY.md).
 
 The walk follows a graded bed about eight metres above local ground, with
 a higher breastwork on the outside and a low curb toward town. It levels
-out where the watch enters a tower and over gateways. The exceptional
-climbs over the two Roman arches are an interpretation for continuous
-access. At the south and west returns where the plan doubles back within
+out where the watch enters a tower and over gateways. The walk crosses Porta Aurea. At Sacramento the two walks terminate
+against the brick piers at different heights. At the south and west returns where the plan doubles back within
 one masonry thickness the paving expands over a rounded buttress.
 
 The guard rooms open toward the approach of each adjoining length of wall.
@@ -125,8 +124,8 @@ treads have worn nosings, with a sloped support surface for the player
 so the eye moves smoothly uphill.
 
 Run `npx tsx tools/check-wall-walk.ts --city` to walk both ways on each
-stair, enter the guard rooms and make a complete circuit with the
+stair, enter the guard rooms and walk between the two Sacramento piers around the rest of the perimeter with the
 nearby buildings, gardens and street surfaces present. Without `--city`
-the check isolates the defences and gateway arches. Run
+the check loads the defences, gateway arches and adjacent Forum. Run
 `npx tsx tools/check-panaro-relief.ts` to check the mounting of the
 carving on the rebuilt drum.

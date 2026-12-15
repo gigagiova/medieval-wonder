@@ -66,35 +66,53 @@ The archived section uses the previous gate centre before the footprint survey.
 
 ## How the player meets the terrain
 
-The same bilinear interpolant supplies the world mesh, its metre-spaced
-height cache and the controller's collision samples. Terrain vertices
-receive no procedural horizontal or vertical displacement. The rendered
-triangles and the coarser collision triangles approximate that surface
-between their own vertices. The 100 m rendering datum is added back in
-the chart.
+The game uses a single bilinear interpolation of the stored 5 m grid
+for terrain, map and building placement. The controller and renderer
+sample it at their mesh vertices. Triangles approximate the surface
+between those vertices. The 100 m rendering datum is added back in
+the chart. No procedural displacement, local flattening or secondary
+height cache changes a terrain sample.
 
-The 5 m grid has a larger pitch than the 4.44 m depth of the Arco del
-Sacramento. Interpolating through the adjacent retaining walls put a steep
-crossfall through the opening. The [mapped arch](REGISTRATION.md) now
-uses the same foundation system as other built floors. Its level pavement
-is anchored to the footprint centre at 131.52 m, with half extents 5.2 m
-across the gate and 3.8 m along the passage, including the aprons. This
-architectural interpretation follows the owner's site observation. The
-blend rejoins the unmodified survey by 10 m on the axis. The street is
-at 133.07 m 10 m inside, 128.28 m 10 m outside and 127.12 m 30 m outside.
-The height grid, its datum and all 205,039 stored values are unchanged.
+Run `tools/check-ridge.ts` to compare both runtime samplers with all
+205,039 stored heights and the average of the four surrounding samples
+at each of 204,120 cell centres. Under the [mapped arch](REGISTRATION.md)
+and the Forum approach this grid records the hillside. Its elevation
+at the gate centre is 131.52 m. It reads 133.07 m 10 m inside,
+128.28 m 10 m outside and 127.12 m 30 m outside.
 
-Some building foundations and doorways still need level floor surfaces.
-These are surveyed separately by `tools/check-ridge.ts` and leave the
-stored heights intact. At 475 of 205,039 grid nodes the runtime surface
-differs from the grid by more than 1 cm. The largest difference there
-is 3.17 m. Floor slabs, stair openings, bridges and the
-seasonal river surfaces are architectural or environmental reconstructions.
-At the [Porticus](PORTICUS.md), the main gallery stands on its own paving
-above the survey. Only the buried side rooms mask ground inside their walls.
-The former 70 m terrace at Santi Quaranta and the western riverbed cut
-have been removed. See [registration](REGISTRATION.md) for the wall
-line and the independent distance checks.
+The gate is a useful check on spatial resolution. At the middle of
+the passage, local X = −2.2 and +2.2 give 130.33 and 132.61 m.
+That 2.28 m difference is interpolated from the regional grid. It
+does not establish the true cross section of a 4.4 m opening.
+The game masks ground triangles within the footprint of the street
+and uses a structural floor for rendering and collision. At the threshold
+the floor retains the centre height across the width of the opening.
+The mortar bed climbs 0.76 m over 6 m through the gate. The inner walls
+retain the cut and support the western edge of the upper rooms.
+Downhill, a single surface joins the road to the surrounding ground
+on either side. Its western shoulder spreads over a wider area to
+take up the drop below the pier. The outer trace of each bank returns
+to surveyed height, as does the toe 21 m outside the arch.
+Each consecutive pair of cross sections defines a convex cut in the
+rendered terrain. The floor and collision mesh share the same vertices
+and the same shallow settlement away from the piers. The remains of the
+paving follow a winding track over exposed earth. A 42 cm rise over
+12 m links the landings before the street meets the surveyed surface at
+the northern colonnade. The central 3.6 m of the upper route is checked
+for clearance in both visual detail levels and the collision model.
+
+These dimensions are design estimates. Regional road edge 9247753 rises
+from 127.17 m to 130.47 m in about 40 m alongside Via Carlo Torre. The
+two heights are offset from the passage and cannot fix its exact grade.
+Run `tools/check-sacramenti.ts` to probe both rendered detail levels and
+collision. Run `tools/check-forum.ts` for the stair and market walks.
+
+Structures carry their own level surfaces where needed. Examples include
+the mill footing and its four steps, the prayer room's mortar bed and
+the west landing at San Modesto. These details are reconstructions.
+At the [Porticus](PORTICUS.md) the gallery stands on its own paving
+and buried rooms mask terrain inside their walls. See
+[registration](REGISTRATION.md) for the wall line and distance checks.
 
 ## Reproduction
 
@@ -157,8 +175,8 @@ of individual archaeological thresholds.
 grid without the former broad smoothing. It preserves the river levels,
 channel carving and bank constraints used by the existing bridges. A60m blend
 at the data boundary preserves continuity with the regional terrain extension.
-Local landmark terraces remain runtime adaptations. Thus this is sourced
-terrain with explicit reconstruction adjustments, not an untouched raster.
+The archived version also applied landmark terraces at runtime. The current
+regional grid supersedes those adaptations.
 
 Modern terrain is not identical to AD700 street or river levels. Changes caused
 by accumulated occupation, modern embankments and archaeological excavation
@@ -248,3 +266,26 @@ Run `npx tsx tools/check-cartography.ts` for the boundary and gesture checks.
 | Before the fix | After the same drag |
 |---|---|
 | ![Atlas zoomed during pan](atlas-pan-before.jpg) | ![Atlas retained its scale](atlas-pan-after.jpg) |
+
+## Checking the two southern approaches
+
+The geo-referenced [regional technical map](https://geomaps.regione.campania.it/federated/rest/services/Amministrativo/CTR2020/MapServer)
+shows a masonry retaining wall (line 9251203) beside the Arco del
+Sacramento. In a section about 2 m south of the centre, the 130 and
+135 m contours are only about 2 m apart, on the east side of the street.
+These contours are classified as hidden. Neither is a measured point
+on the pavement. A 5 m grid can spread such a break across the street.
+
+Centred on 41.13103846 N, 14.77360731 E, across 4.4 m of the opening,
+the original TIFF interpolates from 130.33 to 132.81 m. Sampling the
+resampled game grid gives 130.33 to 132.61 m. The 2.28 m difference
+is still unrealistic for the street in the photographs. Neither the
+passage nor the gate has been shifted to compensate.
+
+For Porta Rufina, the lane-end search puts the game gate at (154.30,
+65.54). The start of today's [Via Porta Rufina](https://www.openstreetmap.org/way/59467243)
+is about 38.4 m southeast at (178.13, 95.70). Over the first 20 m towards
+(172, 140), the raw raster drops 3.26 m, the game grid 3.25 m and the
+4 m ground collider at commit 60b5f62 about 3.21 m. These values describe
+the modelled road. The starting position of the ancient gate remains
+uncertain. The present road's first 20 m lose about 1.86 m in the raster.
