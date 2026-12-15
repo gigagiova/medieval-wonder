@@ -38,6 +38,7 @@ import { buildForest, treeSpots } from './forest';
 import { buildBaths, BATHS_SPOT } from './baths';
 import { buildPalace, PALACE_SPOT } from './palace';
 import { buildLibrary } from './library';
+import { arenaGraves, bishopMemorial, marciano, pagana, ponticello } from './benevento/five-sites';
 import { setSite, worldTerrain, fastTerrain, terrain, toLocalXZ } from './displace';
 import { placeProp, commitProps, rand01, propSize, propsLoaded, type PropId } from './props';
 import { BOUNDS, RIVERS, WALL700, CIVITAS_NOVA, MEDIEVAL_OUTLINE, insideWalls, insideness, riverAt, inPoly, type P2 } from './benevento/geo';
@@ -172,6 +173,11 @@ export function getTeleports(): Teleport[] {
   }
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
+  at('Sepulcra Amphitheatri', S.amphitheatrum, -9, -6, -10, -12);
+  at('Memoria Barbati', S.episcopium, -16.87, -59.5, -17, -62.4);
+  at('Ponticello', S.pontesNicola, -16, 0, 5, 0);
+  at('Sanctus Marcianus', S.sanctusMarcianus, .45, 11, 0, 0);
+  at('Arcus Paganus', S.portaPagana, 1.4, 9, 0, 0);
   at('Porticus Romanae', S.quadraginta, 48, 0, 35, 0);
   // These landings are beside the stair mouths. The ordinary street
   // search would move the player out through a wall.
@@ -344,6 +350,7 @@ export function church(b: Builder, library = false) {
   b.box('marble', 2.8, 0.42, 2.6, alx, 3.1, alz, 0.04);
   pyramidRoof(b, 3.0, 1.0, alx, 3.52, alz);
   sanctuary(b,cx,z0,alx,alz);
+  if(library) bishopMemorial(b,alx,alz);
   // A small votive stand at the chancel, clear of the central aisle.
   const stand = cx - 2.35;
   b.box('marble', .88, .91, .6, stand, -.15, z0+7.2);
@@ -648,7 +655,10 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('At the forum', 0.53, { ...S.forum, x: S.forum.x - 9, z: S.forum.z - 7, lx: 21, lz: 6 }, () => temple(b));
   await at('At the forum', 0.54, S.forum, () => { M.forumMarket(b); forumFind(b); });
   await at('In the theatre', 0.56, S.theatrum, () => M.theatrum(b));
-  await at('Among the stones of the amphitheatre', 0.6, S.amphitheatrum, () => M.amphitheatrum(b));
+  await at('Among the stones of the amphitheatre', 0.6, S.amphitheatrum, () => { M.amphitheatrum(b); arenaGraves(b); });
+  await at('On the Via Traiana', .605, S.pontesNicola, () => ponticello(b));
+  await at('At the old gate', .61, S.portaPagana, () => pagana(b));
+  await at('Near the Calore', .62, S.sanctusMarcianus, () => marciano(b));
   await at('Under the Torre della Catena', 0.63, S.turrisCatenae, () => M.turrisCatenae(b));
   await at('At S. Ilario', 0.65, S.sanctusHilarius, () => M.sanctusHilarius(b));
   await at('Among the ruins of the Iseum', 0.67, S.iseum, () => { M.iseum(b); iseumFind(b); });
@@ -991,6 +1001,8 @@ export function townTexture(L: Layout): THREE.DataTexture {
       }
     }
   }
+  clear(SITES.sanctusMarcianus,0,1,7.6,12.4); // include the portico and its step
+  clear(SITES.pontesNicola,0,0,35,7.2);
   clear(SITES.sanctusHilarius,0,0,20,11);
   clear(SITES.molendinum,0,0,10,10);
   clear(SITES.sanctusModestus,4,10,30,33);
@@ -1040,7 +1052,7 @@ export function regionName(p: THREE.Vector3): string {
   if (inPoly(p.x,p.z,forumBounds)) return S.forum.name;
   for (const d of DISTRICTS) if (d.poly && inPoly(p.x, p.z, d.poly)) return d.name;
   const rv = riverAt(p.x, p.z, 40);
-  if (rv && rv.d < rv.w / 2 + 25) return rv.river.name === 'Calor' ? 'Ripa Caloris' : 'Ripa Sabbati';
+  if (rv && rv.d < rv.w / 2 + 25) return rv.river.name === 'Calor' ? 'Ripa Caloris' : rv.river.name === 'San Nicola' ? 'San Nicola' : 'Ripa Sabbati';
   if (insideWalls(p.x, p.z)) return 'Beneventum';
   return 'Extra Muros';
 }

@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="/seal.svg">
+<title>Masonry contact test</title>
+<pre id="result">Checking wall and paving contacts…</pre>
+<script>
+window.addEventListener('unhandledrejection', e => {
+  document.querySelector('#result').textContent = 'FAIL · ' + e.reason;
+});
+</script>
+<script type="module">
+import * as T from 'three';
+import { makeSurfaceMaterial, MAT, shared, texturesReady } from './src/materials';
+import { N8AOPass } from 'n8ao';
+import { ShaftPass } from './src/shafts';
+
+// Exercise the real surface tags and composite on an unregistered building.
+// Flat grey isolates the contact response from lighting and stone patterns.
+const w=512,h=320;
+const renderer=new T.WebGLRenderer();
+renderer.setSize(w,h);
+const camera=new T.PerspectiveCamera(55,w/h,.05,50);
+const scene=new T.Scene();
+scene.background=new T.Color(.5,.5,.5);
+// Carry tags through the same half-resolution AO path as gameplay.
+// Suppress ambient darkening so it can't mask a lost contact tag.
+const hdr=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType});
+const ao=new N8AOPass(scene,camera,w,h);
+Object.assign(ao.configuration,{intensity:0,halfRes:true,gammaCorrection:false,transparencyAware:false});
+ao.autoDetectTransparency=false;
+ao.setQualityMode('Medium');
+ao.setSize(w,h);
+const pass=new ShaftPass(camera,()=>ao.beautyRenderTarget.depthTexture,new T.DirectionalLight());
+pass.setSize(w,h);
+pass.renderToScreen=true;
+shared.uUnder.value=1;
+shared.uContactTags.value=true;
+function solid(id) {
+  const m=makeSurfaceMaterial(id), compile=m.onBeforeCompile;
+  m.onBeforeCompile=(shader,r)=>{
+    compile.call(m,shader,r);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <dithering_fragment>','gl_FragColor.rgb=vec3(.5);');
+  };
+  return m;
+}
+const stone=solid(MAT.limestone), wood=solid(MAT.wood);
+const floor=new T.Mesh(new T.PlaneGeometry(8,6).rotateX(-Math.PI/2),solid(MAT.slab));
+const wall=new T.Mesh(new T.PlaneGeometry(8,5),stone);
+const column=new T.Mesh(new T.CylinderGeometry(.4,.4,4,40),stone);
+scene.add(floor,wall,column);
+const gl=renderer.getContext(), data=new Uint8Array(w*h*4);
+function draw(level=0, setback=0, eyeX=0, eyeZ=4) {
+  floor.position.set(0,level,3);
+  wall.position.set(0,level+1.5,-setback);
+  column.position.set(0,level+2,1);
+  camera.position.set(eyeX,level+1.65,eyeZ);
+  camera.lookAt(0,level,.65);
+  ao.render(renderer,hdr,null,1/60,false);
+  pass.render(renderer,null,hdr);
+  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+  if(gl.getError()!==gl.NO_ERROR) throw Error('WebGL error');
+}
+function sample(x,y,z) {
+  const p=new T.Vector3(x,y,z).project(camera);
+  const i=4*(Math.floor((p.y+1)*h/2)*w+Math.floor((p.x+1)*w/2));
+  if(data[i+3]!==255)throw Error('Surface tag leaked into opacity');
+  return data[i];
+}
+function check(ok,label) { if(!ok)throw Error(label); }
+await texturesReady;
+for(const level of [0,7.5,-4.86]){
+  draw(level);
+  const test=[sample(1.2,level+.035,0),sample(1.2,level,.04),sample(0,level+.035,1.4),sample(0,level,1.44)];
+  // On both sides of a flat seam the shade recedes smoothly, even as
+  // individual depth samples move off the other face.
+  for (const side of [-1,1]) {
+    let previous=0;
+    const edge=new T.Vector3(1.2,level,0).project(camera);
+    const pixel=Math.floor((edge.y+1)*h/2)*w+Math.floor((edge.x+1)*w/2);
+    for(let j=1;j<=15;j++) {
+      const grey=data[4*(pixel+side*j*w)];
+      check(grey>=previous-10,'Bands along the wall base');
+      previous=grey;
+    }
+  }
+  check(test.every(c=>c>35 && c<119),'Missing wall, column or paving contact');
+  check(sample(1.2,level+.44,0)>=126 && sample(1.2,level,.54)>=126,'Shadow spread too far');
+}
+for (const x of [-2.8,2.8]) {
+  draw(0,0,x,3);
+  const side=Math.sign(x)*1.2;
+  check(sample(side,.04,0)<119 && sample(side,0,.04)<119,'Oblique wall lost contact');
+}
+draw(0,0,0,14);
+check(sample(1.2,.05,0)>=126 && sample(1.2,0,.14)>=126,'Far contact did not fade out');
+draw(0,.7);
+check(sample(1.2,0,.04)>=126,'Distant wall stained the near floor');
+shared.uContactTags.value=false;
+draw();
+check(sample(1.2,0,.04)>=126 && sample(1.2,.04,0)>=126,'Unexpected shading without tags');
+shared.uContactTags.value=true;
+wall.material=wood;
+draw();
+check(sample(1.2,0,.04)>=126 && sample(1.2,.04,0)>=126,'Unmarked material received or cast a stain');
+document.querySelector('#result').textContent='PASS · floor, wall, column, storeys, depth gap, unmarked surfaces and alpha';
+</script>

@@ -18,7 +18,7 @@ export function fitSheet(x: number, z: number, zoom: number, width: number, heig
 // Continue the upstream Calore at BOTH northern cuts along the channel
 // lows of the 5 m DTM. The bend itself is beyond the survey. Never join
 // the two cut ends across the ridge or change the playable water levels.
-export function mapRivers([upper, sabato, lower]: River[]) {
+export function mapRivers(rivers: River[]) {
   const east: P2[] = [
     [700, -1120],
     [712, -1100],
@@ -40,7 +40,7 @@ export function mapRivers([upper, sabato, lower]: River[]) {
     [-932, -1100],
     [-943, -1120],
   ];
-  return [upper, sabato, lower].map(({ name, pts, w }, i) => ({
+  return rivers.map(({ name, pts, w }, i) => ({
     name,
     pts: i === 0 ? [...east, ...pts, ...west] : pts,
     w,

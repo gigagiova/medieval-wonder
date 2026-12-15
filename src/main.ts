@@ -496,6 +496,7 @@ const bloom = new Glare();
 // by the bloom, so non-finite or absurd values are cleared in the same pass.
 const shafts = new ShaftPass(camera, () => (ao as { beautyRenderTarget: THREE.WebGLRenderTarget }).beautyRenderTarget.depthTexture!, moon);
 composer.addPass(shafts);
+shared.uContactTags.value = true;
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({

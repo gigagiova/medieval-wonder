@@ -507,6 +507,7 @@ function sister(id:string,x:number,z:number,u:number,v:number,h:number):Station 
 const siteY=(s:{x:number;z:number})=>fastTerrain(s.x,s.z);
 const aquaeY=siteY(SITES.castellumAquae);
 const orchard=SITES.hortusSophiae;
+const nearSite=(site:keyof typeof SITES,u:number,v:number)=>'p:'+siteToWorld(SITES[site],u,v).join(',');
 const STATIONS: Station[] = [
   ...FARMS.map(({id, owner, yard: [x, z], nx, nz}): Station => ({
     id: 'farm-' + id, at: `p:${x},${z}`, face: `p:${x+nx},${z+nz}`,
@@ -586,6 +587,12 @@ const STATIONS: Station[] = [
   sister('petrusVigil',-14.3,-46.7,-17,-51,.074),
   {id:'aquaePorter',at:'p:628.406,155.244',face:'p:635,148',floor:aquaeY+.13,kind:'post',who:['arimannus']},
   {id:'aquaeWatch',at:'p:622.693,164.144',face:'p:625,161',floor:aquaeY+6.7,kind:'post',who:['arimannus']},
+  {id:'marcianoKeeper',at:nearSite('sanctusMarcianus',1.43,-1.28),face:nearSite('sanctusMarcianus',-.3,-2.27),
+    floor:siteY(SITES.sanctusMarcianus)+.21,kind:'post',who:['presbyter'],street:false},
+  {id:'arenaMourner',at:nearSite('amphitheatrum',-12.64,-8.39),face:nearSite('amphitheatrum',-11.37,-9.23),
+    floor:fastTerrain(...siteToWorld(SITES.amphitheatrum,-12.64,-8.39)),kind:'kneel',who:['mulier'],street:false},
+  {id:'nicolaPilgrim',at:nearSite('pontesNicola',-6.14,-1.67),face:nearSite('pontesNicola',2,1),
+    floor:20.387,kind:'post',who:['peregrinus'],street:false},
   {id:'orchardKeeper',at:'p:'+siteToWorld(orchard,-2.3,3.05).join(','),face:'p:'+siteToWorld(orchard,0,5.25).join(','),
     floor:fastTerrain(orchard.x,orchard.z)+.115,kind:'post',who:['aldius']},
 ];

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fitSheet, mapRivers, sheet } from '../src/cartography';
 import { dragSheet, mapGestures } from '../src/map-gestures';
 import { distPolyline, RIVERS } from '../src/benevento/geo';
-import { ROADS } from '../src/benevento/sites';
+import { ROADS, SITES } from '../src/benevento/sites';
 import { westSites } from '../src/benevento/west';
 import { rng } from '../src/builder';
 import { cellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
@@ -63,6 +63,9 @@ for (const r of rivers) {
 }
 
 const road = ROADS.find((r) => r.name === 'Via Traiana')!;
+const bridge = SITES.pontesNicola;
+const brook = rivers.find(r=>r.name==='San Nicola')!;
+assert(distPolyline(bridge.x,bridge.z,road.pts)<.01 && distPolyline(bridge.x,bridge.z,brook.pts)<.01);
 let clearance = Infinity;
 for (let i = 1; i < road.pts.length; i++) {
   const [x, z] = road.pts[i - 1],
@@ -70,7 +73,10 @@ for (let i = 1; i < road.pts.length; i++) {
   const n = Math.ceil(Math.hypot(u - x, v - z));
   for (let j = 0; j <= n; j++)
     for (const r of rivers) {
-      const d = distPolyline(x + ((u - x) * j) / n, z + ((v - z) * j) / n, r.pts);
+      const px=x+((u-x)*j)/n, pz=z+((v-z)*j)/n;
+      // Only the masonry crossing is allowed to occupy the San Nicola.
+      if (r===brook && Math.hypot(px-bridge.x,pz-bridge.z)<8) continue;
+      const d = distPolyline(px,pz,r.pts);
       clearance = Math.min(clearance, d - r.w * 0.6 - road.w / 2);
     }
 }

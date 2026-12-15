@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { masonryContact } from './masonry-contact';
 import { shared } from './materials';
 import { FOG } from './fogcull';
 import { atmosGLSL } from './shaders';
@@ -94,17 +95,20 @@ const composite = /* glsl */ `
   uniform vec2 uTexel; uniform vec3 uKey;
   uniform mat4 uProjInv, uCamWorld;
   varying vec2 vUv;
+  ${masonryContact}
   void main(){
     vec4 c = texture2D(tDiffuse, vUv);
     if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
     c.rgb = min(c.rgb, vec3(64.0));
-    if (uUnder == 1.) { gl_FragColor = c; return; }
     // Depth-aware upsampling. Keep distant banks behind rooflines,
     // faces and the edges of open doors rather than blurring across them.
     float depth = texture2D(tDepth,vUv).r;
     vec4 vp = uProjInv * vec4(vUv * 2.0 - 1.0, depth*2.-1., 1.0);
     const float farMist = ${FOG.far.toFixed(1)};
     float L = min(length(vp.xyz) / max(vp.w, 1.e-6), farMist);
+    c.rgb = shadeJoint(c,vp.xyz/max(vp.w,1.e-6),L);
+    c.a = min(c.a, 1.);
+    if (uUnder == 1.) { gl_FragColor = c; return; }
     vec3 rd = mat3(uCamWorld) * normalize(vp.xyz);
     vec2 xy = vUv / uTexel - .5, f = fract(xy);
     vec3 air = vec3(0.);

@@ -1842,3 +1842,37 @@ The later convent plan has not been projected back into the seventh century.
 inherits a small duty from Agnese. The women's two taps are their own
 signal, invented for this story. Neither the signal nor the family
 connection is recorded in the Rule or the Pacca excavations.
+
+## Five places on the approaches and at the cathedral
+
+- **Ponticello.** Compare [Meomartini, p. 281 of the scan](https://it.wikisource.org/wiki/Pagina:Meomartini_-_I_monumenti_e_le_opere_d%27arte_della_citt%C3%A0_di_Benevento.djvu/281)
+  with the [surviving faces and the Labruzzi view](https://commons.wikimedia.org/wiki/Category:Ponticello_(Benevento)).
+  The single arch spans 5.05 m. The game uses the older survey’s 4.85 m tuff barrel plus a 1.25 m addition,
+  omitting later brick work. The [summary of Ferrari’s survey](https://it.wikipedia.org/wiki/Ponticello_(Benevento))
+  gives 5.10 m for the earlier width. The crown, parapets, season and state of repair in 700 are interpretations.
+  The published point (41°08′03.92″ N, 14°47′06.82″ E) falls about 2.8 m east along the road from
+  the centre of the wet section of the 5 m terrain grid. The arch, road and brook share a local frame at
+  (897.19, −432.12) m, normal to the channel, without editing elevations. This is a fit within one
+  terrain cell. Neither the exact historic stream course nor its winter stage is known.
+  Run `node --import tsx tools/check-ponticello.ts` to check channel alignment, paving and walking.
+- **Amphitheatre.** [Giampaola and Simon, 1994](https://www.treccani.it/enciclopedia/benevento_(Enciclopedia-dell%27-Arte-Antica)/)
+  describe groups of late Roman and early medieval burials in the area. The mounds, pitched tiles,
+  position relative to the steps and individual mourners are interpretations.
+- **Torre Pagana.** [Bertelli Buquicchio, 1992](https://www.treccani.it/enciclopedia/benevento_(Enciclopedia-dell%27-Arte-Medievale)/)
+  describes a brick arch on stone corbels enclosed by the tower. The game shows the earlier opening near
+  [the tower footprint](https://www.openstreetmap.org/way/272307489), about 53 m from Torre della Catena.
+  The opening's use and the extent of surviving masonry in 700 are uncertain.
+- **San Marciano.** The same entry reports a church by 724 reusing a possible temple of Hercules.
+  The river is documented. The exact plot, conversion by 700, extent of surviving Roman fabric,
+  painted sanctuary and attending priest are conjectural. No elevation of the lost church was located for this reconstruction.
+  The design uses the [pronaos at Cori](https://commons.wikimedia.org/wiki/File:Tempio_Ercole_Cori_4.jpg)
+  as an architectural parallel. [Piranesi’s view of Cori](https://commons.wikimedia.org/wiki/File:Piranesi-16067.jpg)
+  shows the portico beside the later church. [San Pietro occupied its cella](https://it.wikipedia.org/wiki/Templi_romani_di_Cori).
+  The four Doric columns, plain lower drums, fluting, stone cornice and
+  [lintelled cella doorway](https://commons.wikimedia.org/wiki/File:Tempio_Ercole_Cori_2.jpg) follow that example.
+  The shallower porch, two side returns, brick infill, cross and threshold of salvaged blocks adapt it
+  to the existing small hillside chapel. The attribution to Hercules remains uncertain.
+  Run `node --import tsx tools/check-marciano.ts` for the portico and entrance.
+- **Barbatus.** [Dizionario Biografico degli Italiani](https://www.treccani.it/enciclopedia/santo-barbato_(Dizionario-Biografico)/)
+  records the bishop’s death in 682 and Falcone's account of the discovery in 1124 under an altar.
+  The inscribed stone, flask and lamp imagine how someone might have kept his memory at the cathedral.

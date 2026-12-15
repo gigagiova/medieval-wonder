@@ -46,7 +46,7 @@ export function miniature(c: CanvasRenderingContext2D, f: Pick<Feature, "id" | "
       c.stroke();
     }
     if (id === 'theatrum') shape('M-6 -11H-2V9H-6Z M-9 -7H-6V5H-9Z', tile);
-  } else if (f.type === 'gate' || id === 'quadraginta') {
+  } else if (f.type === 'gate' || id === 'quadraginta' || id === 'portaPagana') {
     shape('M-11 6V-9H8V6H3V1a4 4 0 0 0-8 0v5Z', stone);
     shape('M8 6l5-3v-14L8-9Z', shade);
     shape('M-12-9l5-3h21l-5 3z', stone);
@@ -73,6 +73,9 @@ export function miniature(c: CanvasRenderingContext2D, f: Pick<Feature, "id" | "
     shape('M-1 5V-9L4-12V2Z',shade);
     shape('M-14 1H-1M-11-3H-1M-9 1V5M-6-3V1M-8-7V-3');
     shape('M3 6Q3-3 7-5L11-4Q16-3 17 6H13Q10-2 8 6Z',tile);
+  } else if (id==='pontesNicola') {
+    shape('M-15 4L-14-2Q0-8 14-2L15 4H6A6 6 0 0 0-6 4Z',stone);
+    shape('M-15-4Q0-10 15-4M-8 4A8 8 0 0 1 8 4');
   } else if (id.startsWith('pontes') || id === 'fratto') {
     shape('M-18 4V-1L0-7 18-2V4H15A4 4 0 0 0 7 4H5A5 6 0 0 0-5 4H-7A4 4 0 0 0-15 4Z', stone);
     shape('M-18-3L0-9 18-4');
@@ -88,7 +91,7 @@ export function miniature(c: CanvasRenderingContext2D, f: Pick<Feature, "id" | "
       c.restore();
     }
   } else if (
-    ['sanctusHilarius', 'sanctusPetrus', 'sanctusModestus', 'episcopium', 'caballus', 'sancta-maria'].includes(id)
+    ['sanctusMarcianus', 'sanctusHilarius', 'sanctusPetrus', 'sanctusModestus', 'episcopium', 'caballus', 'sancta-maria'].includes(id)
   ) {
     shape('M-5-5L11-10V2L-5 8Z', shade);
     shape('M-14-5L-7-12 1-5V8H-14Z', stone);
