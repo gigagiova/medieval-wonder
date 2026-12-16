@@ -27,8 +27,6 @@ canvas{display:block;touch-action:none}
 #overlay:after{background:linear-gradient(90deg,#07070bc7,transparent 61%),radial-gradient(ellipse at 68% 42%,transparent 23%,#0409143b 63%,#040303ba 105%),linear-gradient(0deg,#0e0c0bac,transparent 29%)}
 #overlay .film-tools{position:fixed;top:var(--top);right:max(18px,env(safe-area-inset-right));display:flex;gap:8px}
 .film-tools button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#141315a6;border:var(--edge);color:var(--gold)}
-.film-tools #tilt{width:auto;border-radius:22px;display:flex;gap:8px;align-items:center;padding:0 12px;font-size:16px}
-#tilt[aria-pressed=true]{color:var(--black);background:var(--gold)}
 .film-tools button:hover{color:var(--ivory);background:var(--black)}
 .film-tools svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .film-tools [aria-pressed=false] .on,.film-tools [aria-pressed=true] .off{display:none}

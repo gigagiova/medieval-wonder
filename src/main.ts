@@ -84,8 +84,6 @@ const enterEl = start.querySelector('span')!;
 const languages = document.querySelectorAll<HTMLButtonElement>('.languages button');
 function front() {
   document.documentElement.lang = t('en','it');
-  document.getElementById('tilt')!.setAttribute('aria-label', t('Tilt animation', 'Movimento con inclinazione'));
-  document.querySelector('#tilt span')!.textContent=t('Tilt','Inclina');
   for(const id of ['mapbtn','mapov'])document.getElementById(id)!.setAttribute('aria-label',t('Map and stories','Mappa e storie'));
   document.getElementById('film-sound')!.setAttribute('aria-label', t('Music', 'Musica'));
   document.getElementById('film-pause')!.setAttribute('aria-label', t('Pause animation', 'Pausa animazione'));

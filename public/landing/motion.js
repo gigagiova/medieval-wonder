@@ -9,7 +9,7 @@
   }
   const $ = selector => title.querySelector(selector)
   const near = $('.subject'), far = $('.distance'), lights = $('.glow')
-  const pause = $('#film-pause'), sound = $('#film-sound'), tilt = $('#tilt')
+  const pause = $('#film-pause'), sound = $('#film-sound')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const lifetime = new AbortController()
   const listen = (target, type, fn) => target.addEventListener(type, fn, {signal: lifetime.signal})
@@ -20,7 +20,7 @@
   let elapsed = 0, previous = 0, current = 0, frame = 0
   let playing = !reduced.matches && !navigator.connection?.saveData
   let tx = 0, ty = 0, dx = 0, dy = 0
-  let baseline, next, listening = false
+  let next
   const mix = (a,b,t) => a+(b-a)*t
   const clamp = x => Math.max(0, Math.min(1,x))
   const limit = x => Math.min(1, Math.max(-1,x))
@@ -144,51 +144,16 @@
     frame = requestAnimationFrame(tick)
   }
 
-  // Accelerations including gravity are in device axes. Measure changes
-  // relative to how the phone is held, and re-centre on screen rotation.
-  function motion({accelerationIncludingGravity: a}) {
-    if (!a || !Number.isFinite(a.x) || !Number.isFinite(a.y)) return
-    const angle = screen.orientation?.angle ?? window.orientation ?? 0
-    const r = angle * Math.PI / 180
-    const x = a.x * Math.cos(r) - a.y * Math.sin(r)
-    const y = a.x * Math.sin(r) + a.y * Math.cos(r)
-    const z = a.z ?? 0
-    if (!baseline || baseline.angle !== angle) baseline = {x, y, z, angle}
-    tx = limit((x - baseline.x) / 3)
-    // When held upright, pitch changes gravity on Z much more than on Y.
-    const norm = Math.hypot(baseline.y, baseline.z)
-    const pitch = norm > 1 ? (y * baseline.z - z * baseline.y) / norm : y - baseline.y
-    ty = limit(-pitch / 3)
-  }
-  const sensor = window.isSecureContext && navigator.maxTouchPoints && window.DeviceMotionEvent
-  let enabled = !!sensor && !sensor.requestPermission
   function sync() {
     cancelAnimationFrame(frame)
     previous = 0
     const active = playing && !document.hidden && !lifetime.signal.aborted
     if (active) frame = requestAnimationFrame(tick)
     else if (!lifetime.signal.aborted) paint()
-    if (listening !== (active && enabled)) {
-      listening = active && enabled
-      baseline = undefined
-      tx = ty = 0
-      if (listening) window.addEventListener('devicemotion', motion)
-      else window.removeEventListener('devicemotion', motion)
-    }
-    tilt.hidden = !sensor || !playing
-    tilt.setAttribute('aria-pressed', String(enabled))
     pause.setAttribute('aria-pressed', String(!playing))
     if (document.hidden || lifetime.signal.aborted) music.pause()
   }
 
-  listen(tilt, 'click', async () => {
-    try {
-      if (enabled) enabled = false
-      else if (sensor.requestPermission) enabled = await sensor.requestPermission() === 'granted'
-      else enabled = true
-    } catch { enabled = false }
-    sync()
-  })
   listen(window, 'pointermove', e => {
     if (playing && e.pointerType === 'mouse') {
       tx = limit(2 * e.clientX / innerWidth - 1)
