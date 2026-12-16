@@ -84,10 +84,11 @@ const enterEl = start.querySelector('span')!;
 const languages = document.querySelectorAll<HTMLButtonElement>('.languages button');
 function front() {
   document.documentElement.lang = t('en','it');
-  document.querySelector('.epoch')!.textContent=t('Lombard Italy  ✦  AD 700','Italia longobarda  ✦  700 d.C.');
+  document.getElementById('tilt')!.setAttribute('aria-label', t('Tilt animation', 'Movimento con inclinazione'));
+  document.querySelector('#tilt span')!.textContent=t('Tilt','Inclina');
   for(const id of ['mapbtn','mapov'])document.getElementById(id)!.setAttribute('aria-label',t('Map and stories','Mappa e storie'));
-  document.getElementById('film-sound')!.setAttribute('aria-label', t('Preview sound', 'Audio del filmato'));
-  document.getElementById('film-pause')!.setAttribute('aria-label', t('Pause preview', 'Pausa filmato'));
+  document.getElementById('film-sound')!.setAttribute('aria-label', t('Music', 'Musica'));
+  document.getElementById('film-pause')!.setAttribute('aria-label', t('Pause animation', 'Pausa animazione'));
   languages.forEach(b=>b.setAttribute('aria-pressed',String(b.lang===document.documentElement.lang)));
   if(!start.disabled) enterEl.textContent=t('Explore the city','Esplora la città');
   document.getElementById('capture-hint')!.textContent=t('Mouse capture unavailable. Click to retry or swipe with two fingers to turn.','Puntatore libero. Fai clic per riprovare o scorri con due dita per girarti.');

@@ -17,21 +17,28 @@ canvas{display:block;touch-action:none}
 #world{width:100%;height:100%}
 #overlay,#passage{position:fixed;inset:0;z-index:12;display:flex;align-items:center;background:#0f0e0e;overflow:auto}
 #overlay{isolation:isolate;transition:opacity .54s,visibility .54s}
-#overlay .city-preview{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:28% center;z-index:-2;pointer-events:none}
+#overlay .city-preview{position:fixed;inset:0;overflow:hidden;z-index:-2;pointer-events:none;--focus:90%}
+.landing-camera{position:absolute;width:max(100vw,177.778vh);height:max(100vh,56.25vw);left:var(--focus);transform:translate(calc(0% - var(--focus)),-50%);top:50%}
+.landing-camera :is(div,img,canvas){position:absolute;inset:0;width:100%;height:100%}
+.landing-camera :is(.distance,.subject){will-change:transform}
+.landing-camera .subject img{filter:contrast(1.09) saturate(.94) brightness(1.16)}
+.landing-camera .glow{mix-blend-mode:screen}
 #overlay:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
-#overlay:after{background:linear-gradient(90deg,#080b10c9,transparent 74%),radial-gradient(ellipse at 28% 50%,#0c0d11b0,transparent 55%),linear-gradient(0deg,#0e0c0bac,transparent 29%)}
+#overlay:after{background:linear-gradient(90deg,#07070bc7,transparent 61%),radial-gradient(ellipse at 68% 42%,transparent 23%,#0409143b 63%,#040303ba 105%),linear-gradient(0deg,#0e0c0bac,transparent 29%)}
 #overlay .film-tools{position:fixed;top:var(--top);right:max(18px,env(safe-area-inset-right));display:flex;gap:8px}
 .film-tools button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#141315a6;border:var(--edge);color:var(--gold)}
+.film-tools #tilt{width:auto;border-radius:22px;display:flex;gap:8px;align-items:center;padding:0 12px;font-size:16px}
+#tilt[aria-pressed=true]{color:var(--black);background:var(--gold)}
 .film-tools button:hover{color:var(--ivory);background:var(--black)}
 .film-tools svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .film-tools [aria-pressed=false] .on,.film-tools [aria-pressed=true] .off{display:none}
 #overlay.hidden{opacity:0;pointer-events:none;visibility:hidden}
-.front{width:55%;text-align:center;padding:28px 0;margin:auto 0;text-shadow:0 2px 12px #000}
+.front{width:48%;text-align:center;padding:28px 0;margin:auto 0;text-shadow:0 2px 12px #000}
 .coin{display:flex;align-items:center;justify-content:center;gap:15px;margin-bottom:24px}
 .coin:before,.coin:after{content:"";width:clamp(60px,8vw,150px);height:1px;background:linear-gradient(90deg,transparent,#deb778)}
 .coin:after{transform:rotate(180deg)}
-.epoch{font:clamp(12px,1.1vw,18px) Cinzel,Georgia,serif;color:var(--gold);letter-spacing:.27em;text-transform:uppercase}
-h1{font:400 6.25vw/1.28 Cinzel,Georgia,serif;letter-spacing:.018em;margin:8px 0 12px}
+h1{font:400 5.64vw/1.28 Cinzel,Georgia,serif;letter-spacing:-.02em;margin:8px 0 12px}
+h1 small{display:block;color:var(--gold);font-size:.41em;letter-spacing:.23em;text-indent:.23em;margin-top:.18em}
 
 .enter,.gilded{position:relative;color:#f5cd8f;font:17px Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;padding:16px 10px;text-shadow:0 2px 8px #090402}
 .enter{display:inline-flex;min-height:58px;align-items:center;justify-content:center;gap:16px;width:min(420px,96vw)}
@@ -82,14 +89,16 @@ body > :is(#trail,#talkbtn,#readbtn,#lorebtn,#homebtn,#gatebtn){position:fixed;z
 body:not(.touch) > :is(#talkbtn,#readbtn,#lorebtn):before{content:"E"}
 @media(max-aspect-ratio:1/1){
   #overlay{align-items:flex-end}
-  #overlay .city-preview{object-position:center;height:min(100%,max(74%,100vw))}
-  #overlay:after{background:linear-gradient(0deg,#07080a 6%,#090a0c 26%,#0a0b0ea8 46%,#0b0c0e0d 76%)}
-  .front{width:100%;margin:auto 0 0;padding-bottom:max(8dvh,var(--bottom))}
-  .coin{margin-bottom:14px}.coin img{width:48px;height:48px}
+  #overlay .city-preview{height:80%}
+  .landing-camera{width:max(100vw,142.23dvh);height:80dvh}
+  #overlay:after{background:linear-gradient(0deg,#07080a 6%,#090a0c 21%,#0a0b0ecc 38%,transparent 61%)}
+  .front{width:100%;margin:auto 0 0;padding-bottom:max(3dvh,var(--bottom))}
+  .front .coin{display:none}
   h1{font-size:11.1vw}
 }
 @media(max-height:540px){
   .front{padding:10px 0}.coin{margin-bottom:8px}.coin img{width:36px;height:36px}
+  .front .coin{display:none}
   h1{margin:2px 0}.enter{min-height:44px;padding:9px}
 }
 
