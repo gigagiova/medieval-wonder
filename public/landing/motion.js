@@ -31,10 +31,18 @@
   const shots=[
    {id:'a',anchor:90,
     front:[[1.04,1.7,-.5],[1.37,-8.5,2]],back:[[1.1,-3,1],[1.19,7,0]],focus:[.6,5.3],fires:[[9,25,26,.36],[74,47,19,.07]]},
-   {id:'b',anchor:69,
-    front:[[1.28,-8,-12],[1.09,2,2]],back:[[1.16,6,6],[1.11,-4,-1]],focus:[.5,.9],fires:[[53,76,15,.55],[72.8,87,9,.53],[10,70,20,.25]]},
+   {id:'f',anchor:76, // Moonrise over the tiled roofs
+    front:[[1.18,7,-4],[1.04,-1,1]],back:[[1.09,-3,3],[1.13,3,4]],focus:[.3,.6],fires:[[15,63,12,.43]]},
+   {id:'e',anchor:74, // Episcopium
+    front:[[1.04,1,0],[1.21,-4,-4]],back:[[1.23,-4,5],[1.27,-3,6]],focus:[.35,2.4],fires:[[61,36,13,.44]]},
+   {id:'g',anchor:79, // Ad Caballum
+    front:[[1.19,-6,1],[1.04,1,-1]],back:[[1.08,-1,3],[1.15,-6,3]],focus:[2.2,.6],fires:[]},
    {id:'c',anchor:89,
     front:[[1.28,-11,-6],[1.04,1,1]],back:[[1.22,8,6],[1.11,-4,4]],focus:[3.5,.6],fires:[[79,38,19,.17]]},
+   {id:'h',anchor:79, // Vitalis
+    front:[[1.06,2,1],[1.29,-6,-2]],back:[[1.14,-5,2],[1.08,2,-1]],focus:[1.2,4.4],fires:[]},
+   {id:'b',anchor:69,
+    front:[[1.28,-8,-12],[1.09,2,2]],back:[[1.16,6,6],[1.11,-4,-1]],focus:[.5,.9],fires:[[53,76,15,.55],[72.8,87,9,.53],[10,70,20,.25]]},
    {id:'d',anchor:89,
     front:[[1.065,1.5,-1.7],[1.24,-7,-4.8]],back:[[1.22,.5,5],[1.25,5,8]],focus:[.3,3.8],fires:[[79.4,86,24,.55],[36,92,17,.4],[23.6,53,12,.17],[52,64,28,.15]]}
   ]
@@ -90,8 +98,7 @@
 
   // Keep only the current pair and one upcoming shot decoded. Never hold a
   // black frame or send an image failure to the game's boot error handler.
-  function preload() {
-    const index = (current + 1) % shots.length
+  function preload(index) {
     const images = ['front','back'].map(side => {
       const img = new Image()
       img.fetchPriority = 'low'
@@ -110,25 +117,28 @@
       frame = requestAnimationFrame(tick)
       return
     }
-    const dt = previous ? Math.min(120, now - previous) : 0
+    const dt = previous ? now - previous : 0
     previous = now
     const ease = 1 - Math.exp(-dt / 125)
     dx += (tx - dx) * ease
     dy += (ty - dy) * ease
+    // A slow image used to restart the same shot, and a missing image
+    // blocked the entire rotation. Hold before the fade and skip failed pairs.
     elapsed += dt
-    if (!next && elapsed > duration / 2) preload()
-    if (elapsed >= duration) {
-      if (next?.ready) {
-        current = next.index
-        near.querySelector('img').replaceWith(next.images[0])
-        far.querySelector('img').replaceWith(next.images[1])
-        next = null
-        elapsed = 0
-        compose()
-      } else {
-        elapsed = 0
-        if (next?.failed) next = null
-      }
+    if (!next && elapsed >= 500) preload((current + 1) % shots.length)
+    if (next?.failed) {
+      const index = (next.index + 1) % shots.length
+      if (index !== current) preload(index)
+    }
+    if (!next?.ready) {
+      elapsed = Math.min(elapsed, duration - 350)
+    } else if (elapsed >= duration) {
+      current = next.index
+      near.querySelector('img').replaceWith(next.images[0])
+      far.querySelector('img').replaceWith(next.images[1])
+      next = null
+      elapsed = 0
+      compose()
     }
     paint()
     frame = requestAnimationFrame(tick)
