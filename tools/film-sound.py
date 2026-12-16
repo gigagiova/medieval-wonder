@@ -1,8 +1,8 @@
 """Render the optional 30-second title soundtrack from the game's sound and speech assets.
 
 From the project root, run python tools/film-sound.py /tmp/menu.m4a
-with numpy, scipy and ffmpeg installed. Mux into both city-dusk MP4s
-with -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart.
+with numpy, scipy and ffmpeg installed. The menu loads public/landing/music.m4a
+only after the player selects the sound button.
 """
 import subprocess
 import sys

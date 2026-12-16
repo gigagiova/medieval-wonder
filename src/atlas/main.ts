@@ -259,7 +259,7 @@ function start(data: Plan) {
       open(
         name,
         'Place index',
-        'Beneventum · AD 700',
+        'Beneventum 700 AD',
         '<div class="list"><button id="extent">Entire landscape</button><button id="inner">The Appia inside the walls</button><button id="west">Theatre and Triggio</button></div>' +
           ['Landmarks and gates', 'Roads and walls', 'Houses and workshops']
             .map(
