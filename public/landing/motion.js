@@ -16,7 +16,7 @@
   const root = new URL('.', document.currentScript.src)
   const music = new Audio()
   music.loop = true
-  const duration = 8350
+  const duration = 4175
   let elapsed = 0, previous = 0, current = 0, frame = 0
   let playing = !reduced.matches && !navigator.connection?.saveData
   let tx = 0, ty = 0, dx = 0, dy = 0
