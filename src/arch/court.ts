@@ -4,6 +4,7 @@ import { shared, type MatName } from '../materials';
 import { atmosGLSL, noiseGLSL } from '../shaders';
 import { field } from '../displace';
 import { markReadable } from '../benevento/readables';
+import { COURT_INLAY } from '../benevento/sites';
 import { Acc, Frame, box, withStream } from './kit';
 import { stroke } from './workshop';
 
@@ -498,9 +499,9 @@ function scribe(b: Builder, a: Acc) {
 }
 
 function floor(a: Acc) {
-  // A level surviving panel of opus sectile before the low stone step.
+  // A surviving panel of opus sectile before the low stone step.
   box(a, 'slab', f, 0.36, -0.088, 1.89, 2.43, 0.135, 0.95, 0, true);
-  const o = p(0.53, 0.052, 1.89);
+  const o = p(0.53, COURT_INLAY, 1.89);
   for (let i = 0; i < 24; i++) {
     const q = (j: number, r: number) =>
       o.clone().add(new T.Vector3(Math.sin((j * tau) / 24) * r, 0, Math.cos((j * tau) / 24) * r));
