@@ -114,14 +114,16 @@ const [cx,cz] = siteToWorld(SITES.casaCampi,.32,-2.16);
 const eye = new T.Vector3(cx,fastTerrain(cx,cz)+1.65,cz);
 const memorial = PLACED.find(entry => entry.id === 'radichis');
 assert(memorial && eye.distanceTo(memorial.pos) < LORE.radichis.range!);
-const stone = new MeshBVH(mergeGeometries(campi.parts.get('carvedMarble')!));
+const relief = mergeGeometries(campi.parts.get('reliefMarble')!);
+const stone = new MeshBVH(relief);
 const surroundings = new MeshBVH(mergeGeometries(
-  [...campi.parts].filter(([m]) => m !== 'iron' && m !== 'carvedMarble').flatMap(([,parts]) => parts)
+  [...campi.parts].filter(([m]) => m !== 'iron' && m !== 'reliefMarble').flatMap(([,parts]) => parts)
 ));
 const {position:letters, normal} = campi.parts.get('iron')![0].attributes;
+const pitchNormal = new T.Vector3(-.65,1,0).normalize().applyAxisAngle(up,SITES.casaCampi.rot);
 let checked = 0;
 for (let i = 0; i < letters.count; i++) {
-  assert(new T.Vector3().fromBufferAttribute(normal,i).dot(up) > .85,'inverted inscription');
+  assert(new T.Vector3().fromBufferAttribute(normal,i).dot(pitchNormal) > .999,'inverted inscription');
   const offset = new T.Vector3().fromBufferAttribute(letters,i).sub(eye);
   const d = offset.length();
   const ray = new T.Ray(eye,offset.normalize());
@@ -132,3 +134,17 @@ for (let i = 0; i < letters.count; i++) {
 }
 assert(checked > 0);
 console.log('Radichis', checked, 'vertices in front of stone');
+
+// Check the facing direction and actual depth of both birds and the cup.
+// The fine relief belongs to the rendered chest only.
+assert(relief.attributes.position.count/3 < 14000, 'excessive tomb detail');
+assert(relief.attributes.normal.array.every(Number.isFinite));
+const [tx,tz] = siteToWorld(SITES.casaCampi,2.49,-2.2);
+const base = fastTerrain(tx,tz);
+const inward = new T.Vector3(1,0,0).applyAxisAngle(up,SITES.casaCampi.rot);
+for (const [u,h] of [[-.36,.49],[.36,.49],[0,.54]]) {
+  const [x,z] = siteToWorld(SITES.casaCampi,2.49-.426-.1,-2.2+u);
+  const hit = stone.raycastFirst(new T.Ray(new T.Vector3(x,base+h,z),inward),T.FrontSide);
+  assert(hit && hit.distance < .085 && hit.distance > .02,'missing or detached carving at '+u);
+}
+console.log('Sarcophagus relief',relief.attributes.position.count/3,'triangles');

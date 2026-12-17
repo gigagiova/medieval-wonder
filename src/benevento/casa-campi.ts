@@ -1,3 +1,4 @@
+import { chest, relief, lidHeight as height } from './radichis';
 import { Vector3 } from 'three';
 import { sweep } from '../arch/carve';
 import { Acc, box, Frame, R, withStream } from '../arch/kit';
@@ -184,37 +185,7 @@ const tombX = 2.49;
 function memorial(b: Builder) {
   const tablet = new Acc();
   const face = Frame.facade(tombX, centre, 0, 1, -1, 0);
-  // A low masonry chest inset into the earth. Some of the mortar bed
-  // shows in the gaps between the reused stones.
-  box(tablet, 'rubble', face, 0, 0.075, 0, 1.01, 0.34, 0.386, 0.006);
-  const joints = [-1.03, -0.65, -0.17, 0.11, 0.63, 1.02];
-  for (let i = 1; i < joints.length; i++) {
-    const l = joints[i - 1],
-      r = joints[i];
-    box(tablet, 'limestone', face, (l + r) / 2, 0.078, 0.392, (r - l) / 2 - 0.01, 0.3, R(0.047, 0.075), 0.012);
-  }
-  // The slight pitch recalls the Cividale lid. Keep the two writing
-  // surfaces planar even where the arrises have been worn away.
-  const height = (w: number) => 0.793 - 0.48 * Math.abs(w);
-  const end = (x: number, bevel: number) => {
-    const p = (w: number, y: number) => face.p(x, y, w);
-    const back = -0.47 + bevel,
-      front = 0.47 - bevel;
-    const slope = (w: number) => p(w, height(w) - bevel);
-    return [
-      p(back, 0.432),
-      p(back + 0.044, 0.392),
-      p(front - 0.038, 0.392),
-      p(front, 0.425),
-      p(front, 0.534 - bevel),
-      slope(front - 0.026),
-      slope(0.026),
-      slope(-0.026),
-      slope(back + 0.03),
-      p(back, 0.528 - bevel),
-    ];
-  };
-  sweep(tablet, 'carvedMarble', [end(-1.087, 0.038), end(-1.043, 0), end(1.02, 0), end(1.08, 0.053)]);
+  chest(tablet, face);
   // The iron shader gives a matte near-black without the embers of charcoal.
   // Painted capitals inspired by Cunipert's epitaph. Only the name is
   // reproduced. The crosses and placement are interpretive.
@@ -245,23 +216,23 @@ function memorial(b: Builder) {
     const w = 0.235 - y;
     return face.p(x, height(w) + 0.003, w);
   };
-  let pen = -0.49;
+  let pen = -0.395;
   for (const letter of 'RADICHIS') {
-    const width = 0.029,
-      scale = R(0.033, 0.036);
+    const width = 0.026,
+      scale = R(0.025, 0.028);
     for (const line of strokes[letter])
       for (let j = 2; j < line.length; j += 2) {
         const x = pen + line[j - 2] * width,
           y = (line[j - 1] - 3) * scale;
         const dx = (line[j] - line[j - 2]) * width,
           dy = (line[j + 1] - line[j - 1]) * scale;
-        const t = (dy === 0 ? 0.0045 : 0.0065) / Math.hypot(dx, dy);
+        const t = (dy === 0 ? 0.0035 : 0.0055) / Math.hypot(dx, dy);
         const p = (a: number, s: number) => paint(x + a * dx - s * t * dy, y + a * dy + s * t * dx);
         tablet.quad('iron', p(-0.02, 1), p(1.02, 1), p(1.02, -1), p(-0.02, -1), face.o);
       }
-    pen += letter === 'I' ? 0.092 : 0.136;
+    pen += letter === 'I' ? 0.066 : 0.11;
   }
-  for (const x of [-0.71, 0.71]) {
+  for (const x of [-0.543, 0.543]) {
     const p = (u: number, v: number) => paint(x + u, v);
     tablet.quad('iron', p(-0.01, -0.01), p(0.01, -0.01), p(0.01, 0.01), p(-0.01, 0.01), face.o);
     for (const [u, v] of [
@@ -271,7 +242,7 @@ function memorial(b: Builder) {
       [0, -1],
     ]) {
       const arm = (a: number, w: number) => p(a * u - w * v, a * v + w * u);
-      tablet.quad('iron', arm(0.01, 0.01), arm(0.101, 0.028), arm(0.101, -0.028), arm(0.01, -0.01), face.o);
+      tablet.quad('iron', arm(0.01, 0.01), arm(0.081, 0.022), arm(0.081, -0.022), arm(0.01, -0.01), face.o);
     }
   }
   // Seat the base in the slope, keeping lid, pigment and flame on one datum.
@@ -280,9 +251,9 @@ function memorial(b: Builder) {
   b.absY = prev ?? fastTerrain(x, z);
   try {
     // A broken shaft carries the lamp. Use the same offset as its foot.
-    const lampX = tombX - 0.79,
-      lampZ = centre - 1.24,
-      level = 1.02;
+    const lampX = tombX - 1.014,
+      lampZ = centre - 1.38,
+      level = 1.18;
     const foot = field(lampX, level, lampZ, 'stone', new Vector3()).add(new Vector3(lampX, 0, lampZ));
     const drum = (y: number, r: number) =>
       Array.from({ length: 16 }, (_, i) => {
@@ -292,14 +263,36 @@ function memorial(b: Builder) {
       });
     sweep(tablet, 'limestone', [
       drum(-0.25, 0.234),
-      drum(0.86, 0.204),
-      drum(0.93, 0.216),
-      drum(0.993, 0.214),
+      drum(level - 0.16, 0.204),
+      drum(level - 0.09, 0.216),
+      drum(level - 0.027, 0.214),
       drum(level, 0.181),
     ]);
+    // Seat the foot light on a broken paving stone. The lamp applies
+    // the local displacement field to its origin, so match that datum.
+    const oilX = tombX - 1,
+      oilZ = centre + 0.89,
+      base = 0.07;
+    const support = field(oilX, base, oilZ, 'stone', new Vector3()).add(new Vector3(oilX, base, oilZ));
+    const chip = (h: number, k: number) =>
+      [
+        [-0.15, -0.13],
+        [0.16, -0.16],
+        [0.208, 0.024],
+        [0.137, 0.148],
+        [-0.027, 0.158],
+        [-0.185, 0.08],
+      ].map(([u, w]) => new Vector3(u * k, h, w * k).add(support));
+    sweep(tablet, 'limestone', [chip(-0.25, 1), chip(-0.024, 1.05), chip(0, 0.94)]);
     tablet.flush(b, true, true);
     if (b.mode !== 'collide') {
-      standingOil(b, lampX, level, lampZ, 0.52, 1.75);
+      if (!b.bakedCells) {
+        const carving = new Acc();
+        relief(carving, face);
+        carving.flush(b, false, true);
+      }
+      standingOil(b, lampX, level, lampZ, 0.52, 1.48);
+      standingOil(b, oilX, base, oilZ, -0.92, 0.57);
       markReadable('radichis', tombX - 0.235, height(0.235), centre, b.absY, 0.38);
     }
   } finally {

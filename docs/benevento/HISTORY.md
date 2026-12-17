@@ -214,11 +214,17 @@ World coordinates in metres (x, z).
   cemetery, closely spaced graves included masonry chests packed with reused
   stone, pebbles and brick, with tile covers (p. 137, figs. 20–21).
   The [Fiesole grave](https://commons.wikimedia.org/wiki/File:Tomba_longobarda_01.JPG)
-  illustrates the low stone surround. The shallow pitched lid borrows its profile
+  illustrates the low stone surround. The pitched lid borrows its profile
   from the [sarcophagus attributed to Gisulf at Cividale](https://commons.wikimedia.org/wiki/File:Tomba_del_duca_Gisulfo.jpg).
   The narrow capitals and crosses draw on [Cunipert’s slab at Pavia](https://commons.wikimedia.org/wiki/File:Lastra_tombale_del_re_longobardo_Cuniperto_%28ca._660-700%29_-_Musei_Civici_di_Pavia.jpg).
+  **Carving parallels.** The moulded chest, flanking animals and scalloped
+  corner blocks draw on a [Christian sarcophagus at San Vitale, Ravenna](https://commons.wikimedia.org/wiki/File:Italie,_Ravenne,_basilique_San_Vitale,_sarcophage_dans_la_cour_%2848087059608%29.jpg).
+  The confronting peacocks, cup and cross adapt the [Teodote screens at
+  Pavia](https://it.wikipedia.org/wiki/Plutei_di_Teodote). Those marble
+  screens are church furnishings from the first half of the eighth century,
+  a slightly later comparison for Lombard carving.
   **Hypothesis.** The lane, connected bays, broken vault, number of graves,
-  arrangement, lamp and inscribed lid are illustrative. The game uses the
+  arrangement, lamps, marble chest, reliefs and inscribed lid are illustrative. The game uses the
   reported name alone. The epitaph does not establish a sarcophagus here,
   the location of Radichis’s individual grave or a burial date by AD 700.
 - **Amphitheatre** (−593, −214). **Attested context** — the western district

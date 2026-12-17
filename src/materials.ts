@@ -101,6 +101,8 @@ export const MAT = {
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
   thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41, joinery: 42, beddedBasalt: 43, oratoryPaint: 44,
+  /** Small reliefs have no pavement contacts between their raised strokes. */
+  reliefMarble: 45,
 } as const;
 const masonry=new Set<number>([MAT.granite,MAT.carvedMarble,MAT.reticulate,MAT.curtain,MAT.rubble,MAT.brick,MAT.marble,MAT.limestone,
   MAT.stone,MAT.block,MAT.bigstone,MAT.plaster,MAT.firedBlock]);
@@ -154,8 +156,8 @@ export const texturesReady: Promise<void> = (() => {
 
 export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  const surface = id === MAT.beddedBasalt ? MAT.slab : id === MAT.oratoryPaint ? MAT.synagoguePaint : id;
-  const contact = masonry.has(surface) || surface === MAT.slab || surface === MAT.ground || surface === MAT.packedEarth || surface === MAT.soil;
+  const surface = id === MAT.reliefMarble ? MAT.carvedMarble : id === MAT.beddedBasalt ? MAT.slab : id === MAT.oratoryPaint ? MAT.synagoguePaint : id;
+  const contact = masonry.has(id) || surface === MAT.slab || surface === MAT.ground || surface === MAT.packedEarth || surface === MAT.soil;
   const cfg = CFG[surface];
   const defines: Record<string, string | number> = { MAT: surface };
   if (id === MAT.beddedBasalt) defines.BEDDED_BASALT = 1;
