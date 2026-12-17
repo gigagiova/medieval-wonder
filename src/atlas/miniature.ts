@@ -104,7 +104,7 @@ export function miniature(c: CanvasRenderingContext2D, f: Pick<Feature, "id" | "
     shape('M-14 0L-10-7H10L6 0Z',stone);
     shape('M6 0L10-7L14-5L14-4L6 1Z',shade);
     shape('M-3-6L-5-1M-6-4H-2 M-12 2H5M-8 2V7M-2 2V7');
-  } else if (['forum', 'thermae', 'iseum'].includes(id)) {
+  } else if (['forum', 'bagni', 'thermae', 'iseum'].includes(id)) {
     shape('M-13 6L-11 3H11L13 6Z M-10-5H-7V3H-10Z M-2-5H1V3H-2Z M6-5H9V3H6Z', stone);
     shape('M-13-5L0-12 12-5Z', tile);
     shape('M-12-5H11V-3H-12Z', stone);

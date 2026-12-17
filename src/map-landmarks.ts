@@ -8,7 +8,7 @@ const sights: Record<string,string> = {
   'Sanctus Hilarius':'sanctusHilarius', 'Sanctus Petrus ad Forum':'sancta-maria',
   'Ad Caballum':'caballus', 'Turris Catenae':'turrisCatenae', 'Hortus Curtis':'hortusSophiae',
   'Castellum Aquae':'castellumAquae', 'Porticus Romanae':'quadraginta',
-  'Theatrum':'theatrum', 'Amphitheatrum':'amphitheatrum', 'Thermae':'thermae', 'Sepulcrum Radichis':'casaCampi',
+  'Theatrum':'theatrum', 'Amphitheatrum':'amphitheatrum', 'Balnea':'thermae', 'Thermae':'thermae', 'Sepulcrum Radichis':'casaCampi',
   'Molendinum':'molendinum', 'Nux Sacra':'nux', 'Iseum':'iseum-ruin',
   'Coemeterium Langobardorum':'necropolis', 'Forum':'forum', 'Cellarulo':'cellarulo',
   'Tugurium':'woodland', 'Medicus':'medicus', 'Sancta Sophia':'woodland',

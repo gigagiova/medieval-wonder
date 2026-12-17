@@ -64,10 +64,10 @@ function fillBank(x: number, z: number) {
 const basin = new THREE.Vector4(0,0,0,0), rim = new THREE.Vector4();
 export const basinUniforms = { uBasin: {value:basin}, uRim: {value:rim} };
 const pools = new Map<string, {centre: THREE.Vector4; shape: THREE.Vector4}>();
-export function registerBasin(name: 'baths' | 'channel' | 'well', x: number, z: number,
-                              level: number, halfWidth: number, halfLength: number) {
+export function registerBasin(name: 'baths' | 'channel' | 'well' | 'bagni', x: number, z: number,
+                              level: number, halfWidth: number, halfLength: number, localRotation = 0) {
   const [wx,wz] = toWorldXZ(x,z,[]);
-  const angle = SITE.on ? SITE.rot : 0;
+  const angle = (SITE.on ? SITE.rot : 0) + localRotation;
   lastX = Infinity; // Refresh even if a site was rebuilt under a stationary camera.
   const type = name==='baths' ? 1 : name==='channel' ? 2 : 3;
   basin.set(wx,level,wz,type);
@@ -93,7 +93,8 @@ uniform vec4 uBasin;  // world centre, surface height in Y, basin type in W
 uniform vec4 uRim;    // local axes and half-extents
 float poolMargin(vec3 p) {
   vec2 q = mat2(uRim.x,uRim.y,-uRim.y,uRim.x) * (p.xz-uBasin.xz);
-  if (uBasin.w>2.5) return uRim.z-length(q);
+  // Circular well or oval bath, measured in metres along the short axis.
+  if (uBasin.w>2.5) return uRim.w*(1.-length(q/uRim.zw));
   vec2 e = uRim.zw-abs(q);
   float d = min(e.x,e.y);
   if (uBasin.w==1.) {

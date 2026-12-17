@@ -598,7 +598,36 @@ export function layoutTown(seed = 700, tracedOnly = false, withFrontages = true)
   addFarmsteads(lay, lotId);
   if (!tracedOnly) fitAppia(lay);
   if (!tracedOnly && withFrontages) fitFrontages(lay);
-  if (!tracedOnly) fitForum(lay);
+  if (!tracedOnly) {
+    fitForum(lay);
+    // Keep the registered street and all infill seeds. Replace only the
+    // conjectural roofs on the Via Bagni parcels, after the last subdivision.
+    // Clear the former river workyard under the two vaulted bays.
+    const yard = lay.plots.find(p => p.seed === 19121620);
+    if (yard?.free) {
+      const c = Math.cos(.76), s = Math.sin(.76), free = yard.free;
+      const keep:number[] = [];
+      for (let i=0; i<free.length; i+=3) {
+        const x=free[i]+160.5, z=free[i+1]+290.9;
+        const clearance=Math.max(Math.abs(x*c+z*s)-11, Math.abs(z*c-x*s)-7.2);
+        if (clearance>0) keep.push(free[i],free[i+1],Math.min(clearance,free[i+2]));
+      }
+      yard.free=keep;
+    }
+    const bagni = new Set([101,128,20657]);
+    lay.lots = lay.lots.filter(l => {
+      if (!bagni.has(l.id) || l.explore || !l.c.every(p =>
+        p.x > -180 && p.x < -127 && p.y > -291 && p.y < -245)) return true;
+      r.fill(l.c.map(p => [p.x,p.y]), k => {
+        if (r.grid[k] === HOUSE) {
+          r.grid[k] = RESERVED;
+          r.parcel[k] = 0;
+          r.trod[k] = 0;
+        }
+      });
+      return false;
+    });
+  }
   void BOUNDS; void distPolyline;
   return lay;
 }

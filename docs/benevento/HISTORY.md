@@ -1912,3 +1912,26 @@ connection is recorded in the Rule or the Pacca excavations.
 - **Barbatus.** [Dizionario Biografico degli Italiani](https://www.treccani.it/enciclopedia/santo-barbato_(Dizionario-Biografico)/)
   records the bishop’s death in 682 and Falcone's account of the discovery in 1124 under an altar.
   The inscribed stone, flask and lamp imagine how someone might have kept his memory at the cathedral.
+
+## Balnea · Via Bagni
+
+**Evidence.** The [Soprintendenza’s report on Piazza Cardinal Pacca](https://cultura.gov.it/evento/indagini-archeologiche-della-soprintendenza-archeologia-belle-arti-e-paesaggio-in-piazza-cardinal-pacca-benevento)
+records Roman brickwork and paving in the district and the reuse of an imperial
+bath hall at San Pietro. A [local account](https://www.altrabeneventopossibile.it/articoli/cultura-turismo/domenica-tra-le-preesistenze-storiche-in-piazza-cardinal-pacca-piazza-santa-maria/)
+places the baths as far as Vico Bagni. The [mapped remains](https://www.openstreetmap.org/way/373866356),
+[hotel footprint](https://www.openstreetmap.org/way/373866359) and
+[lane](https://www.openstreetmap.org/way/373866357) provide modern location and orientation.
+Photographs of [Hotel Antiche Terme](https://www.google.com/travel/hotels/entity/ChcI6tfHjaLNi4dRGgsvZy8xdGhscTZwZBAB/photos)
+and [La Bodeguita](https://restaurantguru.it/La-Bodeguita-Braceria-Benevento)
+show deep openings and low vaults. Their present finishes obscure the dates of individual walls.
+
+**Reconstruction.** The northern pair of brick chambers follows the diagonal
+of the mapped remains. The three replacement plots and shortened neighbouring
+ranges leave the lane and terrain in place. The exposed hypocaust belongs
+to the east room of the basin court. Its floor survives against the shared
+wall of the roofed bay. A breach opens to the lane on the south. The basin
+retains shallow standing water inside a broken limestone rim. Its condition,
+the extent of collapse in 700, household shelters, colonnade and location of
+the heated room are conjectural. We lack a surveyed plan connecting these
+rooms across the Appia to San Pietro. Balnea is a descriptive map label. The western baths
+near San Lorenzo and the burial court of Radichis are separate sites.

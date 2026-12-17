@@ -6,8 +6,10 @@ import { angle, backOf, lowerBays, rows } from './benevento/amphitheatrum-plan';
 export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: number, r: number) => boolean = () => true, Path = Path2D) {
   function site(id: string, radius: number, paint: () => void) {
     const s = SITES[id];
+    // Cull around the registered landmark. Its drawing origin may be
+    // far away, especially when using survey coordinates directly.
+    if (!near(s.x, s.z, radius)) return;
     const [x, z] = siteToWorld(s, 0, 0);
-    if (!near(x, z, radius)) return;
     c.save();
     c.translate(x, z);
     c.rotate(-s.rot);
@@ -95,6 +97,23 @@ export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: 
     const base = new Path('M-24.8 -23.5H-13.2V-8.92H-17.26V-11.08H-20.74V-8.92H-24.8Z');
     c.fill(base);
     c.stroke(base);
+  });
+  site('bagni', 49, () => {
+    c.save();
+    c.translate(-160.5,-290.9);
+    c.rotate(.76);
+    c.stroke(new Path('M-9.8 -2.6V-5.8H9.4L9.5 5.34H6.65V-5.8 M-6.64 -5.8V5.86H-5.27 M-1.36 5.86H1.36 M5.27 5.86H6.65 M0 -5.9V-1.53 M0 1.53V5.86'));
+    c.fillRect(-10.4,-.8,3.8,6.4);
+    c.restore();
+    c.stroke(new Path('M-175.7 -281.4L-172.4 -287.1L-164 -279.5 M-164 -277.4L-167 -274L-170.2 -275 M-151.4 -284.7L-148.8 -284.8L-148.55 -280.4 M-168 -254L-168.1 -262L-165.7 -265 M-163.1 -268.6L-161 -271.2L-158 -271 M-154.8 -270.9L-151.82 -270.8L-147 -265 L-147.31 -262.48 M-147.69 -259.38L-148 -256.85L-155 -255.6 M-159.1 -254.87L-162.9 -254.36 M-147 -265L-144.08 -263.24L-138 -262.3L-129 -262L-129 -256 M-148 -256.85L-145.16 -257.12 M-142.86 -257.42L-138.3 -256.3L-138 -262.3'));
+    c.beginPath();
+    c.ellipse(-154,-263,3.48,2.56,.12,0,Math.PI*2);
+    c.stroke();
+    c.fill(new Path('M-138 -262.3L-129 -262V-256L-138.3 -256.3Z'));
+    c.fillStyle='#50331f';
+    for(let i=0;i<4;i++) c.fillRect(-159.6-.7*i,-268.6+4.05*i,1.2,1.2);
+    for (let row=0; row<3; row++) for (let i=0; i<4-row; i++)
+      c.fillRect(-139.66-row*1.22-i*.08,-262.02+i*1.17-row*.08,.68,.68);
   });
   site('casaCampi', 21, () => {
     c.stroke(new Path('M-17.6 -1V-5.45H-8 M-5.76 -5.45H-1.9 M.94 -5.45H3.5V1.25H-15.8 M-3.71 -5.45V-3.75 M-3.71 -.65V1.25 M-9.45 -5.45V-3'));
