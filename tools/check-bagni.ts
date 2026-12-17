@@ -12,7 +12,11 @@ import { buildChunk, makeChunks, CHUNK } from '../src/benevento/fabric';
 import { planPlot } from '../src/benevento/plotfill';
 
 const { lay, holes } = initLayout();
-assert(!lay.lots.some((l) => [101, 128, 20657, 20667].includes(l.id)), 'Via Bagni infill');
+assert(!lay.lots.some((l) => [101, 128, 20657].includes(l.id)), 'Via Bagni infill');
+assert(
+  lay.lots.some((l) => l.id === 20667),
+  'Unrelated lane frontage removed',
+);
 const b = new Builder();
 setSite(SITES.bagni);
 viaBagni(b);
@@ -48,6 +52,66 @@ for (const pile of planPlot(yard).woodpiles) {
     'Workyard intrudes into baths',
   );
 }
+const down = up.clone().negate();
+// The water should be the first visible face across the entire interior.
+const water = new MeshBVH(mergeGeometries(b.parts.get('pool')!));
+for (let i = -29; i <= 29; i++) {
+  for (let j = -20; j <= 20; j++) {
+    if (Math.hypot(i / 29, j / 20) > 1) continue;
+    const x = -154 + (i * cos(0.12) - j * sin(0.12)) * 0.1;
+    const z = -263 + (i * sin(0.12) + j * cos(0.12)) * 0.1;
+    const ray = new Ray(new Vector3(x, 32, z), down);
+    const top = view.raycastFirst(ray, FrontSide);
+    const pool = water.raycastFirst(ray, FrontSide);
+    assert(pool && Math.abs(pool.point.y - 30.925) < 0.001, 'Missing or uneven water');
+    assert(top && Math.abs(top.distance - pool.distance) < 0.001, 'Obstruction above water');
+    assert(fastTerrain(ray.origin.x, ray.origin.z) < pool.point.y, 'Exposed ground in basin');
+    assert(!solid.raycastFirst(ray, DoubleSide, 0, pool.distance + 0.01), 'Solid water surface');
+  }
+}
+
+// Look down through the break and up from the air channel. A solid
+// rectangular cover or an unsupported mosaic would pass a top-only check.
+const hypocaust = (x: number, z: number, y: number) =>
+  new Vector3(
+    -133.6 - cos(0.058) * (6.47 + z) - sin(0.058) * x,
+    30.98 + y,
+    -259 - sin(0.058) * (6.47 + z) + cos(0.058) * x,
+  );
+function level(x: number, z: number) {
+  const hit = view.raycastFirst(new Ray(hypocaust(x, z, 1.8), down), FrontSide, 0, 2.25);
+  return hit ? hit.point.y - 30.98 : -Infinity;
+}
+assert(level(-2.11, 0.7) > 1.12 && level(-1.35, -0.3) > 1.12, 'missing north floor');
+assert(level(-1.35, 0.72) < 0.8 && level(0.42, -0.22) < 0.97, 'sealed fracture');
+// The surviving floor must reach the shared east wall. A detached slab
+// could otherwise pass the walking test, even with no room around it.
+for (const x of [-1.9, -1.27, -0.75, -0.4]) {
+  const wall = view.raycastFirst(
+    new Ray(hypocaust(x, -1.2, 1.65), new Vector3(cos(0.058), 0, sin(0.058))),
+    FrontSide,
+    0,
+    0.74,
+  );
+  assert(wall, 'Missing heated room wall at ' + x);
+  assert(level(x, -1.2 - wall.distance + 0.015) > 1.12, 'Floor separated from wall at ' + x);
+}
+assert(
+  solid.raycastFirst(new Ray(new Vector3(-147.5, 32.2, -260.93), up), DoubleSide, 1, 2.4),
+  'Missing arch between the basin and heated room',
+);
+const upper = level(1.22, -0.95),
+  lower = level(2.2, -0.68);
+assert(Number.isFinite(lower) && upper > lower + 0.17, 'missing or level fallen slab');
+for (const [x, z] of [
+  [-1.82, -0.94],
+  [-0.85, -0.76],
+  [-1.85, -0.07],
+]) {
+  const bottom = view.raycastFirst(new Ray(hypocaust(x, z, 0.56), up), FrontSide, 0, 0.68);
+  assert(bottom && bottom.distance > 0.29, 'missing hypocaust soffit ' + [x, z]);
+}
+
 let samples = 0;
 function walk(path: number[][]) {
   for (let i = 1; i < path.length; i++) {
@@ -79,6 +143,20 @@ const court = [
   [-158, -254],
   [-157, -250],
 ];
+// Enter from the pool, approach the break and leave by the lane.
+const heatedRoom = [
+  [-158, -254],
+  [-157.34, -257.81],
+  [-154.7, -258.74],
+  [-149.57, -258.67],
+  [-149, -260.82],
+  [-147.5, -260.93],
+  [-144.19, -260.34],
+  [-142.98, -259.95],
+  [-144, -259.2],
+  [-144, -255.6],
+];
+walk(heatedRoom);
 walk(rooms);
 walk(court);
 let roof = 0;
@@ -128,7 +206,7 @@ const player = new Player(
   stub as unknown as HTMLElement,
 );
 for (let i = 0; i < 60; i++) player.update(1 / 60);
-const route = [...rooms, [-163.16, -280], ...court];
+const route = [...rooms, [-163.16, -280], ...court, ...heatedRoom];
 for (const [x, z] of route) {
   for (let i = 0; i < 240; i++) {
     const dx = x - player.pos.x,
@@ -143,7 +221,7 @@ for (const [x, z] of route) {
     'Blocked walk to ' + [x, z] + ' near ' + player.pos.toArray(),
   );
 }
-console.log('Player walked both rooms and the length of the court.');
+console.log('Player walked both vaults and the court, crossed into the heated room and exited to the lane.');
 
 // Use the same proximity filter as the live minimap. The local drawing
 // origin for this site is the origin of the entire world.

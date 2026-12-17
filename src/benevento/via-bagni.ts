@@ -6,14 +6,18 @@ import { tiledLeanTo } from '../arch/roof';
 import { jar, stroke } from '../arch/workshop';
 import type { Builder } from '../builder';
 import { fastTerrain } from '../displace';
+import { registerBasin } from '../waterline';
 import { overgrow } from './west-growth';
 
 const { cos, sin, PI } = Math;
 const frame = (x: number, z: number, a = 0) => Frame.facade(x, z, cos(a), sin(a), -sin(a), cos(a));
 const river = frame(-160.5, -290.9, 0.76);
-const court = frame(-154, -263, 0.12);
+const courtAngle = 0.12;
+const court = frame(-154, -263, courtAngle);
 const hearth = frame(-133.6, -259, 0.058);
-const floor = frame(-152.6, -248.8, -0.25);
+// The heated room backs onto the tiled bay. Both rooms use the same
+// party wall at u=-4.54. The broken floor faces west towards the bath.
+const floor = offset(hearth, -6.47, 0, PI / 2);
 
 function offset(f: Frame, x: number, z: number, turn = 0) {
   const p = f.p(x, 0, z);
@@ -151,7 +155,7 @@ function chambers(b: Builder, a: Acc, d: Acc) {
 
 // A buried plunge bath. The retaining ring is continuous underneath the
 // remaining coping. Its missing stones expose the thin brick beds.
-function basin(a: Acc, d: Acc) {
+function basin(b: Builder, a: Acc) {
   function slice(i: number, inset: number, y: number) {
     const t = (i * PI) / 16,
       r = 1 + 0.016 * sin(7 * t) + 0.009 * cos(3 * t);
@@ -189,19 +193,15 @@ function basin(a: Acc, d: Acc) {
       ]),
     );
   }
-  // Silt at the bottom, with fragments of the pale lining still in place.
-  const bed = Array.from({ length: 32 }, (_, i) => slice(i, 0.56, 0.132 + 0.036 * cos(i)));
-  const mid = court.p(-0.31, 0.064, 0.03);
-  for (let i = 0; i < 32; i++) d.tri('packedEarth', mid, bed[(i + 1) % 32], bed[i]);
-  for (const [x, z, r] of [
-    [-1.6, 0.02, 0.56],
-    [-1.95, 0.87, 0.37],
-    [-1.19, 0.74, 0.3],
-    [1.82, -0.6, 0.45],
-    [1.28, -1.23, 0.29],
-  ]) {
-    box(d, 'marble', court, x, 0.069, z, r, 0.082, r * 0.73, 0.035);
-  }
+  // The water is level, unlike the worn masonry. Tuck it into the
+  // retaining ring to meet even the sections that lean away from it.
+  // Leave the ground below as the bed, with no solid surface on top.
+  const level = 0.145;
+  registerBasin('bagni', court.o.x, court.o.z, b.absY! + level, 3.15, 2.25, -courtAngle);
+  const water = new Acc();
+  const centre = court.p(0, level, 0);
+  for (let i = 0; i < 32; i++) water.tri('pool', centre, slice(i + 1, 0.32, level), slice(i, 0.32, level));
+  water.flush(b, false, true);
 }
 
 // Robbed colonnade. Turn the mouldings and carry the fracture across
@@ -251,12 +251,39 @@ function yard(b: Builder, a: Acc, d: Acc) {
   );
   lamp(b, back, 2.25, 0.55, 2.01);
   fragment(b, a, w, -151.82, -270.8, -147, -265, [3.49, 3.33, 2.49, 2.16, 2.14, 1.13, 0.97]);
-  fragment(b, a, w, -147.1, -262.2, -148, -256.85, [0.76, 1.19, 1.6, 1.45, 2.47, 2.58]);
+  // The opening follows the east edge of the pool court, with both
+  // ends buried in the existing returns. The lane enters from the south.
+  const entry = frame(-147.5, -260.93, Math.atan2(8.15, -1));
+  brickOpening(
+    a,
+    d,
+    entry,
+    4.14,
+    1.56,
+    1.51,
+    0.91,
+    (u) => 4.15 - 0.098 * u * u + 0.13 * sin(3.21 * u) + 0.18 * cos(u * 1.83),
+    -1.26,
+  );
+  lamp(b, entry, -2.16, 0.41, 1.82);
   fragment(b, a, w, -148, -256.85, -155, -255.6, [2.58, 2.45, 2.61, 2.2, 1.51, 1.39, 0.68, 0.39, 0.31]);
   fragment(b, a, w, -159.1, -254.87, -162.9, -254.36, [0.62, 0.39, 0.65, 0.78, 0.34]);
-  fragment(b, a, w, -145, -264, -138.08, -262.55, [1.35, 1.6, 0.81, 0.39, 0.65, 0.72, 0.86, 1.3]);
-  fragment(b, a, w, -144, -257.45, -138.5, -258.12, [0.38, 0.84, 1.12, 1.45, 1.37]);
-  basin(a, d);
+  const north = hearth.p(-4.54, 0, -3.04),
+    south = hearth.p(-4.54, 0, 2.97);
+  fragment(b, a, w, -147, -265, -144.08, -263.24, [2.72, 2.48, 2.6, 1.98, 1.64, 1.73]);
+  fragment(
+    b,
+    a,
+    w,
+    -144.08,
+    -263.24,
+    north.x,
+    north.z,
+    [1.76, 1.59, 1.23, 1.43, 1.53, 1.93, 2.05, 2.59, 2.96, 3.04, 3.57, 3.69],
+  );
+  fragment(b, a, w, -148, -256.85, -145.16, -257.12, [2.61, 2.45, 2.32, 1.35, 1.18, 0.85]);
+  fragment(b, a, w, -142.86, -257.42, south.x, south.z, [0.52, 0.83, 0.77, 1.13, 1.58, 1.71, 2.22, 2.35]);
+  basin(b, a);
   const lip = court.p(-3.48, 0.54, 0);
   standingOil(b, lip.x, lip.y, lip.z, -0.6, 2.7);
   stump(a, -159, -268, 3.12);
@@ -273,62 +300,213 @@ function yard(b: Builder, a: Acc, d: Acc) {
   lamp(b, hearth, -0.5, -2.67, 1.41);
 }
 
-// The broken suspensura reveals pilae at different heights. The intact
-// ranks carry the slab, the robbed ones retain only their bottom tiles.
-function heatingFloor(b: Builder, a: Acc, d: Acc) {
-  const ledge = floor.p(-1.19, 1.291, 0.08);
-  standingOil(b, ledge.x, ledge.y, ledge.z, 0.85, 2.8);
-  const edge = [0.38, 0.57, 0.45, 0.61, 0.13, -0.39, -0.52, -0.38, -0.74];
-  fragment(b, a, floor, -2.87, -1.93, 2.89, -1.93, [1.49, 1.74, 2.46, 2.37, 2.83, 2.46, 1.79, 1.41, 1.33], 0.48);
+// Take sections across the broken floor. Each carries the lime bed, the
+// exposed aggregate and the thin bedding tile underneath around both breaks.
+type Section = [x: number, back: number, lip: number, level: number];
+function floorPiece(a: Acc, sections: Section[]) {
+  // Cut back the tips of the fracture, retaining the larger bites.
+  const softened: Section[] = [sections[0]];
+  for (let i = 1; i < sections.length - 1; i++) {
+    const current = sections[i];
+    for (const neighbor of [sections[i - 1], sections[i + 1]]) {
+      const blend = (j: number) => current[j] * 0.76 + neighbor[j] * 0.24;
+      softened.push([blend(0), blend(1), blend(2), blend(3)]);
+    }
+  }
+  softened.push(sections[sections.length - 1]);
+  const rings = softened.map(([x, back, lip, level]) => {
+    const point = (z: number, h: number) => floor.p(x, level + h, z);
+    const chip = R(0.028, 0.058);
+    const split = R(-0.024, 0.028);
+    return [
+      point(back + 0.063, -0.265),
+      point(lip - 0.086, -0.265 + split),
+      point(lip - 0.042, -0.205 + split),
+      point(lip, -0.15 + split),
+      point(lip - chip, -0.063),
+      point(lip - chip - 0.064, 0),
+      point(back + 0.093, 0),
+      point(back + 0.014, -0.058),
+      point(back, -0.187),
+    ];
+  });
+  sweep(a, 'rubble', rings, true, (j) => (j < 2 ? 'weatheredBrick' : j === 5 ? 'plaster' : 'rubble'));
+}
+
+// Worn square bessales. Clip the corners independently so the stacks
+// keep a bond while losing the crisp edges of the individual tiles.
+function pilaTile(a: Acc, f: Frame, y: number, r: number, wear: number) {
+  const cut = () => R(0.014, 0.032) + R(0, wear);
+  const corners = [
+    [-r + cut(), -r],
+    [r - cut(), -r],
+    [r, -r + cut()],
+    [r, r - cut()],
+    [r - cut(), r],
+    [-r + cut(), r],
+    [-r, r - cut()],
+    [-r, -r + cut()],
+  ];
   sweep(
     a,
-    'rubble',
-    edge.map((z, i) => {
-      const x = -2.71 + i * 0.68;
-      return [
-        [-1.82, 1.02],
-        [z - 0.12, 1.02],
-        [z, 1.115],
-        [z - 0.045, 1.238],
-        [z - 0.125, 1.292],
-        [-1.82, 1.292],
-      ].map(([v, h]) => floor.p(x, h, v));
-    }),
+    'firedBlock',
+    [
+      [0, 0.96],
+      [0.059, 1],
+      [0.09, 0.91],
+    ].map(([h, k]) => corners.map(([u, v]) => f.p(u * k, y + h + R(-0.004, 0.004), v * k))),
   );
-  for (let i = 0; i < 6; i++)
-    for (let j = 0; j < 4; j++) {
+}
+
+function heatingFloor(b: Builder, a: Acc, d: Acc) {
+  // The surviving corner is bonded to two returns. The long crack runs
+  // diagonally between piers and cuts back into the border at the far end.
+  const edge: Section[] = [
+    [-2.69, -1.8, 0.53, 1.263],
+    [-2.64, -1.79, 0.93, 1.274],
+    [-2.52, -1.78, 1.14, 1.29],
+    [-2.37, -1.78, 1.08, 1.288],
+    [-2.18, -1.8, 1.17, 1.265],
+    [-1.95, -1.79, 0.86, 1.29],
+    [-1.79, -1.79, 0.78, 1.285],
+    [-1.64, -1.8, 0.29, 1.299],
+    [-1.5, -1.78, 0.41, 1.29],
+    [-1.24, -1.8, 0.34, 1.294],
+    [-1.02, -1.8, 0.43, 1.291],
+    [-0.89, -1.8, 0.17, 1.29],
+    [-0.74, -1.8, 0.22, 1.288],
+    [-0.43, -1.79, -0.08, 1.29],
+    [-0.22, -1.79, -0.116, 1.288],
+    [-0.09, -1.8, -0.52, 1.28],
+    [0.16, -1.8, -0.71, 1.27],
+    [0.29, -1.8, -0.64, 1.276],
+    [0.54, -1.8, -0.77, 1.26],
+    [0.76, -1.8, -1.13, 1.245],
+    [0.91, -1.8, -1.18, 1.232],
+    [1.04, -1.82, -1.52, 1.21],
+  ];
+  floorPiece(a, edge);
+  const ledge = floor.p(-1.19, 1.293, 0.035);
+  standingOil(b, ledge.x, ledge.y, ledge.z, 0.85, 2.3);
+
+  // The east bay has slid off the wall and come to rest on a broken
+  // pier. Its lower edge disappears under the bank of brick and silt.
+  floorPiece(a, [
+    [0.88, -1.06, -0.73, 0.946],
+    [1.06, -1.37, -0.36, 0.91],
+    [1.31, -1.51, -0.19, 0.758],
+    [1.5, -1.39, -0.27, 0.72],
+    [1.76, -1.42, 0.01, 0.58],
+    [2.12, -1.16, 0.19, 0.4],
+    [2.28, -0.85, 0.16, 0.29],
+    [2.53, -0.79, -0.03, 0.185],
+    [2.67, -0.54, -0.22, 0.118],
+  ]);
+  floorPiece(a, [
+    [-0.22, 1.11, 1.46, 0.125],
+    [0.02, 0.92, 1.62, 0.22],
+    [0.36, 0.99, 1.77, 0.33],
+    [0.59, 0.81, 1.68, 0.37],
+    [0.86, 1.07, 1.57, 0.428],
+    [0.98, 1.23, 1.51, 0.403],
+  ]);
+  // The unloaded piers were robbed down to different courses. Several
+  // bases have been removed entirely or lie beneath the fall.
+  const courses = [
+    [10, 10, 10, 10, 5, 0],
+    [10, 10, 10, 7, 0, 0],
+    [10, 3, 0, 4, 0, 0],
+    [0, 0, 0, 1, 0, 0],
+  ];
+  for (const [j, row] of courses.entries())
+    for (const [i, n] of row.entries()) {
+      if (!n) continue;
       const x = (i - 2.5) * 0.864,
         z = -1.24 + j * 0.827;
-      const intact = j === 0 || (j === 1 && i < 4);
-      const n = intact ? 10 : [2, 4, 7, 3, 5, 1, 6][(i + j * 3) % 7];
-      const f = offset(floor, x, z, R(-0.042, 0.042));
-      box(a, 'firedBlock', f, 0, -0.146, 0, 0.24, 0.233, 0.247, 0.009);
+      const f = offset(floor, x, z, R(-0.039, 0.039));
+      box(a, 'weatheredBrick', f, 0, -0.139, 0, 0.224, 0.223, 0.23, 0.012);
       for (let k = 0; k < n; k++) {
-        const r = R(0.163, 0.182);
-        box(a, 'firedBlock', f, R(-0.013, 0.013), 0.124 + k * 0.086, R(-0.013, 0.013), r, 0.044, r, 0.006);
+        const drift = n === 10 ? 0.014 : 0.076;
+        const t = k / n;
+        const tile = offset(f, drift * t * cos(i + 2 * j), drift * t * sin(i + 2 * j), R(-0.046, 0.046) + drift * t);
+        pilaTile(a, tile, 0.077 + k * 0.086, R(0.162, 0.181), n === 10 ? 0.021 : 0.073);
       }
-      if (intact) box(a, 'firedBlock', f, 0, 0.995, 0, 0.265, 0.064, 0.269, 0.006);
+      if (n === 10) box(a, 'weatheredBrick', f, 0, 0.995, 0, 0.261, 0.073, 0.254, 0.008);
     }
-  // Vestiges of a two-colour tessellated border on the lime bed.
-  for (let i = 0; i < 39; i++)
+  // Terminate the surviving tesserae inside the fracture on both sides
+  // of each cube. Even the last row needs a solid bed underneath it.
+  for (let i = 0; i < 24; i++)
     for (let j = 0; j < 4; j++) {
-      if ((i > 9 && i < 15 && j >= 2) || (i > 29 && i + j * 2 > 36) || R(0, 1) < 0.056) continue;
-      const x = -2.56 + i * 0.135,
-        z = -1.49 + 0.132 * j;
+      const x = -2.44 + i * 0.131,
+        z = -1.5 + j * 0.132;
+      const k = edge.findIndex(([u]) => u >= x);
+      const lip = Math.min(edge[k - 1][2], edge[k][2]);
+      if (z > lip - 0.22 || (i > 9 && i < 15 && j >= 2) || R(0, 1) < 0.09) continue;
       box(
         d,
         j === 0 || j === 3 || (i + j) % 4 < 2 ? 'marble' : 'granite',
         floor,
         x,
-        1.301,
+        edge[k][3] + 0.009,
         z,
-        0.066,
-        0.027,
+        0.064,
+        0.029,
         0.063,
         0.005,
         true,
       );
     }
+
+  // Low fans of wash and tile fragments at the foot of the breaks.
+  for (const [x, z, w, depth, h] of [
+    [-2.39, 1.13, 1.13, 0.86, 0.339],
+    [-1.5, 1.52, 0.83, 0.44, 0.17],
+    [2.14, -0.28, 1.47, 1.52, 0.365],
+    [1.47, 1.08, 1.12, 0.91, 0.363],
+    [0.03, 1.61, 0.91, 0.56, 0.157],
+    [-0.46, 0.31, 0.52, 0.45, 0.135],
+  ]) {
+    const p = floor.p(x, 0, z);
+    const y = fastTerrain(p.x, p.z) - b.absY!;
+    const slopes = Array.from({ length: 13 }, (_, i) => {
+      const t = (i * 2 * PI) / 13,
+        r = R(0.79, 1.14);
+      return [cos(t) * w * r, sin(t) * depth * r];
+    });
+    sweep(
+      a,
+      'soil',
+      [
+        [1, -0.21],
+        [0.85, 0.055 * h],
+        [0.54, 0.56 * h],
+        [0.17, h],
+      ].map(([scale, rise]) =>
+        slopes.map(([u, v]) => floor.p(x + scale * u, y + rise + R(-0.039, 0.035), z + scale * v)),
+      ),
+    );
+    for (let i = 0; i < 17; i++) {
+      const t = R(0, 2 * PI),
+        r = R(0.15, 1.08);
+      const f = offset(floor, x + w * cos(t) * r, z + depth * sin(t) * r, R(-PI, PI));
+      const size = R(0.057, 0.215);
+      const bed = y + h * Math.max(0, 1 - r * 1.09) - 0.057;
+      sweep(
+        d,
+        i % 4 === 0 ? 'limestone' : i % 3 === 0 ? 'weatheredBrick' : 'firedBlock',
+        [
+          [-0.11, 1],
+          [0.084, 0.92],
+          [0.13, 0.63],
+        ].map(([v, k]) =>
+          Array.from({ length: 6 }, (_, j) => {
+            const phi = (2 * PI * j) / 6;
+            return f.p(size * k * cos(phi), bed + v + R(-0.024, 0.034), size * 0.69 * k * sin(phi));
+          }),
+        ),
+      );
+    }
+  }
 }
 
 // Short stretches of surviving flagstones. Set each stone in the terrain
@@ -340,6 +518,7 @@ function debris(b: Builder) {
     [offset(river, -4.55, 7.64), 2.67, 4],
     [frame(-163.58, -257.1, 0.16), 2.15, 17],
     [frame(-157.45, -268.08, 0.04), 2.2, 8],
+    [frame(-149.54, -259.78, -1.47), 2.02, 8],
   ] as const) {
     for (let i = 0; i < n; i++) {
       let x = 0;
@@ -374,9 +553,9 @@ function debris(b: Builder) {
     [-158.76, -268, 0.82],
     [-151.8, -260.66, 0.68],
     [-161.76, -255.15, 0.85],
-    [-156, -248.7, 1.22],
-    [-150.44, -247.75, 0.71],
-    [-153.05, -247.11, 0.61],
+    [-139.81, -262.12, 0.8],
+    [-142.88, -257.89, 0.61],
+    [-146.67, -263.19, 0.71],
     [-148.48, -281.58, 0.95],
     [-164.31, -279.84, 0.85],
     [-160.05, -281.43, 1.08],
@@ -410,11 +589,12 @@ export function viaBagni(b: Builder) {
       yard(b, a, d);
       // The shed and court sit at different ground levels.
       flush();
-      b.absY = 29.83;
-      heatingFloor(b, a, d);
+      b.absY = 30.98;
+      withStream(3704555488, () => heatingFloor(b, a, d));
       flush();
       b.absY = null;
-      debris(b);
+      // Preserve the paving and spoil in the rest of the quarter.
+      withStream(3889976137, () => debris(b));
     } finally {
       b.absY = datum;
     }
@@ -422,7 +602,7 @@ export function viaBagni(b: Builder) {
       [611, -160.05, -270.55, -0.05, 1, 3.25, 2.4],
       [612, -148.58, -257.44, -0.16, -1, 2.35, 1.65],
       [613, -167.67, -260.5, 1, 0, 1.85, 2.6],
-      [614, -155.64, -250.16, 0, 1, 1.47, 1.56],
+      [614, -142.81, -262.64, -0.15, 0.989, 1.51, 1.6],
     ])
       overgrow(b, { x, z, ry: 0, w: 1, d: 1, seed, ivy: [{ u: 0, v: 0, nx, nz, h, width }] });
     overgrow(b, {

@@ -637,7 +637,10 @@ Surf surface(vec3 p, vec3 n){
     vec4 lz = texture2D(uNoise, wuv * 0.035 + p.y * 0.0);
     float yl = p.y - groundY(p);
     float bare = lz.r * 0.65 + lz.b * 0.35 + (0.5 - t.m.b) * 0.35 + (1.0 - smoothstep(0.0, 2.5, yl)) * 0.18;
-    float e = smoothstep(0.56, 0.6, bare);
+    // The rubble backing is a vertical wall projection. On floors and
+    // seats it stretches into streaks, so retain the biplanar lime finish.
+    float wall = 1.0 - smoothstep(0.48, 0.84, abs(n.y));
+    float e = wall * smoothstep(0.56, 0.6, bare);
     Smp r = sampleSet(tA2, tN2, tM2, wuv / 2.12);
     vec3 rN = abs(n.x) > abs(n.z) ? vec3(0.0, r.n.y, r.n.x) : vec3(r.n.x, r.n.y, 0.0);
     s.alb = mix(s.alb, r.a * 0.85, e);
@@ -645,7 +648,7 @@ Surf surface(vec3 p, vec3 n){
     s.rough = mix(s.rough, POROUS(r.m.g), e);
     s.nrm = normalize(mix(s.nrm, normalize(n + rN * 1.6), e));
     s.h = mix(s.h, r.m.b * 0.8, e);
-    float lip = smoothstep(0.5, 0.56, bare) * (1.0 - e);
+    float lip = wall * smoothstep(0.5, 0.56, bare) * (1.0 - e);
     s.alb *= 1.0 - 0.45 * lip;
     s.h = mix(s.h, 0.15, lip * 0.7);
   }

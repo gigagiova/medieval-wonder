@@ -1926,9 +1926,12 @@ and [La Bodeguita](https://restaurantguru.it/La-Bodeguita-Braceria-Benevento)
 show deep openings and low vaults. Their present finishes obscure the dates of individual walls.
 
 **Reconstruction.** The northern pair of brick chambers follows the diagonal
-of the mapped remains. The four replacement plots and shortened neighbouring
-ranges leave the lane and terrain in place. The extent of collapse in 700,
-household shelters, colonnade, silted basin and cutaway heating floor are
-conjectural. We lack a surveyed plan connecting these rooms across the
-Appia to San Pietro. Balnea is a descriptive map label. The western baths
+of the mapped remains. The three replacement plots and shortened neighbouring
+ranges leave the lane and terrain in place. The exposed hypocaust belongs
+to the east room of the basin court. Its floor survives against the shared
+wall of the roofed bay. A breach opens to the lane on the south. The basin
+retains shallow standing water inside a broken limestone rim. Its condition,
+the extent of collapse in 700, household shelters, colonnade and location of
+the heated room are conjectural. We lack a surveyed plan connecting these
+rooms across the Appia to San Pietro. Balnea is a descriptive map label. The western baths
 near San Lorenzo and the burial court of Radichis are separate sites.

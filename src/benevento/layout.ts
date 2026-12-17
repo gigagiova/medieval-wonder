@@ -614,7 +614,7 @@ export function layoutTown(seed = 700, tracedOnly = false, withFrontages = true)
       }
       yard.free=keep;
     }
-    const bagni = new Set([101,128,20657,20667]);
+    const bagni = new Set([101,128,20657]);
     lay.lots = lay.lots.filter(l => {
       if (!bagni.has(l.id) || l.explore || !l.c.every(p =>
         p.x > -180 && p.x < -127 && p.y > -291 && p.y < -245)) return true;

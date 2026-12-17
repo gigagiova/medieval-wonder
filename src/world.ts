@@ -1020,7 +1020,7 @@ export function townTexture(L: Layout): THREE.DataTexture {
   clear({x:-160.5,z:-290.9,rot:-.76},0,0,20,13);
   clear(SITES.bagni,-154,-263,8,7);
   clear(SITES.bagni,-134,-259,11,8);
-  clear(SITES.bagni,-153,-249,7,5);
+  clear(SITES.bagni,-143,-260,10,7);
   clear(SITES.thermae,-25,26,38,38);
   // A travelled lane is generally compacted earth. Keep B low there so
   // walking still suppresses turf. G now measures surviving stone, with
@@ -1051,7 +1051,7 @@ export function regionName(p: THREE.Vector3): string {
   if (Math.hypot(p.x-OX_SITE.x,p.z-OX_SITE.z)<6) return OX_SITE.name;
   if (p.x>S.nux.x && p.x<S.nux.x+9 && Math.abs(p.z-S.nux.z+9)<2.55) return 'Sancta Maria de Voto';
   if (Math.hypot(p.x+161,p.z+290)<12 || Math.hypot(p.x+155,p.z+262)<12 ||
-      Math.hypot(p.x+134,p.z+259)<6 || Math.hypot(p.x+153,p.z+249)<4) return S.bagni.name;
+      Math.hypot(p.x+134,p.z+259)<6 || Math.hypot(p.x+143,p.z+260)<5.7) return S.bagni.name;
   if (near(PACCA_SITE, 8)) return 'Ad Sepulcra Sancti Petri';
   if (Math.hypot(p.x-PETRUS.x,p.z-PETRUS.z)<14) return 'Sanctus Petrus ad Forum';
   if (inModesto(p.x,p.z,2)) return 'Sanctus Modestus';
