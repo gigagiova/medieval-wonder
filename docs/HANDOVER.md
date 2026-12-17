@@ -1,5 +1,15 @@
 # Beneventum • 14 December 2026
 
+## Title screen
+
+Run `python tools/check-landing.py` against Vite preview on port 4173.
+It samples Chromium compositor frames during a forced game-thread stall,
+then checks the eight shots, pause, slow and failed downloads and cleanup.
+Keep camera moves and dissolves scheduled ahead in `public/landing/motion.js`.
+Only the current and incoming scenes should be mounted. Game startup must
+never wait for either image pair. Bump the script version in `index.html`
+when changing this unbundled file.
+
 ## Street and home performance
 
 Run `node --import tsx tools/check-frame.ts` and

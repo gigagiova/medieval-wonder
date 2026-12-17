@@ -8,7 +8,9 @@
     return
   }
   const $ = selector => title.querySelector(selector)
-  const near = $('.subject'), far = $('.distance'), lights = $('.glow')
+  const first = $('.landing-camera')
+  const template = first.cloneNode(true)
+  template.querySelectorAll('img').forEach(img => img.removeAttribute('src'))
   const pause = $('#film-pause'), sound = $('#film-sound')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const lifetime = new AbortController()
@@ -17,15 +19,11 @@
   const music = new Audio()
   music.loop = true
   const duration = 4175
-  let elapsed = 0, previous = 0, current = 0, frame = 0
+  const fade = 420
   let playing = !reduced.matches && !navigator.connection?.saveData
-  let tx = 0, ty = 0, dx = 0, dy = 0
-  let next
-  const mix = (a,b,t) => a+(b-a)*t
-  const clamp = x => Math.max(0, Math.min(1,x))
+  let current, incoming, loading
+  const active = () => playing && !document.hidden && !lifetime.signal.aborted
   const limit = x => Math.min(1, Math.max(-1,x))
-  const pulse = t => .5+.24*Math.sin(t*7)+.17*Math.sin(t*13.4)+.09*Math.cos(t*18)
-
   // Per-plane endpoints: zoom, horizontal and vertical travel in frame percentages.
   // The background is a second render behind the near clipping plane.
   const shots=[
@@ -46,14 +44,16 @@
    {id:'d',anchor:89,
     front:[[1.065,1.5,-1.7],[1.24,-7,-4.8]],back:[[1.22,.5,5],[1.25,5,8]],focus:[.3,3.8],fires:[[79.4,86,24,.55],[36,92,17,.4],[23.6,53,12,.17],[52,64,28,.15]]}
   ]
-  const plume=$('.subject canvas').getContext('2d')
-  function smoke(t){
-   plume.clearRect(0,0,720,405)
+  // Rasterise the wisps once. The compositor carries them up from the bowl.
+  function smoke(canvas) {
+   const plume = canvas.getContext('2d')
+   if (!plume) return
+   canvas.hidden = false
    // Small curls rise from the offering bowl and drift in the draught.
    for(let i=0;i<78;i++){
-    const u=(i/78+t*.26)%1
+    const u=i/78
     const y=212-153*u
-    const x=172+u*(15*Math.sin(10*u-1.6*t)+8*Math.sin(17*u-2.7*t)+11)
+    const x=172+u*(15*Math.sin(10*u)+8*Math.sin(17*u)+11)
     const r=4+u*18
     const glow=plume.createRadialGradient(x,y,0,x,y,r)
     glow.addColorStop(0,'rgba(239,221,194,'+(.15*(1-u)) +')')
@@ -62,105 +62,113 @@
    }
   }
 
-  function move(layer, track, progress, travel) {
-    const [a,b] = track
-    const scale = mix(a[0], b[0], progress) + .05
-    const x = mix(a[1], b[1], progress) + dx * travel
-    const y = mix(a[2], b[2], progress) + dy * travel
-    layer.style.transform = `translate3d(${x}%,${y}%,0) scale(${scale})`
-  }
-
-  function paint() {
-    const s = shots[current], p = elapsed / duration, t = elapsed / 1000
-    const f = p + .042 * Math.sin(2 * Math.PI * p)
-    move(near, s.front, f, -2.35)
-    move(far, s.back, f, 1)
-    const focus = clamp((f - .06) * 1.62)
-    const blur = Math.round(mix(...s.focus, focus * focus * (3 - 2 * focus)) * 2) / 2
-    far.style.filter = `brightness(1.09) saturate(.91) blur(${blur}px)`
-    lights.style.opacity = .58 + pulse(t) * .42
-    if (s.id === 'd') {
-      if (plume) smoke(t)
-      view.style.setProperty('--focus', (73 + 24 * f) + '%')
+  // The engine can occupy the main thread for an entire cut. Submit the
+  // next move and dissolve together, ahead of time. If more images are late
+  // the visible camera gently retraces its path instead of stopping.
+  function stage(camera, index, delay) {
+    const shot = shots[index]
+    const near = camera.querySelector('.subject')
+    const far = camera.querySelector('.distance')
+    const lights = camera.querySelector('.glow')
+    const timing = {duration:duration + fade, delay, fill:'both', iterations:Infinity, direction:'alternate'}
+    const travel = (plane, track) => plane.animate(
+      track.map(([scale,x,y]) => ({transform:`translate3d(${x}%,${y}%,0) scale(${scale+.05})`})),
+      {...timing, easing:'cubic-bezier(.3,.39,.7,.61)'}
+    )
+    camera.style.setProperty('--focus', shot.anchor + '%')
+    const motion = travel(near, shot.front)
+    travel(far, shot.back)
+    // Keep the focus pull off the frame loop, including on high-DPI phones.
+    far.animate(shot.focus.map(r => ({filter:`brightness(1.09) saturate(.91) blur(${r}px)`})),
+      {...timing, easing:'cubic-bezier(.25,.05,.28,1)'})
+    if (shot.fires.length) {
+      lights.style.background = shot.fires.map(([x,y,size,alpha]) =>
+        `radial-gradient(ellipse ${size}% ${size*1.78}% at ${x}% ${y}%,rgba(255,138,53,${alpha}),rgba(245,99,36,${alpha*.3}) 36%,transparent 80%)`
+      ).join(',')
+      lights.animate({opacity:[.78,.92,.72,.86,.75,.98,.79,.84,.78]},
+        {duration:1250, delay, fill:'both', iterations:Infinity})
     }
-    view.style.opacity = !playing ? 1 : next?.ready ? Math.min(1, (duration - elapsed) / 350) :
-      Math.min(1, .52 + elapsed / 550)
+    if (shot.id === 'd') {
+      const canvas = camera.querySelector('canvas')
+      smoke(canvas)
+      camera.style.left = '0'
+      canvas.animate({transform:['translate3d(0,0,0)','translate3d(1%,-6%,0)'],opacity:[.3,1,.4]},
+        {duration:2100, delay, fill:'both', iterations:Infinity, direction:'alternate'})
+      camera.animate([73,97].map(x => ({transform:`translate3d(calc(${x}vw - ${x}%),-50%,0)`})),
+        timing)
+    }
+    return {camera, index, motion, delay}
   }
 
-  function compose() {
-    const s = shots[current]
-    view.style.setProperty('--focus', s.anchor + '%')
-    $('.subject canvas').hidden = s.id !== 'd'
-    lights.style.background = s.fires.map(([x,y,size,alpha]) =>
-      `radial-gradient(ellipse ${size}% ${size*1.78}% at ${x}% ${y}%,rgba(255,138,53,${alpha}),rgba(245,99,36,${alpha*.3}) 36%,transparent 80%)`
-    ).join(',')
-  }
-
-  // Keep only the current pair and one upcoming shot decoded. Never hold a
-  // black frame or send an image failure to the game's boot error handler.
-  function preload(index) {
-    const images = ['front','back'].map(side => {
-      const img = new Image()
-      img.fetchPriority = 'low'
-      img.src = new URL(shots[index].id + '-' + side + '.webp', root)
-      return img
-    })
-    const pending = next = {index, images, ready:false}
-    Promise.all(images.map(img => img.decode())).then(() => {
-      pending.ready = true
-    }).catch(() => { pending.failed = true })
-  }
-
-  function tick(now) {
-    // Leave time for the game to initialise, including on 120 Hz phones.
-    if (previous && now - previous < 31) {
-      frame = requestAnimationFrame(tick)
+  // Decode just one pair ahead. Do not await it in the game's startup path.
+  // A missing plane, a stalled connection or an early exit must never fade
+  // to an empty frame or report a game startup error.
+  async function prepareNext() {
+    if (!active() || incoming || loading) return
+    for (let step = 1; step < shots.length; step++) {
+      const index = (current.index + step) % shots.length
+      const camera = template.cloneNode(true)
+      const images = ['front','back'].map(side => {
+        const img = camera.querySelector(side === 'front' ? '.subject img' : '.distance img')
+        img.decoding = 'async'
+        img.src = new URL(shots[index].id + '-' + side + '.webp', root)
+        return img
+      })
+      let timeout
+      loading = () => images.forEach(img => img.removeAttribute('src'))
+      try {
+        await Promise.race([
+          Promise.all(images.map(img => img.decode())),
+          new Promise((_, reject) => { timeout = setTimeout(reject, 12000) })
+        ])
+      } catch {
+        loading()
+        if (!active()) return
+        continue
+      } finally {
+        clearTimeout(timeout)
+        loading = null
+      }
+      if (lifetime.signal.aborted) return
+      const age = (current.motion.currentTime ?? 0) - current.delay
+      const delay = Math.max(0, duration - age)
+      view.append(camera)
+      incoming = stage(camera, index, delay)
+      const dissolve = camera.animate({opacity:[0,1]}, {duration:fade, delay, fill:'both'})
+      dissolve.onfinish = () => {
+        if (lifetime.signal.aborted) return
+        current.camera.remove()
+        current = incoming
+        incoming = null
+        dissolve.cancel()
+        prepareNext()
+      }
+      if (!active()) sync()
       return
     }
-    const dt = previous ? now - previous : 0
-    previous = now
-    const ease = 1 - Math.exp(-dt / 125)
-    dx += (tx - dx) * ease
-    dy += (ty - dy) * ease
-    // A slow image used to restart the same shot, and a missing image
-    // blocked the entire rotation. Hold before the fade and skip failed pairs.
-    elapsed += dt
-    if (!next && elapsed >= 500) preload((current + 1) % shots.length)
-    if (next?.failed) {
-      const index = (next.index + 1) % shots.length
-      if (index !== current) preload(index)
-    }
-    if (!next?.ready) {
-      elapsed = Math.min(elapsed, duration - 350)
-    } else if (elapsed >= duration) {
-      current = next.index
-      near.querySelector('img').replaceWith(next.images[0])
-      far.querySelector('img').replaceWith(next.images[1])
-      next = null
-      elapsed = 0
-      compose()
-    }
-    paint()
-    frame = requestAnimationFrame(tick)
   }
 
   function sync() {
-    cancelAnimationFrame(frame)
-    previous = 0
-    const active = playing && !document.hidden && !lifetime.signal.aborted
-    if (active) frame = requestAnimationFrame(tick)
-    else if (!lifetime.signal.aborted) paint()
+    const run = active()
+    for (const animation of view.getAnimations({subtree:true})) {
+      if (animation.playState === 'finished') continue
+      if (run) animation.play()
+      else animation.pause()
+    }
+    if (run) prepareNext()
     pause.setAttribute('aria-pressed', String(!playing))
     if (document.hidden || lifetime.signal.aborted) music.pause()
   }
 
+  function steer(x, y) {
+    if (!active()) return
+    view.style.setProperty('--look-x', limit(x))
+    view.style.setProperty('--look-y', limit(y))
+  }
   listen(window, 'pointermove', e => {
-    if (playing && e.pointerType === 'mouse') {
-      tx = limit(2 * e.clientX / innerWidth - 1)
-      ty = limit(2 * e.clientY / innerHeight - 1)
-    }
+    if (e.pointerType === 'mouse') steer(2 * e.clientX / innerWidth - 1, 2 * e.clientY / innerHeight - 1)
   })
-  listen(document.documentElement, 'pointerleave', () => { tx = ty = 0 })
+  listen(document.documentElement, 'pointerleave', () => steer(0,0))
   listen(pause, 'click', () => { playing = !playing; sync() })
   listen(reduced, 'change', () => { playing = !reduced.matches; sync() })
   listen(document, 'visibilitychange', sync)
@@ -177,7 +185,7 @@
     observer.disconnect()
     lifetime.abort()
     sync()
-    next = null
+    loading?.()
     if (music.src) {
       music.removeAttribute('src')
       music.load()
@@ -186,6 +194,6 @@
   })
   observer.observe(title, {attributes:true, attributeFilter:['class']})
   $('.film-tools').hidden = false
-  compose()
+  current = stage(first, 0, 0)
   sync()
 })()
