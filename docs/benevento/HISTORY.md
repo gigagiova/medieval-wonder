@@ -194,6 +194,42 @@ World coordinates in metres (x, z).
   in Rome for the architectural type and Vitruvius, *De architectura* V.10
   for the suspended heated floor. The octopus panel is an invented marine
   mosaic. Its story comes from Pliny, *Natural History* IX.92.
+- **Sepulcrum Radichis, Via San Cristiano** (modern Casa Campi) (−416, −104). **Attested.** L. Tomay,
+  [*Benevento longobarda*](https://www.academia.edu/8586409/Benevento_longobarda_dinamiche_insediative_e_processi_di_trasformazione)
+  (2009), fig. 17 no. 10, p. 135 and n. 57, reports a Lombard cemetery
+  inside a large imperial brick building and an epitaph for Radichis, son of
+  the gastald Ansfret. The 2007 excavation was unpublished when she wrote.
+  [The excavation](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_04.jpg),
+  [the vaulted room](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_06.jpg)
+  and [the brick arch](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_09.jpg)
+  appear in Antonio De Capua's 2016 photographs. These show multiple periods.
+  The later farmhouse is absent in AD 700. The exposed arch guides the
+  radial brick courses. Continuing those joints around the edges and
+  across the soffits of all six openings is a reconstruction. The photograph
+  does not establish the original bond through the wall.
+  **Inferred.** The remains may belong to the same baths as the vaults
+  across Via San Cristiano. The room and burial court follow the modern
+  [house](https://www.openstreetmap.org/way/373782888) and
+  [excavation](https://www.openstreetmap.org/way/381974236) respectively
+  (© OpenStreetMap contributors). They replace a two-lot speculative ruin.
+  **Burial parallels.** Tomay p. 132 records a reused marble cover with the
+  painted name *Munoaldus Saxsus* at the cathedral. At the Museo del Sannio
+  cemetery, closely spaced graves included masonry chests packed with reused
+  stone, pebbles and brick, with tile covers (p. 137, figs. 20–21).
+  The [Fiesole grave](https://commons.wikimedia.org/wiki/File:Tomba_longobarda_01.JPG)
+  illustrates the low stone surround. The pitched lid borrows its profile
+  from the [sarcophagus attributed to Gisulf at Cividale](https://commons.wikimedia.org/wiki/File:Tomba_del_duca_Gisulfo.jpg).
+  The narrow capitals and crosses draw on [Cunipert’s slab at Pavia](https://commons.wikimedia.org/wiki/File:Lastra_tombale_del_re_longobardo_Cuniperto_%28ca._660-700%29_-_Musei_Civici_di_Pavia.jpg).
+  **Carving parallels.** The moulded chest, flanking animals and scalloped
+  corner blocks draw on a [Christian sarcophagus at San Vitale, Ravenna](https://commons.wikimedia.org/wiki/File:Italie,_Ravenne,_basilique_San_Vitale,_sarcophage_dans_la_cour_%2848087059608%29.jpg).
+  The confronting peacocks, cup and cross adapt the [Teodote screens at
+  Pavia](https://it.wikipedia.org/wiki/Plutei_di_Teodote). Those marble
+  screens are church furnishings from the first half of the eighth century,
+  a slightly later comparison for Lombard carving.
+  **Hypothesis.** The lane, connected bays, broken vault, number of graves,
+  arrangement, lamps, marble chest, reliefs and inscribed lid are illustrative. The game uses the
+  reported name alone. The epitaph does not establish a sarcophagus here,
+  the location of Radichis’s individual grave or a burial date by AD 700.
 - **Amphitheatre** (−593, −214). **Attested context** — the western district
   lay outside the early Lombard circuit and returned to rural use. Stone
   from the arena was reused in the walls. See [the western survey](WEST.md#what-survived-in-benevento)

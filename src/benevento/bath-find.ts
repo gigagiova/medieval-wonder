@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { rng, type Builder } from '../builder';
-import { displacePositions } from '../displace';
+import { seatMosaic } from '../baths';
 import { lucerna } from '../lights';
 import { withAtmos } from '../npc/rig';
 import { markReadable } from './readables';
@@ -184,7 +184,7 @@ export function bathFind(b: Builder, site: T.Group) {
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
-  displacePositions(g, 'slab');
+  seatMosaic(g);
   g.translate(0, 0.007, 0);
   g.computeVertexNormals();
   const mat = withAtmos(new T.MeshStandardMaterial({ map: pavement(), roughness: 0.89, alphaTest: 0.48 }));

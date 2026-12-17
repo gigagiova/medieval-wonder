@@ -431,7 +431,8 @@ function floorBelow(x: number, y: number, z: number, depth: number): number | nu
 // surface under the target. If there is none within 6 m, look a little higher
 // and around before giving up (and then stay where you are).
 function startPoint(){
-  const want = params.get('at')?.toLowerCase();
+  const target = params.get('at')?.toLowerCase();
+  const want = target === 'casa campi' ? 'sepulcrum radichis' : target;
   if (!want) return;
   // A speaking distance from the inner post, looking back along the gate.
   if (want === 'ansprand') return { name: 'Ansprand', x: 387.13, y: fastTerrain(387.13,-224.05)+1.65, z: -224.05, yaw: 2.0732 };

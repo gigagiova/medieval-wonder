@@ -9,7 +9,7 @@ import { shared } from './materials';
 import { noiseGLSL, atmosGLSL } from './shaders';
 import { arcadeGeo, ruin, column, fallenDrum } from './shapes';
 import { brazier, lucerna } from './lights';
-import { displacePositions, terrain } from './displace';
+import { displacePositions, terrain, SITE, toWorldXZ, fastTerrain } from './displace';
 import { placeProp, commitProps, type PropId } from './props';
 
 // The thermae: an imperial bath hall four centuries old, abandoned for two,
@@ -752,6 +752,18 @@ function mosaicMaterial(cx: number, cz: number, hx: number, hz: number, motif: n
   return m;
 }
 
+// The panels live in the scene group, which is already lifted at the
+// landmark origin. Match the per-vertex lift of the platform beneath them.
+export function seatMosaic(g: THREE.BufferGeometry) {
+  displacePositions(g, 'slab');
+  if (!SITE.on) return;
+  const p = g.attributes.position, origin = fastTerrain(SITE.x, SITE.z), world = [0, 0];
+  for (let i = 0; i < p.count; i++) {
+    toWorldXZ(p.getX(i), p.getZ(i), world);
+    p.setY(i, p.getY(i) + fastTerrain(world[0], world[1]) - origin);
+  }
+}
+
 /** A floor grid at the platform top, bent by the world field, with holes where the floor is gone. */
 function mosaicFloor(scene: THREE.Scene, x0: number, x1: number, z0: number, z1: number, motif: number, skip: (x: number, z: number) => boolean) {
   const step = 0.5;
@@ -766,7 +778,7 @@ function mosaicFloor(scene: THREE.Scene, x0: number, x1: number, z0: number, z1:
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  displacePositions(g, 'slab');
+  seatMosaic(g);
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, mosaicMaterial((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, motif));
   mesh.receiveShadow = true;

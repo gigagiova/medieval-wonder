@@ -57,9 +57,13 @@ const sites: Record<string, [string, string, string?]> = {
     'The arena supplied stone for later construction. Between the banks of stepped seats (cavea), gaps expose the walls that once supported the rows. A paved circuit follows the oval past the four vaulted entrances. The layout and lime kiln are reconstructed. The surviving height in 700 is unknown.',
     'WEST',
   ],
+  casaCampi: [
+    'Attested cemetery · reconstructed rooms',
+    'Casa Campi is the modern name of the site. Lombard graves occupied a Roman brick building. An epitaph names Radichis, son of the gastald Ansfret. The vault, inscription setting and link to the baths are conjectural.',
+  ],
   thermae: [
     'Inferred plan',
-    'Meomartini places baths between San Lorenzo and Port’Arsa. The cold hall, hypocaust and octopus mosaic illustrate a possible complex. Its original plan remains uncertain.',
+    'Meomartini places baths between San Lorenzo and Port’Arsa. The cold hall, hypocaust and octopus mosaic illustrate a possible complex. Across the lane at Casa Campi, a Lombard cemetery occupied an imperial brick building. Its connection to these baths is uncertain.',
   ],
   quadraginta: [
     'Surviving gallery',

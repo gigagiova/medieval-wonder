@@ -1,7 +1,7 @@
 import type { MatName } from '../materials';
 
 const masonry = new Set<MatName>([
-  'stone', 'bigstone', 'block', 'brick', 'rubble', 'plaster', 'marble', 'carvedMarble',
+  'stone', 'bigstone', 'block', 'brick', 'rubble', 'plaster', 'marble', 'carvedMarble', 'reliefMarble',
   'limestone', 'granite', 'reticulate', 'curtain', 'slab', 'clay', 'votive', 'gilt',
 ]);
 

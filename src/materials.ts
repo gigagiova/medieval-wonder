@@ -101,9 +101,12 @@ export const MAT = {
   /** Single, worked limestone pieces. No mortar joints in the surface scan. */
   limestone: 34, votive: 35,
   thatch: 36, linen: 37, madder: 38, packedEarth: 39, synagoguePaint: 40, firedBlock: 41, joinery: 42, beddedBasalt: 43, oratoryPaint: 44,
+  /** Small reliefs have no pavement contacts between their raised strokes. */
+  reliefMarble: 45,
+  weatheredBrick: 46,
 } as const;
 const masonry=new Set<number>([MAT.granite,MAT.carvedMarble,MAT.reticulate,MAT.curtain,MAT.rubble,MAT.brick,MAT.marble,MAT.limestone,
-  MAT.stone,MAT.block,MAT.bigstone,MAT.plaster,MAT.firedBlock]);
+  MAT.stone,MAT.block,MAT.bigstone,MAT.plaster,MAT.firedBlock,MAT.weatheredBrick]);
 export type MatName = keyof typeof MAT;
 // Only keep a second vertex stream when the town mesh has authored UVs.
 export const townUV = (m: MatName) => m === 'thatch' || m === 'synagoguePaint' || m === 'oratoryPaint' || m === 'joinery' || m === 'beddedBasalt';
@@ -128,6 +131,8 @@ const CFG: Partial<Record<number, MatCfg>> = {
   10: { set: 'basoli', tile: 2.88, alb: .72, nrm: 1.85, moss: 0.12 },
   33: { set: 'rubble', tile: 2.48, alb: .96, moss: .52 },
   13: { set: 'rubble', tile: 2.7, alb: 1.0, moss: 0.6 },
+  // Pale kiln faces with remnants of lime. Use the same joint-free scan as firedBlock.
+  46: { set: 'block', tile: .55, alb: 1.35, nrm: .94, moss: 0, tint: [1.50, .83, .52] },
   41: { set: 'block', tile: .76, alb: .93, nrm: .67, moss: 0, tint: [1.36, .38, .21] },
   40: { set: 'plaster', tile: 1.33, nrm: .49, rough: 1.15, moss: 0 },
   35: { set: 'plaster', tile: 1.85, nrm: .65, rough: 1.14, moss: .04 },
@@ -154,8 +159,8 @@ export const texturesReady: Promise<void> = (() => {
 
 export function makeSurfaceMaterial(id: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
-  const surface = id === MAT.beddedBasalt ? MAT.slab : id === MAT.oratoryPaint ? MAT.synagoguePaint : id;
-  const contact = masonry.has(surface) || surface === MAT.slab || surface === MAT.ground || surface === MAT.packedEarth || surface === MAT.soil;
+  const surface = id === MAT.reliefMarble ? MAT.carvedMarble : id === MAT.beddedBasalt ? MAT.slab : id === MAT.oratoryPaint ? MAT.synagoguePaint : id;
+  const contact = masonry.has(id) || surface === MAT.slab || surface === MAT.ground || surface === MAT.packedEarth || surface === MAT.soil;
   const cfg = CFG[surface];
   const defines: Record<string, string | number> = { MAT: surface };
   if (id === MAT.beddedBasalt) defines.BEDDED_BASALT = 1;
