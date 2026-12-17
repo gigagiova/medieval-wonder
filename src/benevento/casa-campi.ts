@@ -15,7 +15,7 @@ const spring = 3.32;
 
 // The wall section travels from the buried foot, around the opening and
 // down the other jamb. The arch is part of the wall, including the soffit.
-// Leave the kiln brick ends proud by a few centimetres on the exposed side.
+// Retain the continuous wall as the collider below the fired brickwork.
 function opening(
   wall: Acc,
   detail: Acc,
@@ -60,21 +60,58 @@ function opening(
   }
   for (let i = 4; i >= 0; i--) rings.push(jamb(1, i));
   sweep(wall, 'brick', rings);
+
+  // The bed joints run radially down the face, round the worn arris and
+  // all the way underneath. Adjacent wedges share the recessed joint itself.
+  // Keep the original two random draws per brick for the surrounding ruins.
   const n = Math.ceil((PI * r) / 0.117);
-  for (let i = 0; i < n; i++) {
-    const angle = ((i + 0.5) * PI) / n,
-      span = (0.465 * PI) / n;
-    const end = r + R(0.238, 0.315),
-      front = d + R(0.047, 0.079);
-    const p = (a: number, s: number, z: number) => f.p(-cos(a) * s, rise + sin(a) * s, z);
-    const strip = (a: number) => [
-      p(a, r + 0.035, d - 0.16),
-      p(a, end, d - 0.16),
-      p(a, end, front),
-      p(a, r + 0.035, front),
+  const mirrored = f.x.clone().cross(f.y).dot(f.z) < 0;
+  let previous: Vector3[] | undefined;
+  function course(t: number, outer: number, proud: number, inset: number) {
+    const a = (PI * t) / n;
+    const point = (radius: number, z: number) => f.p(-cos(a) * radius, rise + sin(a) * radius, z);
+    const inner = r - inset;
+    const front = d + proud;
+    const back = d + proud * 0.86 + 0.006 * cos(a * 16);
+    const wear = 0.025 + 0.034 * sin(a * 13 + r) ** 6 + 0.006 * cos(a * 23);
+    const bed = 0.028 * sin(5 * a + r);
+    const profile = [
+      point(outer, front - 0.029),
+      point(outer - 0.023, front),
+      point(inner + wear, front),
+      point(inner, front - wear),
+      point(inner, bed + 0.019),
+      point(inner + 0.014, bed),
+      point(inner, bed - 0.019),
+      point(inner, -back + 0.034),
+      point(inner + 0.031, -back),
+      point(outer - 0.036, -back),
+      point(outer, -back + 0.031),
     ];
-    detail.hexa('firedBlock', [...strip(angle - span), ...strip(angle + span)]);
+    // Wind by traversal, including steep sides of the grooves. Both
+    // mirrored and ordinary frames occur in this court.
+    if (mirrored) profile.reverse();
+    const cap = t === 0 || t === n ? point(r + 0.12, 0) : undefined;
+    for (let j = 0; j < profile.length; j++) {
+      const k = (j + 1) % profile.length;
+      if (previous) detail.quad('weatheredBrick', previous[j], previous[k], profile[k], profile[j]);
+      if (cap) {
+        if (t === 0) detail.tri('weatheredBrick', cap, profile[k], profile[j]);
+        else detail.tri('weatheredBrick', cap, profile[j], profile[k]);
+      }
+    }
+    previous = profile;
   }
+  for (let i = 0; i < n; i++) {
+    const outer = r + R(0.245, 0.312);
+    const proud = R(0.027, 0.049);
+    const inset = 0.045 + 0.006 * sin(i * 5 + r);
+    const joint = i + 0.094 * sin(7 * i);
+    course(joint, r + 0.224, 0.019, 0.029);
+    course(joint + 0.12, outer, proud, inset);
+    course(i + 0.88 + 0.094 * sin(7 * (i + 1)), outer + 0.008 * cos(i * 3), proud - 0.004, inset + 0.004 * cos(i));
+  }
+  course(n, r + 0.224, 0.019, 0.029);
 }
 
 // A barrel of mortared stone with the west end fallen in. Sample across the

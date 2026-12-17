@@ -203,7 +203,10 @@ World coordinates in metres (x, z).
   [the vaulted room](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_06.jpg)
   and [the brick arch](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_09.jpg)
   appear in Antonio De Capua's 2016 photographs. These show multiple periods.
-  The later farmhouse is absent in AD 700.
+  The later farmhouse is absent in AD 700. The exposed arch guides the
+  radial brick courses. Continuing those joints around the edges and
+  across the soffits of all six openings is a reconstruction. The photograph
+  does not establish the original bond through the wall.
   **Inferred.** The remains may belong to the same baths as the vaults
   across Via San Cristiano. The room and burial court follow the modern
   [house](https://www.openstreetmap.org/way/373782888) and

@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Builder } from '../src/builder';
-import { setSite, fastTerrain } from '../src/displace';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Builder, placeWorld } from '../src/builder';
+import { setSite, fastTerrain, field } from '../src/displace';
 import { SITES, siteToWorld } from '../src/benevento/sites';
 import { casaCampi } from '../src/benevento/casa-campi';
 import { PLACED } from '../src/benevento/readables';
@@ -148,3 +148,59 @@ for (const [u,h] of [[-.36,.49],[.36,.49],[0,.54]]) {
   assert(hit && hit.distance < .085 && hit.distance > .02,'missing or detached carving at '+u);
 }
 console.log('Sarcophagus relief',relief.attributes.position.count/3,'triangles');
+
+// A front-facing arch trim can look solid while leaving the vault with a
+// completely unrelated bond underneath. Probe the actual rendered bricks
+// across the depth of every opening, including the mirrored frames.
+const arches = mergeGeometries(campi.parts.get('weatheredBrick')!);
+// After welding positions, each edge must have exactly one reverse edge.
+// This catches missing return faces even between the ray samples.
+const shell = new T.BufferGeometry().setAttribute('position',arches.attributes.position);
+const indices = mergeVertices(shell).index!.array;
+const edges = new Set<number>();
+const stride = arches.attributes.position.count;
+for (let i=0;i<indices.length;i++) {
+  const a = indices[i], b = indices[i%3===2 ? i-2 : i+1];
+  assert(a !== b && !edges.has(a*stride+b),'collapsed or duplicated brick edge');
+  edges.add(a*stride+b);
+}
+for (const edge of edges)
+  assert(edges.has((edge%stride)*stride+Math.floor(edge/stride)),'unsealed brick joint');
+const ring = new MeshBVH(arches);
+const core = new MeshBVH(mergeGeometries(campi.parts.get('brick')!));
+let probes = 0, faces = 0;
+setSite(SITES.casaCampi);
+for (const [x,z,r,rise,depth,across,blind] of [
+  [-.48,-5.45,1.42,1.66,1.01,0,false],[-3.71,-2.2,1.55,1.86,.94,1,false],
+  [-2.18,1.05,1.07,1.28,1.12,0,true],[1.17,1.05,1.07,1.28,1.12,0,true],
+  [3.21,-2.2,1.22,1.53,1.03,1,true],[-6.86,-5.46,1.1,1.24,.94,0,false],
+] as const) {
+  for (let i=1;i<72;i++) {
+    const a = i*Math.PI/72;
+    const point = (radius:number,w:number) => {
+      const u = -radius*Math.cos(a);
+      const q = new T.Vector3(x+(across?-w:u),rise+radius*Math.sin(a),z+(across?u:-w));
+      return placeWorld(q.add(field(q.x,q.y,q.z,'stone',new T.Vector3())));
+    };
+    // The back faces of the blind openings are buried in the rear wall.
+    for (const sign of blind ? [1] : [-1,1]) {
+      const start = point(r+.12,sign*(depth/2+.18));
+      const ray = new T.Ray(start,point(r+.12,sign*depth/2).sub(start).normalize());
+      const hit = ring.raycastFirst(ray,T.FrontSide,0,.24);
+      assert(hit,'missing arch face at '+[x,z,i,sign]);
+      faces++;
+    }
+    for (const fraction of [-.46,-.25,0,.25,.46]) {
+      const w = depth*fraction;
+      const start = point(r-.17,w);
+      const ray = new T.Ray(start,point(r,w).sub(start).normalize());
+      const hit = ring.raycastFirst(ray,T.FrontSide,0,.21);
+      const backing = core.raycastFirst(ray,T.FrontSide,0,.21);
+      assert(hit && (!backing || backing.distance>hit.distance),
+        'missing or buried arch underside at '+[x,z,i,fraction]);
+      probes++;
+    }
+  }
+}
+setSite(null);
+console.log('Brick arches',probes,'soffit probes,',faces,'face probes');
