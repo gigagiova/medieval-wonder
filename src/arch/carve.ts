@@ -10,7 +10,7 @@ type V = T.Vector3;
 const { sin, cos, PI } = Math;
 const tau = 2 * PI;
 
-export function sweep(a: Acc, m: MatName, rings: V[][], seal = true) {
+export function sweep(a: Acc, m: MatName, rings: V[][], seal = true, sideMaterial?: (index: number) => MatName) {
   const n = rings[0].length;
   for (let i = 1; i < rings.length; i++) {
     const l = rings[i - 1],
@@ -20,7 +20,7 @@ export function sweep(a: Acc, m: MatName, rings: V[][], seal = true) {
     inside.multiplyScalar(0.5 / n);
     for (let j = 0; j < n; j++) {
       const k = (j + 1) % n;
-      a.quad(m, l[j], l[k], r[k], r[j], inside);
+      a.quad(sideMaterial?.(j) ?? m, l[j], l[k], r[k], r[j], inside);
       if (!seal || j === 0 || k === 0) continue;
       if (i === 1) a.tri(m, l[0], l[j], l[k], inside);
       if (i === rings.length - 1) a.tri(m, r[0], r[j], r[k], inside);

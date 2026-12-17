@@ -61,6 +61,10 @@ const sites: Record<string, [string, string, string?]> = {
     'Attested cemetery · reconstructed rooms',
     'Casa Campi is the modern name of the site. Lombard graves occupied a Roman brick building. An epitaph names Radichis, son of the gastald Ansfret. The vault, inscription setting and link to the baths are conjectural.',
   ],
+  bagni: [
+    'Conjectural rooms',
+    'The northern vaults follow the mapped remains near Via Bagni. The basin, exposed heating floor and domestic reuse are possibilities for this district. A continuous bath plan extending to San Pietro is uncertain.',
+  ],
   thermae: [
     'Inferred plan',
     'Meomartini places baths between San Lorenzo and Port’Arsa. The cold hall, hypocaust and octopus mosaic illustrate a possible complex. Across the lane at Casa Campi, a Lombard cemetery occupied an imperial brick building. Its connection to these baths is uncertain.',

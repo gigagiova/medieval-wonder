@@ -16,6 +16,7 @@ import { quadragintaRuins } from './benevento/porticus';
 export { quadragintaRuins };
 import { iseumFind } from './benevento/iseum-find';
 import { forumFind } from './benevento/forum-find';
+import { viaBagni } from './benevento/via-bagni';
 import { casaCampi } from './benevento/casa-campi';
 import { bathFind } from './benevento/bath-find';
 import { houseRow, traianaRooms, type Remnant, type Shell } from './benevento/remains';
@@ -173,6 +174,7 @@ export function getTeleports(): Teleport[] {
     out.push({ ...tp('Theatrum', x, z, lx, lz), y: fastTerrain(x, z) + v.y + 2.0 });
   }
   at('Sepulcrum Radichis', S.casaCampi, -7, -8.7, -6.73, -2.2);
+  out.push(tp('Balnea', -160, -275, -163, -287));
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
   at('Sepulcra Amphitheatri', S.amphitheatrum, -9, -6, -10, -12);
@@ -649,6 +651,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('Burials by Sanctus Petrus', 0.365, PACCA_SITE, () => buildPaccaBurials(b));
   await at('At Sanctus Modestus in Triggio', 0.37, S.sanctusModestus, () => buildSanModesto(b));
   await at('In the old baths', 0.4, S.thermae, (g) => { buildBaths(b, g as unknown as THREE.Scene); bathFind(b, g); });
+  await at('Among the vaults of Via Bagni', 0.405, S.bagni, () => viaBagni(b));
   await at('At the burial court opposite the baths', 0.41, S.casaCampi, () => casaCampi(b));
   await at('At the nuns of St Peter', 0.45, S.sanctusPetrus, () => { church(b); nunnery(b); });
   await at('Under the Arch of Trajan', 0.5, S.arcusTraiani, () => M.arcusTraiani(b));
@@ -1014,6 +1017,10 @@ export function townTexture(L: Layout): THREE.DataTexture {
   clear(SITES.quadraginta,39,-4.8,18,4);
   clear(SITES.quadraginta,8,-10,5,17);
   clear(SITES.quadraginta,26,-7,5,12);
+  clear({x:-160.5,z:-290.9,rot:-.76},0,0,20,13);
+  clear(SITES.bagni,-154,-263,8,7);
+  clear(SITES.bagni,-134,-259,11,8);
+  clear(SITES.bagni,-153,-249,7,5);
   clear(SITES.thermae,-25,26,38,38);
   // A travelled lane is generally compacted earth. Keep B low there so
   // walking still suppresses turf. G now measures surviving stone, with
@@ -1043,6 +1050,8 @@ export function regionName(p: THREE.Vector3): string {
   if (ly < -1.0 && near(PACCA_SITE, 12)) return 'Sepulcra Sancti Petri';
   if (Math.hypot(p.x-OX_SITE.x,p.z-OX_SITE.z)<6) return OX_SITE.name;
   if (p.x>S.nux.x && p.x<S.nux.x+9 && Math.abs(p.z-S.nux.z+9)<2.55) return 'Sancta Maria de Voto';
+  if (Math.hypot(p.x+161,p.z+290)<12 || Math.hypot(p.x+155,p.z+262)<12 ||
+      Math.hypot(p.x+134,p.z+259)<6 || Math.hypot(p.x+153,p.z+249)<4) return S.bagni.name;
   if (near(PACCA_SITE, 8)) return 'Ad Sepulcra Sancti Petri';
   if (Math.hypot(p.x-PETRUS.x,p.z-PETRUS.z)<14) return 'Sanctus Petrus ad Forum';
   if (inModesto(p.x,p.z,2)) return 'Sanctus Modestus';

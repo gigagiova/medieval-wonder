@@ -54,6 +54,8 @@ export const SITES: Record<string, SiteDef> = {
   // The surviving 60 m, date and use are discussed in docs/benevento/PORTICUS.md.
   quadraginta: { id: 'quadraginta', name: 'Porticus Romanae', x: -548, z: -383, lx: 6.48709, lz: -16.45962, rot: -0.615, flat: [44, 70] },
   // Baths between the later Porta S. Lorenzo and Port'Arsa, outside the circuit of 700.
+  // The Via Bagni plots have distinct axes. Use survey metres throughout.
+  bagni: { id: 'bagni', name: 'Balnea', x: -160, z: -275, rot: 0, lx: -160, lz: -275 },
   thermae: { id: 'thermae', name: 'Thermae', x: -419, z: -140, rot: 0.38, lx: -33, lz: 24, flat: [24, 42] },
   // The footprint of Casa Campi (OSM 373782888) and the adjoining dig (381974236).
   // Local x follows the existing lane, negative towards the burial court.

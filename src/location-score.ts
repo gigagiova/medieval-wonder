@@ -2,7 +2,7 @@
 // share the same footprint as the nave, so underground takes precedence.
 export type Ambience = 'church' | 'ruins' | 'crypt';
 const ruins = new Set([
-  'Theatrum habitatum', 'Theatrum', 'Amphitheatrum', 'Thermae', 'Iseum', 'Porticus Romanae',
+  'Theatrum habitatum', 'Theatrum', 'Amphitheatrum', 'Thermae', 'Balnea', 'Iseum', 'Porticus Romanae',
   'Castellum Aquae', 'Arcus Sacramenti', 'Cellarulo', 'Turris Catenae',
 ]);
 const crypts = new Set(['Sepulcra Langobardorum', 'Sepulcra Sancti Petri', 'Cisterna']);

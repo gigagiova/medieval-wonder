@@ -586,6 +586,7 @@ const places: Record<string,string> = {
   Bibliotheca:'Manuscripts and a curious book press',
   Forum:'Market stalls among Roman columns',
   Theatrum:'The surviving seats of the Roman theatre',
+  Balnea:'Via Bagni',
   Thermae:'The old baths',
   'Sepulcrum Radichis':'Tomb of Radichis',
   Ponticello:'Via Traiana over the San Nicola',
