@@ -1,6 +1,6 @@
 // npx tsx tools/check-masonry.ts
 // Compare the actual displaced proxies, including triangle winding, with
-// release 202429b, plus the rebuilt Porticus, theatre homes and rigid brazier.
+// ed2eeba for the tower and Porticus, plus the closed theatre retaining ring.
 // A change of material can reorder triangles and chunks.
 import './holes/dom-shim';
 import assert from 'node:assert/strict';
@@ -26,9 +26,9 @@ assert(!('uLateres' in shader.uniforms));
 limestone.dispose();
 
 const cases = [
-  [SITES.turrisCatenae,turrisCatenae,'47679c9e9d9e8117c81ef00c2de1fd915c09ca2a72ffb9be3f6382e09667384c'],
-  [SITES.quadraginta,quadragintaRuins,'0442d4891b0434f3359bf6aa293281411bf3ec0ee8f64dd970481f2fa9fe6917'],
-  [SITES.theatrum,theatrum,'45b061c7ef30b58647a5a030a52306821ab3002d4d6add559abd7c9ad7deb464'],
+  [SITES.turrisCatenae,turrisCatenae,'c53e006c72aebf6243955feaacdbd10e1b52544a5aa858896c1d393c6506355a'],
+  [SITES.quadraginta,quadragintaRuins,'b0161e3e58e0a4cadb487e210e30fb330f8092e1757cad8fda42f64b5cecd9b4'],
+  [SITES.theatrum,theatrum,'b1d802167d4110b41c491ab626d7a8e1dfcadd0b241e6ad37a8430fc62cd339e'],
 ] as const;
 
 for(const [site, build, digest] of cases) {

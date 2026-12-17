@@ -2,7 +2,7 @@ import { wornEdge } from './worn-stone';
 import * as THREE from 'three';
 import { Builder, rng } from '../builder';
 import type { MatName } from '../materials';
-import { arcadeGeo, ruin, column, fallenDrum } from '../shapes';
+import { arcadeGeo, ruin, column } from '../shapes';
 import { Acc, Frame, box as beam, reseedKit, withStream } from '../arch/kit';
 import { furnish } from './theatre-fittings';
 import { arcadeBays, lucia, theatreHomes } from './theatre-homes';
@@ -148,10 +148,13 @@ function packedFloor(b:Builder, bed:Frame, front:number, side:number, bay:number
     const ring=[[-1,-.61],[-.74,-1],[.83,-1],[1,-.6],[1,.8],[.59,1],[-.72,1],[-1,.52]];
     const top=ring.map(([x,z])=>bed.p(u+a*x*range(.92,1),h+range(-.006,.005),w+d*z*range(.87,1)));
     const bottom=top.map(p=>p.clone().addScaledVector(bed.y,-.12));
-    const mid=bed.p(u,-.03,w);
+    const mid=bed.p(u,-.01,w);
     for(let i=0;i<8;i++){
       const k=(i+1)%8;
-      if(i>0 && i<7)acc.tri('limestone',top[0],top[i],top[k],mid);
+      if(i>0 && i<7){
+        acc.tri('limestone',top[0],top[i],top[k],mid);
+        acc.tri('limestone',bottom[0],bottom[i],bottom[k],mid);
+      }
       acc.quad('limestone',top[i],bottom[i],bottom[k],top[k],mid);
     }
   }
@@ -265,21 +268,50 @@ export function theatrum(b: Builder) {
   const acc = new Acc();
   const below = v3(0, -50, 0);
 
-  // ---- the core: concrete stepped under the seats, showing where blocks are gone
+  // Sweep one closed section. The inclined soffit clears the vaults of
+  // the three homes. Returning the section at each end backs the open
+  // joints of the analemmata even where the facing blocks have shifted.
   const AS = 48;
-  for (let i = 0; i < AS; i++) {
-    const a0 = A0 + (Math.PI * i) / AS, a1 = A0 + (Math.PI * (i + 1)) / AS;
-    for (let k = 0; k < N; k++) {
-      const rw = rows[k], yb = rw.y - 0.24, yp = k ? rows[k - 1].y - 0.24 : -0.3;
-      const r0 = rw.r + 0.06, r1 = rw.r + rw.d + 0.06;
-      // Tread of the core (faces up) and its riser (faces the orchestra).
-      acc.quad('rubble', P(r0, a0, yb), P(r1, a0, yb), P(r1, a1, yb), P(r0, a1, yb), below);
-      acc.quad('rubble', P(r0, a0, yp), P(r0, a1, yp), P(r0, a1, yb), P(r0, a0, yb), P(r0 + 5, (a0 + a1) / 2, yp));
-      // The same faces turned the other way: the core is a shell, and from the
-      // passages under the cavea (through the outer arches) one looks up at
-      // its back, which one-sided faces do not have (docs/HOLES-AUDIT.md).
-      acc.quad('rubble', P(r0, a0, yb), P(r1, a0, yb), P(r1, a1, yb), P(r0, a1, yb), v3(0, 50, 0));
-      acc.quad('rubble', P(r0, a0, yp), P(r0, a1, yp), P(r0, a1, yb), P(r0, a0, yb), P(r0 - 5, (a0 + a1) / 2, yp));
+  const last = rows[N-1], heel = last.r + last.d;
+  const profile = [new THREE.Vector2(RI + .06, -.3)];
+  for (const rw of rows) {
+    // Drop the bedding under the leading half-step. A full-height bed
+    // emerged through the worn nosing and buried the first stair.
+    const top = rw.y - .24;
+    if (rw.kind !== 'walk') {
+      const front = top - rw.h / (rw.kind === 'balteus' ? 4 : 2);
+      profile.push(new THREE.Vector2(rw.r + .06, front),
+        new THREE.Vector2(rw.r + rw.d / 2 + .06, front));
+    }
+    profile.push(new THREE.Vector2(profile.at(-1)!.x, top),
+      new THREE.Vector2(rw.r + rw.d + .06, top));
+  }
+  // Fan each group of treads into a point below its outer edge.
+  // A single ear-clipped staircase can leave collinear vertices at
+  // alternate noses. Those edges split as soon as the wall bends.
+  const beds = [[14,-.3],[18,.7],[22,2],[26,3.8],[30,5.3],[34,7.1],[heel+.06,8.6]];
+  const count = profile.length;
+  for (const [r,y] of beds.reverse()) profile.push(new THREE.Vector2(r,y));
+  const sectionAt = (a:number) => profile.map(p => P(p.x,a,p.y));
+  let prev = sectionAt(A0);
+  for (let i = 1; i <= AS; i++) {
+    const next = sectionAt(A0 + Math.PI * i / AS);
+    for (let j = 0; j < profile.length; j++) {
+      const k = (j+1) % profile.length;
+      acc.quad('rubble',prev[j],next[j],next[k],prev[k]);
+    }
+    prev = next;
+  }
+  for (const a of [A0,A1]) {
+    const side = sectionAt(a);
+    const inside = P(24,a*.95,4);
+    let bed = profile.length-1;
+    for (let j=1; j<count; j++) {
+      if (bed>count && profile[j].x>=profile[bed].x) {
+        acc.tri('rubble',side[j-1],side[bed],side[bed-1],inside);
+        bed--;
+      }
+      acc.tri('rubble',side[j-1],side[j],side[bed],inside);
     }
   }
 
@@ -334,18 +366,31 @@ export function theatrum(b: Builder) {
         }
       }
     }
-    // The stairs: two steps to every row of seats.
+    // Two treads per seat. At each high parapet, two more project
+    // over the walkway, keeping the rise below a quarter metre.
     if (rw.kind === 'walk') continue;
     for (const s of stairsOf[k]) {
-      if (k >= robbedN(s) || rand() < 0.05) continue;
-      const half = (STAIR_W / 2) / r0;
-      const yPrev = k ? rows[k - 1].y : 0;
-      for (let q = 0; q < 2; q++) {
-        const sr0 = r0 + (q * rw.d) / 2, sr1 = r0 + ((q + 1) * rw.d) / 2 + 0.1;
-        const yt = yPrev + (rw.h * (q + 1)) / 2 - R(0, 0.04), yb = yPrev - 0.12 + (rw.h * q) / 2;
-        const nose = R(0.03, 0.08);
+      if (k >= robbedN(s)) continue;
+      const half = STAIR_W / (2 * r0);
+      const n = rw.kind === 'balteus' ? 4 : 2;
+      const tread = (q:number) => {
+        const d = n === 4 ? .33 : rw.d/2;
+        const sr0 = r0 + rw.d - (n-q)*d, sr1 = sr0 + d + .1;
+        const base = rw.y - (n-q)*rw.h/n;
+        const yt = base + rw.h/n - R(0,.04), yb = base - .29;
+        const nose = R(.03,.08);
         seatBlock(acc, 'limestone', [P(sr0, s - half, yb), P(sr0, s + half, yb), P(sr1, s + half, yb), P(sr1, s - half, yb),
-          P(sr0, s - half, yt - nose), P(sr0, s + half, yt - nose * R(0.6, 1.3)), P(sr1, s + half, yt), P(sr1, s - half, yt)], q === 1 && k + 1 >= robbedN(s));
+          P(sr0, s - half, yt - nose), P(sr0, s + half, yt - nose * R(.6,1.3)), P(sr1, s + half, yt), P(sr1, s - half, yt)], false);
+      };
+      // Keep new work off the layout stream: the old random omissions
+      // must not reshuffle any of the loose stones or occupied bays.
+      const missing = rand() < .05;
+      if (!missing) { tread(n-2); tread(n-1); }
+      if (missing || n > 2) {
+        const layout = rand;
+        rand = rng(6813 + k*100 + Math.round(24*s/Math.PI));
+        for (let q=0; q<(missing ? n : n-2); q++) tread(q);
+        rand = layout;
       }
     }
   }
@@ -353,7 +398,18 @@ export function theatrum(b: Builder) {
   for (const L of loose) {
     const y = L.y || rampY(rows, L.r) - 0.25;
     const w = R(0.7, 1.6), d = R(0.5, 0.8), h = R(0.3, 0.42), ry = R(0, Math.PI);
-    const cx = Math.cos(L.a) * L.r, cz = Math.sin(L.a) * L.r;
+    // A fallen stone may straddle a joint, but it needs a bed under
+    // both ends. Slide its full footprint clear of surviving stairs.
+    let a = L.a;
+    const reach = Math.hypot(w,d)/2;
+    const clearance = Math.asin((STAIR_W/2 + reach + .06)/L.r);
+    let k = N-1;
+    while (k>0 && rows[k].r>L.r+reach) k--;
+    for (const s of stairsOf[k]) {
+      if (Math.abs(a-s) < clearance && k-1 < robbedN(s))
+        a = s + (a<s ? -clearance : clearance);
+    }
+    const cx = Math.cos(a) * L.r, cz = Math.sin(a) * L.r;
     const cs = Math.cos(ry), sn = Math.sin(ry);
     const corner = (u: number, w2: number, yy: number) => v3(cx + u * cs - w2 * sn, yy, cz + u * sn + w2 * cs);
     const t1 = R(-0.15, 0.15), t2 = R(-0.15, 0.15);
@@ -372,10 +428,27 @@ export function theatrum(b: Builder) {
   for (const side of [-1, 1]) {
     const a = side * (A1 - 0.002), na = v3(Math.cos(a + side * Math.PI / 2), 0, Math.sin(a + side * Math.PI / 2));
     const T = 1.1;
+    // A continuous bed of mortar, recessed behind both dressed faces.
+    // The soffit above the homes leaves the lower courses visible.
+    const mortar = (r:number) => {
+      const o = P(r,a,0), h = rampY(rows,r) + .38;
+      const p = (w:number,y:number) => o.clone().addScaledVector(na,w).setY(y);
+      return [p(.2,-.3),p(.2,h),p(T-.2,h),p(T-.2,-.3)];
+    };
+    let start = mortar(RI-.6);
     for (let r = RI - 0.6; r < RC; ) {
       const r2 = Math.min(RC, r + R(1.6, 2.6));
       const yt0 = rampY(rows, r) + 0.6 + R(-0.1, 0.1), yt1 = rampY(rows, r2) + 0.6 + R(-0.1, 0.1);
       const o = (rr: number, w: number, y: number) => P(rr, a, y).addScaledVector(na, w);
+      const end = mortar(r2);
+      const inside = o((r+r2)/2,T/2,.35);
+      for (let i=0; i<4; i++) {
+        const j=(i+1)%4;
+        acc.quad('rubble',start[i],start[j],end[j],end[i],inside);
+      }
+      if (r===RI-.6) acc.quad('rubble',start[0],start[1],start[2],start[3],inside);
+      if (r2===RC) acc.quad('rubble',end[0],end[1],end[2],end[3],inside);
+      start = end;
       // Courses of big blocks.
       for (let y0 = -0.3; y0 < Math.max(yt0, yt1) - 0.1; y0 += 1.12) {
         const y1 = y0 + 1.1;
@@ -392,14 +465,13 @@ export function theatrum(b: Builder) {
   // the ring wall. Close the core against a continuous, battered parapet.
   // Sample its coping in the same frame as the last tread, with a round
   // worn shoulder on either side and no hidden end faces between panels.
-  const last = rows[N-1], heel = last.r + last.d;
   // Erosion samples at roughly 60 cm intervals. Keep the original random
   // budget here so the existing households stay in their bays.
   const wear = Array.from({length: 200}, () => R(-.11,.11));
   const crest = (i: number) => {
     const a = A0 + Math.PI * i / (AS * 2);
     const standing = THREE.MathUtils.smoothstep(robbedN(a), N-8, N);
-    const h = TOP + .22 + standing * (.91 + .32 * Math.cos(17*a))
+    const h = TOP + .82 + standing * (.55 + .32 * Math.cos(17*a))
       + .115 * Math.sin(23*a) + wear[i*2];
     const out = RC + .68 + .08 * Math.sin(a*9) + wear[i*2+1];
     return [
@@ -408,18 +480,38 @@ export function theatrum(b: Builder) {
       P(out,a,h-.36), P(out+.075,a,h*.55), P(out+.23,a,-.3)
     ];
   };
-  let section = crest(0);
+  // Carry the actual bent outer wall into collision. The lower part
+  // steps up over the three occupied archways, with jambs and soffits
+  // meeting the same vertices as the rest of the battered wall.
+  const ring = new Acc();
+  const passage = (i:number) => theatreHomes.some(h =>
+    Math.abs(A0 + Math.PI*(i-.5)/(AS*2) - h.angle) < .032);
+  const sectionAtRing = (i:number) => {
+    const s = crest(i);
+    const high = (p:THREE.Vector3) => p.clone().setY(4.1);
+    return [s[0],high(s[0]),...s.slice(1,-1),high(s[8]),s[8]];
+  };
+  let section = sectionAtRing(0);
   for (let i = 1; i <= AS * 2; i++) {
-    const next = crest(i);
+    const next = sectionAtRing(i);
     const inside = P(RC,A0+Math.PI*(i-.5)/(AS*2),TOP-.65);
-    // Lift only the bottom of the two ring faces at each occupied bay.
-    // The inner arch spans the cut. The coping and every seat stay intact.
-    const passage=theatreHomes.some(h=>Math.abs(A0+Math.PI*(i-.5)/(AS*2)-h.angle)<.032);
-    const cut=(v:THREE.Vector3)=>passage && v.y<0 ? v.clone().setY(4.1) : v;
-    for (let j=1; j<section.length; j++)
-      acc.quad('rubble', cut(section[j-1]), cut(section[j]), cut(next[j]), cut(next[j-1]), inside);
+    const bottom = passage(i) ? 1 : 0;
+    const end = section.length-1;
+    for (let j=bottom+1; j<=end-bottom; j++)
+      ring.quad('rubble',section[j-1],section[j],next[j],next[j-1],inside);
+    ring.quad('rubble',section[bottom],next[bottom],next[end-bottom],section[end-bottom],inside);
+    if (!bottom) {
+      if (passage(i-1)) ring.quad('rubble',section[0],section[1],section[end-1],section[end],inside);
+      if (passage(i+1)) ring.quad('rubble',next[0],next[1],next[end-1],next[end],inside);
+    }
+    if (i===1 || i===AS*2) {
+      const rim = i===1 ? section : next;
+      const centre = rim[0].clone().lerp(rim[end],.5).setY(8);
+      for (let j=0; j<=end; j++) ring.tri('rubble',centre,rim[j],rim[(j+1)%(end+1)],inside);
+    }
     section = next;
   }
+  ring.flush(b,true);
 
   // ---- the orchestra: silted up, a few paving slabs showing, a puddle of mud
   {
@@ -556,7 +648,14 @@ export function theatrum(b: Builder) {
   }
   fabric.flush(b);
   for (let k = 0; k < 6; k++) column(b, -6.0 + R(-0.2, 0.2), 1.0, (k - 2.5) * 9.4 + R(-.2, .2), R(5, 7), 0.32, rand() < 0.5 ? R(0.3, 0.7) : 0);
-  for (let k = 0; k < 5; k++) fallenDrum(b, R(-1.8, 3), R(-20, 20), 0.35, R(1, 2.2), R(0, 3));
+  // Use one radial subdivision for shaft and caps. Adaptive splitting
+  // gave each barrel twice as many rim vertices as its end faces.
+  for (let k = 0; k < 5; k++) {
+    const x = R(-1.8,3), z = R(-20,20), len = R(1,2.2), ry = R(0,3);
+    const drum = new THREE.CylinderGeometry(.35,.35*.95,len,16,4);
+    b.geo('marble',drum,x,.35*.92,z,ry,true,0,Math.PI/2,true,
+      new THREE.CylinderGeometry(.35,.35*.95,len,16,2));
+  }
 
   // ---- weeds in the joints, scrub on the robbed top rows
   {
@@ -651,6 +750,10 @@ function archBay(b: Builder, acc: Acc, f: Frame, m: MatName, width: number, dept
     const rings = (worn ? [-d,-rollZ,-edgeZ,edgeZ,rollZ,d] : [-d,-edgeZ,edgeZ,d]).map(z => profile(side,z));
     for (let i = 0; i < rings.length; i++) {
       const { pts, outside } = rings[i];
+      if (i) {
+        const prev = rings[i-1];
+        acc.quad(m,prev.pts[0],pts[0],outside[0],prev.outside[0],ctr);
+      }
       for (let j = 1; j < pts.length; j++) {
         if (i === 0 || i === rings.length - 1) {
           const inside = pts[j].clone().lerp(outside[j], .5).addScaledVector(f.z, i ? -d : d);
@@ -679,6 +782,15 @@ function vault(acc: Acc, f: Frame, radius: number) {
   for (let i = 0; i < 4; i++) for (let k = 0; k < 14; k++) {
     const a = -4.8 + i * 1.1, c = a + 1.1;
     const inside = p(k + .5, (a+c)/2, .2);
+    // Close both ends of the barrel and the beds at the springing.
+    if (i===0 || i===3) {
+      const z = i===0 ? a : c;
+      acc.quad('brick',p(k,z,0),p(k+1,z,0),p(k+1,z,.44),p(k,z,.44),inside);
+    }
+    if (k===0 || k===13) {
+      const j = k===0 ? 0 : 14;
+      acc.quad('brick',p(j,a,0),p(j,c,0),p(j,c,.44),p(j,a,.44),inside);
+    }
     for (const r of [0, .44])
       acc.quad('brick', p(k,a,r), p(k+1,a,r), p(k+1,c,r), p(k,c,r), inside);
   }

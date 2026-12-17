@@ -1,12 +1,12 @@
 import { fastTerrain, field } from '../displace';
-import { modestoFrame, siteToWorld, SITES } from '../benevento/sites';
+import { GISULF, modestoFrame, siteToWorld, SITES } from '../benevento/sites';
 import { modestoDatum } from '../benevento/san-modesto';
 import { FARMS } from '../benevento/farmsteads';
 import { laneCosts } from './navigation';
 import * as THREE from 'three';
 import { castSpeaker } from './tales';
 import { stories } from './stories';
-import { preparePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
+import { preparePerson, registerOutfit, outfitBodies, outfitTailored, UNCLOAKED, type AgentSpec, type Gear, type Look, type EquipHooks, type TownApi, type TownDirector, type Role, type Person } from '../npc';
 import * as Props from './props';
 import { makeApron, makeBuckle, makeFibula, makeScrip, makeWorkProp, type WorkProp } from './population-props';
 import type { BeltStyle } from '../npc2/kit';
@@ -490,8 +490,8 @@ interface Station {
   names?: Record<number, string>;
   /** Snap to the nearest street (default true for group, guard and work). */
   street?: boolean;
-  /** Authored indoor posts have a level floor above the underlying terrain. */
-  floor?: number;
+  /** Authored posts may have a level or sloping floor above the terrain. */
+  floor?: AgentSpec['floor'];
 }
 function brother(id:string, u:number, v:number, lookU:number, lookV:number):Station {
   const point=(x:number,z:number)=>'p:'+siteToWorld(modestoFrame,x,z).join(',');
@@ -525,7 +525,7 @@ const STATIONS: Station[] = [
   // Two indoor hosts on opposite sides of the court gate. The duke stands
   // on the floor panel at the foot of the dais. Vitalis greets arrivals
   // along the north side of the nave, clear of the route to the altar.
-  { id: 'gisulf', at: 'p:513.2135,-147.2411', face: 'p:511.35,-147.974', floor: siteY(SITES.curtis)+.052, kind: 'post', who: ['gastaldius'] },
+  { id: 'gisulf', at: 'p:'+GISULF.at.join(','), face: 'p:'+GISULF.face.join(','), floor: GISULF.floor, kind: 'post', who: ['gastaldius'] },
   { id: 'caballumPriest', at: 'p:508.12,-106.25', face: 'p:505.18,-105', floor: siteY(SITES.caballus)+.130337, kind: 'post', who: ['presbyter'] },
   // The curtis: palace guards, the duke's men, his gastald at the granary, the Lombard quarter.
   { id: 'palatium', at: 'l:Palatium', kind: 'guard', who: ['arimannus', 'arimannus'] },

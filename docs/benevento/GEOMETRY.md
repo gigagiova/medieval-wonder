@@ -106,6 +106,9 @@ test even if a second wall hides the sky.
 
 ## Masonry and objects
 
+See [the theatre and ducal court](theatre-court/README.md) for missing
+masonry faces, access beneath the seats and the Duke’s floor height.
+
 - `npx tsx tools/check-face-cleanup.ts` exercises 256 combinations of
   valid and bad faces and verifies vertex order, normals and UVs.
   A second pass must leave the result unchanged.

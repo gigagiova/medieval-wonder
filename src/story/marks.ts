@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { PONS, ponsDeckY } from '../benevento/pons';
-import { PORTICUS_FLOOR, PORTICUS_DECK, OX_SITE, OX_LOCAL, PETRUS, SITES, siteToWorld, modestoFrame } from '../benevento/sites';
+import { GISULF, PORTICUS_FLOOR, PORTICUS_DECK, OX_SITE, OX_LOCAL, PETRUS, SITES, siteToWorld, modestoFrame } from '../benevento/sites';
 import { modestoDatum } from '../benevento/san-modesto';
 import { fastTerrain } from '../displace';
 import type { Teleport } from '../world';
@@ -48,7 +48,7 @@ export function meeting(place: Teleport, key: string): StoryMark {
       }
       return place;
     case 'Curtis Ducis':
-      return mark(513.21, -147.24, 511.35, -147.97, datum(SITES.curtis) + 0.052);
+      return mark(...GISULF.at, ...GISULF.face, GISULF.floor(...GISULF.at));
     case 'Sanctus Hilarius':
       return mark(431.45, -286.43, 428.04, -284.87, datum(SITES.sanctusHilarius) + 0.426);
     case 'Sanctus Modestus':
