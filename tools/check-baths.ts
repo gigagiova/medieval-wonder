@@ -104,7 +104,7 @@ walk(-31,29.6);
 walk(-20.6,29.5);
 walk(-15,29.5,0);
 
-// From the reading position every stroke must be in front of the tablet.
+// From the reading position every stroke must be visible on the sloping cover.
 // Checking rendered vertices catches corner jitter burying part of the name.
 const campi = new Builder();
 setSite(SITES.casaCampi);
@@ -114,16 +114,19 @@ const [cx,cz] = siteToWorld(SITES.casaCampi,.32,-2.16);
 const eye = new T.Vector3(cx,fastTerrain(cx,cz)+1.65,cz);
 const memorial = PLACED.find(entry => entry.id === 'radichis');
 assert(memorial && eye.distanceTo(memorial.pos) < LORE.radichis.range!);
-const stone = new MeshBVH(mergeGeometries(campi.parts.get('limestone')!));
-const {position:letters, normal} = campi.parts.get('charcoal')![0].attributes;
-const front = new T.Vector3(-1,0,0).applyAxisAngle(up,SITES.casaCampi.rot);
+const stone = new MeshBVH(mergeGeometries(campi.parts.get('carvedMarble')!));
+const surroundings = new MeshBVH(mergeGeometries(
+  [...campi.parts].filter(([m]) => m !== 'iron' && m !== 'carvedMarble').flatMap(([,parts]) => parts)
+));
+const {position:letters, normal} = campi.parts.get('iron')![0].attributes;
 let checked = 0;
 for (let i = 0; i < letters.count; i++) {
-  // The cross above the lettering has a solid back set into the stone.
-  if (new T.Vector3().fromBufferAttribute(normal,i).dot(front) < .95) continue;
+  assert(new T.Vector3().fromBufferAttribute(normal,i).dot(up) > .85,'inverted inscription');
   const offset = new T.Vector3().fromBufferAttribute(letters,i).sub(eye);
   const d = offset.length();
-  const hit = stone.raycastFirst(new T.Ray(eye,offset.normalize()),T.DoubleSide,0,d+.06);
+  const ray = new T.Ray(eye,offset.normalize());
+  assert(!surroundings.raycastFirst(ray,T.DoubleSide,0,d), 'obstructed inscription at vertex ' + i);
+  const hit = stone.raycastFirst(ray,T.FrontSide,0,d+.012);
   assert(hit && hit.distance > d, 'hidden or detached inscription at vertex ' + i);
   checked++;
 }

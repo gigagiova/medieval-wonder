@@ -172,7 +172,7 @@ export function getTeleports(): Teleport[] {
     const v = theatreView(), [x, z] = sw(S.theatrum, v.x, v.z), [lx, lz] = sw(S.theatrum, v.lx, v.lz);
     out.push({ ...tp('Theatrum', x, z, lx, lz), y: fastTerrain(x, z) + v.y + 2.0 });
   }
-  at('Casa Campi', S.casaCampi, -7, -8.7, -6.73, -2.2);
+  at('Sepulcrum Radichis', S.casaCampi, -7, -8.7, -6.73, -2.2);
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
   at('Sepulcra Amphitheatri', S.amphitheatrum, -9, -6, -10, -12);

@@ -84,7 +84,7 @@ const L: Lore[] = [
   },
 
   {
-    id: 'radichis', place: 'Thermae', title: 'Il figlio del gastaldo', kind: 'inscription',
+    id: 'radichis', place: 'Sepulcrum Radichis', title: 'Il figlio del gastaldo', kind: 'inscription',
     status: 'paraphrase', range: 2.85,
     latin: 'RADICHIS',
     italian: 'Radichis, figlio di Ansfret. Suo padre era gastaldo, un uomo che amministrava le terre per conto del duca. Lo hanno sepolto tra i ruderi di fronte alle terme.',

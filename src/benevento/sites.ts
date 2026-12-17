@@ -57,7 +57,7 @@ export const SITES: Record<string, SiteDef> = {
   thermae: { id: 'thermae', name: 'Thermae', x: -419, z: -140, rot: 0.38, lx: -33, lz: 24, flat: [24, 42] },
   // The footprint of Casa Campi (OSM 373782888) and the adjoining dig (381974236).
   // Local x follows the existing lane, negative towards the burial court.
-  casaCampi: { id: 'casaCampi', name: 'Casa Campi', x: -416, z: -104, rot: .65881 },
+  casaCampi: { id: 'casaCampi', name: 'Sepulcrum Radichis', x: -416, z: -104, rot: .65881 },
   // Nunnery of St Peter outside the walls, founded by Theuderada (wife of Romuald I) beyond the Sabato on the Appia.
   sanctusPetrus: { id: 'sanctusPetrus', name: 'Sanctus Petrus extra muros', x: -858, z: -6, rot: -0.9, lx: -16, lz: -50, flat: [30, 50] },
   theatrum: { id: 'theatrum', name: 'Theatrum', x: -234.92, z: -26.18, rot: -.563, flat: [52, 74] },

@@ -194,7 +194,7 @@ World coordinates in metres (x, z).
   in Rome for the architectural type and Vitruvius, *De architectura* V.10
   for the suspended heated floor. The octopus panel is an invented marine
   mosaic. Its story comes from Pliny, *Natural History* IX.92.
-- **Casa Campi, Via San Cristiano** (−416, −104). **Attested.** L. Tomay,
+- **Sepulcrum Radichis, Via San Cristiano** (modern Casa Campi) (−416, −104). **Attested.** L. Tomay,
   [*Benevento longobarda*](https://www.academia.edu/8586409/Benevento_longobarda_dinamiche_insediative_e_processi_di_trasformazione)
   (2009), fig. 17 no. 10, p. 135 and n. 57, reports a Lombard cemetery
   inside a large imperial brick building and an epitaph for Radichis, son of
@@ -209,10 +209,18 @@ World coordinates in metres (x, z).
   [house](https://www.openstreetmap.org/way/373782888) and
   [excavation](https://www.openstreetmap.org/way/381974236) respectively
   (© OpenStreetMap contributors). They replace a two-lot speculative ruin.
-  **Hypothesis.** The lane, connected bays, broken vault profile, number and
-  form of graves, lamps, cross and the name cut into a stone are illustrative.
-  The stone is a reading aid. Neither the layout of the original inscription
-  nor a date or particular grave for Radichis in 700 is established here.
+  **Burial parallels.** Tomay p. 132 records a reused marble cover with the
+  painted name *Munoaldus Saxsus* at the cathedral. At the Museo del Sannio
+  cemetery, closely spaced graves included masonry chests packed with reused
+  stone, pebbles and brick, with tile covers (p. 137, figs. 20–21).
+  The [Fiesole grave](https://commons.wikimedia.org/wiki/File:Tomba_longobarda_01.JPG)
+  illustrates the low stone surround. The shallow pitched lid borrows its profile
+  from the [sarcophagus attributed to Gisulf at Cividale](https://commons.wikimedia.org/wiki/File:Tomba_del_duca_Gisulfo.jpg).
+  The narrow capitals and crosses draw on [Cunipert’s slab at Pavia](https://commons.wikimedia.org/wiki/File:Lastra_tombale_del_re_longobardo_Cuniperto_%28ca._660-700%29_-_Musei_Civici_di_Pavia.jpg).
+  **Hypothesis.** The lane, connected bays, broken vault, number of graves,
+  arrangement, lamp and inscribed lid are illustrative. The game uses the
+  reported name alone. The epitaph does not establish a sarcophagus here,
+  the location of Radichis’s individual grave or a burial date by AD 700.
 - **Amphitheatre** (−593, −214). **Attested context** — the western district
   lay outside the early Lombard circuit and returned to rural use. Stone
   from the arena was reused in the walls. See [the western survey](WEST.md#what-survived-in-benevento)

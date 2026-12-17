@@ -2,8 +2,8 @@ import { Vector3 } from 'three';
 import { sweep } from '../arch/carve';
 import { Acc, box, Frame, R, withStream } from '../arch/kit';
 import type { Builder } from '../builder';
-import { lucerna } from '../lights';
-import { field } from '../displace';
+import { standingOil } from '../arch/oil-lamp';
+import { fastTerrain, field, toWorldXZ } from '../displace';
 import { overgrow } from './west-growth';
 import { markReadable } from './readables';
 
@@ -119,9 +119,9 @@ function remnant(wall: Acc, f: Frame, length: number, heights: number[], width =
   sweep(wall, 'brick', rings);
 }
 
-function graves(wall: Acc, tablet: Acc) {
-  // Chest graves with mismatched limestone covers, aligned approximately
-  // west–east. Keep the centre of the passage clear to the ruined court.
+// The cemetery by Santa Sofia has masonry cists packed with fragments of
+// tile and stone. Leave the west–east passage through the group open.
+function graves(wall: Acc) {
   for (const [u, v, len, theta] of [
     [-8.8, 0.06, 2.1, -0.55],
     [-11.6, -0.2, 1.82, -0.67],
@@ -130,39 +130,94 @@ function graves(wall: Acc, tablet: Acc) {
     [-12.25, -3.83, 1.46, -0.57],
   ]) {
     const f = Frame.facade(u, v, cos(theta), -sin(theta), sin(theta), cos(theta));
-    box(wall, 'rubble', f, 0, -0.013, 0, len * 0.51, 0.21, 0.418, 0.025);
-    const n = len > 2 ? 3 : 2;
+    const bed = R(0.055, 0.145);
+    box(wall, 'rubble', f, 0, bed - 0.16, 0, len / 2, 0.16, 0.38, 0.015);
+    const n = Math.round(len / 0.43);
     for (let i = 0; i < n; i++) {
-      const x = len * ((i + 0.5) / n - 0.5);
-      box(wall, 'limestone', f, x, 0.234, R(-0.021, 0.021), len / (2 * n) - 0.012, R(0.08, 0.106), 0.435, 0.016);
+      const x = len * ((i + 0.5) / n - 0.5),
+        w = len / (2 * n) - 0.007;
+      const z = R(-0.027, 0.027),
+        half = R(0.39, 0.435) - i * 0.009;
+      if ((i === 0 && len > 2) || (i === 2 && len < 1.8)) {
+        box(wall, 'limestone', f, x, bed + 0.026, z, w, 0.056, half, 0.015);
+        continue;
+      }
+      // A tegula and its two shallow, worn flanges share a single section.
+      const end = (d: number) => {
+        const h = bed + R(0.035, 0.069);
+        const point = (a: number, y: number) => f.p(x + a, y, z + d);
+        return [
+          point(-w, bed - 0.035),
+          point(w, bed - 0.035),
+          point(w, h + 0.034),
+          point(w - 0.026, h + 0.04),
+          point(w - 0.042, h),
+          point(-w + 0.044, h),
+          point(-w + 0.027, h + 0.046),
+          point(-w, h + 0.032),
+        ];
+      };
+      // Split the concave end into the flat tile and two rims.
+      const a = end(-half),
+        b = end(half);
+      // The lip turns back on itself. Follow the ring winding rather
+      // than testing its inner faces against the tile centre.
+      for (let k = 0; k < a.length; k++) {
+        const j = (k + 1) % a.length;
+        wall.quad('firedBlock', a[k], a[j], b[j], b[k]);
+      }
+      for (const e of [a, b]) {
+        const inside = f.p(x, bed, z);
+        for (const [l, r, t, q] of [
+          [0, 1, 4, 5],
+          [1, 2, 3, 4],
+          [5, 6, 7, 0],
+        ]) {
+          wall.quad('firedBlock', e[l], e[r], e[t], e[q], inside);
+        }
+      }
     }
-    if (len > 1.8) box(wall, 'limestone', f, -len / 2 - 0.078, 0.17, 0, 0.098, R(0.33, 0.51), 0.31, 0.025);
   }
-  // A reused stone above a ledge for the oil lamps.
-  const face = Frame.facade(2.93, centre, 0, 1, -1, 0);
-  box(wall, 'rubble', face, 0, 0.15, 0.19, 1.15, 0.42, 0.56);
-  box(wall, 'limestone', face, 0, 0.606, 0.22, 1.21, 0.09, 0.59);
-  // Bend the whole stone with a single offset. Individual strokes would
-  // otherwise sink into the face between its widely spaced corners.
-  const shift = new Vector3();
-  field(2.93, 1.067, centre, 'stone', shift);
-  face.o.add(shift);
-  // The bevel can wander, but a mason dresses the writing face to a
-  // plane. A normal block randomises all eight corners by up to 3 cm,
-  // enough to bury a letter. Keep a single continuous face for the name.
-  const profile = [
-    [-0.82, 0.672],
-    [0.79, 0.673],
-    [0.84, 0.706],
-    [0.86, 1.39],
-    [0.8, 1.448],
-    [-0.76, 1.465],
-    [-0.85, 1.414],
-    [-0.86, 0.728],
-  ];
-  const rim = (depth: number, inset: number) =>
-    profile.map(([x, y]) => face.p(x * (1 - inset), 1.067 + (y - 1.067) * (1 - inset * 1.9), depth));
-  sweep(tablet, 'limestone', [rim(-0.163, 0.044), rim(-0.12, 0), rim(0.078, 0), rim(0.123, 0.049)]);
+}
+
+const tombX = 2.49;
+function memorial(b: Builder) {
+  const tablet = new Acc();
+  const face = Frame.facade(tombX, centre, 0, 1, -1, 0);
+  // A low masonry chest inset into the earth. Some of the mortar bed
+  // shows in the gaps between the reused stones.
+  box(tablet, 'rubble', face, 0, 0.075, 0, 1.01, 0.34, 0.386, 0.006);
+  const joints = [-1.03, -0.65, -0.17, 0.11, 0.63, 1.02];
+  for (let i = 1; i < joints.length; i++) {
+    const l = joints[i - 1],
+      r = joints[i];
+    box(tablet, 'limestone', face, (l + r) / 2, 0.078, 0.392, (r - l) / 2 - 0.01, 0.3, R(0.047, 0.075), 0.012);
+  }
+  // The slight pitch recalls the Cividale lid. Keep the two writing
+  // surfaces planar even where the arrises have been worn away.
+  const height = (w: number) => 0.793 - 0.48 * Math.abs(w);
+  const end = (x: number, bevel: number) => {
+    const p = (w: number, y: number) => face.p(x, y, w);
+    const back = -0.47 + bevel,
+      front = 0.47 - bevel;
+    const slope = (w: number) => p(w, height(w) - bevel);
+    return [
+      p(back, 0.432),
+      p(back + 0.044, 0.392),
+      p(front - 0.038, 0.392),
+      p(front, 0.425),
+      p(front, 0.534 - bevel),
+      slope(front - 0.026),
+      slope(0.026),
+      slope(-0.026),
+      slope(back + 0.03),
+      p(back, 0.528 - bevel),
+    ];
+  };
+  sweep(tablet, 'carvedMarble', [end(-1.087, 0.038), end(-1.043, 0), end(1.02, 0), end(1.08, 0.053)]);
+  // The iron shader gives a matte near-black without the embers of charcoal.
+  // Painted capitals inspired by Cunipert's epitaph. Only the name is
+  // reproduced. The crosses and placement are interpretive.
   const strokes: Record<string, number[][]> = {
     R: [
       [0, 0, 0, 6, 2, 6, 3, 5, 3, 4, 2, 3, 0, 3],
@@ -186,21 +241,70 @@ function graves(wall: Acc, tablet: Acc) {
     ],
     S: [[3, 5, 2, 6, 1, 6, 0, 5, 0, 4, 3, 2, 3, 1, 2, 0, 1, 0, 0, 1]],
   };
-  // Stroke widths are in metres, with a six-unit cap height.
-  for (const [i, letter] of [...'RADICHIS'].entries()) {
+  const paint = (x: number, y: number) => {
+    const w = 0.235 - y;
+    return face.p(x, height(w) + 0.003, w);
+  };
+  let pen = -0.49;
+  for (const letter of 'RADICHIS') {
+    const width = 0.029,
+      scale = R(0.033, 0.036);
     for (const line of strokes[letter])
       for (let j = 2; j < line.length; j += 2) {
-        const x = (i - 3.5) * 0.177 - 0.052 + line[j - 2] * 0.034,
-          y = 0.882 + line[j - 1] * 0.034;
-        const dx = (line[j] - line[j - 2]) * 0.034,
-          dy = (line[j + 1] - line[j - 1]) * 0.034;
-        const t = 0.009 / Math.hypot(dx, dy);
-        const p = (a: number, s: number) => face.p(x + a * dx - s * t * dy, y + a * dy + s * t * dx, 0.127);
-        tablet.quad('charcoal', p(0, 1), p(1, 1), p(1, -1), p(0, -1), face.o);
+        const x = pen + line[j - 2] * width,
+          y = (line[j - 1] - 3) * scale;
+        const dx = (line[j] - line[j - 2]) * width,
+          dy = (line[j + 1] - line[j - 1]) * scale;
+        const t = (dy === 0 ? 0.0045 : 0.0065) / Math.hypot(dx, dy);
+        const p = (a: number, s: number) => paint(x + a * dx - s * t * dy, y + a * dy + s * t * dx);
+        tablet.quad('iron', p(-0.02, 1), p(1.02, 1), p(1.02, -1), p(-0.02, -1), face.o);
       }
+    pen += letter === 'I' ? 0.092 : 0.136;
   }
-  box(tablet, 'charcoal', face, 0, 1.267, 0.128, 0.012, 0.102, 0.008, 0, true);
-  box(tablet, 'charcoal', face, 0, 1.294, 0.129, 0.072, 0.012, 0.009, 0, true);
+  for (const x of [-0.71, 0.71]) {
+    const p = (u: number, v: number) => paint(x + u, v);
+    tablet.quad('iron', p(-0.01, -0.01), p(0.01, -0.01), p(0.01, 0.01), p(-0.01, 0.01), face.o);
+    for (const [u, v] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const arm = (a: number, w: number) => p(a * u - w * v, a * v + w * u);
+      tablet.quad('iron', arm(0.01, 0.01), arm(0.101, 0.028), arm(0.101, -0.028), arm(0.01, -0.01), face.o);
+    }
+  }
+  // Seat the base in the slope, keeping lid, pigment and flame on one datum.
+  const [x, z] = toWorldXZ(tombX, centre, [0, 0]);
+  const prev = b.absY;
+  b.absY = prev ?? fastTerrain(x, z);
+  try {
+    // A broken shaft carries the lamp. Use the same offset as its foot.
+    const lampX = tombX - 0.79,
+      lampZ = centre - 1.24,
+      level = 1.02;
+    const foot = field(lampX, level, lampZ, 'stone', new Vector3()).add(new Vector3(lampX, 0, lampZ));
+    const drum = (y: number, r: number) =>
+      Array.from({ length: 16 }, (_, i) => {
+        const a = (i * PI) / 8;
+        const radius = r + 0.006 * sin(5 * a) - 0.011 * cos(3 * a);
+        return new Vector3(radius * cos(a), y, radius * sin(a)).add(foot);
+      });
+    sweep(tablet, 'limestone', [
+      drum(-0.25, 0.234),
+      drum(0.86, 0.204),
+      drum(0.93, 0.216),
+      drum(0.993, 0.214),
+      drum(level, 0.181),
+    ]);
+    tablet.flush(b, true, true);
+    if (b.mode !== 'collide') {
+      standingOil(b, lampX, level, lampZ, 0.52, 1.75);
+      markReadable('radichis', tombX - 0.235, height(0.235), centre, b.absY, 0.38);
+    }
+  } finally {
+    b.absY = prev;
+  }
 }
 
 // The road separates the standing vaults from the burial plot. Keep the
@@ -208,8 +312,7 @@ function graves(wall: Acc, tablet: Acc) {
 export function casaCampi(b: Builder) {
   withStream(2007135, () => {
     const wall = new Acc(),
-      detail = new Acc(),
-      tablet = new Acc();
+      detail = new Acc();
     const along = (x: number, z: number, sign = 1) => Frame.facade(x, z, 1, 0, 0, sign);
     const across = (x: number, z: number) => Frame.facade(x, z, 0, 1, -1, 0);
     // Through arches towards the baths and the burial court.
@@ -271,11 +374,11 @@ export function casaCampi(b: Builder) {
     );
     remnant(wall, across(-17.61, -5.41), 4.3, [0.58, 0.85, 1.18, 0.97, 0.49, 0.26]);
     remnant(wall, across(-9.45, -5.32), 2.37, [2.06, 1.23, 0.87, 0.96, 0.4]);
-    graves(wall, tablet);
-    tablet.flush(b, true, true);
+    graves(wall);
+    memorial(b);
     wall.flush(b, true);
     if (b.mode === 'collide') return;
-    // Dropped brick fragments and two lights tended at the graves.
+    // Dropped brick fragments.
     for (const [x, z] of [
       [-5.06, -4.58],
       [-8.37, -4.31],
@@ -303,10 +406,5 @@ export function casaCampi(b: Builder) {
       [451, 2.35, -5.96, 0, -1, 3.14, 1.53],
     ])
       overgrow(b, { x: 0, z: 0, ry: 0, w: 1, d: 1, seed, ivy: [{ u, v, nx, nz, h, width }] });
-    b.fitting(() => {
-      lucerna(b, 2.45, 0.695, centre + 0.61, -0.87);
-      lucerna(b, 2.37, 0.695, centre - 0.66, -1.85);
-    });
-    markReadable('radichis', 2.76, 1.04, centre, null, 0.38);
   });
 }
