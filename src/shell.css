@@ -18,9 +18,11 @@ canvas{display:block;touch-action:none}
 #overlay,#passage{position:fixed;inset:0;z-index:12;display:flex;align-items:center;background:#0f0e0e;overflow:auto}
 #overlay{isolation:isolate;transition:opacity .54s,visibility .54s}
 #overlay .city-preview{position:fixed;inset:0;overflow:hidden;z-index:-2;pointer-events:none;--focus:90%}
-.landing-camera{position:absolute;width:max(100vw,177.778vh);height:max(100vh,56.25vw);left:var(--focus);transform:translate(calc(0% - var(--focus)),-50%);top:50%}
+.landing-camera{position:absolute;width:max(100vw,177.778vh);height:max(100vh,56.25vw);left:var(--focus);transform:translate3d(calc(0% - var(--focus)),-50%,0);top:50%}
 .landing-camera :is(div,img,canvas){position:absolute;inset:0;width:100%;height:100%}
-.landing-camera :is(.distance,.subject){will-change:transform}
+.landing-camera :is(.distance,.subject){will-change:transform;transition:translate .24s ease-out;translate:calc(var(--look-x,0) * var(--travel)) calc(var(--look-y,0) * var(--travel))}
+.landing-camera .distance{--travel:1%}
+.landing-camera .subject{--travel:-2.35%}
 .landing-camera .subject img{filter:contrast(1.09) saturate(.94) brightness(1.16)}
 .landing-camera .glow{mix-blend-mode:screen}
 #overlay:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
