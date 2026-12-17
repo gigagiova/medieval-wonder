@@ -1,3 +1,4 @@
+import { hippedRoof, fitsGable } from './arch/hips';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, rng, DETAIL } from './builder';
@@ -5,7 +6,7 @@ import type { MatName } from './materials';
 import { fragment } from './arch/remains';
 import { arcadeGeo } from './shapes';
 import { brazier } from './lights';
-import { Acc, Frame, box as kbox, voussoirs, coppo } from './arch/kit';
+import { Acc, Frame, box as kbox, voussoirs } from './arch/kit';
 import { tiledGable, tiledLeanTo } from './arch/roof';
 import { FARMS } from './benevento/farmsteads';
 import { byCourt } from './benevento/trescene';
@@ -37,7 +38,7 @@ type V2 = THREE.Vector2;
 const V = (x: number, z: number) => new THREE.Vector2(x, z);
 
 /** A house plot: footprint quad (front edge c[0]→c[1] on the street when `front`), eaves height, street width in front. */
-export interface Lot { c: V2[]; front?: { a: V2; b: V2; out: V2 }; h: number; street?: number; seed?: number; form?: 'tower' | 'ruin'; side?: [number, number][] }
+export interface Lot { party?: boolean[]; c: V2[]; front?: { a: V2; b: V2; out: V2 }; h: number; street?: number; seed?: number; form?: 'tower' | 'ruin'; side?: [number, number][] }
 
 const ryOf = (e: V2) => Math.atan2(-e.y, e.x); // local +x → e
 
@@ -120,7 +121,7 @@ export function prismWalls(c: V2[], y0: number, h: number, step = WALL_STEP, ski
 }
 
 /** A packed town house built on a (possibly skewed) quad footprint. */
-export function buildHouse(b: Builder, lot: Lot) {
+export function buildHouse(b: Builder, lot: Lot, draw: (...args: Parameters<typeof houseRoof>) => void = houseRoof) {
   const { h } = lot;
   let c = lot.c;
   const base = -0.3;
@@ -163,12 +164,25 @@ export function buildHouse(b: Builder, lot: Lot) {
   for (const [k, w] of lot.side ?? []) {
     withStream(seed * 13 + k * 7 + 1, () => sideFace(b, acc, sideLine(lot.c, k), w, h, h1, lower, seed + k * 101, (p) => b.lamp('window', p), lombard));
   }
-  // A footprint drawn on the plan that is no quad gets a hipped roof that follows it
-  // (and so does a tower: a low four-sided roof).
-  if (c.length !== 4 || tower) {
-    polyRoof(b, c, h, lombard ? .565 : front ? 0.42 : 0.5, R(0.3, 0.45) + (lombard && front ? .105 : 0), acc, front ? 0.37 : 0.55, front ? 3 : 2, !!front);
-    acc.flush(b);
-    return;
+  // Bounds of a skew quad can extend metres through the next house.
+  // Follow the traced perimeter and the short returns of the jetty.
+  const hip = !fitsGable(lot.c) || tower || !!lot.party;
+  const ring = hip && jetty ? [c[0],c[1],...lot.c.slice(1),lot.c[0]] : c;
+  const party = jetty && lot.party
+    ? [lot.party[0],lot.party[1],...lot.party.slice(1),lot.party.at(-1)!] : lot.party;
+  draw(b,acc,ring,lot,upper,lombard,hip,party);
+  acc.flush(b);
+}
+
+// The offline skeleton baker and roof checks need this same upper-storey
+// outline, after the seeded facade has chosen its jetty.
+export function houseRoof(b: Builder, acc: Acc, c: V2[], lot: Lot, upper: MatName,
+                          lombard: boolean, hip: boolean, party?: boolean[]) {
+  const { h, front } = lot;
+  if (hip) {
+    hippedRoof(acc, c, h, lombard ? .565 : front ? .42 : .5,
+      R(.3,.45)+(lombard && front ? .105 : 0), !!front, party);
+    return 'hip';
   }
   // Roof over the footprint's oriented bounds, ridge along or across the street.
   const e = c[1].clone().sub(c[0]).normalize();
@@ -194,23 +208,28 @@ export function buildHouse(b: Builder, lot: Lot) {
     shU < (front ? .27 : .58));
   const opts = { thatch, pitch: front ? 0.37 : 0.55, course: front ? 0.52 : 1.0, smoke: rand() < 0.18, gableMat: gm, shingle, sag: .122 + sagU * .31, seg: front ? 3 : 2, street: front ? [front.out.x, front.out.y] as [number, number] : undefined };
   if (rand() < 0.16 && !thatch) {
-    const ryL = ryOf(e) + (rand() < 0.5 ? 0 : Math.PI), run = lenV + 0.6, hHigh = h + lenV * 0.28, hLow = h - 0.15;
+    const ryL = ryOf(e) + (rand() < 0.5 ? 0 : Math.PI), run = lenV + 0.6, hLow = h + .045, hHigh = hLow + run * .28;
     tiledLeanTo(acc, lenU + 0.5, run, hHigh, hLow, centre.x, centre.y, ryL, opts.pitch);
     // The walls carried up under the slope to its boards (high side and the
     // two raking ends): without them the house stood open under its roof.
     const zx = Math.sin(ryL), zz = Math.cos(ryL), mid = new THREE.Vector3(centre.x, h + 0.5, centre.y);
-    const under = (q: V2) => hHigh + (hLow - hHigh) * (((q.x - centre.x) * zx + (q.y - centre.y) * zz) + run / 2) / run - 0.08;
+    const under = (q: V2) => hHigh + (hLow - hHigh) * (((q.x - centre.x) * zx + (q.y - centre.y) * zz) + run / 2) / run - .056;
     for (let k = 0; k < c.length; k++) {
-      const a = c[k], q = c[(k + 1) % c.length], ya = under(a), yq = under(q);
-      if (ya < h + 0.03 && yq < h + 0.03) continue;
-      acc.quad(gm, new THREE.Vector3(a.x, h - 0.05, a.y), new THREE.Vector3(q.x, h - 0.05, q.y), new THREE.Vector3(q.x, Math.max(h, yq), q.y), new THREE.Vector3(a.x, Math.max(h, ya), a.y), mid);
+      const a = c[k], q = c[(k+1)%c.length];
+      const n = Math.ceil(a.distanceTo(q)/1.25);
+      const at = (j:number,top:boolean) => {
+        const p = a.clone().lerp(q,j/n);
+        return new THREE.Vector3(p.x,top ? under(p) : h-.05,p.y);
+      };
+      for(let j=0;j<n;j++)acc.quad(gm,at(j,false),at(j+1,false),at(j+1,true),at(j,true),mid);
     }
+    return 'lean';
   } else if (lenU > lenV || (!thatch && rand() < 0.3)) {
     tiledGable(b, acc, lenU, lenV, lenV * (R(0.22, 0.326) + (lombard ? .085 : 0)), centre.x, h, centre.y, ryOf(e), R(0.42, 0.76), opts);
   } else {
     tiledGable(b, acc, lenV, lenU, lenU * (R(0.22, 0.326) + (lombard ? .085 : 0)), centre.x, h, centre.y, ryOf(n), R(0.42, 0.76), opts);
   }
-  acc.flush(b);
+  return thatch ? 'thatch' : shingle ? 'shingle' : 'gable';
 }
 
 /**
@@ -241,211 +260,6 @@ function ruinHouse(b: Builder, lot: Lot) {
   const f = Frame.facade(cx, cz, 1, 0, 0, 1);
   for (let i = 0; i < 4; i++) kbox(acc, m, f, R(-1.5, 1.5), 0.1, R(-1.5, 1.5), R(0.4, 1.0), R(0.2, 0.45), R(0.4, 0.9), 0.15);
   acc.flush(b);
-}
-
-/**
- * A hipped roof over any footprint: every eave runs along a wall (pushed out
- * by `over`), rising at `pitch` to a ridge line along the footprint's long
- * axis, so irregular plots from the plan keep their drawn shape. Plain tile
- * surface, a low eave fascia; two triangles per wall.
- */
-export function polyRoof(b: Builder, c: V2[], h: number, pitch: number, over: number, acc?: Acc, rowPitch = 0.4, seg = 3, street = false) {
-  const n = c.length;
-  let area2 = 0, cx = 0, cz = 0;
-  for (let k = 0; k < n; k++) { const a = c[k], q = c[(k + 1) % n]; const cr = a.x * q.y - q.x * a.y; area2 += cr; cx += (a.x + q.x) * cr; cz += (a.y + q.y) * cr; }
-  if (Math.abs(area2) < 1e-6) return;
-  cx /= 3 * area2; cz /= 3 * area2;
-  // Long axis from the second moments; the ridge runs along it through the centroid.
-  let sxx = 0, szz = 0, sxz = 0;
-  for (const p of c) { sxx += (p.x - cx) ** 2; szz += (p.y - cz) ** 2; sxz += (p.x - cx) * (p.y - cz); }
-  const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), ax = V(Math.cos(th), Math.sin(th)), nx = V(-ax.y, ax.x);
-  let u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
-  for (const p of c) { const u = (p.x - cx) * ax.x + (p.y - cz) * ax.y, w = (p.x - cx) * nx.x + (p.y - cz) * nx.y; u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
-  const half = (w1 - w0) / 2, wm = (w0 + w1) / 2;
-  const ridgeH = h + Math.min(half * pitch, 3.2);
-  const r0 = Math.max(u0 + half * 0.8, (u0 + u1) / 2 - 0.01), r1 = Math.min(u1 - half * 0.8, (u0 + u1) / 2 + 0.01);
-  // Height of the roof over a point: rises from the eaves towards the ridge segment.
-  const ridgePt = (p: V2) => {
-    const u = THREE.MathUtils.clamp((p.x - cx) * ax.x + (p.y - cz) * ax.y, r0, r1);
-    return V(cx + ax.x * u + nx.x * wm, cz + ax.y * u + nx.y * wm);
-  };
-  const deck = .13;
-  const pos: number[] = [];
-  const sgn = area2 > 0 ? 1 : -1;
-  // The eave corners: where the eave lines of the two walls meeting at a
-  // corner cross (a mitre), clamped on very sharp corners. Each wall used to
-  // push its own eave out square to itself, so on every corner that is not a
-  // right angle (most traced footprints) the two faces left a triangular hole
-  // in the roof between them (docs/HOLES-AUDIT.md).
-  const corner: V2[] = [];
-  for (let k = 0; k < n; k++) {
-    let ip = (k + n - 1) % n, guard = 0;
-    while (c[ip].distanceTo(c[k]) < 0.05 && guard++ < n) ip = (ip + n - 1) % n;
-    let iq = (k + 1) % n; guard = 0;
-    while (c[iq].distanceTo(c[k]) < 0.05 && guard++ < n) iq = (iq + 1) % n;
-    const e0 = c[k].clone().sub(c[ip]).normalize(), e1 = c[iq].clone().sub(c[k]).normalize();
-    const o0 = V(e0.y, -e0.x).multiplyScalar(sgn), o1 = V(e1.y, -e1.x).multiplyScalar(sgn);
-    const bis = o0.clone().add(o1), cos = o0.dot(o1);
-    // Mitre: along the bisector, over / cos(half angle); clamped to 3 x over.
-    const len = bis.lengthSq() > 1e-8 ? Math.min(3 * over, over / Math.sqrt(Math.max(1e-6, (1 + cos) / 2))) : over;
-    corner.push(bis.lengthSq() > 1e-8 ? c[k].clone().addScaledVector(bis.normalize(), len) : c[k].clone().addScaledVector(o1, over));
-  }
-  for (let k = 0; k < n; k++) {
-    const a = c[k], q = c[(k + 1) % n];
-    const e = q.clone().sub(a);
-    const L = e.length();
-    if (L < 0.05) continue;
-    e.multiplyScalar(1 / L);
-    const out = V(e.y, -e.x).multiplyScalar(sgn);
-    const A = corner[k], Q = corner[(k + 1) % n];
-    const ra = ridgePt(a), rq = ridgePt(q);
-    // Set the wall head inside the timber deck. Otherwise the
-    // shallower hips over irregular plots expose masonry above the tiles.
-    const bearing=deck*.86;
-    const yE = h + bearing - over * pitch;
-    const tri = (p1: number[], p2: number[], p3: number[]) => {
-      // Wind so the face looks up.
-      const ux = p2[0] - p1[0], uz = p2[2] - p1[2], vx = p3[0] - p1[0], vz = p3[2] - p1[2];
-      const ny = uz * vx - ux * vz;
-      if (ny >= 0) pos.push(...p1, ...p2, ...p3); else pos.push(...p1, ...p3, ...p2);
-    };
-    const PA = [A.x, yE, A.y], PQ = [Q.x, yE, Q.y], RA = [ra.x, ridgeH, ra.y], RQ = [rq.x, ridgeH, rq.y];
-    tri(PA, PQ, RQ);
-    if (ra.distanceTo(rq) > 1e-6) tri(PA, RQ, RA);
-    if (acc) {
-      const seen = street && (k === 0 || k === 1 || k === n - 1);
-      polyFaceTiles(acc, A, Q, ra, rq, yE, ridgeH, e, out, seen ? rowPitch : 0.55, seen ? seg : 2, seen ? 0.5 : 1.0);
-      // Rafter ends under the boards of the overhang (the boards themselves
-      // are the roof's whole underside, below), from the wall head out to the
-      // fascia. (Only on the street front: elsewhere nobody stands under them.)
-      for (let u = R(0.15, 0.35); street && k === 0 && u < L - 0.1; u += R(0.48, 0.62)) {
-        const w0 = a.clone().addScaledVector(e, u).addScaledVector(out, -0.1), w1 = a.clone().addScaledVector(e, u).addScaledVector(out, over - R(0.0, 0.08));
-        const y0 = h + bearing + 0.1 * pitch - 0.08, y1 = yE + .04 * pitch - 0.08;
-        const sx = e.x * 0.045, sz = e.y * 0.045;
-        const p = (q: V2, y: number, s: number, dy: number) => new THREE.Vector3(q.x + sx * s, y + dy, q.y + sz * s);
-        acc.hexa('wood', [p(w0, y0, -1, -0.11), p(w0, y0, 1, -0.11), p(w1, y1, 1, -0.11), p(w1, y1, -1, -0.11), p(w0, y0, -1, 0), p(w0, y0, 1, 0), p(w1, y1, 1, 0), p(w1, y1, -1, 0)]);
-      }
-    }
-    // Fascia under the eave.
-    const FA = [A.x, yE - deck, A.y], FQ = [Q.x, yE - deck, Q.y];
-    {
-      // Wind the fascia to face outwards.
-      const ux = FA[0] - PA[0], uy = FA[1] - PA[1], uz = FA[2] - PA[2], vx = FQ[0] - PA[0], vy = FQ[1] - PA[1], vz = FQ[2] - PA[2];
-      const fx = uy * vz - uz * vy, fz = ux * vy - uy * vx;
-      if (fx * out.x + fz * out.y >= 0) pos.push(...PA, ...FA, ...FQ, ...PA, ...FQ, ...PQ);
-      else pos.push(...PA, ...FQ, ...FA, ...PA, ...PQ, ...FQ);
-    }
-  }
-  if (acc) {
-    // The tiles ride the same bend as the boards under them: the underlay goes
-    // through the kit too, cut fine enough to follow it.
-    const P = (i: number) => new THREE.Vector3(pos[i], pos[i + 1], pos[i + 2]);
-    const lim = DETAIL.mid ? 5 : 1.6;
-    const split = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, d: number): void => {
-      const lpq = p.distanceToSquared(q), lqr = q.distanceToSquared(r), lrp = r.distanceToSquared(p);
-      const mx = Math.max(lpq, lqr, lrp);
-      if (mx < lim * lim || d > 10) {
-        acc.tri('roof', p, q, r);
-        // The boards under the tiles, 13 cm down, facing down: the eaves seen
-        // from the lane, and no roof that one can see the sky through from
-        // below (its back faces are culled; docs/HOLES-AUDIT.md).
-        // (Not under the fascia strips, which are in the same list.)
-        const ny = (q.z - p.z) * (r.x - p.x) - (q.x - p.x) * (r.z - p.z);
-        if (Math.abs(ny) > 1e-10) acc.tri('wood', p.clone().setY(p.y - deck), r.clone().setY(r.y - deck), q.clone().setY(q.y - deck));
-        return;
-      }
-      if (mx === lpq) { const m = p.clone().add(q).multiplyScalar(0.5); split(p, m, r, d + 1); split(m, q, r, d + 1); }
-      else if (mx === lqr) { const m = q.clone().add(r).multiplyScalar(0.5); split(p, q, m, d + 1); split(p, m, r, d + 1); }
-      else { const m = r.clone().add(p).multiplyScalar(0.5); split(p, q, m, d + 1); split(m, q, r, d + 1); }
-    };
-    for (let i = 0; i < pos.length; i += 9) split(P(i), P(i + 3), P(i + 6), 0);
-    return;
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  b.add(g, 'roof', undefined, false, false);
-  // Its underside (see above).
-  const under: number[] = [];
-  for (let i = 0; i < pos.length; i += 9) if (Math.abs((pos[i + 5] - pos[i + 2]) * (pos[i + 6] - pos[i]) - (pos[i + 3] - pos[i]) * (pos[i + 8] - pos[i + 2])) > 1e-10) under.push(pos[i], pos[i + 1] - deck, pos[i + 2], pos[i + 6], pos[i + 7] - deck, pos[i + 8], pos[i + 3], pos[i + 4] - deck, pos[i + 5]);
-  const gu = new THREE.BufferGeometry();
-  gu.setAttribute('position', new THREE.Float32BufferAttribute(under, 3));
-  gu.computeVertexNormals();
-  b.add(gu, 'wood', undefined, false, false);
-}
-
-/**
- * Coppi on one hipped face of a polygon roof: rows square to the eave from A
- * to Q, each running up the slope until it meets a hip or the ridge, in
- * lapped courses; a few tiles slipped or missing; hip tiles along both hips.
- */
-function polyFaceTiles(acc: Acc, A: V2, Q: V2, ra: V2, rq: V2, yE: number, yR: number, e: V2, out: V2, rowPitch: number, seg = 3, course = 0.5) {
-  const inw = out.clone().negate();
-  // Plan distance from the eave line to the ridge points.
-  const dA = ra.clone().sub(A).dot(inw), dQ = rq.clone().sub(A).dot(inw);
-  if (dA < 0.3 && dQ < 0.3) return;
-  // Match the actual A-Q-rq and A-rq-ra decking planes. The ridge need
-  // not run parallel to this eave. Interpolating a single average pitch
-  // left tiles suspended above one hip and buried at the other.
-  const diag = rq.clone().sub(A), ridge = rq.clone().sub(ra);
-  const cross = ra.clone().sub(A).cross(ridge);
-  const rise = yR - yE;
-  const yAt = (p: V2) => {
-    const v = p.clone().sub(A);
-    const t = v.dot(inw) / dQ;
-    const onFirst = v.dot(e) >= t * diag.dot(e) || Math.abs(cross) < 1e-6;
-    return yE + rise * THREE.MathUtils.clamp(onFirst ? t : v.cross(ridge) / cross, 0, 1);
-  };
-  // Exit of the up-slope ray from p through the hips/ridge.
-  const segs: [V2, V2][] = [[A, ra], [ra, rq], [rq, Q]];
-  const exitS = (p: V2) => {
-    let best = Infinity;
-    for (const [s0, s1] of segs) {
-      const d = s1.clone().sub(s0);
-      const den = inw.x * d.y - inw.y * d.x;
-      if (Math.abs(den) < 1e-6) continue;
-      const w = s0.clone().sub(p);
-      const s = (w.x * d.y - w.y * d.x) / den, t = (w.x * inw.y - w.y * inw.x) / den;
-      if (s > 0.02 && t >= -1e-6 && t <= 1.000001) best = Math.min(best, s);
-    }
-    return best;
-  };
-  const L = A.distanceTo(Q);
-  // Tile 'up': the face normal, tilted towards the eave (downhill = out).
-  const up3 = new THREE.Vector3();
-  const side = new THREE.Vector3(e.x, 0, e.y);
-  for (let u = R(0.08, 0.2); dQ > .15 && u < L - 0.08; u += rowPitch + R(-0.02, 0.02)) {
-    const p = A.clone().addScaledVector(e, u);
-    const sMax = exitS(p) - 0.06;
-    if (!(sMax > 0.25) || sMax > 40) continue;
-    const nC = Math.max(1, Math.round(Math.hypot(sMax, yAt(p.clone().addScaledVector(inw,sMax)) - yE) / course));
-    for (let k = 0; k < nC; k++) {
-      if (rand() < 0.02) continue;
-      const s0 = (sMax * k) / nC - (k ? .03 : -.04), s1 = (sMax * (k + 1)) / nC;
-      const q0 = p.clone().addScaledVector(inw, s0), q1 = p.clone().addScaledVector(inw, s1);
-      const y0 = yAt(q0), y1 = yAt(q1), slope = (y1-y0)/(s1-s0);
-      if (Math.abs(slope) > 2.5) continue;
-      up3.set(out.x*slope, 1, out.y*slope).normalize();
-      coppo(acc, 'roof', new THREE.Vector3(q0.x, y0+.022, q0.y), new THREE.Vector3(q1.x, y1+.005, q1.y), up3, side, .085, .07, seg);
-    }
-  }
-  // Hip / ridge tiles: bigger coppi along the hip from A to ra.
-  const hipLen = A.distanceTo(ra);
-  const nH = Math.max(1, Math.round(hipLen / 0.42));
-  const hd = ra.clone().sub(A).normalize();
-  const hs = new THREE.Vector3(-hd.y, 0, hd.x);
-  for (let i = 0; i < nH; i++) {
-    const a = A.clone().lerp(ra, i / nH), q = A.clone().lerp(ra, (i + 1) / nH);
-    coppo(acc, 'roof', new THREE.Vector3(a.x, yE + rise * i / nH + .025, a.y), new THREE.Vector3(q.x, yE + rise * (i+1) / nH + .015, q.y), new THREE.Vector3(0, 1, 0), hs, 0.11, 0.1, 3);
-  }
-  if (ra.distanceTo(rq) > 0.3 && ra.clone().sub(A).dot(inw) > 0.2) {
-    const nR = Math.max(1, Math.round(ra.distanceTo(rq) / 0.42));
-    const rd = rq.clone().sub(ra).normalize();
-    for (let i = 0; i < nR; i++) {
-      const a = ra.clone().lerp(rq, i / nR), q = ra.clone().lerp(rq, (i + 1) / nR);
-      coppo(acc, 'roof', new THREE.Vector3(a.x, yR + 0.06, a.y), new THREE.Vector3(q.x, yR + 0.05, q.y), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-rd.y, 0, rd.x), 0.12, 0.105, 3);
-    }
-  }
 }
 
 /** Back buildings: a few small dark windows and putlog holes on their walls. */

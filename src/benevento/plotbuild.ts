@@ -280,16 +280,26 @@ function hut(b: Builder, h: Hut) {
   };
   if (h.kind === 'shed') {
     // Back wall and ends of planks, the front open on posts; a lean-to roof of old tiles.
-    // (The back wall goes up to the boards of the roof, as in town.ts's lean-to houses:
-    // it stopped short and left the shed open under its high side. docs/HOLES-AUDIT.md)
-    const run = h.d + 0.5, under = h.h + 0.75 + (-0.8) * (-h.d / 2 + run / 2) / run - 0.08;
-    wall(0, -h.d / 2, h.w, under + 0.3, true);
-    wall(-h.w / 2, -h.d / 4, h.d / 2, h.h + 0.5, false);
-    wall(h.w / 2, -h.d / 4, h.d / 2, h.h + 0.5, false);
-    for (const u of [-h.w / 2 + 0.1, h.w / 2 - 0.1]) { const [x, z] = at(u, h.d / 2 - 0.1); flat(b, 'wood', 0.16, h.h + 0.3, 0.16, x, -0.3, z, h.ry, true); }
+    // Cut each plank wall and post to the same roof pitch. Bury its top
+    // halfway in the 8 cm decking, keeping the old boxes for collision.
+    const run = h.d + .5, high = h.h + .75, low = h.h - .05;
+    const deck = (v:number) => high + (low-high)*(v+run/2)/run;
+    const support = (u:number, v:number, w:number, d:number, H:number) => {
+      const [x,z] = at(u,v), y = H/2-.3;
+      const proxy = new THREE.BoxGeometry(w,H,d);
+      const timber = proxy.clone(), p = timber.attributes.position;
+      for (let i=0; i<p.count; i++) if (p.getY(i)>0) {
+        p.setY(i,deck(v+p.getZ(i))-.04-y);
+      }
+      timber.computeVertexNormals();
+      b.geo('wood',timber,x,y,z,h.ry,true,0,0,true,proxy);
+    };
+    support(0,-h.d/2,h.w,T,h.h+.75-.8*(-h.d/2+run/2)/run-.08+.3);
+    for (const side of [-1,1]) support(side*h.w/2,-h.d/4,T,h.d/2,h.h+.5);
+    for (const side of [-1,1]) support(side*(h.w/2-.1),h.d/2-.1,.16,.16,h.h+.3);
     if (b.mode === 'collide') return;
     const acc = new Acc();
-    tiledLeanTo(acc, h.w + 0.5, h.d + 0.5, h.h + 0.75, h.h - 0.05, h.x, h.z, h.ry, 0.5);
+    tiledLeanTo(acc, h.w + 0.5, run, high, low, h.x, h.z, h.ry, 0.5);
     acc.flush(b);
     // A manger along the back wall.
     const [mx, mz] = at(0, -h.d / 2 + 0.45);

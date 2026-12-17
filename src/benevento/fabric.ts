@@ -1,3 +1,4 @@
+import { distantHip, fitsGable } from '../arch/hips';
 import { buildCellarulo } from './cellarulo-build';
 import { cellarulo } from './cellarulo-plan';
 import {innerCourt} from './frontages';
@@ -44,7 +45,7 @@ import { sortByCluster } from '../clusters';
 export const CHUNK = 32;
 const V = (x: number, z: number) => new THREE.Vector2(x, z);
 
-export interface LotData { c: P2[]; front?: { a: P2; b: P2; out: P2 }; h: number; street: number; seed: number; explore?: { id: string; kind: string };
+export interface LotData { party?: boolean[]; c: P2[]; front?: { a: P2; b: P2; out: P2 }; h: number; street: number; seed: number; explore?: { id: string; kind: string };
   /** A tower house (taller, few openings, low hipped roof) or a roofless ruin; see lotForm(). */
   form?: 'tower' | 'ruin';
   /** Walls other than the front that stand on a lane (edge index, width of the lane): they get windows, doors and things against them. */
@@ -452,8 +453,8 @@ export function prismSoup(c: P2[], y0: number, y1: number) {
 }
 
 // ---------------------------------------------------------------- one chunk
-const toLot = (l: LotData): Lot => ({
-  c: l.c.map(([x, z]) => V(x, z)), h: l.h, street: l.street, seed: l.seed, form: l.form, side: l.side,
+export const toLot = (l: LotData): Lot => ({
+  c: l.c.map(([x, z]) => V(x, z)), h: l.h, street: l.street, seed: l.seed, form: l.form, side: l.side, party: l.party,
   front: l.front ? { a: V(...l.front.a), b: V(...l.front.b), out: V(...l.front.out) } : undefined,
 });
 /** Build a chunk's content. In 'collide' mode only the cheap collision proxies are made. */
@@ -562,6 +563,50 @@ export function packLights(lamps: Lamp[], flames: FireSource[]) {
 }
 
 // ---------------------------------------------------------------- distributing the layout over chunks
+// Find party walls once, before dividing the city into streamed chunks.
+// Test a narrow strip just outside each wall. A shared corner alone
+// should not suppress the overhang along an entire street frontage.
+function partyWalls(lots: Layout['lots']) {
+  const flags = new Map<Layout['lots'][number], boolean[]>();
+  const boxes = lots.map(l => new THREE.Box2().setFromPoints(l.c));
+  for (const [index, lot] of lots.entries()) {
+    const {c} = lot, sign = Math.sign(THREE.ShapeUtils.area(c));
+    const bounds = boxes[index].clone().expandByScalar(.9);
+    const near = lots.filter((l,j) => l !== lot && bounds.intersectsBox(boxes[j]));
+    if (!near.length) continue;
+    const mask = c.map((a,i) => {
+      const q = c[(i+1)%c.length], L = a.distanceTo(q);
+      const e = q.clone().sub(a).normalize(), out = V(e.y*sign,-e.x*sign);
+      const pad = Math.min(.6,L*.2);
+      // The traced party walls deliberately lap to close the masonry.
+      // Include neighbours slightly *inside* this house's nominal line.
+      // Project each neighbouring wall into the strip's frame and
+      // clip its endpoints to the length of the strip.
+      return near.some(({c: ring}) => ring.some((p,j) => {
+        const r = ring[(j+1)%ring.length];
+        let u = e.dot(p)-e.dot(a), v = e.dot(r)-e.dot(a);
+        let d = out.dot(p)-out.dot(a), f = out.dot(r)-out.dot(a);
+        if (u>v) { [u,v]=[v,u]; [d,f]=[f,d]; }
+        if (v<pad || u>L-pad) return false;
+        const lo = u<pad ? d+(f-d)*(pad-u)/(v-u) : d;
+        const hi = v>L-pad ? d+(f-d)*(L-pad-u)/(v-u) : f;
+        return Math.min(lo,hi)<.82 && Math.max(lo,hi)>-.92;
+      }));
+    });
+    // At a point contact, clip the mitre by ending the shorter of
+    // the two adjoining eaves at the wall. Keep the street canopy.
+    for (let i=0;i<c.length;i++) {
+      const prev=(i+c.length-1)%c.length;
+      if (mask[i] || mask[prev]) continue;
+      if (!near.some(l=>l.c.some(p=>p.distanceToSquared(c[i])<.7**2))) continue;
+      const shorter=c[prev].distanceToSquared(c[i])<c[i].distanceToSquared(c[(i+1)%c.length]);
+      mask[lot.front && i===0 ? prev : lot.front && prev===0 ? i : shorter ? prev : i]=true;
+    }
+    if (mask.some(Boolean)) flags.set(lot,mask);
+  }
+  return flags;
+}
+
 export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> {
   const map = new Map<number, ChunkItems>();
   const get = (x: number, z: number) => {
@@ -574,12 +619,13 @@ export function makeChunks(lay: Layout, holes: Hole[]): Map<number, ChunkItems> 
   for (let i = Math.floor(BOUNDS.x0 / CHUNK); i < Math.ceil(BOUNDS.x1 / CHUNK); i++)
     for (let j = Math.floor(BOUNDS.z0 / CHUNK); j < Math.ceil(BOUNDS.z1 / CHUNK); j++) get(i * CHUNK + 1, j * CHUNK + 1);
   let seed = 1;
+  const party = partyWalls(lay.lots);
   for (const l of lay.lots) {
     const cx = (l.c[0].x + l.c[2].x) / 2, cz = (l.c[0].y + l.c[2].y) / 2;
     get(cx, cz).lots.push({
       c: l.c.map((p) => [p.x, p.y] as P2), h: l.h, street: l.street ?? 2, seed: 1000 + l.id * 7919,
       front: l.front ? { a: [l.front.a.x, l.front.a.y], b: [l.front.b.x, l.front.b.y], out: [l.front.out.x, l.front.out.y] } : undefined,
-      explore: l.explore,
+      explore: l.explore, party: party.get(l),
       side: l.explore ? undefined : streetSides(lay, l.c, !!l.front),
       ...(l.explore ? {} : lotForm(l.c.map((p) => [p.x, p.y] as P2), !!l.front, 1000 + l.id * 7919)),
     });
@@ -705,10 +751,17 @@ export function lodChunk(it: ChunkItems): { walls: number[]; roofs: number[] } {
       } else {
         const A1=Y(ax,az,h), B1=Y(bx,bz,h);
         tri(walls,A0,B0,B1);tri(walls,A0,B1,A1);
-        if(n!==4)tri(roofs,A1,B1,Y(lx,lz,h+1.28));
+
       }
     }
-    if (l.form === 'ruin' || n!==4) continue;
+    if (l.form === 'ruin') continue;
+    const ring=c.map(([x,z])=>V(x,z));
+    if (!fitsGable(ring) || l.form==='tower' || (l.party && !l.explore)) {
+      const pitch=l.form!=='tower' && byCourt(lx,lz) ? .565 : l.front ? .42 : .5;
+      const lift=(p: THREE.Vector3)=>Y(p.x,p.z,p.y);
+      distantHip(ring,h,pitch,(p,q,r)=>roofs.push(...lift(p),...lift(q),...lift(r)));
+      continue;
+    }
     // Ridge along the longer side.
     const e01 = Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]), e12 = Math.hypot(c[2][0] - c[1][0], c[2][1] - c[1][1]);
     const q = e01 >= e12 ? [0, 1, 2, 3] : [1, 2, 3, 0];
