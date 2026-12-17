@@ -587,6 +587,7 @@ const places: Record<string,string> = {
   Forum:'Market stalls among Roman columns',
   Theatrum:'The surviving seats of the Roman theatre',
   Thermae:'The old baths',
+  'Casa Campi':'Burials across from the baths',
   Ponticello:'Via Traiana over the San Nicola',
   'Arcus Paganus':'The old gateway above the Sabato',
   'Sanctus Marcianus':'Riverside chapel',

@@ -194,6 +194,25 @@ World coordinates in metres (x, z).
   in Rome for the architectural type and Vitruvius, *De architectura* V.10
   for the suspended heated floor. The octopus panel is an invented marine
   mosaic. Its story comes from Pliny, *Natural History* IX.92.
+- **Casa Campi, Via San Cristiano** (−416, −104). **Attested.** L. Tomay,
+  [*Benevento longobarda*](https://www.academia.edu/8586409/Benevento_longobarda_dinamiche_insediative_e_processi_di_trasformazione)
+  (2009), fig. 17 no. 10, p. 135 and n. 57, reports a Lombard cemetery
+  inside a large imperial brick building and an epitaph for Radichis, son of
+  the gastald Ansfret. The 2007 excavation was unpublished when she wrote.
+  [The excavation](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_04.jpg),
+  [the vaulted room](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_06.jpg)
+  and [the brick arch](https://commons.wikimedia.org/wiki/File:Casa_Campi,_Benevento_09.jpg)
+  appear in Antonio De Capua's 2016 photographs. These show multiple periods.
+  The later farmhouse is absent in AD 700.
+  **Inferred.** The remains may belong to the same baths as the vaults
+  across Via San Cristiano. The room and burial court follow the modern
+  [house](https://www.openstreetmap.org/way/373782888) and
+  [excavation](https://www.openstreetmap.org/way/381974236) respectively
+  (© OpenStreetMap contributors). They replace a two-lot speculative ruin.
+  **Hypothesis.** The lane, connected bays, broken vault profile, number and
+  form of graves, lamps, cross and the name cut into a stone are illustrative.
+  The stone is a reading aid. Neither the layout of the original inscription
+  nor a date or particular grave for Radichis in 700 is established here.
 - **Amphitheatre** (−593, −214). **Attested context** — the western district
   lay outside the early Lombard circuit and returned to rural use. Stone
   from the arena was reused in the walls. See [the western survey](WEST.md#what-survived-in-benevento)

@@ -1,4 +1,4 @@
-import { SITES } from './sites';
+import { SITES, siteToWorld } from './sites';
 import {cellaruloBeds} from './cellarulo-streets';
 import fringe from './fringe.json';
 import { fringeInk } from './fringe-plan';
@@ -13,9 +13,14 @@ import { westFrontages, westPaths, type WestSite } from './west-plan';
 export const westSites:WestSite[] = (rows as [WestSite['kind'],number,number,number,number,number,number][])
   .map(([kind,x,z,ry,w,d,seed])=>({kind,x,z,ry,w,d,seed}));
 
+const campiParcel = 298651522;
 type CourtRow = [WestSite['kind'],number,number,number,number,number,number,boolean,number];
-for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[])
+for(const [kind,x,z,ry,w,d,seed,inhabited,lots] of lowerCourts as CourtRow[]) {
+  // Retain the baked parcel in the packing plan. Its two generic ruins
+  // are replaced by the Casa Campi landmark in all passes, including ink.
+  if (seed === campiParcel) continue;
   westSites.push({kind,x,z,ry,w,d,seed,inhabited,lots});
+}
 
 // Abandoned and unroofed. Append so the existing row order stays stable.
 for(const [kind,x,z,ry,w,d,seed,lots] of fringe as [WestSite['kind'],number,number,number,number,number,number,number][])
@@ -39,7 +44,10 @@ const workshops=ruins.map(({bounds:[a,b,c,d]}):WestSite=>{
   const [x,z]=atCellarulo((a+c)/2,(b+d)/2);
   return {x,z,ry:cellarulo.ry,w:c-a+5,d:d-b+5,kind:'trace',seed:0};
 });
-for(const p of [...westSites,...workshops])insert(index,p);
+// Use the full court for root clearance, including the westernmost graves.
+const [cx,cz]=siteToWorld(SITES.casaCampi,-6.8,-2.2);
+const campi:WestSite={x:cx,z:cz,ry:SITES.casaCampi.rot,w:25,d:11.4,seed:campiParcel,kind:'trace'};
+for(const p of [...westSites,...workshops,campi])insert(index,p);
 for(const path of westFrontages)for(let i=1;i<path.length;i++){
   const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
   // Keep a narrower passage through the silted street beds.
@@ -128,7 +136,7 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
     const index=((arena.z+j-T.z0)*T.w+arena.x+i-T.x0)*4;
     data[index+2]=0;
   }
-  for(const p of [...westSites,...workshops]){
+  for(const p of [...westSites,...workshops,campi]){
     const c=Math.cos(p.ry),s=Math.sin(p.ry);
     const plots=p.lots?courtPlan(p.w,p.d,p.lots,p.seed,!!p.inhabited):undefined;
     const r=Math.ceil(Math.hypot(p.w,p.d)*.5)+1;
@@ -138,6 +146,12 @@ export function westWear(data:Uint8Array,T:{x0:number;z0:number;w:number}){
       const edge=Math.min(p.w*.5-Math.abs(u),p.d*.5-Math.abs(v));
       if(edge<0)continue;
       const o=((z-T.z0)*T.w+x-T.x0)*4;
+      if(p===campi){
+        // Trodden soil between the street, the lamp and the burial court.
+        if (v<=0 && (Math.abs(u-.06)<1.17 || Math.abs(u-6.32)<1.4) || Math.abs(v)<1.12 && u>-9 && u<10)
+          data[o+2]=0;
+        continue;
+      }
       const bare=1-Math.min(1,Math.abs(edge-1.25)/1.5);
       const plot=plots && (plots.find(q=>u<q.x+q.width)??plots[plots.length-1]);
       const tread=u-(plot?.door??0);

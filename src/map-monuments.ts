@@ -96,6 +96,11 @@ export function drawMonuments(c: CanvasRenderingContext2D, near: (x: number, z: 
     c.fill(base);
     c.stroke(base);
   });
+  site('casaCampi', 21, () => {
+    c.stroke(new Path('M-17.6 -1V-5.45H-8 M-5.76 -5.45H-1.9 M.94 -5.45H3.5V1.25H-15.8 M-3.71 -5.45V-3.75 M-3.71 -.65V1.25 M-9.45 -5.45V-3'));
+    c.lineWidth=.68;
+    c.stroke(new Path('M-15.8 -3.76l1.5 1.17 M-12.8 -4.19l1.12 .72 M-15.2 -.8l1.5 1.41 M-12.26 -.75l1.35 1.07 M-9.65 -.5l1.7 1.04'));
+  });
   site('thermae', 62, () => {
     // Leave a break at the east entrance, opposite the surviving vault.
     c.stroke(new Path('M-18 27V12H-48V36H-18V32 M-36 12V36 M-26 12V36 M-36 24H-18'));

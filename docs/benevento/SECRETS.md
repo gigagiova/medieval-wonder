@@ -80,6 +80,7 @@ Underground and high places:
 | sesualdus | Arch of Trajan, pier | A scratched head: Sesuald's head thrown into the town in 663 (Paul the Deacon, HL V 7-8) | paraphrase |
 | sacramentum | Arch of Sacramento | Clamp holes, where the marble facing was robbed | style |
 | theatrum | Roman theatre, stage wall | A name scratched by a family living in the arcades | style |
+| radichis | Casa Campi, in the vaulted recess opposite the baths | Radichis, son of the gastald Ansfret. The name and kinship come from the reported epitaph. The memorial is reconstructed. | paraphrase |
 | calcaria | Amphitheatre | The lime-burner's tally: the monument is going into the kiln | style |
 | catena | Turris Catenae | The watch roll | style |
 | hilarius | S. Ilario ad Portam Auream | The altar | style |

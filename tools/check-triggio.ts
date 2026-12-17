@@ -4,7 +4,8 @@ import { atCellarulo, pottersWay } from '../src/benevento/cellarulo-plan';
 // the lower connection to the established street near the theatre.
 import { triggioPaths, courtPlan, inset } from '../src/benevento/triggio';
 import { westSites } from '../src/benevento/west';
-import { worldTerrain } from '../src/displace';
+import { buildForum } from '../src/benevento/forum';
+import { streetHeight } from '../src/benevento/forum-levels';
 import { ROADS } from '../src/benevento/sites';
 import { distPolyline } from '../src/benevento/geo';
 import assert from 'node:assert/strict';
@@ -14,7 +15,8 @@ import { Builder } from '../src/builder';
 import { setSite } from '../src/displace';
 import { buildChunk, CHUNK, makeChunks } from '../src/benevento/fabric';
 import { initLayout, groundCollider } from '../src/world';
-import { SITES } from '../src/benevento/sites';
+import { casaCampi } from '../src/benevento/casa-campi';
+import { SITES, siteToWorld } from '../src/benevento/sites';
 import { buildSanModesto } from '../src/benevento/san-modesto';
 
 import { theatrum } from '../src/benevento/theatrum';
@@ -47,12 +49,16 @@ const b = new Builder();
 b.mode = 'collide';
 for (const it of chunks.values()) buildChunk(b, it);
 groundCollider(b, chunks, holes);
+// The terrain is cut at the fork. Include the same terrace the player walks on.
+buildForum(b);
 setSite(site);
 buildSanModesto(b);
 setSite(SITES.theatrum);
 theatrum(b);
 setSite(SITES.thermae);
 buildBaths(b, new THREE.Scene());
+setSite(SITES.casaCampi);
+casaCampi(b);
 setSite(SITES.amphitheatrum);
 amphitheatrum(b);
 setSite(SITES.quadraginta);
@@ -145,9 +151,17 @@ const findWalk = [
   [-6, -0.48],
   [-6.64, -2.8],
 ].map(([u, v]) => atCellarulo(u, v));
-for (const lane of [...westFrontages, approach, pottersWay.slice().reverse(), findWalk]) {
+// Walk from the foot of the Thermae steps to the travel point. Check both
+// streetside arches, the transverse arch, the inscription and the grave aisle.
+const campiWalk = [
+  siteToWorld(SITES.thermae, -12, 29.5),
+  [-395, -117], [-414, -117],
+  ...[[-7, -8.7], [-.5, -9], [-.5, -2.2], [1.32, -2.2], [-6.9, -2.2],
+      [-13.5, -1.88], [-6.9, -2.2], [-6.9, -9]].map(([u,v]) => siteToWorld(SITES.casaCampi,u,v)),
+];
+for (const lane of [campiWalk, ...westFrontages, approach, pottersWay.slice().reverse(), findWalk]) {
   const [x, z] = lane[0];
-  player.pos.set(x, worldTerrain(x, z) + 1.8, z);
+  player.pos.set(x, streetHeight(x, z) + 1.8, z);
   for (let i = 0; i < 60; i++) player.update(1 / 60);
   let distance = 0;
   for (const [i, [px, pz]] of lane.slice(1).entries()) {
@@ -162,7 +176,7 @@ for (const lane of [...westFrontages, approach, pottersWay.slice().reverse(), fi
       player.keys.add('KeyW');
       player.update(1 / 60);
       assert(
-        Math.abs(player.pos.y - worldTerrain(player.pos.x, player.pos.z) - 1.65) < 0.6,
+        Math.abs(player.pos.y - streetHeight(player.pos.x, player.pos.z) - 1.65) < 0.6,
         'left ground at ' + player.pos.toArray(),
       );
     }
@@ -185,7 +199,7 @@ for (const p of rows) {
       v = q.depth / 2 + 1.55;
     const x = p.x + u * c + v * s,
       z = p.z - u * s + v * c;
-    player.pos.set(x, worldTerrain(x, z) + 1.8, z);
+    player.pos.set(x, streetHeight(x, z) + 1.8, z);
     for (let i = 0; i < 20; i++) player.update(1 / 60);
     player.yaw = p.ry;
     player.keys.add('KeyW');

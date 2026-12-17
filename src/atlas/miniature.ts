@@ -98,6 +98,9 @@ export function miniature(c: CanvasRenderingContext2D, f: Pick<Feature, "id" | "
     shape('M-7-12L7-16 15-9 1-5Z', tile);
     shape('M1-5L15-9V3L1 8Z', shade);
     shape('M-10 8V2A3 3 0 0 1-4 2V8 M-7-7v3M-7-12V-18M-10-16H-4M4-3V1M8-4V0M12-5V-1', ink);
+  } else if (id === 'casaCampi') {
+    shape('M-12 6V-3L-7-6L-1-5L5-10L12-8V6H7V0A4 4 0 0 0-1 0V6H-5V1A2 2 0 0 0-9 1V6Z',stone);
+    shape('M-12 6H-9M-5 6H-1M7 6H12 M-3 8L1 5L8 7L4 10Z',shade);
   } else if (['forum', 'thermae', 'iseum'].includes(id)) {
     shape('M-13 6L-11 3H11L13 6Z M-10-5H-7V3H-10Z M-2-5H1V3H-2Z M6-5H9V3H6Z', stone);
     shape('M-13-5L0-12 12-5Z', tile);

@@ -84,6 +84,14 @@ const L: Lore[] = [
   },
 
   {
+    id: 'radichis', place: 'Thermae', title: 'Il figlio del gastaldo', kind: 'inscription',
+    status: 'paraphrase', range: 2.85,
+    latin: 'RADICHIS',
+    italian: 'Radichis, figlio di Ansfret. Suo padre era gastaldo, un uomo che amministrava le terre per conto del duca. Lo hanno sepolto tra i ruderi di fronte alle terme.',
+    source: 'L. Tomay (2009), p. 135 and fig. 17. The name and kinship are reported. This stone, lettering and precise grave are imagined.',
+  },
+
+  {
     id: 'bathOctopus',
     place: 'Thermae',
     title: 'Il ladro dalle otto braccia',

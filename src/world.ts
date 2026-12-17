@@ -16,6 +16,7 @@ import { quadragintaRuins } from './benevento/porticus';
 export { quadragintaRuins };
 import { iseumFind } from './benevento/iseum-find';
 import { forumFind } from './benevento/forum-find';
+import { casaCampi } from './benevento/casa-campi';
 import { bathFind } from './benevento/bath-find';
 import { houseRow, traianaRooms, type Remnant, type Shell } from './benevento/remains';
 import { collapse, fragment } from './arch/remains';
@@ -171,6 +172,7 @@ export function getTeleports(): Teleport[] {
     const v = theatreView(), [x, z] = sw(S.theatrum, v.x, v.z), [lx, lz] = sw(S.theatrum, v.lx, v.lz);
     out.push({ ...tp('Theatrum', x, z, lx, lz), y: fastTerrain(x, z) + v.y + 2.0 });
   }
+  at('Casa Campi', S.casaCampi, -7, -8.7, -6.73, -2.2);
   at('Thermae', S.thermae, -20.6, 29.5, -30, 29.5);
   at('Amphitheatrum', S.amphitheatrum, -14, -8, 28, 22);
   at('Sepulcra Amphitheatri', S.amphitheatrum, -9, -6, -10, -12);
@@ -647,6 +649,7 @@ export async function buildLandmarks(scene: THREE.Scene, b: Builder, progress: P
   await at('Burials by Sanctus Petrus', 0.365, PACCA_SITE, () => buildPaccaBurials(b));
   await at('At Sanctus Modestus in Triggio', 0.37, S.sanctusModestus, () => buildSanModesto(b));
   await at('In the old baths', 0.4, S.thermae, (g) => { buildBaths(b, g as unknown as THREE.Scene); bathFind(b, g); });
+  await at('At the burial court opposite the baths', 0.41, S.casaCampi, () => casaCampi(b));
   await at('At the nuns of St Peter', 0.45, S.sanctusPetrus, () => { church(b); nunnery(b); });
   await at('Under the Arch of Trajan', 0.5, S.arcusTraiani, () => M.arcusTraiani(b));
   if (opts.reliefs !== false) await addTrajanReliefs(siteGroups.arcusTraiani);
