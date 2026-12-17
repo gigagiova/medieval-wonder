@@ -1,9 +1,9 @@
 # Arch of Trajan relief texture and derived geometry
 
-Composite atlas and derived depth data: CC BY-SA 4.0.
+The rectified source atlases under tools/trajan and their derived surface maps and depth data use CC BY-SA 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/
 
-Individual sources retain their listed licences. Changes: perspective rectification/cropping, grayscale marble colour, low-frequency illumination flattening, atlas packing; learned relative depth compressed into shallow relief. These are not scans.
+Individual sources retain their listed licences. The photographs were cropped, rectified, desaturated and adjusted for uneven light. The reconstructed relief combines relative depth estimates from four orientations with fine incisions, normal and recess maps. The distributed heights are artistic estimates.
 
 - city-attic-left: Arch of Trajan (Benevento) 02.jpg
   Bernard Gagnon; CC0
@@ -54,12 +54,12 @@ See docs/benevento/TRAJAN-RELIEF-ASSETS.md for source verification and reconstru
 
 ## Additional upper order
 
-The texture order.webp and the approximate surface heights in order.json
+The order atlas, compressed derivative and approximate heights in order.json
 are adapted from the following sources, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 The script tools/bake-trajan-order.mjs registers the two views separately,
-rectifies the sculpted bands along the curve of the arch, adjusts luminance
-and samples a smoothed field for the shallow relief. The surface heights
-are artistic estimates.
+rectifies the sculpted bands along the curve of the arch and adjusts luminance.
+The same offline depth and normal processing is used for both atlases.
+See docs/trajan-relief.md for the bake and its limits.
 
 * City face by Bernard Gagnon, [Arch of Trajan (Benevento) 02](https://commons.wikimedia.org/wiki/File:Arch_of_Trajan_(Benevento)_02.jpg), [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 * Country face by Phil Tizzani, [Benevento-Arch of Trajan from North](https://commons.wikimedia.org/wiki/File:Benevento-Arch_of_Trajan_from_North.jpg), [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/).

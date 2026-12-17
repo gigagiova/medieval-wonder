@@ -55,15 +55,14 @@ export function arcusTraiani(b: Builder) {
   const {floor,ceiling,half}=AUREA_WALK;
   add(arcadeGeo(W, floor, D, 1, OW, SP), 0, 0, 0, 0, 0, 0, 'carvedMarble', true);
 
-  // Panel borders surround recessed fields; the licensed photographic relief
-  // attachment supplies narrative scenes without primitive figure stand-ins.
+  // Every register is located by its bottom edge, including the passage.
   const panel = (cx: number, y: number, z: number, w: number, h: number, face: number) => {
-    // Return the inner lip into the edge of the photographic field.
-    const profile=[[.082,-.091],[.055,.052],[.012,.12],[-.041,.103],[-.058,.038]];
+    // Return both lips into solid stone to hide the rim at grazing angles.
+    const profile=[[.082,-.16],[.055,.052],[.012,.12],[-.041,.103],[-.058,.038],[-.058,-.045]];
     sheet(24,profile.length-1,(i,j)=>{
       const [d,depth]=profile[j],angle=i*Math.PI/12;
-      const curve=(v:number)=>Math.abs(v)<1e-6?0:Math.sign(v)*Math.pow(Math.abs(v),.17);
-      return [cx+(w/2+d)*curve(Math.cos(angle)),y+(h/2+d)*curve(Math.sin(angle)),z+face*depth];
+      const curve=(v:number)=>Math.abs(v)<1e-6?0:Math.sign(v)*Math.pow(Math.abs(v),.064);
+      return [cx+(w/2+d)*curve(Math.cos(angle)),y+h/2+(h/2+d)*curve(Math.sin(angle)),z+face*depth];
     },face<0);
   };
 
@@ -178,9 +177,9 @@ export function arcusTraiani(b: Builder) {
   markReadable('arcusInscriptio', 0, 13.5, -D / 2 - 0.2);
   markReadable('arcusInscriptio', 0, 13.5, D / 2 + 0.2);
   // A watch fire on the inner side of the arch. Keep the passage open.
-  brazier(b, 2.55, 4.55);
+  brazier(b, 3.55, 4.85);
   brazier(b, -3.05, -6.0);
-  torch(b, OW/2, 2.72, 1.7, -Math.PI/2);
+  torch(b, OW/2, 2.72, -2.65, -Math.PI/2);
   torch(b, -W / 2 - 0.1, 3.2, -D / 2 + 0.6, -Math.PI / 2);
   traianaYard(b);
   markReadable('sesualdus', W / 2 + 0.2, 1.6, -D / 2 - 0.3);

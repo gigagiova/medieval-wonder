@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { shared } from '../materials';
-import { noiseGLSL, atmosGLSL } from '../shaders';
+import { carvedStone, slabAxis, trimCarvings } from './trajan-stone';
 import { fastTerrain, worldTerrain } from '../displace';
 import { SITES, siteToWorld } from './sites';
 
@@ -42,49 +41,28 @@ function order(face: number, data: number[], coarse: boolean) {
     uv.setXY(i, 0.002 + 0.996 * u, (face === 1 ? 0.998 : 0.498) - 0.496 * t);
   }
   geo.computeVertexNormals();
+  slabAxis(geo, face, 0);
   return geo;
 }
 
 export async function addOrder(group: T.Group, base: string) {
-  const [map, fields] = await Promise.all([
-    new T.TextureLoader().loadAsync(base + 'order.webp'),
+  const [m, fields] = await Promise.all([
+    carvedStone(base + 'order'),
     fetch(base + 'order.json').then((r) => {
       if (!r.ok) throw Error('Trajan order unavailable');
       return r.json() as Promise<number[][]>;
     }),
   ]);
-  map.colorSpace = T.SRGBColorSpace;
-  map.anisotropy = 4;
-  const m = new T.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.038, roughness: 0.96, color: 0xe6d3bb });
-  m.envMapIntensity = 0.04;
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared);
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vStone;')
-      .replace(
-        '#include <project_vertex>',
-        '#include <project_vertex>\nvStone=(modelMatrix*vec4(transformed,1.)).xyz;',
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vStone;\n${noiseGLSL}\n${atmosGLSL}`)
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb=applyAtmos(gl_FragColor.rgb,vStone);');
-  };
-  m.customProgramCacheKey = () => 'traian-order';
   const lod = new T.LOD();
   for (const mid of [false, true]) {
     const front = order(1, fields[0], mid),
       rear = order(-1, fields[1], mid);
     const geo = mergeGeometries([front, rear]);
-    const count = front.index!.count;
+    const mesh = new T.Mesh(geo,m);
+    mesh.name = 'Trajan sculpted order';
+    trimCarvings(mesh,[front,rear],[1,-1],3);
     front.dispose();
     rear.dispose();
-    const mesh = new T.Mesh(geo, m),
-      eye = new T.Vector3();
-    mesh.name = 'Trajan sculpted order';
-    mesh.onBeforeRender = (_renderer, _scene, camera) => {
-      const z = mesh.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld)).z;
-      geo.setDrawRange(z < 0 ? count : 0, Math.abs(z) < 3 ? 0 : count);
-    };
     lod.addLevel(mesh, mid ? 25 : 0);
   }
   lod.addLevel(new T.Object3D(), 90);
