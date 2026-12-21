@@ -1301,7 +1301,7 @@ interface Agent {
   partner: Agent | null;
   talkCycle: number;
   trip?: Journey;
-  floor?: () => number;
+  floor?: (x: number, z: number) => number;
   maxSpeed: number;
   vel: THREE.Vector2;
   /** Standing still, the clip held instead of idling (e.g. kneeling at prayer or at the washing stones). */
@@ -1361,7 +1361,7 @@ export interface TownOpts {
 /** A person handed to the town by a director: walking from a street sample, or standing at a post or in a group. */
 export interface AgentSpec {
   person: Person; kind: 'walk' | 'post' | 'group';
-  at?: THREE.Vector3; yaw?: number; floor?: number;
+  at?: THREE.Vector3; yaw?: number; floor?: number | Agent['floor'];
   start?: { st: number; s: number; dir?: number };
   pose?: ClipName; speed?: number; groupIndex?: number;
 }
@@ -1622,8 +1622,8 @@ class Town {
       }
       const floor = sp.floor;
       if (floor !== undefined) {
-        a.floor = () => floor;
-        sp.at!.y = floor;
+        a.floor = typeof floor === 'number' ? () => floor : floor;
+        sp.at!.y = a.floor(sp.at!.x, sp.at!.z);
       }
       a.home.copy(sp.at!);
       a.homeYaw = sp.yaw ?? 0;
@@ -1631,7 +1631,7 @@ class Town {
       p.yaw = a.homeYaw;
       if (sp.kind === 'group') { a.talkCycle = (sp.groupIndex ?? 0) * 3.1; a.chatCool = -1; }
     }
-    p.pos.y = a.floor?.() ?? this.o.ground(p.pos.x, p.pos.z);
+    p.pos.y = a.floor?.(p.pos.x, p.pos.z) ?? this.o.ground(p.pos.x, p.pos.z);
     if (p.lamp) this.o.lamps.push(p.lamp);
     this.agents.push(a);
   }
@@ -1732,7 +1732,7 @@ class Town {
           p.yaw = turn(p.yaw, Math.atan2(player.x - p.pos.x, player.z - p.pos.z), dt * 4, dt * 1.6);
         }
       }
-      p.pos.y = a.floor?.() ?? this.o.ground(p.pos.x, p.pos.z);
+      p.pos.y = a.floor?.(p.pos.x, p.pos.z) ?? this.o.ground(p.pos.x, p.pos.z);
       p.dist = p.pos.distanceTo(cam);
     }
     // Two walkers meeting may stop to talk.

@@ -1,6 +1,6 @@
 import { atPonticello, PONTICELLO } from './ponticello-plan';
 import { bridgeApproach, fork as triggioFork } from './triggio';
-import { WALL700, GEO_STREETS, type P2 } from './geo';
+import { baseHeight, WALL700, GEO_STREETS, type P2 } from './geo';
 import { AUREA_CENTER } from './aurea-perimeter';
 
 // Places in Benevento, AD 700, registered to real ground (metres, x east,
@@ -102,6 +102,14 @@ export const forumAxis:P2[]=[[arch.x,arch.z],siteToWorld(arch,0,-13),
 // surviving hall and Corso Dante respectively. See PIAZZA-PACCA.md.
 export const PETRUS = {x:-142.3,z:-137.6,rot:-.593};
 export const PACCA_COURT = {x:-171,z:-195,rot:-.49};
+// The marble inlay at the foot of the dais follows the terrain under the
+// hall. The centre of the curtis is over a metre uphill from the duke.
+export const COURT_INLAY = 0.052;
+export const GISULF = {
+  at: siteToWorld(SITES.curtis, 44.06, -32.38),
+  face: siteToWorld(SITES.curtis, 42.06, -32.38),
+  floor: (x: number, z: number) => baseHeight(x, z) + COURT_INLAY,
+};
 // The gallery and its side rooms sit on the unmodified survey.
 export const PORTICUS_FLOOR = 18.55, PORTICUS_DECK = 5.92;
 // Hide the ground only inside the walls, as for other buried interiors.
