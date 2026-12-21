@@ -100,8 +100,12 @@ The gate verge in `src/benevento/traiana-yard.ts` is a separate authored scene.
 
 See the [current overview](../README.md) and [same-view captures](benevento/dusk/README.md).
 Keep the registered footprints in geo.json and layout.ts. The new paper plan in
-src/map.ts caches the penwork and washes on one sheet, then redraws labels and
-hit areas in screen space. src/session.ts owns input priority and pausing.
+src/map.ts draws the penwork into one padded viewport and composites labels
+in screen space. Both map canvases release their backing stores on close.
+Keep the full SVG for export only. Rasterizing it while the 3D city is loaded
+can exhaust browser memory. With Vite running, check opening, zooming, panning,
+rotation and cleanup with `python tools/check-map-memory.py --browser webkit`
+or omit the browser flag for Chromium. src/session.ts owns input priority and pausing.
 src/benevento/craft.ts and furnishings.ts handle close-up architecture, market,
 mill and interior assemblies. src/arch/patina.ts adds repairs and weathering.
 src/atmosphere.ts, glare.ts, fire.ts and vegetation/verge.ts cover the new

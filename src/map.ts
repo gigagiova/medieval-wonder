@@ -20,8 +20,8 @@ import { discovered } from './benevento/secrets';
 
 // A hand-drawn map of the town and its surroundings, in the manner of a
 // monastic scribe: aged parchment, sepia ink with a trembling hand,
-// watercolour washes over the houses. Recorded once as an SVG; a separate
-// camera transform drives the live labels, pick targets and bearings.
+// watercolour washes over the houses. The game draws a window onto the
+// same artwork as the SVG export, with live labels and bearings on top.
 
 type MapData = ReturnType<typeof getMapData>;
 
@@ -44,67 +44,83 @@ function seeded(seed: number) {
 // ------------------------------------------------------------------ drawing
 
 export function mapSVG(d: MapData) {
-  const ctx = new SheetPen(), S = 2048;
+  const pen = new SheetPen();
+  drawSheet(pen.asCanvas(), d, pen);
+  return pen.finish(S);
+}
+
+const S = 2048;
+// The parchment extends past the playable forest. Cache only the small
+// land/water decisions at its margins, never a bitmap of the region.
+const marginCache = new WeakMap<MapData, Map<number, boolean>>();
+type Near = (x: number, z: number, radius: number) => boolean;
+function drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, near?: Near) {
   const rnd = seeded(31);
   const k = S / (HALF * 2); // px per metre
   const P = (x: number, z: number): [number, number] => [(x - (CX - HALF)) * k, (z - (CZ - HALF)) * k];
-  ctx.layer('parchment');
+  svg?.layer('parchment');
   ctx.save();
   const edge = tornEdge(ctx, S, rnd);
   ctx.save();
-  parchment(ctx, S, rnd);
+  parchment(ctx, S, rnd, svg);
 
-  ctx.layer('relief');
-  hachures(ctx, d, P, k);
-  ctx.layer('fields');
+  svg?.layer('relief');
+  hachures(ctx, d, P, k, near);
+  svg?.layer('fields');
   fields(ctx, d, P, k, rnd);
-  ctx.layer('rivers');
+  svg?.layer('rivers');
   rivers(ctx, d, P, k, rnd);
-  ctx.layer('roads');
+  svg?.layer('roads');
   roads(ctx, d, P, k, rnd);
-  ctx.layer('plots');
+  svg?.layer('plots');
   plots(ctx, d, P, k);
 
-  ctx.layer('woodland');
-  for (let i = 0; i < d.trees.length; i += 2) tree(ctx, ...P(d.trees[i].x, d.trees[i].y), Math.max(k, 0.6) * 2.2, rnd);
-
-  // The parchment extends beyond the playable forest. Carry its ink
-  // through the margins without adding any trees to the streamed world.
+  svg?.layer('woodland');
+  const plant = (x: number, z: number, random: () => number) => {
+    if (near && !near(x,z,14)) {
+      // Size, trunk, then two samples for each of the four branches.
+      for (let j=0; j<10; j++) random();
+    } else tree(ctx, ...P(x,z), Math.max(k,.6)*2.2, random);
+  };
+  for (let i = 0; i < d.trees.length; i += 2) plant(d.trees[i].x, d.trees[i].y, rnd);
   const scatter = seeded(1027);
   const b = d.bounds;
+  const border = marginCache.get(d) ?? new Map<number, boolean>();
+  marginCache.set(d, border);
   for (let z = sheet.z0; z < sheet.z1; z += 12) for (let x = sheet.x0; x < sheet.x1; x += 12) {
     const u = x + scatter() * 12, v = z + scatter() * 12;
     if (u >= b.x0 && u <= b.x1 && v >= b.z0 && v <= b.z1) continue;
     if (scatter() > .66 + .17 * Math.cos(u * .04) * Math.sin(v * .06)) continue;
-    if (d.rivers.some(r => distPolyline(u, v, r.pts) < r.w * .6 + 6)) continue;
-    if (d.roads.some(r => distPolyline(u, v, r.pts) < r.w * .5 + 5)) continue;
-    tree(ctx, ...P(u, v), Math.max(k, .6) * 2.2, scatter);
+    const key = (z - sheet.z0) * (sheet.x1 - sheet.x0) + x - sheet.x0;
+    if (!border.has(key)) border.set(key,
+      !d.rivers.some(r => distPolyline(u, v, r.pts) < r.w * .6 + 6) &&
+      !d.roads.some(r => distPolyline(u, v, r.pts) < r.w * .5 + 5));
+    if (border.get(key)) plant(u, v, scatter);
   }
 
   ctx.save();
   ctx.translate(...P(0,0));ctx.scale(k,k);
-  ctx.layer('monuments');
-  drawMonuments(ctx.asCanvas(), undefined, SVGPath);
+  svg?.layer('monuments');
+  drawMonuments(ctx, near, svg ? SVGPath : Path2D);
   ctx.restore();
-  ctx.layer('town');
-  inkwork(ctx,d,P,k,rnd);
-  ctx.layer('walls');
+  svg?.layer('town');
+  inkwork(ctx,d,P,k,rnd,svg,near);
+  svg?.layer('walls');
   wall(ctx,d,P,k,rnd);
-  ctx.layer('folds');
+  svg?.layer('folds');
   creases(ctx,S,rnd);
-  ctx.layer('mist');
+  svg?.layer('mist');
   fog(ctx, S, rnd);
   ctx.restore();
-  ctx.layer('rim');
+  svg?.layer('rim');
   burn(ctx, S, edge);
-  edge();
-  ctx.clip(true);
+  // fitSheet keeps the live viewport entirely inside the torn margin.
+  if (svg) { edge(); svg.clip(true); }
   ctx.restore();
-  return ctx.finish(S);
 }
 
 /** Gardens, vines, pens and ruins inside the walls: hatched patches with a pale wash. */
-function plots(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, number], k: number) {
+function plots(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number) {
   const fill: Record<string, string> = { orto: 'rgba(120,150,70,0.22)', vinea: 'rgba(110,80,110,0.18)', pratum: 'rgba(140,160,90,0.16)', ruina: 'rgba(120,110,95,0.22)', stabulum: 'rgba(160,130,80,0.2)',
     pomarium: 'rgba(95,135,70,0.24)', casalinum: 'rgba(150,120,85,0.22)', calcaria: 'rgba(170,165,150,0.25)', coemeterium: 'rgba(110,105,100,0.22)', area: 'rgba(170,150,90,0.18)' };
   ctx.save();
@@ -123,7 +139,7 @@ function plots(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, 
 }
 
 /** Short bundles of fine pen strokes follow the fall of the land outside town. */
-function hachures(ctx: SheetPen, d: MapData, P: (x:number,z:number)=>[number,number], k:number) {
+function hachures(ctx: CanvasRenderingContext2D, d: MapData, P: (x:number,z:number)=>[number,number], k:number, near?: Near) {
   const random = seeded(514);
   ctx.save();
   ctx.lineWidth = .86;
@@ -134,6 +150,11 @@ function hachures(ctx: SheetPen, d: MapData, P: (x:number,z:number)=>[number,num
     const dz=worldTerrain(x,z+18)-worldTerrain(x,z-18);
     const slope=Math.min(1,Math.hypot(dx,dz)/6);
     if (slope<.22) continue;
+    if (near && !near(x,z,24)) {
+      // Preserve the seeded strokes when the viewport changes.
+      for (let j=0; j<7*3; j++) random();
+      continue;
+    }
     ctx.save();
     ctx.translate(...P(x,z));
     ctx.rotate(Math.atan2(dz,dx));
@@ -151,7 +172,7 @@ function hachures(ctx: SheetPen, d: MapData, P: (x:number,z:number)=>[number,num
 }
 
 /** Fields and meadows round the town: strips in loose patches, tufts of grass. */
-function fields(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
+function fields(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
   ctx.save();
   for (let f = 0; f < 70; f++) {
     const x = CX - HALF + rnd() * HALF * 2, z = CZ - HALF + rnd() * HALF * 2;
@@ -173,7 +194,7 @@ function fields(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number,
 }
 
 /** The two rivers: a grey-green wash between trembling banks. */
-function rivers(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
+function rivers(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const r of d.rivers) {
@@ -210,7 +231,7 @@ function rivers(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number,
   ctx.restore();
 }
 
-function roads(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
+function roads(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
   ctx.save();
   ctx.lineCap = 'round';
   for (const lane of d.streets) if (lane.reference) {
@@ -257,7 +278,7 @@ function insidePoly(x: number, z: number, poly: [number, number][]) {
   return c;
 }
 
-function wall(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
+function wall(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: number) => [number, number], k: number, rnd: () => number) {
   const pts = d.wall.map(([x, z]) => P(x, z));
   const dense: [number, number][] = [];
   for (let i = 0; i < pts.length; i++) {
@@ -296,7 +317,7 @@ function wall(ctx: SheetPen, d: MapData, P: (x: number, z: number) => [number, n
 
 // Overprinted ochres and oxblood. A slight displacement of the wash
 // leaves a fine line of unpainted paper inside the pen outline.
-function inkwork(ctx:SheetPen,d:MapData,P:(x:number,z:number)=>[number,number],k:number,rnd:()=>number){
+function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[number,number],k:number,rnd:()=>number,svg?:SheetPen,near?:Near){
   ctx.save();
   ctx.lineJoin='round';
   ctx.strokeStyle='#4d301bbb';ctx.lineWidth=.64*k;
@@ -330,9 +351,9 @@ function inkwork(ctx:SheetPen,d:MapData,P:(x:number,z:number)=>[number,number],k
     for(let j=-r;j<r;j+=2.6*k){ctx.moveTo(j,0);ctx.lineTo(j+k,r);}
     ctx.stroke();ctx.restore();
   }
-  ctx.layer('ruins');
-  drawRuins(ctx.asCanvas(),d,P,k,undefined,SVGPath);
-  ctx.layer('yards');
+  svg?.layer('ruins');
+  drawRuins(ctx,d,P,k,near,svg ? SVGPath : Path2D);
+  svg?.layer('yards');
   // Small pen-and-wash signs at their measured positions in the game.
   ctx.save();
   ctx.lineWidth=.61*k;ctx.strokeStyle='#4a321bca';
@@ -376,7 +397,7 @@ function inkwork(ctx:SheetPen,d:MapData,P:(x:number,z:number)=>[number,number],k
   }
   ctx.restore();
 }
-function creases(c:SheetPen,S:number,rnd:()=>number){
+function creases(c:CanvasRenderingContext2D,S:number,rnd:()=>number){
   for(const horizontal of [false,true]){
     c.save();
     if(horizontal){c.translate(S,0);c.rotate(Math.PI/2)}
@@ -392,7 +413,7 @@ function creases(c:SheetPen,S:number,rnd:()=>number){
 }
 
 /** An irregular, slightly torn rectangle; returns a function that traces it. */
-function tornEdge(c: SheetPen, S: number, rnd: () => number) {
+function tornEdge(c: CanvasRenderingContext2D, S: number, rnd: () => number) {
   const pts: [number, number][] = [];
   const m = S * 0.018, n = 520;
   const jag = () => (rnd() - 0.5) * S * 0.003 + (rnd() < 0.026 ? -rnd() * S * 0.005 : 0);
@@ -407,7 +428,29 @@ function tornEdge(c: SheetPen, S: number, rnd: () => number) {
   };
 }
 
-function parchment(ctx: SheetPen, S: number, rnd: () => number) {
+// Tiny noise grids interpolate the fibres without thousands of SVG stops.
+function grain(ctx: CanvasRenderingContext2D, res: number, opacity: number, rnd: () => number) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = res;
+  const g = tile.getContext('2d')!;
+  const pixels = g.createImageData(res, res);
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    const v = 200 + rnd() * 55;
+    pixels.data[i] = v;
+    pixels.data[i+1] = v * .93;
+    pixels.data[i+2] = v * .8;
+    pixels.data[i+3] = 255;
+  }
+  g.putImageData(pixels, 0, 0);
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = opacity;
+  ctx.drawImage(tile, 0, 0, S, S);
+  ctx.restore();
+  tile.width = tile.height = 0;
+}
+
+function parchment(ctx: CanvasRenderingContext2D, S: number, rnd: () => number, svg?: SheetPen) {
   const g = ctx.createRadialGradient(S * 0.45, S * 0.42, S * 0.1, S / 2, S / 2, S * 0.75);
   g.addColorStop(0, '#efe0bc');
   g.addColorStop(0.7, '#e2cc9c');
@@ -416,9 +459,11 @@ function parchment(ctx: SheetPen, S: number, rnd: () => number) {
   ctx.fillRect(0, 0, S, S);
   ctx.save();
   for (const [res, a] of [[12, 0.14], [40, 0.1], [140, 0.06]] as const) {
-    ctx.grain(res, a / 0.14 * 0.6, rnd, S);
+    if (svg) svg.grain(res, a / 0.14 * 0.6, rnd, S);
+    else grain(ctx, res, a / 0.14 * 0.6, rnd);
   }
-  ctx.multiply = true;
+  if (svg) svg.multiply = true;
+  else ctx.globalCompositeOperation = 'multiply';
   // Stains: tea rings and damp blooms.
   for (let i = 0; i < 9; i++) {
     const x = rnd() * S, y = rnd() * S, r = S * (0.03 + rnd() * 0.12);
@@ -444,7 +489,7 @@ function parchment(ctx: SheetPen, S: number, rnd: () => number) {
   ctx.restore();
 }
 
-function wobblyPath(ctx: SheetPen, pts: [number, number][], rnd: () => number, amp = 1, close = false) {
+function wobblyPath(ctx: CanvasRenderingContext2D, pts: [number, number][], rnd: () => number, amp = 1, close = false) {
   ctx.beginPath();
   pts.forEach(([x, y], i) => {
     const jx = (rnd() - 0.5) * amp, jy = (rnd() - 0.5) * amp;
@@ -457,7 +502,7 @@ function wobblyPath(ctx: SheetPen, pts: [number, number][], rnd: () => number, a
   if (close) ctx.closePath();
 }
 
-function tree(ctx: SheetPen, x: number, y: number, k: number, rnd: () => number) {
+function tree(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, rnd: () => number) {
   const s = k * (1.3 + rnd() * 0.8);
   ctx.save();
   ctx.strokeStyle = INK;
@@ -479,7 +524,7 @@ function tree(ctx: SheetPen, x: number, y: number, k: number, rnd: () => number)
   ctx.restore();
 }
 
-function label(ctx: SheetPen, text: string, x: number, y: number, size: number, rot = 0, italic = false, align: CanvasTextAlign = 'left') {
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, rot = 0, italic = false, align: CanvasTextAlign = 'left') {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(Math.cos(rot)<0 ? rot+Math.PI : rot);
@@ -496,7 +541,7 @@ function label(ctx: SheetPen, text: string, x: number, y: number, size: number, 
   ctx.restore();
 }
 
-function fog(ctx: SheetPen, S: number, rnd: () => number) {
+function fog(ctx: CanvasRenderingContext2D, S: number, rnd: () => number) {
   ctx.save();
   for (let i = 0; i < 26; i++) {
     // Blobs hugging the edges.
@@ -516,7 +561,7 @@ function fog(ctx: SheetPen, S: number, rnd: () => number) {
   ctx.restore();
 }
 
-function burn(ctx: SheetPen, S: number, edge: () => void) {
+function burn(ctx: CanvasRenderingContext2D, S: number, edge: () => void) {
   ctx.save();
   // Darkened, scorched rim inside the torn edge.
   for (let i = 0; i < 6; i++) {
@@ -644,7 +689,6 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   const trigger=document.getElementById('mapbtn')!;
   root.hidden=true;
   root.innerHTML=`<section class="sheet">
-      <img class="parchment" alt="" draggable="false">
       <canvas id="mapcv" tabindex="0" aria-label="City map"></canvas>
       <div class="maptools">
         <button class="close" aria-label="Close map">×</button>
@@ -672,11 +716,16 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
       </section>
     </section>`;
   const get = <T extends HTMLElement = HTMLElement>(s:string)=>root.querySelector<T>(s)!;
-  const canvas=get<HTMLCanvasElement>('canvas'),context=canvas.getContext('2d')!;
+  // Prefer CPU-backed 2D surfaces. Repeated copies of the ink should not
+  // compete with the resident WebGL scene for accelerated canvas storage.
+  const canvas = get<HTMLCanvasElement>('#mapcv');
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
   const storylist=get('#storylist'), toggle=get('.storylist'), list=get('.entries');
   const tools=get('.maptools');
   const detail=get('footer'), guide=get('.bearing');
-  const base=get<HTMLImageElement>('.parchment');
+  const paper = document.createElement('canvas');
+  const ink = paper.getContext('2d', { willReadFrequently: true })!;
+  let patch: { x: number; z: number; k: number } | undefined;
   const beacon=document.createElement('button');
   beacon.id='waypoint'; beacon.hidden=true;
   beacon.innerHTML='<span></span> ×';
@@ -684,7 +733,6 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   document.body.appendChild(beacon);
   const disc = document.querySelector<HTMLCanvasElement>('#minimap');
   const drawMini = disc && minimap(disc, d, interests);
-  let paperReady = false;
   let selected:Teleport|undefined, goal:Teleport|undefined;
   let x=0,z=0,k=1,w=0,h=0;
   const dir=new THREE.Vector3(), pos=camera.position;
@@ -703,17 +751,43 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   }
   const markers:{x:number;y:number;t:Teleport;r:number}[]=[];
   const targets:{x:number;y:number;width:number;t:Teleport}[]=[];
+  // Keep one padded viewport so short pans and pinches can reuse its ink.
+  // Never size a bitmap from world dimensions or zoom. At full zoom that
+  // would be a 13,600 CSS pixel square, in addition to the live 3D city.
+  function paintPaper() {
+    const pw = w * 1.25, ph = h * 1.25;
+    if (patch) {
+      const scale = k / patch.k;
+      const u = w/2 + (patch.x-x)*k - pw*scale/2;
+      const v = h/2 + (patch.z-z)*k - ph*scale/2;
+      if ((scale === 1 || (gestures.active() && scale <= 1.25)) &&
+          u <= 0 && v <= 0 && u + pw*scale >= w && v + ph*scale >= h) {
+        context.drawImage(paper, u, v, pw*scale, ph*scale);
+        return;
+      }
+    }
+    const sx = paper.width / pw, sy = paper.height / ph;
+    const metres = 2*HALF / S;
+    ink.clearRect(0, 0, paper.width, paper.height);
+    ink.save();
+    ink.setTransform(sx*k*metres, 0, 0, sy*k*metres,
+      paper.width/2 + (CX-HALF-x)*k*sx, paper.height/2 + (CZ-HALF-z)*k*sy);
+    drawSheet(ink, d, undefined, (a,b,r) =>
+      Math.abs(a-x) <= pw/(2*k)+r && Math.abs(b-z) <= ph/(2*k)+r);
+    ink.restore();
+    patch = {x,z,k};
+    context.drawImage(paper, (w-pw)/2, (h-ph)/2, pw, ph);
+  }
+  function releasePaper() {
+    patch = undefined;
+    canvas.width = canvas.height = paper.width = paper.height = 0;
+  }
   function paint() {
-    if(root.hidden) return;
+    if(root.hidden || !canvas.width || !canvas.height) return;
     const c=context;
     ({x,z,k}=fitSheet(x,z,k,w,h,5));
     c.clearRect(0,0,w,h);
-    // Size the vector sheet at the actual zoom. Scaling a composited
-    // bitmap here would soften the pen strokes again.
-    const [paperX, paperY] = screen({x:CX-HALF,z:CZ-HALF});
-    base.style.width=base.style.height=2*HALF*k+'px';
-    base.style.left=paperX+'px';
-    base.style.top=paperY+'px';
+    paintPaper();
     markers.length=0;targets.length=0;
     const [playerX,playerY]=screen(pos);
     const boxes:number[][]=[[playerX,playerY+4,14]];
@@ -802,12 +876,18 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   function resize() {
     if(root.hidden) return;
     gestures.reset();
-    const ratio=Math.min(2,devicePixelRatio);
+    releasePaper();
     const relativeZoom=k/overview(w,h);
     w=canvas.clientWidth;h=canvas.clientHeight;
     k=clamp(relativeZoom*overview(w,h),.22,5);
-    canvas.width=w*ratio;canvas.height=h*ratio;
-    context.setTransform(ratio,0,0,ratio,0,0);
+    if (!w || !h) return;
+    // At most 2 MP of labels and 3.125 MP of ink, even on Retina displays.
+    const ratio = Math.min(2, devicePixelRatio, Math.sqrt(2_000_000/(w*h)), 3200/Math.max(w,h));
+    canvas.width = Math.max(1, Math.floor(w*ratio));
+    canvas.height = Math.max(1, Math.floor(h*ratio));
+    paper.width = Math.floor(canvas.width*1.25);
+    paper.height = Math.floor(canvas.height*1.25);
+    context.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     paint();
   }
   function clearSelection(){
@@ -884,12 +964,6 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     get('.visit').textContent=local('Travel');
     beacon.title=local('Clear bearing');
     if(document.pointerLockElement) document.exitPointerLock();
-    if(!paperReady) {
-      const url = URL.createObjectURL(new Blob([mapSVG(d)], { type: 'image/svg+xml' }));
-      base.onload = base.onerror = () => URL.revokeObjectURL(url);
-      base.src = url;
-      paperReady = true;
-    }
     trigger.setAttribute('aria-expanded','true');
     selected=undefined;detail.hidden=true;
     root.hidden=false;
@@ -906,6 +980,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   function close(){
     gestures.reset();
     trigger.setAttribute('aria-expanded','false');root.hidden=true;
+    releasePaper();
   }
   trigger.onclick=open;
   get('.close').onclick=close;
@@ -978,6 +1053,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   const gestures=mapGestures(canvas,5,{
     view:()=>({x,z,k}),
     change:v=>{({x,z,k}=v);paint()},
+    end:()=>{if(patch?.k!==k)paint()},
     tap:(u,v)=>{
       let nearest=Infinity, choice:Teleport|undefined;
       for(const m of markers){
