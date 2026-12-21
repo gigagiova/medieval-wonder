@@ -99,9 +99,11 @@ and `npx tsx tools/check-plan-access.ts` to check traced road connections.
 The gate verge in `src/benevento/traiana-yard.ts` is a separate authored scene.
 
 See the [current overview](../README.md) and [same-view captures](benevento/dusk/README.md).
-Keep the registered footprints in geo.json and layout.ts. The new paper plan in
-src/map.ts draws the penwork into one padded viewport and composites labels
-in screen space. Both map canvases release their backing stores on close.
+Keep the registered footprints in geo.json and layout.ts. The paper plan in
+src/map.ts reuses a compact overview and the last detailed viewport during
+gestures. Redraw the full penwork in cancellable batches after input settles.
+Count both images against the same 3.125 MP ink limit. Close releases both
+and the 2 MP display canvas.
 Keep the full SVG for export only. Rasterizing it while the 3D city is loaded
 can exhaust browser memory. With Vite running, check opening, zooming, panning,
 rotation and cleanup with `python tools/check-map-memory.py --browser webkit`

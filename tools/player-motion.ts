@@ -143,3 +143,43 @@ table.resetInput();
 assert.equal(stick.y, 0);
 assert.equal(table.bob, 0);
 console.log('House and street agree on turns, walking, running, braking and steps at 20, 60 and 120 Hz.');
+
+for (const fps of [20, 60, 120]) {
+  const diagonal = walker(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2));
+  diagonal.keys.add('KeyW');
+  diagonal.keys.add('KeyD');
+  diagonal.pitch = .17;
+  for (let i = 0; i < fps * 2; i++) {
+    const yaw = diagonal.yaw;
+    diagonal.update(1 / fps);
+    assert.ok(Math.abs(diagonal.yaw - yaw) <= 2.46/fps, 'bounded pan speed');
+    assert.ok(Math.abs(diagonal.pos.x + diagonal.pos.z) < 1e-6, 'held diagonal never curves');
+  }
+  assert.ok(Math.abs(diagonal.yaw + Math.PI/4) < .02, 'looks along diagonal');
+  assert.equal(diagonal.pitch,.17);
+  diagonal.resetInput();
+  diagonal.keys.add('KeyS');
+  const stop = diagonal.yaw;
+  for (let i=0; i<fps; i++) diagonal.update(1/fps);
+  assert.equal(diagonal.yaw,stop,'backpedal preserves the view');
+
+  const analog = room();
+  analog.yaw = Math.PI - .04;
+  stick.x = -.52;
+  for (let i=0; i<fps; i++) analog.update(1/fps);
+  assert.ok(Math.abs(analog.yaw - (1.5*Math.PI - .04)) < .12,'turn takes the short way past pi');
+  analog.look(94,8,true);
+  const manual = analog.yaw;
+  for (let i=0; i<fps/2; i++) analog.update(1/fps);
+  assert.equal(analog.yaw,manual,'manual look has priority');
+  analog.resetInput();
+  for (let i=0; i<fps; i++) analog.update(1/fps);
+  assert.equal(analog.yaw,manual,'no pending pan when stopping');
+
+  const blocked = room([[.01,-2,2,2]]);
+  stick.x = 1;
+  for (let i=0; i<fps; i++) blocked.update(1/fps);
+  assert.equal(blocked.yaw,0,'no turn into a wall while blocked');
+  blocked.resetInput();
+}
+console.log('Camera follow, held heading, manual override and backpedalling passed.');

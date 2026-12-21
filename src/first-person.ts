@@ -18,6 +18,11 @@ export abstract class FirstPerson {
   onStep?: (run: boolean) => void;
   private pad = new Pad();
   private eyeOffset = 0;
+  // Only deliberate look input steers a held movement vector. Feeding the
+  // automatic pan back into it would turn a diagonal walk into a circle.
+  private followOffset = 0;
+  private strideTime = 0;
+  private freeLook = 0;
   protected abstract joy: Thumbstick;
 
   constructor(spawn: THREE.Vector3, private camera: THREE.PerspectiveCamera) {
@@ -29,10 +34,12 @@ export abstract class FirstPerson {
     this.joy.reset();
     this.vel.set(0, 0, 0);
     this.bob = this.eyeOffset = 0;
+    this.followOffset = this.strideTime = this.freeLook = 0;
     this.pad = new Pad();
   }
 
   look(dx: number, dy: number, touch = false) {
+    if (dx || dy) this.freeLook = 0.6;
     const sensitivity = 0.0022 * (touch ? 1.6 : 1);
     this.yaw -= dx * sensitivity;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sensitivity, -1.45, 1.45);
@@ -51,6 +58,7 @@ export abstract class FirstPerson {
     const k = this.keys;
     const pad = this.pad;
     if (this.enabled) pad.poll();
+    if (pad.lookX || pad.lookY || this.joy.looking) this.freeLook = 0.6;
     this.yaw -= pad.lookX * 2.8 * dt;
     this.pitch = THREE.MathUtils.clamp(this.pitch - pad.lookY * 2.0 * dt, -1.45, 1.45);
     // Move: keyboard + on-screen stick + gamepad, summed and clamped to 1.
@@ -61,15 +69,18 @@ export abstract class FirstPerson {
     if (kl > 1) { f /= kl; s /= kl; }
     f += this.joy.y + pad.y;
     s += this.joy.x + pad.x;
-    const mag = Math.min(1, Math.hypot(f, s));
+    const length = Math.hypot(f, s);
+    const mag = Math.min(1, length);
     const speed = mag * (run ? 6.0 : 4.35);
-    const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
-    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-    const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(s));
-    if (wish.lengthSq() > 0) wish.normalize().multiplyScalar(speed);
+    if (!mag) this.followOffset = 0;
+    const heading = this.yaw - this.followOffset;
+    const sin = Math.sin(heading), cos = Math.cos(heading);
+    const scale = length ? speed / length : 0;
+    const wishX = (cos * s - sin * f) * scale;
+    const wishZ = (-sin * s - cos * f) * scale;
     // A planted foot brakes to an actual stop. In air, retain momentum.
     const accel = this.onGround ? (mag ? 14 : (run ? 26 : 58)) : 2;
-    const dx = wish.x - this.vel.x, dz = wish.z - this.vel.z;
+    const dx = wishX - this.vel.x, dz = wishZ - this.vel.z;
     const response = this.onGround && !mag
       ? Math.min(1, accel * dt / (Math.hypot(dx, dz) || 1))
       : 1 - Math.exp(-accel * dt);
@@ -84,6 +95,22 @@ export abstract class FirstPerson {
     if (planted && this.onGround) this.eyeOffset += y - this.pos.y;
     this.eyeOffset = THREE.MathUtils.clamp(this.eyeOffset, -0.15, 0.15) * Math.exp(-16 * dt);
     const hs = dt ? Math.min(6, Math.hypot(this.pos.x - x, this.pos.z - z) / dt) : 0;
+    // Follow actual travel after collision, including sliding along a wall.
+    // Leave small corrections, backing up, looking around and jumps alone.
+    if (this.enabled && planted && this.onGround && hs > 0.5 && mag > .12 && f >= 0 && !this.freeLook) {
+      this.strideTime += dt;
+      if (this.strideTime > .12) {
+        const delta = Math.atan2(x - this.pos.x, z - this.pos.z) - this.yaw;
+        const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+        if (Math.abs(turn) > .015 && Math.abs(turn) < Math.PI * .56) {
+          const limit = 2.45 * dt * Math.min(1, (this.strideTime - .12) / .16);
+          const pan = THREE.MathUtils.clamp(turn * (1 - Math.exp(-5 * dt)), -limit, limit);
+          this.yaw += pan;
+          this.followOffset += pan;
+        }
+      }
+    } else this.strideTime = 0;
+    this.freeLook = Math.max(0, this.freeLook - dt);
     if (this.onGround && hs > 0.5) {
       const prev = Math.sin(this.stepPhase);
       this.stepPhase += dt * hs * 2.1;

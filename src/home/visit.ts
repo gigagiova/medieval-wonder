@@ -259,6 +259,7 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
     )
       return;
     drag = e.pointerId;
+    stick.looking = true;
     startX = x = e.clientX;
     startY = y = e.clientY;
     moved = false;
@@ -284,10 +285,13 @@ export async function enterHouse(dialog: HTMLDialogElement, renderer: T.WebGLRen
   dialog.onpointerup = (e) => {
     if (e.pointerId !== drag) return;
     drag = -1;
+    stick.looking = false;
     if (!moved && !held) pick(e.clientX, e.clientY, e.pointerType === 'touch');
   };
   dialog.onpointercancel = dialog.onlostpointercapture = (e) => {
-    if (e.pointerId === drag) drag = -1;
+    if (e.pointerId !== drag) return;
+    drag = -1;
+    stick.looking = false;
   };
   dialog.onwheel = (e) => {
     if (held) zoom = T.MathUtils.clamp(zoom - e.deltaY * 0.001, 0.7, 1.7);

@@ -11,6 +11,7 @@ export class Thumbstick {
   x = 0;
   y = 0;
   run = false;
+  looking = false;
   /** True while a pointer is holding the stick. */
   active = false;
   private stickId: number | null = null;
@@ -41,7 +42,7 @@ export class Thumbstick {
   }
 
   reset() {
-    this.active = this.run = false;
+    this.looking = this.active = this.run = false;
     this.x = this.y = 0;
     this.stickId = null;
     this.base.classList.remove('held');
@@ -85,6 +86,7 @@ export class Joystick extends Thumbstick {
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch' || this.lookId !== null) return;
       this.lookId = e.pointerId;
+      this.looking = true;
       this.lastLook = { x: e.clientX, y: e.clientY };
       canvas.setPointerCapture?.(e.pointerId);
     });
@@ -94,7 +96,11 @@ export class Joystick extends Thumbstick {
       this.lookY += e.clientY - this.lastLook.y;
       this.lastLook = { x: e.clientX, y: e.clientY };
     });
-    const endLook = (e: PointerEvent) => { if (e.pointerId === this.lookId) this.lookId = null; };
+    const endLook = (e: PointerEvent) => {
+      if (e.pointerId !== this.lookId) return;
+      this.lookId = null;
+      this.looking = false;
+    };
     canvas.addEventListener('pointerup', endLook);
     canvas.addEventListener('pointercancel', endLook);
     canvas.addEventListener('lostpointercapture', endLook);

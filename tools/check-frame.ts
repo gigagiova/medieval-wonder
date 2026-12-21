@@ -14,6 +14,23 @@ assert.equal(sequence(20, 1 / 30, 0.005), 0.88);
 assert.equal(sequence(20, 0.054, 0.006), 0.75);
 assert.equal(sequence(60, 1 / 60, 0.004), 1.1);
 
+// Isolated hitches, CPU-bound frames and time in a menu must not trigger
+// the sustained-overload response. At 10 fps the second reduction should
+// land in 1.6 seconds instead of waiting eight seconds.
+assert.equal(sequence(7, .1, .005), 1);
+assert.equal(sequence(8, .1, .005), .75);
+assert.equal(sequence(16, .1, .005), .5625);
+assert.equal(sequence(120, .1, .08), 1);
+const interrupted = new ResolutionController();
+for (let i=0; i<7; i++) interrupted.sample(1,1.5,.1,.005);
+interrupted.reset();
+assert.equal(interrupted.sample(1,1.5,.1,.005),1);
+let scale = 1.5;
+for (let i=0; i<60; i++) scale=interrupted.sample(scale,1.5,.1,.005);
+assert.equal(scale,.55);
+for (let i=0; i<1200; i++) scale=interrupted.sample(scale,1.5,1/60,.005);
+assert.equal(scale,1.5);
+
 const n = PIXELS * PIXELS;
 assert.throws(() => decodeTile(new Uint8Array(n)));
 const raw = new Uint8Array(8 * n);

@@ -6,15 +6,25 @@ export class ResolutionController {
   private cpuBound = 0;
   private fast = 0;
   private settle = 0;
+  private slow = 0;
 
   reset() {
-    this.fast = this.count = this.cpuBound = 0;
+    this.slow = this.fast = this.count = this.cpuBound = 0;
   }
 
   sample(ratio: number, ceiling: number, frame: number, cpu: number) {
     if (!(frame > 0)) return ratio;
     this.samples[this.count++] = frame;
-    if (cpu >= 1 / 40 && cpu >= frame * 0.7) this.cpuBound++;
+    const cpuLimited = cpu >= 1 / 40 && cpu >= frame * 0.7;
+    if (cpuLimited) this.cpuBound++;
+    // Waiting another 60 frames after a resize can strand a slow phone
+    // for several seconds. Only bypass that wait for persistent overload.
+    this.slow = frame > .055 && !cpuLimited ? this.slow + 1 : 0;
+    if (this.slow >= 8 && ratio > .57) {
+      this.reset();
+      this.settle = 2;
+      return Math.max(.55, ratio * .75);
+    }
     if (this.count !== this.samples.length) return ratio;
     const busy = this.cpuBound >= this.count / 2;
     this.cpuBound = this.count = 0;
@@ -31,7 +41,7 @@ export class ResolutionController {
     else if (this.fast >= 3) next = Math.min(ceiling, ratio * 1.1);
     if (Math.abs(next - ratio) <= 0.02) return ratio;
     this.settle = 2;
-    this.fast = 0;
+    this.slow = this.fast = 0;
     return next;
   }
 }

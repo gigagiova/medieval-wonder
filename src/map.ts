@@ -45,7 +45,7 @@ function seeded(seed: number) {
 
 export function mapSVG(d: MapData) {
   const pen = new SheetPen();
-  drawSheet(pen.asCanvas(), d, pen);
+  for (const _ of drawSheet(pen.asCanvas(), d, pen)) { /* export synchronously */ }
   return pen.finish(S);
 }
 
@@ -54,7 +54,7 @@ const S = 2048;
 // land/water decisions at its margins, never a bitmap of the region.
 const marginCache = new WeakMap<MapData, Map<number, boolean>>();
 type Near = (x: number, z: number, radius: number) => boolean;
-function drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, near?: Near) {
+function* drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, near?: Near) {
   const rnd = seeded(31);
   const k = S / (HALF * 2); // px per metre
   const P = (x: number, z: number): [number, number] => [(x - (CX - HALF)) * k, (z - (CZ - HALF)) * k];
@@ -65,7 +65,8 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, ne
   parchment(ctx, S, rnd, svg);
 
   svg?.layer('relief');
-  hachures(ctx, d, P, k, near);
+  yield;
+  yield* hachures(ctx, d, P, k, near);
   svg?.layer('fields');
   fields(ctx, d, P, k, rnd);
   svg?.layer('rivers');
@@ -75,6 +76,7 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, ne
   svg?.layer('plots');
   plots(ctx, d, P, k);
 
+  yield;
   svg?.layer('woodland');
   const plant = (x: number, z: number, random: () => number) => {
     if (near && !near(x,z,14)) {
@@ -82,12 +84,16 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, ne
       for (let j=0; j<10; j++) random();
     } else tree(ctx, ...P(x,z), Math.max(k,.6)*2.2, random);
   };
-  for (let i = 0; i < d.trees.length; i += 2) plant(d.trees[i].x, d.trees[i].y, rnd);
+  for (let i = 0; i < d.trees.length; i += 2) {
+    if (i % 256 === 0) yield;
+    plant(d.trees[i].x, d.trees[i].y, rnd);
+  }
   const scatter = seeded(1027);
   const b = d.bounds;
   const border = marginCache.get(d) ?? new Map<number, boolean>();
   marginCache.set(d, border);
   for (let z = sheet.z0; z < sheet.z1; z += 12) for (let x = sheet.x0; x < sheet.x1; x += 12) {
+    if (x === sheet.x0) yield;
     const u = x + scatter() * 12, v = z + scatter() * 12;
     if (u >= b.x0 && u <= b.x1 && v >= b.z0 && v <= b.z1) continue;
     if (scatter() > .66 + .17 * Math.cos(u * .04) * Math.sin(v * .06)) continue;
@@ -100,18 +106,24 @@ function drawSheet(ctx: CanvasRenderingContext2D, d: MapData, svg?: SheetPen, ne
 
   ctx.save();
   ctx.translate(...P(0,0));ctx.scale(k,k);
+  yield;
   svg?.layer('monuments');
   drawMonuments(ctx, near, svg ? SVGPath : Path2D);
   ctx.restore();
   svg?.layer('town');
-  inkwork(ctx,d,P,k,rnd,svg,near);
+  yield;
+  yield* inkwork(ctx,d,P,k,rnd,svg,near);
+  yield;
   svg?.layer('walls');
   wall(ctx,d,P,k,rnd);
+  yield;
   svg?.layer('folds');
   creases(ctx,S,rnd);
+  yield;
   svg?.layer('mist');
   fog(ctx, S, rnd);
   ctx.restore();
+  yield;
   svg?.layer('rim');
   burn(ctx, S, edge);
   // fitSheet keeps the live viewport entirely inside the torn margin.
@@ -139,11 +151,12 @@ function plots(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numb
 }
 
 /** Short bundles of fine pen strokes follow the fall of the land outside town. */
-function hachures(ctx: CanvasRenderingContext2D, d: MapData, P: (x:number,z:number)=>[number,number], k:number, near?: Near) {
+function* hachures(ctx: CanvasRenderingContext2D, d: MapData, P: (x:number,z:number)=>[number,number], k:number, near?: Near) {
   const random = seeded(514);
   ctx.save();
   ctx.lineWidth = .86;
   for (let i=0; i<5400; i++) {
+    if (i % 128 === 0) yield;
     const x=CX+(random()*2-1)*HALF, z=CZ+(random()*2-1)*HALF;
     if (insidePoly(x,z,d.wall)) continue;
     const dx=worldTerrain(x+18,z)-worldTerrain(x-18,z);
@@ -317,11 +330,12 @@ function wall(ctx: CanvasRenderingContext2D, d: MapData, P: (x: number, z: numbe
 
 // Overprinted ochres and oxblood. A slight displacement of the wash
 // leaves a fine line of unpainted paper inside the pen outline.
-function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[number,number],k:number,rnd:()=>number,svg?:SheetPen,near?:Near){
+function* inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[number,number],k:number,rnd:()=>number,svg?:SheetPen,near?:Near){
   ctx.save();
   ctx.lineJoin='round';
   ctx.strokeStyle='#4d301bbb';ctx.lineWidth=.64*k;
   for(const [index,polygon] of d.houses.entries()){
+    if (index % 64 === 0) yield;
     const points=polygon.map(([x,z])=>P(x,z));
     if(d.ruined[index]){
       ctx.save();ctx.setLineDash([2.7*k,1.6*k]);ctx.strokeStyle='#514632b0';
@@ -351,8 +365,10 @@ function inkwork(ctx:CanvasRenderingContext2D,d:MapData,P:(x:number,z:number)=>[
     for(let j=-r;j<r;j+=2.6*k){ctx.moveTo(j,0);ctx.lineTo(j+k,r);}
     ctx.stroke();ctx.restore();
   }
+  yield;
   svg?.layer('ruins');
   drawRuins(ctx,d,P,k,near,svg ? SVGPath : Path2D);
+  yield;
   svg?.layer('yards');
   // Small pen-and-wash signs at their measured positions in the game.
   ctx.save();
@@ -716,13 +732,13 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
       </section>
     </section>`;
   const get = <T extends HTMLElement = HTMLElement>(s:string)=>root.querySelector<T>(s)!;
-  // Prefer CPU-backed 2D surfaces. Repeated copies of the ink should not
-  // compete with the resident WebGL scene for accelerated canvas storage.
+  // Allow compositing on the visible canvas. Keep both ink sources CPU-backed.
   const canvas = get<HTMLCanvasElement>('#mapcv');
-  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  const context = canvas.getContext('2d', { alpha: false })!;
   const storylist=get('#storylist'), toggle=get('.storylist'), list=get('.entries');
   const tools=get('.maptools');
   const detail=get('footer'), guide=get('.bearing');
+  const survey = document.createElement('canvas');
   const paper = document.createElement('canvas');
   const ink = paper.getContext('2d', { willReadFrequently: true })!;
   let patch: { x: number; z: number; k: number } | undefined;
@@ -751,43 +767,105 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
   }
   const markers:{x:number;y:number;t:Teleport;r:number}[]=[];
   const targets:{x:number;y:number;width:number;t:Teleport}[]=[];
-  // Keep one padded viewport so short pans and pinches can reuse its ink.
-  // Never size a bitmap from world dimensions or zoom. At full zoom that
-  // would be a 13,600 CSS pixel square, in addition to the live 3D city.
-  function paintPaper() {
-    const pw = w * 1.25, ph = h * 1.25;
-    if (patch) {
-      const scale = k / patch.k;
-      const u = w/2 + (patch.x-x)*k - pw*scale/2;
-      const v = h/2 + (patch.z-z)*k - ph*scale/2;
-      if ((scale === 1 || (gestures.active() && scale <= 1.25)) &&
-          u <= 0 && v <= 0 && u + pw*scale >= w && v + ph*scale >= h) {
-        context.drawImage(paper, u, v, pw*scale, ph*scale);
+  // Split the old padded bitmap budget between the precise viewport and
+  // a small, unlabelled survey for newly exposed edges during a gesture.
+  const spanX = sheet.x1-sheet.x0, spanZ = sheet.z1-sheet.z0;
+  function prepareSurvey() {
+    survey.width = Math.max(1, Math.floor(Math.sqrt(canvas.width*canvas.height*.55*spanX/spanZ)));
+    survey.height = Math.max(1, Math.floor(survey.width*spanZ/spanX));
+    const c = survey.getContext('2d', { willReadFrequently: true })!;
+    const scale = S / (2*HALF);
+    const P = (u:number,v:number):[number,number] => [(u-CX+HALF)*scale,(v-CZ+HALF)*scale];
+    const sx = survey.width/spanX, sy = survey.height/spanZ;
+    const rnd = seeded(31);
+    c.setTransform(sx/scale,0,0,sy/scale,(CX-HALF-sheet.x0)*sx,(CZ-HALF-sheet.z0)*sy);
+    c.fillStyle = '#e2cc9c';
+    c.fillRect(0,0,S,S);
+    fields(c,d,P,scale,rnd);
+    rivers(c,d,P,scale,rnd);
+    roads(c,d,P,scale,rnd);
+    plots(c,d,P,scale);
+    c.fillStyle='#77713e80';
+    for (let i=0; i<d.trees.length; i+=2) {
+      const [u,v] = P(d.trees[i].x,d.trees[i].y);
+      c.fillRect(u-1,v-1,2.4,2.4);
+    }
+    c.fillStyle='#b35e37';
+    c.strokeStyle='#51463295';
+    c.lineWidth=.85;
+    for (const [i,house] of d.houses.entries()) {
+      c.beginPath();
+      for (const [u,v] of house) c.lineTo(...P(u,v));
+      c.closePath();
+      if (!d.ruined[i]) c.fill();
+      c.stroke();
+    }
+    wall(c,d,P,scale,rnd);
+    creases(c,S,rnd);
+  }
+
+  // Draw only the final view at full resolution. Yield between batches of
+  // strokes so a new gesture or close can cancel even a half-finished sheet.
+  let pending = 0, wheelFrame = 0;
+  let job: ReturnType<typeof drawSheet> | undefined;
+  function cancelDetail() {
+    clearTimeout(pending);
+    pending = 0;
+    if (job) {
+      job = undefined;
+      // Reset all nested clips and transforms left by the generator.
+      if (ink.reset) ink.reset();
+      else paper.width = paper.width;
+    }
+  }
+  function refine() {
+    pending = 0;
+    if (root.hidden) return;
+    if (!job) {
+      patch = undefined;
+      const sx = paper.width/w, sy = paper.height/h;
+      const metres = 2*HALF / S;
+      ink.setTransform(sx*k*metres,0,0,sy*k*metres,
+        paper.width/2+(CX-HALF-x)*k*sx,paper.height/2+(CZ-HALF-z)*k*sy);
+      job = drawSheet(ink,d,undefined,(a,b,r)=>
+        Math.abs(a-x) <= w/(2*k)+r && Math.abs(b-z) <= h/(2*k)+r);
+    }
+    const until = performance.now()+7;
+    do {
+      if (job.next().done) {
+        job = undefined;
+        patch = {x,z,k};
+        paint();
         return;
       }
+    } while (performance.now()<until);
+    pending = window.setTimeout(refine,0);
+  }
+  function paintPaper(moving: boolean) {
+    cancelDetail();
+    const scale = patch ? k/patch.k : 1;
+    const u = patch ? w/2+(patch.x-x)*k-w*scale/2 : 0;
+    const v = patch ? h/2+(patch.z-z)*k-h*scale/2 : 0;
+    if (!patch || u>0 || v>0 || u+w*scale<w || v+h*scale<h) {
+      context.drawImage(survey,w/2+(sheet.x0-x)*k,h/2+(sheet.z0-z)*k,spanX*k,spanZ*k);
     }
-    const sx = paper.width / pw, sy = paper.height / ph;
-    const metres = 2*HALF / S;
-    ink.clearRect(0, 0, paper.width, paper.height);
-    ink.save();
-    ink.setTransform(sx*k*metres, 0, 0, sy*k*metres,
-      paper.width/2 + (CX-HALF-x)*k*sx, paper.height/2 + (CZ-HALF-z)*k*sy);
-    drawSheet(ink, d, undefined, (a,b,r) =>
-      Math.abs(a-x) <= pw/(2*k)+r && Math.abs(b-z) <= ph/(2*k)+r);
-    ink.restore();
-    patch = {x,z,k};
-    context.drawImage(paper, (w-pw)/2, (h-ph)/2, pw, ph);
+    if (patch) context.drawImage(paper,u,v,w*scale,h*scale);
+    if (!gestures.active() && (!patch || patch.k!==k || patch.x!==x || patch.z!==z)) {
+      pending = window.setTimeout(refine, moving ? 140 : 0);
+    }
   }
   function releasePaper() {
+    cancelAnimationFrame(wheelFrame);
+    wheelFrame = 0;
+    cancelDetail();
     patch = undefined;
-    canvas.width = canvas.height = paper.width = paper.height = 0;
+    canvas.width = canvas.height = paper.width = paper.height = survey.width = survey.height = 0;
   }
-  function paint() {
+  function paint(moving = false) {
     if(root.hidden || !canvas.width || !canvas.height) return;
     const c=context;
     ({x,z,k}=fitSheet(x,z,k,w,h,5));
-    c.clearRect(0,0,w,h);
-    paintPaper();
+    paintPaper(moving);
     markers.length=0;targets.length=0;
     const [playerX,playerY]=screen(pos);
     const boxes:number[][]=[[playerX,playerY+4,14]];
@@ -885,8 +963,9 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     const ratio = Math.min(2, devicePixelRatio, Math.sqrt(2_000_000/(w*h)), 3200/Math.max(w,h));
     canvas.width = Math.max(1, Math.floor(w*ratio));
     canvas.height = Math.max(1, Math.floor(h*ratio));
-    paper.width = Math.floor(canvas.width*1.25);
-    paper.height = Math.floor(canvas.height*1.25);
+    paper.width = canvas.width;
+    paper.height = canvas.height;
+    prepareSurvey();
     context.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     paint();
   }
@@ -1043,17 +1122,21 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     if(choice){pick(choice);canvas.focus()}
     e.preventDefault();
   },true);
-  function zoom(f:number,u=w/2,v=h/2){
+  function zoom(f:number,u=w/2,v=h/2,wheel=false){
     const n=fitSheet(x,z,k*f,w,h,5).k;
-    x+=(u-w/2)*(1/k-1/n);z+=(v-h/2)*(1/k-1/n);k=n;paint();
+    x+=(u-w/2)*(1/k-1/n);z+=(v-h/2)*(1/k-1/n);k=n;
+    if (!wheel) return paint();
+    cancelDetail();
+    ({x,z,k}=fitSheet(x,z,k,w,h,5));
+    if (!wheelFrame) wheelFrame=requestAnimationFrame(()=>{wheelFrame=0;paint(true)});
   }
   get('.zoom-in').onclick=()=>zoom(1.5);
   get('.zoom-out').onclick=()=>zoom(1/1.5);
   get('.find-me').onclick=()=>{showStories(false);clearSelection();x=pos.x;z=pos.z;k=Math.max(1,k);paint()};
   const gestures=mapGestures(canvas,5,{
     view:()=>({x,z,k}),
-    change:v=>{({x,z,k}=v);paint()},
-    end:()=>{if(patch?.k!==k)paint()},
+    change:v=>{({x,z,k}=v);paint(true)},
+    end:()=>{if (!root.hidden && !job && !pending) pending=window.setTimeout(refine,80)},
     tap:(u,v)=>{
       let nearest=Infinity, choice:Teleport|undefined;
       for(const m of markers){
@@ -1071,7 +1154,7 @@ export function initMap(camera:THREE.Camera, travel:(place:Teleport)=>void, d = 
     e.preventDefault();
     if(gestures.active())return;
     const r=canvas.getBoundingClientRect();
-    zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
+    zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top,true);
   };
   function update(objective?: Pick<Teleport,'name'|'x'|'z'>){
     if (!root.hidden || trigger.closest('[inert]')) return;
