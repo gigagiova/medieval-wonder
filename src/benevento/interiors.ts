@@ -7,7 +7,7 @@ import { prismWalls } from '../town';
 import { household, roomPlan } from './furnishings';
 import { openLeaves } from '../arch/patina';
 import { Acc, Frame } from '../arch/kit';
-import { tiledGable } from '../arch/roof';
+import { partyGable, tiledGable } from '../arch/roof';
 import type { LotData } from './fabric';
 import { buildSynagogue, synagogueLayout } from './synagogue';
 import { buildUrbanChurch, urbanChurchLayout } from './urban-church';
@@ -139,7 +139,7 @@ export function buildInterior(b: Builder, l: LotData) {
   {
     const acc = new Acc();
     const [cx, cz] = at(f, L / 2, D / 2);
-    tiledGable(b, acc, L + 0.2, D + 0.2, D * 0.22, cx, l.h, cz, ry, 0.4, { gableMat: wm, pitch: 0.4, course: 0.6 });
+    tiledGable(b, acc, L, D, D * 0.22, cx, l.h, cz, ry, 0.4, { party: partyGable(l, ry), gableMat: wm, pitch: 0.4, course: 0.6 });
     acc.flush(b);
   }
   // A small barred window high in the back wall, and a slit beside the door.

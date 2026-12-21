@@ -5,7 +5,7 @@ import * as T from 'three';
 import { Builder, DETAIL } from '../src/builder';
 import { Acc, coppo, reseedKit } from '../src/arch/kit';
 import { tiledGable, tiledLeanTo } from '../src/arch/roof';
-import { polyRoof, reseedTown } from '../src/town';
+import { hippedRoof } from '../src/arch/hips';
 import { FARMS } from '../src/benevento/farmsteads';
 import { layoutTown } from '../src/benevento/layout';
 import { bake, buildChunk, makeChunks } from '../src/benevento/fabric';
@@ -165,8 +165,7 @@ for (const mid of [false, true]) {
       continue;
     const c = l.c.map((p) => new T.Vector2(...p));
     reseedKit(l.seed + 1);
-    reseedTown(l.seed);
-    const b = render((a, b) => polyRoof(b, c, l.h, 0.565, 0.42, a, 0.37, 3, !!l.front));
+    const b = render(a => hippedRoof(a, c, l.h, 0.565, 0.42, !!l.front));
     const parts = meshes(b, 'wood');
     const sign = Math.sign(T.ShapeUtils.area(c));
     for (let i = 0; i < c.length; i++) {
