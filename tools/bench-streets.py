@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('url', nargs='?', default='http://localhost:4173/')
 parser.add_argument('--counts', action='store_true')
 parser.add_argument('--check', action='store_true')
+parser.add_argument('--memory', action='store_true',
+                    help='Collect retained memory after each route. Forced GC affects timings.')
 parser.add_argument('--home-only', action='store_true')
 parser.add_argument('--single-worker', action='store_true',
                     help='Emulate two logical processors for one street worker')
@@ -66,6 +68,25 @@ measure = """async name=>{
           tiles:__lf.tiles?.ready,bakes:__lf.bakes,glError:__renderer.getContext().getError(),stats:__stats()};
 }"""
 
+def memory(page, session):
+    # Backing stores include typed arrays. The categories overlap and should
+    # never be added together or interpreted as process RSS or GPU residency.
+    session.send('HeapProfiler.collectGarbage')
+    usage = session.send('Runtime.getHeapUsage')
+    result = page.evaluate("""() => {
+      const collider = __collider.geometry;
+      let privateIndices = 0;
+      for (const cell of __cells) for (const p of cell.clusters?.parts ?? []) {
+        if (p.index.array !== p.full.array) privateIndices += p.index.array.byteLength;
+      }
+      return {landmarkIndexBytes:privateIndices, poolBytes:__perf.poolBytes,
+        colliderBytes:collider.index.array.byteLength + collider.attributes.position.array.byteLength,
+        compiled:__compiled};
+    }""")
+    return dict(result, workers=len(page.workers), heapBytes=usage['usedSize'],
+                backingBytes=usage.get('backingStorageSize'))
+
+
 def visit(page):
     # The loaf is visible on the table just inside the door at 390 × 844.
     page.locator('#homebtn').tap()
@@ -97,6 +118,9 @@ with sync_playwright() as pw:
                 WebGL2RenderingContext.prototype[key]=function(){};""")
         page.goto(args.url+'?debug&lang=it&shot=428.41379,-,-200.27078,-1.7954,-.12',wait_until='domcontentloaded')
         page.wait_for_function('window.__done===true',timeout=240000)
+        if args.memory:
+            session = page.context.new_cdp_session(page)
+            print(json.dumps({'initialMemory': memory(page, session)}), flush=True)
         for i in range(args.visits):
             print(json.dumps({'visit': i+1, 'afterExit': visit(page)}), flush=True)
         sites=['Domus mea']
@@ -104,6 +128,8 @@ with sync_playwright() as pw:
             sites.extend(['Forum','Curtis Ducis','Pons Leprosus','Nux Sacra','Porta Aurea'])
         for site in sites:
             result=page.evaluate(measure,site)
+            if args.memory:
+                result['memory'] = memory(page, session)
             if args.counts:
                 if site == 'Domus mea' and result.get('tiles'):
                     # Same frame and draw list, plus the legacy height pass.

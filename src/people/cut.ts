@@ -121,7 +121,8 @@ export class Cloth {
     g.setAttribute('tailor', new T.Float32BufferAttribute(this.tailorMarks, 4));
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3));
-    g.setAttribute('skinIndex', new T.Uint16BufferAttribute(this.j, 4));
+    const jointIndices = this.rig.joints.length <= 256 ? T.Uint8BufferAttribute : T.Uint16BufferAttribute;
+    g.setAttribute('skinIndex', new jointIndices(this.j, 4));
     g.setAttribute('skinWeight', new T.Float32BufferAttribute(this.w, 4));
     g.setIndex(this.ix);
     g.computeVertexNormals();

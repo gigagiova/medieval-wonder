@@ -75,13 +75,29 @@ with sync_playwright() as pw:
     page.wait_for_timeout(300)
     assert page.evaluate(transform) == still
     page.locator('#film-pause').click()
+
+    # Detached Web Animations can outlive their targets' time on screen.
+    # Keep handles to the animations so this check does not depend on GC.
+    def loops(selector):
+        return page.evaluate_handle("""selector => document.querySelector(selector)
+            .getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations === Infinity)""", selector)
+
+    def check_released(animations):
+        assert animations.evaluate("list => list.length > 0 && list.every(a => a.playState === 'idle')"), \
+            'Discarded camera still has live animations'
+        animations.dispose()
+
     # Exercise all the remaining cuts without waiting for the full loop.
     for shot in 'egchbda':
+        outgoing = loops('.landing-camera')
         page.evaluate("""() => document.querySelector('.landing-camera:last-child')
             .getAnimations().find(a => a.effect.getTiming().iterations === 1).finish()""")
         at(shot)
+        check_released(outgoing)
+    remaining = loops('.city-preview')
     page.evaluate("document.getElementById('overlay').classList.add('hidden')")
     page.wait_for_selector('.city-preview', state='detached')
+    check_released(remaining)
 
     page.set_viewport_size({'width': 390, 'height': 844})
     page.emulate_media(reduced_motion='reduce')

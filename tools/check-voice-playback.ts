@@ -183,11 +183,32 @@ async function check() {
   const retry = show();
   await tick();
   assert.equal(retryCount, 2);
-  await show(1);
-  const owner = started.at(-1);
+  const finishRetry = finishDecode;
+  // An older take should decode from its cached MP3, even offline.
+  const downloads = urls.length;
+  const older = show(1);
+  await tick();
+  assert.equal(urls.length, downloads);
+  assert.equal(retryCount, 3);
   finishDecode();
+  await older;
+  const owner = started.at(-1);
+  finishRetry();
   await retry;
   assert.equal(started.at(-1), owner);
+  assert(voiceBusy());
+
+  // Interrupt a cached decode and immediately replay the latest PCM.
+  const interrupted = reply(1);
+  await tick();
+  assert.equal(retryCount, 4);
+  assert.equal(urls.length, downloads);
+  const countBeforeReplay = started.length;
+  await show(1);
+  finishDecode();
+  await interrupted;
+  assert.equal(retryCount, 4);
+  assert.equal(started.length, countBeforeReplay + 1);
   assert(voiceBusy());
 
   // Native media recovery must use the exact same URL and stop on dismissal.

@@ -62,6 +62,9 @@ export function residentAssets() {
 
   // These models have one embedded buffer. Pass its views straight to Three
   // instead of asking the browser to fetch a second time via a blob: URL.
+  // Both hand meshes reference the same skin map. Share the in-flight
+  // request within this attempt, but allow a failed map to be retried.
+  const maps = new Map<string, ReturnType<typeof texture>>();
   const loader = new GLTFLoader().register(parser => {
     const doc = parser.json;
     const binary = atob(doc.buffers[0].uri.split(',')[1]);
@@ -76,10 +79,20 @@ export function residentAssets() {
       },
       async loadTexture(index) {
         const uri = doc.images[doc.textures[index].source].uri;
-        const map = await texture('models/' + uri.replace(/^\.\.\//, ''));
-        map.flipY = false;
-        map.wrapS = map.wrapT = RepeatWrapping;
-        return map;
+        const path = 'models/' + uri.replace(/^\.\.\//, '');
+        let pending = maps.get(path);
+        if (!pending) {
+          pending = texture(path).then(map => {
+            map.flipY = false;
+            map.wrapS = map.wrapT = RepeatWrapping;
+            return map;
+          }, error => {
+            maps.delete(path);
+            throw error;
+          });
+          maps.set(path, pending);
+        }
+        return pending;
       },
     };
   });

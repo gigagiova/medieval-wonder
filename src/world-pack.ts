@@ -36,22 +36,31 @@ class Reader {
   json() {
     return JSON.parse(new TextDecoder().decode(this.read()));
   }
-  vertices(n: number, stride: number) {
+  // Meshopt's WASM heap keeps its high-water mark. Decode large payloads
+  // in independent sections straight into views of the final buffer.
+  private decode(n: number, stride: number, block: number, vertex: boolean) {
+    if (!Number.isSafeInteger(block) || block <= 0) throw new Error('Invalid world pack block');
     const bytes = new Uint8Array(n * stride);
-    MeshoptDecoder.decodeVertexBuffer(bytes, n, stride, this.read());
+    for (let first = 0; first < n; first += block) {
+      const count = Math.min(block, n - first);
+      const target = bytes.subarray(first * stride, (first + count) * stride);
+      if (vertex) MeshoptDecoder.decodeVertexBuffer(target, count, stride, this.read());
+      else MeshoptDecoder.decodeIndexSequence(target, count, stride, this.read());
+    }
     return bytes.buffer;
   }
-  indices(n: number, small: boolean) {
-    const bytes = new Uint8Array(n * (small ? 2 : 4));
-    MeshoptDecoder.decodeIndexSequence(bytes, n, small ? 2 : 4, this.read());
-    return bytes.buffer;
+  vertices(n: number, stride: number, block = n) {
+    return this.decode(n, stride, block, true);
+  }
+  indices(n: number, small: boolean, block = n) {
+    return this.decode(n, small ? 2 : 4, block, false);
   }
 }
 
 export function readStreets(bytes: ArrayBuffer): Streets {
   const r = new Reader(bytes);
-  const { count, seeds } = r.json();
-  return { positions: new Float32Array(r.vertices(count, 12)), seeds };
+  const { count, seeds, block } = r.json();
+  return { positions: new Float32Array(r.vertices(count, 12, block)), seeds };
 }
 
 export function readSurfaces(bytes: ArrayBuffer) {
@@ -103,11 +112,11 @@ export function readSurfaces(bytes: ArrayBuffer) {
 
 export function readTree(bytes: ArrayBuffer): Tree {
   const r = new Reader(bytes);
-  const { fingerprint, count, roots, unique } = r.json();
+  const { fingerprint, count, roots, unique, block } = r.json();
   return {
     fingerprint,
-    unique: new Uint32Array(r.indices(unique, false)),
-    index: new Uint32Array(r.indices(count, false)),
+    unique: new Uint32Array(r.indices(unique, false, block)),
+    index: new Uint32Array(r.indices(count, false, block)),
     roots: Array.from({ length: roots }, () => r.read().slice().buffer),
   };
 }
@@ -127,6 +136,35 @@ export async function restoreTree(geometry: T.BufferGeometry, tree?: Tree) {
     geometry.setAttribute('position', new T.BufferAttribute(positions, 3));
     compiled.tree = true;
     return MeshBVH.deserialize(tree, geometry);
+  }
+  // A slow connection or a different generated layout needs its own BVH.
+  // This is a private position-only triangle soup. Weld exact repetitions
+  // in place before building the tree, keeping the original triangle order.
+  const position = geometry.attributes.position;
+  if (!geometry.index && position.array instanceof Float32Array && position.itemSize === 3 &&
+      Object.keys(geometry.attributes).length === 1 && position.count > 65535) {
+    const xyz = position.array;
+    const words = new Uint32Array(xyz.buffer, xyz.byteOffset, xyz.length);
+    const refs = new Uint32Array(position.count);
+    // A fixed last-seen table avoids allocating another city-sized hash
+    // table on a memory-constrained device. Collisions just miss the cache.
+    const slots = new Uint32Array(65536);
+    let next = 0;
+    for (let i = 0; i < refs.length; i++) {
+      const a = i * 3;
+      const hash = Math.imul(words[a], 73856093) ^ Math.imul(words[a+1], 19349663) ^ Math.imul(words[a+2], 83492791);
+      const key = (hash ^ (hash >>> 16)) & 65535;
+      const vertex = slots[key] - 1, b = 3 * vertex;
+      if (vertex >= 0 && words[a] === words[b] && words[a+1] === words[b+1] && words[a+2] === words[b+2]) {
+        refs[i] = vertex;
+      } else {
+        for (let j = 0; j < 3; j++) words[3*next+j] = words[a+j];
+        refs[i] = next++;
+        slots[key] = next;
+      }
+    }
+    geometry.setAttribute('position', new T.BufferAttribute(xyz.slice(0, next*3), 3));
+    geometry.setIndex(new T.BufferAttribute(refs, 1));
   }
   return new MeshBVH(geometry);
 }

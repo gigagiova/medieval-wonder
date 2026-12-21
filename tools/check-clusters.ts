@@ -1,7 +1,7 @@
 // A triangle in every cluster, including those above bit 31.
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { CL, NCL, clusterShown, newClusters, sortByCluster, addClustered, setClusterMask } from '../src/clusters';
+import { CL, NCL, clusterShown, newClusters, sortByCluster, addClustered, setClusterMask, clustersWhole } from '../src/clusters';
 
 const positions = new Float32Array(9 * NCL);
 for (let c = 0; c < NCL; c++) {
@@ -13,6 +13,21 @@ const mesh = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Bu
 const clusters = newClusters();
 addClustered(clusters, mesh, data);
 assert.ok(Number.isSafeInteger(clusters.mask));
+const part = clusters.parts[0];
+assert.notEqual(part.index, part.full);
+for (const mask of [0, 3, 1, 2 ** NCL - 1]) {
+  setClusterMask(clusters, mask);
+  assert.equal(part.index.array, part.full.array);
+}
+setClusterMask(clusters, 5);
+assert.notEqual(part.index.array, part.full.array);
+assert.deepEqual([...part.index.array.slice(0, 6)], [0,1,2,6,7,8]);
+clustersWhole(clusters, true);
+assert.equal(mesh.geometry.index, part.full);
+assert.deepEqual([...part.full.array], Array.from({length: 3*NCL}, (_, i) => i));
+clustersWhole(clusters, false);
+assert.equal(mesh.geometry.index, part.index);
+assert.equal(mesh.geometry.drawRange.count, 6);
 for (let c = 0; c < NCL; c++) {
   assert.ok(clusterShown(-1, c) && clusterShown(2 ** NCL - 1, c));
   setClusterMask(clusters, 2 ** c);

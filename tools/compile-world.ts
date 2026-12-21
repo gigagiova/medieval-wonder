@@ -46,9 +46,24 @@ function write(key: string, data: ArrayBuffer) {
 
 await Promise.all([loadForest(), loadProps(), encoder.ready, MeshoptDecoder.ready]);
 const scene = new T.Scene();
+// Keep the runtime decoder's scratch space near the largest landmark
+// section. Block boundaries have no effect on vertex or triangle order.
+const block = 65536;
+function sectionsOf(array: Float32Array | Uint32Array, stride: number) {
+  const data = bytes(array);
+  const chunks: Uint8Array[] = [];
+  for (let pos = 0; pos < data.length; pos += block * stride) {
+    const slice = data.subarray(pos, pos + block * stride);
+    const count = slice.length / stride;
+    chunks.push(array instanceof Float32Array
+      ? encoder.encodeVertexBuffer(slice, count, stride)
+      : encoder.encodeIndexSequence(slice, count, stride));
+  }
+  return chunks;
+}
 function saveStreets({ positions, seeds }: Streets) {
   const count = positions.length / 3;
-  const data = pack([json({ count, seeds }), encoder.encodeVertexBuffer(bytes(positions), count, 12)]);
+  const data = pack([json({ count, seeds, block }), ...sectionsOf(positions, 12)]);
   assert.deepEqual(readStreets(data).positions, positions);
   write('streets', data);
 }
@@ -131,12 +146,13 @@ for (let i = 0, next = 0; i < order.length; i++) {
 const tree = pack([
   json({
     fingerprint: await fingerprint(original.buffer as ArrayBuffer),
+    block,
     count: refs.length,
     unique: unique.length,
     roots: data.roots.length,
   }),
-  encoder.encodeIndexSequence(bytes(unique), unique.length, 4),
-  encoder.encodeIndexSequence(bytes(refs), refs.length, 4),
+  ...sectionsOf(unique, 4),
+  ...sectionsOf(refs, 4),
   ...data.roots.map((b) => new Uint8Array(b)),
 ]);
 const restored = new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(original.slice(), 3));

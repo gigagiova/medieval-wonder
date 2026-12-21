@@ -203,11 +203,12 @@ export function score(key: string, index: number, point: Vector3, event?: string
   if (key === 'iron' || key === 'truth' || key === 'peace') play(c, 'oath', 0.25);
 }
 
-// Only the current line needs decoding. A short cache keeps repeat questions
-// immediate without retaining the whole cast's PCM in a mobile browser.
+// Replay the current line immediately. Keep older takes compressed so
+// returning to a question still works offline without pinning its PCM.
 let ctx: AudioContext | undefined;
 const cache = new Map<string, Promise<AudioBuffer>>();
-const voices = new Map<string, AudioBuffer>();
+const voices = new Map<string, ArrayBuffer>();
+let lastTake: { url: string; data: AudioBuffer; bytes: ArrayBuffer } | undefined;
 const clips: Record<string, string> = speech.clips;
 let watch: MutationObserver | undefined;
 function unwatch() {
@@ -271,12 +272,16 @@ async function loadTake(c: AudioContext, url: string, owner: AbortSignal, retry:
   const timer = setTimeout(cancel, retry ? 3500 : 1800);
   const { signal } = attempt;
   try {
-    const response = await fetch(url, { signal, priority: 'high', cache: retry ? 'reload' : 'default' });
-    if (!response.ok) throw new Error(`Speech HTTP ${response.status}`);
-    const bytes = await response.arrayBuffer();
+    let bytes = retry ? undefined : voices.get(url);
+    if (!bytes) {
+      const response = await fetch(url, { signal, priority: 'high', cache: retry ? 'reload' : 'default' });
+      if (!response.ok) throw new Error(`Speech HTTP ${response.status}`);
+      bytes = await response.arrayBuffer();
+    }
     if (signal.aborted) throw signal.reason;
     const data = await Promise.race([
-      c.decodeAudioData(bytes),
+      // decodeAudioData detaches its input. Preserve the compressed original.
+      c.decodeAudioData(bytes.slice(0)),
       new Promise<never>((_, reject) => {
         signal.addEventListener('abort', () => reject(signal.reason), { once: true });
       }),
@@ -284,7 +289,7 @@ async function loadTake(c: AudioContext, url: string, owner: AbortSignal, retry:
     // A failed decode can also resolve to zeroes. Don't cache silence.
     const pcm = data.getChannelData(0);
     if (!pcm.some(sample => Math.abs(sample) > .001)) throw new Error('Empty speech');
-    return data;
+    return { url, data, bytes };
   } finally {
     clearTimeout(timer);
     owner.removeEventListener('abort', cancel);
@@ -323,8 +328,7 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
     };
     label.replaceChildren(replay);
   }
-  const path = 'speech/' + clip;
-  const url = (import.meta.env?.BASE_URL ?? './') + path + '.mp3';
+  const url = (import.meta.env?.BASE_URL ?? './') + 'speech/' + clip + '.mp3';
   const request = pending = new AbortController();
   watch = new MutationObserver(() => { if (!visible()) hush(); });
   watch.observe(panel, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -338,20 +342,22 @@ export async function speakCaption(panel: HTMLElement, speaker: string, position
   try {
     if (!c) throw new Error('Web Audio unavailable');
     const ready = c.state === 'running' ? undefined : c.resume().catch(() => {});
-    let data = voices.get(path);
-    if (!data) {
+    let take = lastTake?.url === url ? lastTake : undefined;
+    if (!take) {
       try {
-        data = await loadTake(c, url, request.signal, false);
+        take = await loadTake(c, url, request.signal, false);
       } catch {
         if (!current()) return;
-        data = await loadTake(c, url, request.signal, true);
+        take = await loadTake(c, url, request.signal, true);
       }
     }
     if (ready) await ready;
     if (!current()) return;
     if (c.state !== 'running') throw new Error('Audio device suspended');
-    voices.delete(path);
-    voices.set(path, data);
+    lastTake = take;
+    const { data } = take;
+    voices.delete(url);
+    voices.set(url, take.bytes);
     if (voices.size > 6) voices.delete(voices.keys().next().value!);
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = data;

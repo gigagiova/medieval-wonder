@@ -62,7 +62,6 @@ class Page {
   slots = new Set<Slot>();
   dirty = false;
   private bufs: { pos: WebGLBuffer; nor: WebGLBuffer; ids: WebGLBuffer | null; uv: WebGLBuffer | null } | null = null;
-  private referenceCount = 0;
   private index!: THREE.BufferAttribute;
   // Three also needs a sphere for render sorting when frustum culling is off.
   // Positions live only on the GPU, so preserve conservative CPU-side bounds.
@@ -83,7 +82,7 @@ class Page {
   /** Make room for n vertices more than the largest free range: grow (copying on the GPU). */
   private grow(need: number) {
     const g = gl!;
-    let cap = need ? Math.max(this.cap * 2, 1 << 15) : this.cap;
+    let cap = Math.max(this.cap * 2, 1 << 15);
     while (cap - this.cap < need) cap *= 2;
     const mk = (bytes: number, old: WebGLBuffer | null, oldBytes: number) => {
       const b = g.createBuffer()!;
@@ -105,11 +104,9 @@ class Page {
     geo.setAttribute('normal', new THREE.GLBufferAttribute(bufs.nor, g.BYTE, 3, 1, cap, true) as unknown as THREE.BufferAttribute);
     if (bufs.uv) geo.setAttribute('uv',new THREE.GLBufferAttribute(bufs.uv,g.FLOAT,2,4,cap) as unknown as THREE.BufferAttribute);
     if (bufs.ids) geo.setAttribute('matId', new THREE.GLBufferAttribute(bufs.ids, g.UNSIGNED_BYTE, 1, 1, cap) as unknown as THREE.BufferAttribute);
-    // Unique vertex count and triangle corner count grow independently.
-    let indexCap = this.index?.count ?? (1 << 15);
-    while (indexCap < this.referenceCount) indexCap *= 2;
-    this.index = new THREE.BufferAttribute(new Uint32Array(indexCap), 1);
-    this.index.setUsage(THREE.DynamicDrawUsage);
+    // Only the visible clusters need a draw index. Keep it across vertex
+    // growth and size it independently when a larger view is actually drawn.
+    this.index ??= new THREE.BufferAttribute(new Uint32Array(4096), 1).setUsage(THREE.DynamicDrawUsage);
     geo.setIndex(this.index);
     geo.setDrawRange(0, 0);
     geo.boundingBox = this.bounds.clone();
@@ -142,7 +139,6 @@ class Page {
   }
   release(s: Slot) {
     this.slots.delete(s);
-    this.referenceCount -= s.refs.length;
     this.used -= s.n;
     this.free.push({ off: s.off, n: s.n });
     this.free.sort((a, b) => a.off - b.off);
@@ -155,11 +151,9 @@ class Page {
 
   add(data: Baked, entry: PoolEntry) {
     const bk = compact(data);
-    this.referenceCount += bk.refs.length;
     const g = gl!;
     const n = bk.pos.length / 3;
     const off = this.alloc(n);
-    if (this.referenceCount > this.index.count) this.grow(0);
     for (let c = 0; c < NCL; c++) {
       if (!bk.count[c]) continue;
       const i = c * 6;
@@ -187,7 +181,7 @@ class Page {
   /** Rewrite the index: the shown clusters of the shown chunks. */
   flush(all: ((s: Slot) => boolean) | null = null) {
     this.dirty = false;
-    const arr = this.index.array as Uint32Array;
+    let arr = this.index.array as Uint32Array;
     let n = 0, first = arr.length, end = 0;
     for (const s of this.slots) {
       const e = s.entry;
@@ -196,6 +190,13 @@ class Page {
       for (let c = 0; c < NCL; c++) {
         if (!clusterShown(mask, c)) continue;
         const a = s.start[c], b = a + s.count[c];
+        if (n + s.count[c] > arr.length) {
+          let capacity = arr.length * 2;
+          while (capacity < n + s.count[c]) capacity *= 2;
+          const larger = new Uint32Array(capacity);
+          larger.set(arr.subarray(0, n));
+          arr = larger;
+        }
         for (let i = a; i < b; i++, n++) {
           const ref = s.off + s.refs[i];
           if (arr[n] === ref) continue;
@@ -204,6 +205,23 @@ class Page {
           arr[n] = ref;
         }
       }
+    }
+    if (arr !== this.index.array) {
+      // Three cannot resize an uploaded attribute. Retire only the old
+      // index and its VAOs. The vertex buffers stay live on the GPU.
+      const old = this.mesh.geometry, geo = new THREE.BufferGeometry();
+      for (const name of Object.keys(old.attributes)) {
+        geo.setAttribute(name, old.getAttribute(name));
+        old.deleteAttribute(name);
+      }
+      geo.boundingBox = old.boundingBox;
+      geo.boundingSphere = old.boundingSphere;
+      old.dispose();
+      this.index = new THREE.BufferAttribute(arr, 1).setUsage(THREE.DynamicDrawUsage);
+      geo.setIndex(this.index);
+      this.mesh.geometry = geo;
+      first = 0;
+      end = n;
     }
     this.mesh.geometry.setDrawRange(0, n);
     this.mesh.visible = n > 0;

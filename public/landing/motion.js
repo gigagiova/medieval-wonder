@@ -100,6 +100,13 @@
     return {camera, index, motion, delay}
   }
 
+  // Infinite animations on the document timeline keep detached scenes alive.
+  // Cancel them while the targets are still in the tree.
+  function discard(scene) {
+    for (const animation of scene.getAnimations({subtree:true})) animation.cancel()
+    scene.remove()
+  }
+
   // Decode just one pair ahead. Do not await it in the game's startup path.
   // A missing plane, a stalled connection or an early exit must never fade
   // to an empty frame or report a game startup error.
@@ -137,7 +144,7 @@
       const dissolve = camera.animate({opacity:[0,1]}, {duration:fade, delay, fill:'both'})
       dissolve.onfinish = () => {
         if (lifetime.signal.aborted) return
-        current.camera.remove()
+        discard(current.camera)
         current = incoming
         incoming = null
         dissolve.cancel()
@@ -190,7 +197,7 @@
       music.removeAttribute('src')
       music.load()
     }
-    setTimeout(() => view.remove(), 600)
+    setTimeout(() => discard(view), 600)
   })
   observer.observe(title, {attributes:true, attributeFilter:['class']})
   $('.film-tools').hidden = false
