@@ -1,50 +1,134 @@
-"""Bake licensed exact-monument photographs to a single1024atlas + shallow inferred depth.
-Offline only. See docs/benevento/TRAJAN-RELIEF-CANDIDATE.md for limitations.
-"""
-import sys,json,hashlib
+"""Bake both relief maps and their matching meshes offline. See docs/trajan-relief.md."""
 from pathlib import Path
-sys.path.insert(0,'/workspace/npc-audit/python-libs')
+import json
+import sys
+
 import numpy as np
-from PIL import Image
-from scipy.ndimage import gaussian_filter,zoom
 import onnxruntime as ort
-ROOT=Path(__file__).resolve().parents[1];SRC=Path('/workspace/npc-audit/trajan-relief-assets');OUT=ROOT/'public/models/trajan';OUT.mkdir(exist_ok=True)
-manifest=json.loads((SRC/'field-manifest.json').read_text())
-fields=manifest if isinstance(manifest,list) else manifest['fields']
-fields=[f for f in fields if f.get('recommended',True)]
-fields.sort(key=lambda f:f.get('slot','').startswith('passage'))
-opts=ort.SessionOptions();opts.intra_op_num_threads=2;opts.inter_op_num_threads=1
-session=ort.InferenceSession('/workspace/npc-audit/research/trajan/depth-model/model.onnx',opts,providers=['CPUExecutionProvider'])
-atlas=Image.new('RGB',(1024,1024),(185,180,172));result=[]
-for i,f in enumerate(fields[:16]):
- path=Path(f['file']);path=path if path.is_absolute() else SRC/path
- original=Image.open(path).convert('RGB')
- if f.get('quad'):
-  # PIL QUAD order: upper-left,lower-left,lower-right,upper-right.
-  q=f['quad'];q=[q[0],q[3],q[2],q[1]];im=original.transform((768,768),Image.Transform.QUAD,tuple(v for xy in q for v in xy),Image.Resampling.BICUBIC)
- else:im=original.crop(tuple(f['crop']))
- a=np.asarray(im.resize((518,518)),dtype=np.float32)/255;a=(a-[.485,.456,.406])/[.229,.224,.225]
- cache=SRC/(f"inference-{i}-"+hashlib.sha1(str(f).encode()).hexdigest()[:10]+'.npy')
- alternates=list(SRC.glob('inference-*-'+hashlib.sha1(str(f).encode()).hexdigest()[:10]+'.npy'))
- if alternates:depth=np.load(alternates[0])
- else:
-  output=session.run(None,{session.get_inputs()[0].name:a.transpose(2,0,1)[None].astype('float32')})[0].squeeze();lo,hi=np.percentile(output,[3,97]);depth=np.clip((output-lo)/(hi-lo),0,1);np.save(cache,depth)
- # 32x32cells:2048triangles per field, no model loaded in browser.
- d=zoom(gaussian_filter(depth,1.1),(33/depth.shape[0],33/depth.shape[1]),order=1)
- wide=f.get('slot','').startswith('passage');tw=504 if wide else 248
- photo=np.asarray(im.resize((tw,248)),dtype=np.float32)/255;lum=photo.mean(2);low=gaussian_filter(lum,9)
- ratio=np.clip(lum/np.maximum(low,.06),.32,1.6)
- # Store sRGB, targeting approximately.46linear marble; retain modest cavity
- # shading but remove low-frequency sunlight. Unrecoverable shadows remain.
- linear=.46*ratio**.58
- alb=np.stack([linear*1.04,linear,linear*.94],2);srgb=np.where(alb<=.0031308,alb*12.92,1.055*np.maximum(alb,0)**(1/2.4)-.055)
- tile=Image.fromarray(np.uint8(np.clip(srgb,0,1)*255))
- x=(i-12)*512 if wide else (i%4)*256;y=768 if wide else (i//4)*256
- #4px gutters prevent mipmap bleed, by nearest edge extension.
- padded=np.pad(np.asarray(tile),((4,4),(4,4),(0,0)),mode='edge');atlas.paste(Image.fromarray(padded),(x,y))
- result.append({'id':f.get('id',path.stem),'tile':i,'rect':[x+4,y+4,tw,248],'slot':f.get('slot',''),'grid':33,'depth':[round(float(v),4) for v in d.flat],'source':f.get('source',''),'title':f.get('title','')})
- print(i,f.get('id',path.name),'done',flush=True)
-atlas.save(OUT/'reliefs.webp',quality=93)
-(OUT/'panels.json').write_text(json.dumps(result,separators=(',',':')))
-(OUT/'sources.json').write_text(json.dumps([{**f,'file':Path(f['file']).name} for f in fields[:16]],indent=2))
-print('Complete',len(result),'fields',flush=True)
+from PIL import Image
+from scipy.ndimage import gaussian_filter as blur, zoom
+
+SRC = Path(__file__).resolve().parent / 'trajan'
+CACHE = SRC.parent / '.cache'
+OUT = SRC.parents[1] / 'public/models/trajan'
+
+
+def modelled_height(session, tile):
+    """Remove the camera's slope and pool independent estimates of projecting forms."""
+    w, h = tile.size
+    size = (518, 518) if w < 500 else (770, 420) if w < 1000 else (980, 252)
+    a = np.asarray(tile.resize(size), dtype='f') / 255
+    a = np.clip(.55 + 2.7 * (a - a.mean()), 0, 1)
+    a = (a[..., None] - [.485, .456, .406]) / [.229, .224, .225]
+    y, x = np.mgrid[:h, :w]
+    plane = np.stack([y.ravel(), x.ravel(), np.ones(w*h)], 1)
+    estimates = []
+    # Camera perspective and the model's upright-scene prior are strong enough
+    # to make the foot of the panel swell towards us more than any of the heads.
+    for turn in [0, 2, 1, 3]:
+        tensor = np.rot90(a, turn).transpose(2, 0, 1)[None].astype('float32')
+        d = session.run(None, {session.get_inputs()[0].name: tensor})[0].squeeze()
+        d = np.asarray(Image.fromarray(np.rot90(d, -turn)).resize((w, h)))
+        fit = np.linalg.lstsq(plane, d.ravel(), rcond=None)[0]
+        d = d - (plane @ fit).reshape(h, w)
+        d -= blur(d, 20)
+        estimates.append(np.clip(d / np.std(d), -3, 3))
+    return np.mean(estimates, axis=0)
+
+
+def round_forms(z, projection, framed):
+    # Round the coarse silhouette without blurring the fine tool marks in
+    # the lighting atlas. Attic panels have half as many samples per metre.
+    rows, cols = np.subtract(z.shape, 1)
+    span = 255 / (projection * 1000)  # encoded steps per millimetre
+    soft = blur(z.astype(float), .74 if framed else .68)
+    if not framed:
+        return np.rint(soft).astype('uint8')
+    soft[[0, -1], :] = soft[:, [0, -1]] = 0
+    # Enforce a slope limit along the actual mesh edges. Move neighbouring
+    # samples together around their mean, preserving mass in the broad forms.
+    dx, dy = (4500/cols, 2800/rows) if cols == 52 else (2200/cols, 2580/rows)
+    for _ in range(24):
+        for grid, step in ((soft, dx), (soft.T, dy)):
+            jump = np.diff(grid, axis=1)
+            cap = span * min(86, .93 * step)
+            shift = (jump - np.clip(jump, -cap, cap)) * .5
+            grid[:, :-1] += shift
+            grid[:, 1:] -= shift
+            grid[:, [0, -1]] = 0
+    return np.rint(soft).astype('uint8')
+
+
+def carve(tile, estimate, columns, rows, projection, framed):
+    h, w = estimate.shape
+    depth = np.clip(.44 + .24 * estimate, 0, 1)
+    # Worn ridges and small grooves from high frequencies only. Limit this
+    # contribution to 18 mm even in the strongest photographic shadows.
+    lum = np.asarray(tile, dtype='f') / 255
+    incisions = blur(lum, .5) - blur(lum, 5)
+    cut = .018 * np.tanh(incisions * (18 if framed else 8))
+    stone = blur(depth, 1.45) * projection
+    if framed:
+        y, x = np.mgrid[:h, :w]
+        edge = np.minimum(np.minimum(y, h-1-y), np.minimum(x, w-1-x))
+        t = np.clip((edge-6) / 14, 0, 1)
+        stone *= t*t*(3-2*t)
+    # Approximately one centimetre per pixel. Bake slopes in the original
+    # plane of the slab so the same lighting detail survives mesh reduction.
+    dy, dx = np.gradient(blur(stone, .85) + blur(cut,.53), .011, .010)
+    lengths = np.sqrt(1 + dx*dx + dy*dy)
+    # Relative height at three radii distinguishes rubbed ridges from recesses.
+    # Keep the intermediate values linear through WebP and KTX2.
+    cavity = .70 + (stone - blur(stone, 11)) * 1.6 + (stone - blur(stone, 3)) * 3
+    cavity += incisions * (4.25 if framed else 1.4)
+    pack = np.stack([.5-.5*dx/lengths, .5+.5*dy/lengths, cavity], axis=2)
+    # Filter before sampling the coarser mesh. Seat the rim under the frame.
+    z = zoom(blur(stone, 2.45), ((rows+1)/h, (columns+1)/w), order=1)
+    z = np.rint(np.clip(z / projection, 0, 1)*255).astype('uint8')
+    if framed:
+        z[[0, -1], :] = z[:, [0, -1]] = 0
+    z = round_forms(z, projection, framed)
+    return np.rint(np.clip(pack, 0, 1)*255).astype('uint8'), z.ravel().tolist()
+
+
+def bake(model):
+    CACHE.mkdir(exist_ok=True)
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 3
+    opts.inter_op_num_threads = 1
+    session = ort.InferenceSession(model, opts, providers=['CPUExecutionProvider'])
+    for name in ['reliefs', 'order']:
+        fields = []
+        atlas = Image.open(SRC / (name+'.webp')).convert('L')
+        packed = Image.new('RGB', atlas.size)
+        panels = name == 'reliefs'
+        slots = [f['slot'] for f in json.loads((OUT/'sources.json').read_text())] if panels else ['city', 'country']
+        for i, slot in enumerate(slots):
+            print(slot, flush=True)
+            passage = slot.startswith('passage')
+            x, y, w, h = (i % 4)*256+4, (i//4)*256+4, 248, 248
+            cols, rows = (40, 40) if 'lower' in slot else (20, 20)
+            if passage:
+                x, w = (i-12)*512+4, 504
+                cols, rows = 52, 32
+            if not panels:
+                x, y, w, h = 0, i*256, 1024, 256
+                cols, rows = 112, 26
+            tile = atlas.crop((x, y, x+w, y+h))
+            estimate = modelled_height(session, tile)
+            data, heights = carve(tile, estimate, cols, rows, .31 if panels else .175, panels)
+            if panels:
+                data = np.pad(data, ((4, 4), (4, 4), (0, 0)), mode='edge')
+                fields.append(dict(slot=slot, rect=[x,y,w,h], cols=cols, rows=rows, depth=heights))
+            else:
+                fields.append(heights)
+            packed.paste(Image.fromarray(data), (x-4, y-4) if panels else (x, y))
+        # Feed UASTC from the original linear RGB. WebP chroma subsampling
+        # is acceptable for the fallback but must not be applied twice.
+        packed.save(CACHE/('trajan-'+name+'.png'))
+        packed.save(OUT/(name+'.webp'), quality=95, method=6)
+        (OUT/('panels.json' if panels else 'order.json')).write_text(json.dumps(fields, separators=(',', ':'))+'\n')
+
+
+if __name__ == '__main__':
+    bake(sys.argv[1])

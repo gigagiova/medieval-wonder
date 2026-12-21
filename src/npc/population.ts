@@ -1,3 +1,4 @@
+import { AUREA_POSTS } from '../benevento/arcus-traiani-dimensions';
 import { fastTerrain, field } from '../displace';
 import { modestoFrame, siteToWorld, SITES } from '../benevento/sites';
 import { modestoDatum } from '../benevento/san-modesto';
@@ -671,6 +672,13 @@ export function populationDirector(scene: THREE.Scene, data: MapData, o: { cap?:
     const snap = st.street ?? (st.kind === 'group' || st.kind === 'guard' || st.kind === 'work');
     const sp = snap ? T.spot(c.x, c.z) : null;
     const faceTo = (fx: number, fz: number, x: number, z: number) => Math.atan2(fx - x, fz - z);
+    if (st.id === 'aureaGuard') {
+      const [tx,tz] = siteToWorld(SITES.arcusTraiani,0,3);
+      return AUREA_POSTS.map(([u,v])=>{
+        const [x,z] = siteToWorld(SITES.arcusTraiani,u,v);
+        return { x,z,yaw:faceTo(tx,tz,x,z),kind:'post' };
+      });
+    }
     if (st.kind === 'guard' && sp) {
       // On the street through the gate, a few metres inside, either side, facing the gate.
       const L = T.streets[sp.st].L, s = sp.s < L / 2 ? Math.min(L, sp.s + 4) : Math.max(0, sp.s - 4);
