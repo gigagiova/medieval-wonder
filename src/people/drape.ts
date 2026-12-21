@@ -382,6 +382,14 @@ class Sheet {
   }
 }
 
+// Most wearers never come close enough to simulate. Share the untouched
+// CPU storage only. Each mesh keeps its own GPU buffer and update ranges.
+let still = new Float32Array(0);
+function stillCloth(length: number) {
+  if (still.length < length) still = new Float32Array(T.MathUtils.ceilPowerOfTwo(length));
+  return still.subarray(0, length);
+}
+
 // Follow animated bones at a fixed physics rate. Only initialise the
 // solver for nearby residents and never accumulate a backlog while hidden.
 export class Drape {
@@ -410,7 +418,7 @@ export class Drape {
         ),
       ),
     );
-    const b = (this.buffer = new T.InterleavedBuffer(new Float32Array(geometry.attributes.position.count * 6), 6));
+    const b = (this.buffer = new T.InterleavedBuffer(stillCloth(geometry.attributes.position.count * 6), 6));
     b.setUsage(T.DynamicDrawUsage);
     geometry.setAttribute('drape', new T.InterleavedBufferAttribute(b, 3, 0));
     geometry.setAttribute('drapeNormal', new T.InterleavedBufferAttribute(b, 3, 3));
@@ -426,6 +434,7 @@ export class Drape {
         if (this.pose && position.distanceToSquared(this.previous) > 100) {
           this.pose = undefined;
           this.sheets = [];
+          this.buffer.array = stillCloth(this.buffer.array.length);
         }
         return;
       }
@@ -438,6 +447,8 @@ export class Drape {
       return;
     }
     if (!this.pose) {
+      // Detach before the first write. The array length and layout stay fixed.
+      this.buffer.array = new Float32Array(this.buffer.array.length);
       this.pose = new Pose(this.rig);
       this.sheets = this.panels.map((panel) => new Sheet(panel, this.geometry));
     }

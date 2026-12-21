@@ -33,6 +33,27 @@ Inside the house, walk and turn freely, tap an object to inspect it and put
 it back to resume from the same spot. Check both the household accounts and
 the psalter when changing the reader or pointer handlers.
 
+## Memory checks
+
+Run `python tools/bench-streets.py --counts --check --single-worker --memory`
+against a production preview. It forces collection before the first sample
+and after each route. Compare like-for-like runs, especially the compiled
+pack flags and worker count. Chromium backing bytes, pool capacity and
+individual buffer sizes overlap. Summing them would count some bytes twice.
+Use a separate run without forced collection for frame times.
+
+- Run `node --import tsx tools/check-clusters.ts` and
+  `node --import tsx tools/check-optimizations.ts` for shared indices,
+  partial uploads, light passes and pool growth.
+- Run `node --import tsx tools/check-collider-memory.ts` for the locally built
+  collision tree. The world compiler also checks decoded streets, landmark
+  attributes, collision bounds and every indexed corner against generated data.
+  Large street and collision payloads are split before encoding because the
+  decoder keeps its largest WebAssembly allocation for the session.
+- Cancel infinite title animations before discarding their targets. Keep
+  texture workers until outstanding requests finish. Retain the last decoded
+  voice for immediate replay and the older recordings in compressed form.
+
 ## Terrain and geometry
 
 The terrain comes from Regione Campania, sheet 432064. See

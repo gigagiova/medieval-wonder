@@ -50,7 +50,7 @@ import { clusterStats, clusterFrustum, clusterMask, setClusterMask } from './clu
 import { poolInfo, setPoolTarget, poolFlush } from './benevento/pool';
 import { R_IN } from './benevento/stream';
 import { OcclusionBuffer, chunkPrisms, indexLotsFrom, OCC_RANGE } from './occlusion';
-import { setKtx2Renderer } from './ktx2';
+import { releaseKtx2Workers, setKtx2Renderer } from './ktx2';
 import { perfT, perfAdd, perfFrame, perfStats, recordBuffers, resetIntervals, initHud, gpuBegin, gpuEnd } from './perf';
 import { initHolesView, type HolesView } from './holesview';
 
@@ -111,6 +111,7 @@ await Promise.all([loadProps(), loadForest()]);
 await progress('Lighting the lamps', 0.01);
 const t0 = performance.now();
 const { collider, cells, lamps, flames, props, townTex, stream } = await buildWorld(scene, progress, { packs });
+releaseKtx2Workers();
 const updateVerge = verge(scene,townTex,TOWN_TEX.x0,TOWN_TEX.z0);
 shared.uTown.value = townTex;
 shared.uTownBox.value.set(TOWN_TEX.x0, TOWN_TEX.z0, 1 / TOWN_TEX.w, 1 / TOWN_TEX.h);

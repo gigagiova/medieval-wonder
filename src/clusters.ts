@@ -100,7 +100,9 @@ export function addClustered(cl: Clusters, mesh: THREE.Mesh, s: { refs?: Indices
   const arr = s.refs ?? (nv > 65535 ? new Uint32Array(nv) : new Uint16Array(nv));
   if (!s.refs) for (let i = 0; i < nv; i++) arr[i] = i;
   const full = new THREE.BufferAttribute(arr, 1);
-  const index = new THREE.BufferAttribute(arr.slice(), 1);
+  // Keep separate Three upload state for the light and camera passes. Both
+  // can read the original triangles until the camera first skips a gap.
+  const index = new THREE.BufferAttribute(arr, 1);
   index.setUsage(THREE.DynamicDrawUsage);
   g.setIndex(index);
   cl.parts.push({ mesh, start: s.start, count: s.count, index, full, shown: arr.length });
@@ -141,12 +143,20 @@ export function setClusterMask(cl: Clusters, mask: number) {
   if (mask === cl.mask) return;
   cl.mask = mask;
   for (const p of cl.parts) {
-    const a = p.index.array as Uint16Array | Uint32Array;
-    const refs = p.full.array;
+    let a = p.index.array as Indices;
+    const refs = p.full.array as Indices;
     let n = 0, first = a.length, end = 0;
     for (let c = 0; c < NCL; c++) {
       if (!clusterShown(mask, c)) continue;
       const s = p.start[c], e = s + p.count[c];
+      if (a === refs) {
+        if (s === e) continue;
+        if (n === s) { n = e; continue; }
+        // Split only on the first non-contiguous draw. A prefix can use
+        // drawRange alone. Preserve the uploaded prefix and untouched tail.
+        a = refs.slice();
+        p.index.array = a;
+      }
       for (let i = s; i < e; i++, n++) {
         if (a[n] === refs[i]) continue;
         if (!end) first = n;

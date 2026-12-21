@@ -14,6 +14,8 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 let resolveRenderer: (r: THREE.WebGLRenderer) => void = () => {};
 const rendererReady = new Promise<THREE.WebGLRenderer>((res) => { resolveRenderer = res; });
 let loader: Promise<KTX2Loader | null> | null = null;
+let loading = 0;
+let releaseWhenIdle = false;
 /** ?noktx2 forces the WebP path (for comparisons). */
 const disabled = typeof location !== 'undefined' && new URLSearchParams(location.search).has('noktx2');
 
@@ -21,9 +23,10 @@ const disabled = typeof location !== 'undefined' && new URLSearchParams(location
 export function setKtx2Renderer(r: THREE.WebGLRenderer) { resolveRenderer(r); Object.assign(window, { __ktx2: ktx2Stats }); }
 
 function getLoader() {
+  if (loader) return loader;
   // Pages that never hand over a renderer (the test pages) get the WebP.
   const late = new Promise<null>((res) => setTimeout(() => res(null), 4000));
-  if (!loader) loader = Promise.race([rendererReady, late]).then(async (r) => {
+  loader = Promise.race([rendererReady, late]).then((r) => {
     if (!r) return null;
     const l = new KTX2Loader().setTranscoderPath('basis/').setWorkerLimit(2);
     l.detectSupport(r);
@@ -40,6 +43,28 @@ export const ktx2Stats = { ktx2: 0, webp: 0, filled: [] as THREE.Texture[] };
  */
 const KTX2_EXT = '.ktx2.wasm';
 
+/** Reclaim both Basis workers after startup. Late batches can start fresh. */
+export function releaseKtx2Workers() {
+  releaseWhenIdle = true;
+  if (loading || !loader) return;
+  // Three counts a loader as active only once its transcoder starts.
+  void loader.then(k => { if (k?.transcoderPending) k.dispose(); });
+  loader = null;
+}
+
+async function transcode(base: string) {
+  // Cover queued downloads as well as running jobs. Disposing a worker pool
+  // drops its queue without settling the promises.
+  loading++;
+  try {
+    const k = await getLoader();
+    return k ? await k.loadAsync(base + KTX2_EXT) : null;
+  } finally {
+    loading--;
+    if (releaseWhenIdle) releaseKtx2Workers();
+  }
+}
+
 /**
  * Fill `tex` from `base`.ktx2.wasm, else from `base`.webp. `srgb` is the colour
  * space of the WebP fallback (the KTX2 file carries its own).
@@ -47,10 +72,9 @@ const KTX2_EXT = '.ktx2.wasm';
 export async function fillTexture(tex: THREE.Texture, base: string, srgb: boolean): Promise<void> {
   // These two constant channels are one texel, below a compressor block.
   const singlePixel = /charcoal_[mn]$/.test(base);
-  const k = disabled || singlePixel ? null : await getLoader();
-  if (k) {
-    try {
-      const c = await k.loadAsync(base + KTX2_EXT);
+  try {
+    const c = disabled || singlePixel ? null : await transcode(base);
+    if (c) {
       const t = tex as THREE.Texture & { isCompressedTexture?: boolean; mipmaps: unknown[] };
       // Become the compressed texture: same object, the materials keep it.
       t.isCompressedTexture = true;
@@ -69,9 +93,9 @@ export async function fillTexture(tex: THREE.Texture, base: string, srgb: boolea
       ktx2Stats.ktx2++;
       ktx2Stats.filled.push(t);
       return;
-    } catch (e) {
-      console.warn('KTX2 failed, using WebP:', base, e);
     }
+  } catch (e) {
+    console.warn('KTX2 failed, using WebP:', base, e);
   }
   const img = await new THREE.ImageLoader().loadAsync(base + '.webp');
   tex.image = img;
