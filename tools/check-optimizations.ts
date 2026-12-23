@@ -2,6 +2,8 @@
 import './holes/dom-shim';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import { FabricStream } from '../src/benevento/stream';
+import { CHUNK, chunkKey, type ChunkItems } from '../src/benevento/fabric';
 import { Builder } from '../src/builder';
 import { Acc } from '../src/arch/kit';
 import { tiledGable } from '../src/arch/roof';
@@ -17,7 +19,7 @@ import {
 } from '../src/clusters';
 import { ShaftPass } from '../src/shafts';
 import { shared } from '../src/materials';
-import { poolAdd, poolFlush, poolAll, poolRestore, setPoolTarget, poolInfo } from '../src/benevento/pool';
+import { poolAdd, poolFlush, poolAll, poolRestore, setPoolTarget, poolInfo, trimEmptyPages } from '../src/benevento/pool';
 
 // Identical positions split on flat normals, material boundaries, UV seams and signed zero.
 const v = {
@@ -87,8 +89,9 @@ for (let frame = 0; frame < 500; frame++) {
 
 // More references than capacity, then eviction, reallocation and a light pass.
 const scene = new T.Scene();
+let buffers = 0;
 const gl = {
-  createBuffer: () => ({}),
+  createBuffer: () => ({ id: ++buffers }),
   bindBuffer() {},
   bufferData() {},
   bufferSubData() {},
@@ -108,11 +111,19 @@ const dense = {
 };
 const first = poolAdd([dense]),
   second = poolAdd([dense]);
+const vertexBuffers = buffers;
+const initialBytes = poolInfo().reservedBytes;
+trimEmptyPages();
+assert.equal(scene.children.length, 1);
 first.show(1);
 poolFlush();
 const mesh = scene.children[0] as T.Mesh;
 assert.equal(mesh.geometry.drawRange.count, count[0]);
+const visibleBytes = poolInfo().reservedBytes;
+assert(visibleBytes > initialBytes);
 poolAll(() => true);
+assert(poolInfo().reservedBytes > visibleBytes);
+assert.equal(buffers, vertexBuffers, 'Growing a visible index must keep the original vertex buffers');
 assert.equal(mesh.geometry.drawRange.count, count[0] * 2);
 assert.equal(mesh.geometry.index!.getX(count[0]), data.pos.length / 3);
 poolRestore();
@@ -129,6 +140,15 @@ third.free();
 poolFlush();
 assert.equal(poolInfo().verts, 0);
 assert.equal(mesh.visible, false);
+trimEmptyPages();
+assert.equal(poolInfo().reservedBytes, 0);
+assert.equal(scene.children.length, 0);
+const reloaded = poolAdd([dense]);
+reloaded.show(1);
+poolFlush();
+assert.equal((scene.children[0] as T.Mesh).geometry.drawRange.count, count[0]);
+reloaded.free();
+trimEmptyPages();
 
 // Only a fully underground view may skip the volumetric pass.
 const rt = new T.WebGLRenderTarget(8, 8);
@@ -162,3 +182,37 @@ for (const baked of [false, true]) {
   if (baked) assert.equal(straw, undefined);
   else assert.equal(straw!.attributes.uv.count, straw!.attributes.position.count);
 }
+
+// Two disjoint districts, with both a full street and its hidden middle
+// detail. At the yield before constructing the destination neither district
+// should occupy the town pool, even when travelling in reverse map order.
+const worker = globalThis.Worker;
+Object.assign(globalThis, { Worker: class {
+  onmessage!: (msg: unknown) => void;
+  postMessage({items, mid}: {items: ChunkItems; mid?: boolean}) {
+    queueMicrotask(() => this.onmessage({data: {key: items.key, mid, ms: 1, baked: [dense], lamps: [], flames: []}}));
+  }
+}});
+const items = new Map<number, ChunkItems>();
+for (const i of [0, 24]) {
+  const key = chunkKey(i, 0);
+  items.set(key, {key, i, j: 0, lots: [], bridges: [], plots: [], wells: [], walls: [], towers: [], gates: [], holes: []});
+}
+const stream = new FabricStream(scene, items, [], [], []);
+globalThis.Worker = worker;
+for (const i of [24, 0, 24]) {
+  const eye = new T.Vector3((i+.5)*CHUNK, 0, CHUNK/2);
+  const transition = stream.prepareTravel(eye);
+  assert.equal(poolInfo().reservedBytes, 0);
+  await transition;
+  stream.update(eye);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  stream.update(eye);
+  assert.equal(stream.stats.ready, 1);
+  assert.equal(stream.stats.mid, 1);
+  const resident = stream.chunks.get(chunkKey(i, 0))!.cell;
+  assert(resident);
+  await stream.prepareTravel(eye);
+  assert.equal(stream.chunks.get(chunkKey(i, 0))!.cell, resident);
+}
+console.log('Full and hidden street buffers released before each distant landing, retained for nearby travel.');

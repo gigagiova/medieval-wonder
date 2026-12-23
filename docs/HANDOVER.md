@@ -33,6 +33,24 @@ Inside the house, walk and turn freely, tap an object to inspect it and put
 it back to resume from the same spot. Check both the household accounts and
 the psalter when changing the reader or pointer handlers.
 
+### Fast travel on phones
+
+Run `python tools/bench-travel.py http://localhost:4173/ --check` against a
+production preview. It calls the same travel handler as the map, including the
+loading screen. Two laps cover the bridge, court, grove, forum, golden gate
+and home. Add `--draw --laps 1` for actual rendering. The default omits draw
+calls but runs geometry uploads. Peak MiB tracks requested WebGL buffers
+between allocation and deletion. It excludes textures, driver overhead and
+JavaScript memory. Use the same viewport and route when comparing builds.
+
+During a long jump the renderer waits behind the veil. FabricStream drops
+distant streets and releases empty material pages before rebuilding the
+vicinity. Preserve the CPU-free landmark buffers, which cannot be reuploaded
+after disposal. LightTiles can overwrite the existing field one tile at a
+time while rendering is suspended. Walking still publishes the complete
+window atomically. Run `node --import tsx tools/check-optimizations.ts` for
+index growth and eviction order, plus the lighting checks above.
+
 ## Terrain and geometry
 
 The terrain comes from Regione Campania, sheet 432064. See

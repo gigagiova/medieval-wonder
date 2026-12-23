@@ -40,7 +40,47 @@ export class LightTiles {
     shared.uLFBox.value.w = 0;
   }
 
+  /** On a walk the old field must stay visible. A long jump has a veil,
+   * so decode straight into the ring with one reusable half-MiB tile. */
+  async travel(x: number, z: number, streets: Promise<void> = Promise.resolve()) {
+    if (this.disabled) return;
+    if (this.active && Math.max(Math.abs(x - this.active.x*TILE), Math.abs(z - this.active.z*TILE)) <= TILE) {
+      this.prepare(x, z);
+      return;
+    }
+    this.invalidate();
+    const load = this.fetchWindow(x, z, true);
+    if (!load) return;
+    const destination = this.loading;
+    // A busy renderer may still be uploading streets several seconds in.
+    // Only count time that lighting alone would keep the veil up.
+    await streets;
+    if (this.loading !== destination || this.complete) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Never hold travel indefinitely on a slow connection. After a timeout
+    // normal play can use local lighting and retry a complete window.
+    const expiry = new Promise<void>(resolve => {
+      timer = setTimeout(() => {
+        if (this.loading === destination) this.invalidate();
+        resolve();
+      }, 3000);
+    });
+    try { await Promise.race([load, expiry]); }
+    finally { clearTimeout(timer); }
+  }
+
+  private upload(tile: Tile) {
+    const src = new T.DataTexture(tile.data, PIXELS, PIXELS, T.RGBAFormat, T.HalfFloatType);
+    const dst = new T.Vector2(slot(tile.x) * PIXELS, slot(-tile.z - 1) * PIXELS);
+    this.renderer.copyTextureToTexture(src, this.target.texture, null, dst, 0, 0);
+    this.uploads++;
+  }
+
   prepare(x: number, z: number) {
+    return this.fetchWindow(x, z, false);
+  }
+
+  private fetchWindow(x: number, z: number, direct: boolean) {
     if (this.disabled) return;
     // Four metres of hysteresis avoid swapping rows repeatedly on a corner.
     const current = this.loading ?? this.active;
@@ -74,6 +114,7 @@ export class LightTiles {
         jobs.push([i, j]);
       }
     this.loading = next;
+    const scratch = direct ? new Uint16Array(PIXELS * PIXELS * 4) : undefined;
     const load = async () => {
       while (jobs.length && !controller.signal.aborted) {
         const [i, j] = jobs.pop()!;
@@ -84,10 +125,14 @@ export class LightTiles {
         if (!response.ok || !response.body) throw Error('Missing lighting tile');
         const raw = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
         if (controller.signal.aborted) return;
-        next.tiles.push({ x: i, z: j, data: decodeTile(new Uint8Array(raw)) });
+        const tile = { x: i, z: j, data: decodeTile(new Uint8Array(raw), scratch) };
+        if (direct) {
+          this.renderer.initRenderTarget(this.target);
+          this.upload(tile); // synchronous, before another decoder can reuse scratch
+        } else next.tiles.push(tile);
       }
     };
-    Promise.all([load(), load(), load()])
+    return Promise.all(direct ? [load(), load()] : [load(), load(), load()])
       .then(() => {
         if (this.loading === next) this.complete = next;
       })
@@ -106,12 +151,7 @@ export class LightTiles {
       // The destination is the existing 1024² field. No second render target.
       try {
         this.renderer.initRenderTarget(this.target);
-        for (const tile of win.tiles) {
-          const src = new T.DataTexture(tile.data, PIXELS, PIXELS, T.RGBAFormat, T.HalfFloatType);
-          const dst = new T.Vector2(slot(tile.x) * PIXELS, slot(-tile.z - 1) * PIXELS);
-          this.renderer.copyTextureToTexture(src, this.target.texture, null, dst, 0, 0);
-          this.uploads++;
-        }
+        for (const tile of win.tiles) this.upload(tile);
       } catch (error) {
         this.invalidate();
         this.disabled = true;
