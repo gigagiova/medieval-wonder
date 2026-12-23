@@ -613,18 +613,24 @@ input.door.onclick=async()=>{
   }
 };
 async function travel(target:Teleport) {
+  atlas.clearBearing();
   const veil = input.loading;
   veil.textContent = target.name;
   veil.hidden = false;
   if (document.querySelector('#speech.open')) document.getElementById('talkbtn')?.click();
-  teleport(target);
-  const pos = player.pos.clone();
-  lightField.tiles.prepare(pos.x,pos.z);
-  stream.update(pos);
-  const pump = setInterval(()=>stream.update(pos),80);
+  let pump: ReturnType<typeof setInterval> | undefined;
   try {
-    await stream.ready(pos.x,pos.z,R_IN-4);
+    teleport(target);
+    const pos = player.pos.clone();
+    await stream.prepareTravel(pos);
+    await prepareCast();
+    const lighting = lightField.tiles.travel(pos.x,pos.z);
     stream.update(pos);
+    pump = setInterval(()=>stream.update(pos),80);
+    await Promise.all([stream.ready(pos.x,pos.z,R_IN-4), lighting]);
+    stream.update(pos);
+    // Only the explicit travel shortcut sets a view.
+    player.pitch = target.name === 'Tugurium' ? -.19 : -.135;
   } finally {
     clearInterval(pump);
     veil.hidden = true;
@@ -659,15 +665,12 @@ let companyReady:Promise<void>|undefined;
 function prepareCast() {
   return companyReady ??= castLoaded.then(preparePerformers);
 }
-async function storyTravel(target:Teleport){
-  atlas.clearBearing();
-  input.loading.hidden=false;
-  input.loading.textContent=target.name;
-  await prepareCast();
-  await travel(target);
-  // Only the explicit travel shortcut sets a view. Walking here leaves it alone.
-  player.pitch = target.name === 'Tugurium' ? -.19 : -.135;
+let travelling: Promise<void> | undefined;
+function storyTravel(target: Teleport) {
+  // A second activation must never start a competing stream pump.
+  return travelling ??= travel(target).finally(() => { travelling = undefined; });
 }
+if (params.has('debug')) Object.assign(window, { __travel: storyTravel });
 const campaign = visits(player,getTeleports(),storyTravel,startSound,stage,prepareCast);
 const atlas = initMap(camera, campaign.travelTo, cityPlan, campaign, {
   people: streetPeople,
@@ -840,10 +843,12 @@ function frame() {
     requestAnimationFrame(frame);
     return;
   }
-  if (!params.has('shot') && frames > 1 && input.suspended()) {
+  // teleport() resets the frame count. Even the first two frames must wait
+  // for the new streets and lighting instead of baking a half-built city.
+  if (!input.loading.hidden || (!params.has('shot') && frames > 1 && input.suspended())) {
     resetIntervals();
     resolution.reset();
-    requestAnimationFrame(frame);
+    if (running) requestAnimationFrame(frame);
     return;
   }
   if (!params.has('shot')) ratio = resolution.sample(ratio, Math.min(devicePixelRatio,1.5),rawDt,previousCpu);

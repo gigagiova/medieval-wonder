@@ -6,7 +6,7 @@ import type { Cell, Lamp } from '../builder';
 import { field, fastTerrain } from '../displace';
 import { BOUNDS, FRATTO_GROUND } from './geo';
 import { newClusters, addBoxes, sortByCluster } from '../clusters';
-import { poolAdd } from './pool';
+import { poolAdd, trimEmptyPages } from './pool';
 import { CHUNK, lodChunk, type Baked, type ChunkItems, type ChunkResult, type Hole } from './fabric';
 
 // Streams the town around the player. Every nearby chunk has a cheap
@@ -46,6 +46,7 @@ export class FabricStream {
   private midArrived: ChunkResult[] = [];
   private fullArrived: ChunkResult[] = [];
   private arrivals = 0;
+  private crossing?: THREE.Vector3;
   stats = { built: 0, ms: 0, ready: 0, building: 0, lodRebuilds: 0, tris: 0, mid: 0, midBuilt: 0, midMs: 0, superMs: 0 };
   private waiters: { x: number; z: number; r: number; res: () => void; prog?: (f: number) => void }[] = [];
 
@@ -79,8 +80,9 @@ export class FabricStream {
       w.onmessage = (e: MessageEvent<ChunkResult & { mid?: boolean; failed?: boolean }>) => {
         slot.busy = null;
         if (e.data.failed) this.fallback(e.data.key, !!e.data.mid);
-        else if (e.data.mid) this.midArrived.push(e.data);
-        else this.fullArrived.push(e.data);
+        else if (!this.crossing || this.stillNeeded(e.data, !!e.data.mid, this.crossing)) {
+          (e.data.mid ? this.midArrived : this.fullArrived).push(e.data);
+        }
         this.pump();
       };
       w.onerror = (e) => {
@@ -97,21 +99,26 @@ export class FabricStream {
 
   // Keep the existing 420 m draw cutoff. Prefetch one chunk ahead, keep
   // another chunk behind that, and refresh immediately after any teleport.
-  private loadVicinity(cam: THREE.Vector3) {
+  private loadVicinity(cam: THREE.Vector3, travel = false) {
     if (Math.abs(cam.x - this.centre.x) + Math.abs(cam.z - this.centre.y) < 8) return;
     this.centre.set(cam.x,cam.z);
-    for (const s of this.supers.values()) {
+    for (const s of this.active) {
       const distance = s.bounds.distanceToPoint(this.centre);
-      if (!s.active && distance <= 420 + CHUNK) {
-        s.active = true;
-        this.active.add(s);
-        this.rebuildSuper(s);
-      } else if (s.active && distance > 420 + CHUNK*2) {
+      if (distance > 420 + CHUNK*2) {
         s.active = false;
         this.active.delete(s);
         this.dropSuper(s);
         s.heights = undefined;
       }
+    }
+    // Complete eviction before allocating any replacement, independent of
+    // the order the map was generated in.
+    for (const s of this.supers.values()) {
+      if (s.active || s.bounds.distanceToPoint(this.centre) > 420 + CHUNK) continue;
+      s.active = true;
+      this.active.add(s);
+      if (travel) s.dirty = true;
+      else this.rebuildSuper(s);
     }
   }
 
@@ -142,8 +149,59 @@ export class FabricStream {
     });
   }
 
+  private evict(cam: THREE.Vector3) {
+    for (const c of this.residents) {
+      if (c.status === 'ready' && rectDist(c.it, cam.x, cam.z) > R_OUT) this.unload(c);
+      if (c.midStatus === 'ready' && rectDist(c.it, cam.x, cam.z) > R_MID_OUT) {
+        const shown = c.midShown;
+        this.hideMid(c);
+        c.midCell!.pool!.free();
+        c.midCell = undefined; c.midStatus = 'none'; this.stats.mid--;
+        if (shown) this.markSuper(c); // its blocks come back
+      }
+      if (!c.cell && !c.midCell) this.residents.delete(c);
+    }
+  }
+
+  private stillNeeded(result: ChunkResult, mid: boolean, cam: THREE.Vector3) {
+    const chunk = this.chunks.get(result.key)!;
+    if (rectDist(chunk.it, cam.x, cam.z) <= (mid ? R_MID_OUT : R_OUT)) return true;
+    if (mid) chunk.midStatus = 'none';
+    else chunk.status = 'lod';
+    return false;
+  }
+
+  /** Under the travel veil, retire the departure before workers and lighting
+   * start on the destination. Work already in flight is distance-checked on
+   * receipt. Keep shared streets on shorter jumps and all world landmarks. */
+  async prepareTravel(cam: THREE.Vector3) {
+    if (Math.hypot(cam.x - this.centre.x, cam.z - this.centre.y) < R_OUT) return;
+    for (const k of this.queue) this.chunks.get(k)!.status = 'lod';
+    for (const k of this.midQueue) this.chunks.get(k)!.midStatus = 'none';
+    this.queue.length = this.midQueue.length = 0;
+    this.fullArrived = this.fullArrived.filter(r => this.stillNeeded(r, false, cam));
+    this.midArrived = this.midArrived.filter(r => this.stillNeeded(r, true, cam));
+    this.crossing = cam;
+    this.evict(cam);
+    this.loadVicinity(cam, true);
+    trimEmptyPages();
+    // Yield for map canvas teardown and GL deletion commands. Split the
+    // coarse mesh scratch allocations across tasks on large crossings.
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    let until = performance.now() + 8;
+    for (const s of this.active) if (s.dirty) {
+      this.rebuildSuper(s);
+      if (performance.now() >= until) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        until = performance.now() + 8;
+      }
+    }
+  }
+
   /** Each frame: request what is near, drop what is far, refresh one stand-in. */
   update(cam: THREE.Vector3, dir?: THREE.Vector3) {
+    this.crossing = undefined;
+    this.evict(cam);
     const want: { k: number; d: number }[] = [];
     for (const c of this.near(cam.x, cam.z, R_IN)) {
       if (c.status !== 'lod') continue;
@@ -189,29 +247,13 @@ export class FabricStream {
     while (this.fullArrived.length || this.midArrived.length) {
       const mid = !this.fullArrived.length;
       const r = (mid ? this.midArrived : this.fullArrived).shift()!;
-      const chunk = this.chunks.get(r.key)!;
-      if (rectDist(chunk.it, cam.x, cam.z) > (mid ? R_MID_OUT : R_OUT)) {
-        if (mid) chunk.midStatus = 'none';
-        else chunk.status = 'lod';
-        continue;
-      }
+      if (!this.stillNeeded(r, mid, cam)) continue;
       if (mid) this.arriveMid(r);
       else this.arrive(r);
       this.arrivals++;
       if (interactive) break;
     }
     this.pump();
-    for (const c of this.residents) {
-      if (c.status === 'ready' && rectDist(c.it, cam.x, cam.z) > R_OUT) this.unload(c);
-      if (c.midStatus === 'ready' && rectDist(c.it, cam.x, cam.z) > R_MID_OUT) {
-        const shown = c.midShown;
-        this.hideMid(c);
-        c.midCell!.pool!.free();
-        c.midCell = undefined; c.midStatus = 'none'; this.stats.mid--;
-        if (shown) this.markSuper(c); // its blocks come back
-      }
-      if (!c.cell && !c.midCell) this.residents.delete(c);
-    }
     this.loadVicinity(cam);
     let budget = interactive ? 1 : 2;
     for (const s of this.active) if (s.dirty) {

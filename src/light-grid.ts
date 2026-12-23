@@ -11,10 +11,10 @@ export const SUN = [-0.86, 0.33, 0.36] as const;
 
 // Each channel is a scan of signed differences, low bytes followed by high
 // bytes. Store half-float bit patterns so the phone can upload them directly.
-export function decodeTile(data: Uint8Array) {
+export function decodeTile(data: Uint8Array, out = new Uint16Array(PIXELS * PIXELS * 4)) {
   const n = PIXELS * PIXELS;
   if (data.length !== 8 * n) throw new Error('Invalid lighting tile');
-  const out = new Uint16Array(n * 4);
+  if (out.length !== 4 * n) throw new Error('Invalid lighting destination');
   for (let c = 0; c < 4; c++) {
     const off = c * n * 2;
     let v = 0;

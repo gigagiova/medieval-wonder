@@ -62,7 +62,6 @@ class Page {
   slots = new Set<Slot>();
   dirty = false;
   private bufs: { pos: WebGLBuffer; nor: WebGLBuffer; ids: WebGLBuffer | null; uv: WebGLBuffer | null } | null = null;
-  private referenceCount = 0;
   private index!: THREE.BufferAttribute;
   // Three also needs a sphere for render sorting when frustum culling is off.
   // Positions live only on the GPU, so preserve conservative CPU-side bounds.
@@ -83,7 +82,7 @@ class Page {
   /** Make room for n vertices more than the largest free range: grow (copying on the GPU). */
   private grow(need: number) {
     const g = gl!;
-    let cap = need ? Math.max(this.cap * 2, 1 << 15) : this.cap;
+    let cap = Math.max(this.cap * 2, 4096);
     while (cap - this.cap < need) cap *= 2;
     const mk = (bytes: number, old: WebGLBuffer | null, oldBytes: number) => {
       const b = g.createBuffer()!;
@@ -105,10 +104,9 @@ class Page {
     geo.setAttribute('normal', new THREE.GLBufferAttribute(bufs.nor, g.BYTE, 3, 1, cap, true) as unknown as THREE.BufferAttribute);
     if (bufs.uv) geo.setAttribute('uv',new THREE.GLBufferAttribute(bufs.uv,g.FLOAT,2,4,cap) as unknown as THREE.BufferAttribute);
     if (bufs.ids) geo.setAttribute('matId', new THREE.GLBufferAttribute(bufs.ids, g.UNSIGNED_BYTE, 1, 1, cap) as unknown as THREE.BufferAttribute);
-    // Unique vertex count and triangle corner count grow independently.
-    let indexCap = this.index?.count ?? (1 << 15);
-    while (indexCap < this.referenceCount) indexCap *= 2;
-    this.index = new THREE.BufferAttribute(new Uint32Array(indexCap), 1);
+    // Only the visible corners need an index, even if a large number of
+    // hidden chunks share this page. Grow it independently in flush().
+    this.index = new THREE.BufferAttribute(new Uint32Array(this.index?.count ?? 4096), 1);
     this.index.setUsage(THREE.DynamicDrawUsage);
     geo.setIndex(this.index);
     geo.setDrawRange(0, 0);
@@ -142,7 +140,6 @@ class Page {
   }
   release(s: Slot) {
     this.slots.delete(s);
-    this.referenceCount -= s.refs.length;
     this.used -= s.n;
     this.free.push({ off: s.off, n: s.n });
     this.free.sort((a, b) => a.off - b.off);
@@ -155,11 +152,9 @@ class Page {
 
   add(data: Baked, entry: PoolEntry) {
     const bk = compact(data);
-    this.referenceCount += bk.refs.length;
     const g = gl!;
     const n = bk.pos.length / 3;
     const off = this.alloc(n);
-    if (this.referenceCount > this.index.count) this.grow(0);
     for (let c = 0; c < NCL; c++) {
       if (!bk.count[c]) continue;
       const i = c * 6;
@@ -184,10 +179,35 @@ class Page {
     if (entry.shown) this.dirty = true;
   }
 
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    // Undrawn pages have never been registered with Three.
+    const b = this.bufs;
+    if (b) for (const buffer of [b.pos, b.nor, b.ids, b.uv]) if (buffer) gl!.deleteBuffer(buffer);
+  }
+
+  private growIndex(need: number, written: number) {
+    let count = this.index.count;
+    while (count < need) count *= 2;
+    const array = new Uint32Array(count);
+    array.set(this.index.array.subarray(0, written));
+    this.index = new THREE.BufferAttribute(array, 1).setUsage(THREE.DynamicDrawUsage);
+    // Retire the old index and VAOs without deleting or duplicating the
+    // GPU-only vertex buffers. Three registers the geometry again on draw.
+    const geo = this.mesh.geometry;
+    const attributes = geo.attributes;
+    geo.attributes = {};
+    geo.dispose();
+    geo.attributes = attributes;
+    geo.setIndex(this.index);
+    return array;
+  }
+
   /** Rewrite the index: the shown clusters of the shown chunks. */
   flush(all: ((s: Slot) => boolean) | null = null) {
     this.dirty = false;
-    const arr = this.index.array as Uint32Array;
+    let arr = this.index.array as Uint32Array;
     let n = 0, first = arr.length, end = 0;
     for (const s of this.slots) {
       const e = s.entry;
@@ -196,6 +216,7 @@ class Page {
       for (let c = 0; c < NCL; c++) {
         if (!clusterShown(mask, c)) continue;
         const a = s.start[c], b = a + s.count[c];
+        if (n + b - a > arr.length) arr = this.growIndex(n + b - a, n);
         for (let i = a; i < b; i++, n++) {
           const ref = s.off + s.refs[i];
           if (arr[n] === ref) continue;
@@ -227,6 +248,14 @@ export function poolAdd(baked: Baked[]): PoolEntry {
     p.add(bk, e);
   }
   return e;
+}
+
+/** After a jump, return even the reserved capacity of unused materials. */
+export function trimEmptyPages() {
+  for (const [key, page] of pages) if (!page.used) {
+    page.dispose();
+    pages.delete(key);
+  }
 }
 
 /** After the culling: rewrite the indices that changed. */
