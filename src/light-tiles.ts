@@ -42,7 +42,7 @@ export class LightTiles {
 
   /** On a walk the old field must stay visible. A long jump has a veil,
    * so decode straight into the ring with one reusable half-MiB tile. */
-  async travel(x: number, z: number) {
+  async travel(x: number, z: number, streets: Promise<void> = Promise.resolve()) {
     if (this.disabled) return;
     if (this.active && Math.max(Math.abs(x - this.active.x*TILE), Math.abs(z - this.active.z*TILE)) <= TILE) {
       this.prepare(x, z);
@@ -52,6 +52,10 @@ export class LightTiles {
     const load = this.fetchWindow(x, z, true);
     if (!load) return;
     const destination = this.loading;
+    // A busy renderer may still be uploading streets several seconds in.
+    // Only count time that lighting alone would keep the veil up.
+    await streets;
+    if (this.loading !== destination || this.complete) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Never hold travel indefinitely on a slow connection. After a timeout
     // normal play can use local lighting and retry a complete window.

@@ -75,3 +75,23 @@ assert(!stream.update(-4 * TILE, TILE));
 assert.equal(shared.uLFBox.value.w, 0);
 assert.equal(stream.uploads, 59);
 console.log('Initial window, incremental shifts, cancelled transfer and missing tile passed.');
+
+// A late lighting response that arrives during construction still belongs
+// to this jump, even after three seconds. A stalled request after street
+// readiness must leave the fallback free to draw.
+missing = false;
+const fetchTile = globalThis.fetch;
+const busy = new LightTiles(renderer, target, 'tiles');
+const late = delay(3100);
+globalThis.fetch = async (...args) => { await late; return fetchTile(...args); };
+await busy.travel(0, 0, late);
+assert.equal(busy.uploads, 16);
+assert(busy.update(0, 0));
+globalThis.fetch = (_, init) => new Promise((_, reject) => {
+  init!.signal!.addEventListener('abort', () => reject(new Error('cancelled')));
+});
+await busy.travel(6 * TILE, -3 * TILE);
+assert(!busy.ready);
+assert.equal(shared.uLFBox.value.w, 0);
+globalThis.fetch = fetchTile;
+console.log('Slow street construction preserves lighting requests and stalled downloads time out.');

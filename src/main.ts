@@ -624,10 +624,10 @@ async function travel(target:Teleport) {
     const pos = player.pos.clone();
     await stream.prepareTravel(pos);
     await prepareCast();
-    const lighting = lightField.tiles.travel(pos.x,pos.z);
     stream.update(pos);
     pump = setInterval(()=>stream.update(pos),80);
-    await Promise.all([stream.ready(pos.x,pos.z,R_IN-4), lighting]);
+    const streets = stream.ready(pos.x,pos.z,R_IN-4);
+    await Promise.all([streets, lightField.tiles.travel(pos.x,pos.z,streets)]);
     stream.update(pos);
     // Only the explicit travel shortcut sets a view.
     player.pitch = target.name === 'Tugurium' ? -.19 : -.135;
